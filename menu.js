@@ -262,6 +262,8 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-top{position:relative;flex:none;display:flex;align-items:center;gap:clamp(12px,2vw,36px);min-height:72px;padding:0 var(--pad);border-bottom:1px solid var(--line);background:rgba(8,10,6,.55)}
 .fzm-logo{flex:none;font-size:30px;font-weight:800;letter-spacing:.08em;line-height:1;color:var(--white);white-space:nowrap}
 .fzm-logo b{color:var(--amber);font-weight:800}
+.fzm-logo-btn{all:unset;cursor:pointer;display:inline-block}
+.fzm-logo-btn:focus-visible{outline:2px solid var(--amber);outline-offset:4px}
 .fzm-nav{display:flex;align-self:stretch;flex:1;min-width:0;gap:2px}
 .fzm-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 clamp(10px,1.2vw,20px);font-size:19px;font-weight:600;letter-spacing:.1em;color:var(--dim);white-space:nowrap;transition:color .12s}
 .fzm-tab::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;background:var(--amber);transform:scaleX(0);transform-origin:left;transition:transform .16s ease-out}
@@ -1021,7 +1023,7 @@ export function createMenu(rootEl, deps = {}) {
     });
     top.textContent = '';
     top.append(
-      h('h1', { class: 'fzm-logo' }, 'FRONT ', h('b', { text: 'ZÉRO' })),
+      h('h1', { class: 'fzm-logo' }, h('button', { type: 'button', class: 'fzm-logo-btn', 'data-fid': 'nav:logo', 'aria-label': 'FRONT ZÉRO', onclick: () => { if (flow && flowPart('tabClick', 'play')) return; if (st.screen !== 'play') { sfx('ui'); go('play'); } } }, 'FRONT ', h('b', { text: 'ZÉRO' }))),       // [ui] the logo goes back home, like the JOUER tab (player, 28/11)
       nav,
       h('div', { class: 'fzm-id' },
         h('div', { class: 'fzm-rank' },

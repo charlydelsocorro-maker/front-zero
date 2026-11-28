@@ -558,7 +558,7 @@ export async function openShop(deps) {
   document.addEventListener('keydown', onKey, true);
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
   const offProfile = profile.on(() => { if (!closed && !dlg) { drawBalance(); } });
-  root.append(el('div', { class: 'fzs-top' }, el('h2', { text: T('store.title') }), tabsEl, balEl, el('button', { type: 'button', class: 'fzs-back', 'data-fid': 'shop:close', onclick: close }, T('store.back')))); if (TEST_UNLOCK_ALL) root.append(el('p', { class: 'fzs-test', style: 'margin:0', 'data-fid': 'shop:testnote' }, el('b', { text: T('store.testMark') }), ' · ', T('store.testNote')));
+  root.append(el('div', { class: 'fzs-top' }, el('button', { type: 'button', class: 'fzs-back', 'data-fid': 'shop:close', onclick: close }, T('store.back')), el('h2', { text: T('store.title') }), tabsEl, balEl));       /* [ui] RETOUR on the left (player, 28/11) */ if (TEST_UNLOCK_ALL) root.append(el('p', { class: 'fzs-test', style: 'margin:0', 'data-fid': 'shop:testnote' }, el('b', { text: T('store.testMark') }), ' · ', T('store.testNote')));
   root.append(el('div', { class: 'fzs-body' }, listEl, detailEl));
   /* countdown to Monday 00:00 (local), refreshed twice a minute; a new week while the shop is open redraws it */
   function countdown() { const ms = Math.max(0, week.end - Date.now()), m = Math.floor(ms / 6e4); return T('store.renew', { d: Math.floor(m / 1440), h: Math.floor(m / 60) % 24, m: m % 60 }); }

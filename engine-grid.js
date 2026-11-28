@@ -30,6 +30,10 @@ export function createGrid(cell = 4) {
     /** Rebuild over a solids array (kept by reference). Call on every map load. */
     build(solids) {
       S = solids || [];
+      /* [vis] round walls: other tall solids that reach the drum's band from outside (a house corner, a room wall at a door) belong to
+         the circle for a body inside it (see ringWall in createMover) */
+      { const rings = new Map(); for (const s of S) if (s.ring) { const q = rings.get(s.ring); if (q) { if (s.y0 < q.y0) q.y0 = s.y0; if (s.y1 > q.y1) q.y1 = s.y1; } else rings.set(s.ring, { y0: s.y0, y1: s.y1 }); }
+        if (rings.size) for (const s of S) { if (s.ring || s.prop || s.slope || s.cliff || s.furn || s.y1 - s.y0 < .5) continue; for (const [ring, q] of rings) { if (s.y1 <= q.y0 + .3 || s.y0 >= q.y1 - .3) continue; const d = Math.hypot(Math.max(s.x0 - ring.cx, 0, ring.cx - s.x1), Math.max(s.z0 - ring.cz, 0, ring.cz - s.z1)); if (d >= ring.R - .3 && d <= ring.R + .3) { s.ring = ring; break; } } } }
       let ax = Infinity, bx = -Infinity, az = Infinity, bz = -Infinity;
       for (let i = 0; i < S.length; i++) { const s = S[i]; if (s.x0 < ax) ax = s.x0; if (s.x1 > bx) bx = s.x1; if (s.z0 < az) az = s.z0; if (s.z1 > bz) bz = s.z1; }
       if (!S.length) { ax = az = -50; bx = bz = 50; }
@@ -119,13 +123,34 @@ export function settleStep(b, dt, w = 17) {
 /** Character mover on AABB solids. Body: {pos:{x,y,z}, r, h, vy, grounded, ground, stepOff, ceil}. */
 export function createMover(g) {
   const A = [], B = [];
+  /* [vis] Round walls (solids tagged ring = {cx, cz, R}: the drum of a spiral stair, R = its inner radius). For a body whose centre is inside
+     the circle, the boxes that approximate the drum are replaced by the true circle: where the drum stands at the body's height (probed just
+     behind the circle, at the body's bearing and at its two edges), the centre stays within R - r. Box corners no longer catch the body or
+     refuse a step-up while it hugs the wall. A body outside the circle (door passage, outside the tower) meets the boxes as before. */
+  const RP = [], RING_IN = 0.22;
+  function ringWall(ring, x, y, z, r, h) {
+    const t = Math.atan2(z - ring.cz, x - ring.cx), e = Math.asin(Math.min(1, r / ring.R)), q = ring.R + RING_IN;
+    for (const a of [t, t - e, t + e]) {
+      const px = ring.cx + Math.cos(a) * q, pz = ring.cz + Math.sin(a) * q, n = g.boxQuery(px, px, pz, pz, RP);
+      for (let i = 0; i < n; i++) { const c = RP[i]; if (c.ring === ring && px >= c.x0 && px <= c.x1 && pz >= c.z0 && pz <= c.z1 && c.y1 > y + STEP_H + EPS && y + h > c.y0 + EPS) return true;   /* wall = rises above a step */ }
+    }
+    return false;
+  }
+  const inRing = (c, x, z) => Math.hypot(x - c.ring.cx, z - c.ring.cz) < c.ring.R;
+  const ringHit = (c, x, y, z, r, h) => Math.hypot(x - c.ring.cx, z - c.ring.cz) > c.ring.R - r + EPS && ringWall(c.ring, x, y, z, r, h);
+  /* a ring solid whose top is within a step of the feet and with no wall above it (a door sill, the top of the drum) is stepped on like any box */
+  const ringStep = (x, y, z, r, h, c) => c.y1 - y <= STEP_H + EPS && Math.hypot(x - c.ring.cx, z - c.ring.cz) >= c.ring.R - r * .5 && !ringWall(c.ring, x, c.y1, z, r, h);   /* ... once half the body is over it: the box corners inside the circle carry no one */
+  function ringPush(b, ring) { const p = b.pos, dx = p.x - ring.cx, dz = p.z - ring.cz, d = Math.hypot(dx, dz), m = ring.R - b.r - EPS; if (d > m && d > 1e-6) { p.x = ring.cx + dx / d * m; p.z = ring.cz + dz / d * m; } }
   function blocked(x, y, z, r, h) {
     const n = g.boxQuery(x - r, x + r, z - r, z + r, B);
-    for (let i = 0; i < n; i++) { const c = B[i]; if (x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && y < c.y1 - EPS && y + h > c.y0 + EPS) return c; }
+    for (let i = 0; i < n; i++) { const c = B[i]; if (c.ring && inRing(c, x, z) && !ringStep(x, y, z, r, h, c)) { if (x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && ringHit(c, x, y, z, r, h)) return c; continue; } if (x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && y < c.y1 - EPS && y + h > c.y0 + EPS) return c; }
     return null;
   }
-  const ov = (p, r, h, c) => p.x + r > c.x0 && p.x - r < c.x1 && p.z + r > c.z0 && p.z - r < c.z1 && p.y < c.y1 - EPS && p.y + h > c.y0 + EPS;
+  const ov0 = (p, r, h, c) => p.x + r > c.x0 && p.x - r < c.x1 && p.z + r > c.z0 && p.z - r < c.z1 && p.y < c.y1 - EPS && p.y + h > c.y0 + EPS;
+  const ov = (p, r, h, c) => ov0(p, r, h, c) && (!c.ring || !inRing(c, p.x, p.z) || ringStep(p.x, p.y, p.z, r, h, c) || ringHit(c, p.x, p.y, p.z, r, h));   // [vis] round walls: see ringWall
+  const ringIn = (p, r, h, c) => c.ring && inRing(c, p.x, p.z) && !ringStep(p.x, p.y, p.z, r, h, c);
   function depen(b, c) {
+    if (ringIn(b.pos, b.r, b.h, c)) { ringPush(b, c.ring); return; }       // [vis]
     const p = b.pos, r = b.r, up = c.y1 - p.y;
     const a0 = p.x + r - c.x0, a1 = c.x1 - (p.x - r), b0 = p.z + r - c.z0, b1 = c.z1 - (p.z - r);
     const m = Math.min(a0, a1, b0, b1);
@@ -147,6 +172,7 @@ export function createMover(g) {
     const n = g.boxQuery(p.x - r, p.x + r, p.z - r, p.z + r, A); let stepTo = -1, bump = false;
     for (let i = 0; i < n; i++) {
       const c = A[i]; if (!ov(p, r, h, c)) continue;
+      if (ringIn(p, r, h, c)) { ringPush(b, c.ring); bump = true; continue; }       // [vis] the true circle: the body slides along it
       const rise = c.y1 - p.y;
       if (rise > 0 && !c.cliff && rise <= (c.slope ? STEP_T : STEP_H) + EPS) { if (c.y1 > stepTo) stepTo = c.y1; continue; }       // [objc] natural slopes: STEP_T; a cliff is never stepped on
       if (c.slide && slideOut(b, ax, c)) { bump = true; continue; }
@@ -158,7 +184,7 @@ export function createMover(g) {
       for (let i = 0; i < n; i++) if (ov(p, r, h, A[i])) { need = true; break; }
       if (need) {
         if (!blocked(p.x, stepTo, p.z, r, h)) { b.stepOff += stepTo - p.y; p.y = stepTo; if (b.vy < 0) b.vy = 0; b.grounded = true; }
-        else for (let i = 0; i < n; i++) { const c = A[i]; if (!ov(p, r, h, c)) continue; if (ax === 0) p.x = d > 0 ? Math.max(c.x0 - r - EPS, o) : Math.min(c.x1 + r + EPS, o); else p.z = d > 0 ? Math.max(c.z0 - r - EPS, o) : Math.min(c.z1 + r + EPS, o); bump = true; }
+        else for (let i = 0; i < n; i++) { const c = A[i]; if (!ov(p, r, h, c)) continue; if (ringIn(p, r, h, c)) { ringPush(b, c.ring); bump = true; continue; } if (ax === 0) p.x = d > 0 ? Math.max(c.x0 - r - EPS, o) : Math.min(c.x1 + r + EPS, o); else p.z = d > 0 ? Math.max(c.z0 - r - EPS, o) : Math.min(c.z1 + r + EPS, o); bump = true; }
       }
     }
     return bump;
@@ -169,6 +195,7 @@ export function createMover(g) {
     const n = g.boxQuery(p.x - r, p.x + r, p.z - r, p.z + r, A);
     for (let i = 0; i < n; i++) {
       const c = A[i]; if (!ov(p, r, h, c)) continue;
+      if (ringIn(p, r, h, c)) { ringPush(b, c.ring); continue; }       // [vis]
       if (dy <= 0 && prev >= c.y1 - STEP_H - EPS) { if (c.y1 > prev) b.stepOff += c.y1 - prev; p.y = c.y1; if (b.vy < 0) b.vy = 0; b.grounded = true; b.ground = c; }
       else if (dy > 0 && prev + h <= c.y0 + 0.06) { p.y = c.y0 - h - EPS; if (b.vy > 0) b.vy = 0; b.ceil = true; }
       else depen(b, c);
@@ -177,7 +204,7 @@ export function createMover(g) {
   function snap(b) {
     const p = b.pos, r = b.r; let top = p.y <= STEP_H + 0.05 ? 0 : -1, gs = null;
     const n = g.boxQuery(p.x - r, p.x + r, p.z - r, p.z + r, A);
-    for (let i = 0; i < n; i++) { const c = A[i]; if (p.x + r > c.x0 && p.x - r < c.x1 && p.z + r > c.z0 && p.z - r < c.z1 && c.y1 <= p.y + EPS && c.y1 >= p.y - (c.slope ? STEP_T : STEP_H) - 0.05 && c.y1 > top) { top = c.y1; gs = c; } }       // [objc] stays on the ground down a natural slope
+    for (let i = 0; i < n; i++) { const c = A[i]; if (c.ring && Math.hypot(p.x - c.ring.cx, p.z - c.ring.cz) < c.ring.R - r * .5) continue; if (p.x + r > c.x0 && p.x - r < c.x1 && p.z + r > c.z0 && p.z - r < c.z1 && c.y1 <= p.y + EPS && c.y1 >= p.y - (c.slope ? STEP_T : STEP_H) - 0.05 && c.y1 > top) { top = c.y1; gs = c; } }       // [objc] stays on the ground down a natural slope
     if (top < 0) return false;
     b.stepOff -= p.y - top; p.y = top; b.vy = 0; b.grounded = true; b.ground = gs; return true;
   }

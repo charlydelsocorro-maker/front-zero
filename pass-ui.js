@@ -187,8 +187,8 @@ export async function openPassScreen(deps) {
     clockEl.replaceChildren(el('i', { 'aria-hidden': 'true' }), ph === 'live' ? T('endsIn', { t: PS.fmtLeft(PS.seasonEndsAt(s) - t, L()) }) : ph === 'soon' ? T('soon', { t: PS.fmtLeft(PS.dayStart(s.startDay) - t, L()) }) : T('endedShort'));
   }
   const drawBal = () => { balEl.textContent = `${num(profile.data.cr)} ₡`; };
-  root.append(el('div', { class: 'fzp-top' }, brand, clockEl, el('div', { class: 'fzp-bal' }, el('small', { text: PS.pick(['Solde', 'Balance', 'Saldo', 'Guthaben', 'Saldo', 'Saldo'], L()) }), balEl),
-    el('button', { type: 'button', class: 'fzp-close', 'data-fid': 'pass:close', onclick: () => close() }, T('back'))));
+  root.append(el('div', { class: 'fzp-top' }, el('button', { type: 'button', class: 'fzp-close', 'data-fid': 'pass:close', onclick: () => close() }, T('back')),       /* [ui] RETOUR on the left (player, 28/11) */
+    brand, clockEl, el('div', { class: 'fzp-bal' }, el('small', { text: PS.pick(['Solde', 'Balance', 'Saldo', 'Guthaben', 'Saldo', 'Saldo'], L()) }), balEl)));
   if (TEST) root.append(el('p', { class: 'fzp-test', 'data-fid': 'pass:testnote' }, el('b', { text: T('testMark') }), ' · ', T('testBar')));
 
   /* ---------- side: hero, commission, identity, contracts ---------- */

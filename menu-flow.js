@@ -147,7 +147,8 @@ const CSS = `
 .fzm .fzh-tabhead{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-bottom:14px}
 .fzm .fzh-tabhead .fzh-crumb{font-size:14px}
 .fzm .fzm-settings{position:relative}
-.fzm .fzm-settings>.fzh-back{position:absolute;top:12px;right:clamp(16px,2.4vw,32px);z-index:3}
+.fzm .fzm-settings>.fzh-back{position:absolute;top:12px;left:clamp(16px,2.4vw,32px);z-index:3}
+.fzm .fzm-settings:has(>.fzh-back) .fzs-head{padding-left:calc(clamp(16px,2.4vw,32px) + 128px)!important}
 @media (min-width:1181px) and (max-height:840px){.fzm .fzh-head{margin-bottom:10px}.fzm .fzh-sub{display:none}.fzm .fzh-where .fzm-title{font-size:30px}}
 /* solo: the rc7 columns under the head (the side panel's cap counts the taller head) */
 @media (min-width:1181px){html.fz2ui .fzh-solo .fzm-side>.fzm-panel{max-height:calc(100vh - 80px - clamp(16px,2.2vw,34px) - 104px - 104px)}}
