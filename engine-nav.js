@@ -20,7 +20,7 @@ export function createNav(grid) {
     const k = grid.boxQuery(x - r, x + r, z - r, z + r, buf); let best = -1;
     for (let c = -1; c < k; c++) {
       const h = c < 0 ? 0 : buf[c].y1;
-      if (c >= 0) { const s = buf[c]; if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; }
+      if (c >= 0) { const s = buf[c]; if (s.roof || x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; }       // [toits]
       if (h < lo - 1e-3 || h > hi + 1e-3) continue;
       let ok = true;
       for (let i = 0; i < k; i++) { const s = buf[i]; if (x + r > s.x0 && x - r < s.x1 && z + r > s.z0 && z - r < s.z1 && s.y1 > h + (s.slope ? STS : ST) && s.y0 < h + HH) { ok = false; break; } }
@@ -49,7 +49,7 @@ export function createNav(grid) {
       const x = -half + (cx + 0.5) * CS, z = -half + (cz + 0.5) * CS;
       const k = grid.boxQuery(x - CL, x + CL, z - CL, z + CL, buf);
       cand.length = 0; cand.push(0); cs.length = 0;
-      for (let i = 0; i < k; i++) { const c = buf[i]; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 > 0.02 && c.y1 < MAXH) { cand.push(c.y1); if (c.slope) cs.push(c.y1); } }
+      for (let i = 0; i < k; i++) { const c = buf[i]; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 > 0.02 && c.y1 < MAXH && !c.roof) { cand.push(c.y1); if (c.slope) cs.push(c.y1); } }       // [toits] nobody stands on a roof (engine-grid ROOF_SLIP)
       if (cand.length > 2) cand.sort((a, b) => a - b); else if (cand.length === 2 && cand[1] < cand[0]) { const t = cand[0]; cand[0] = cand[1]; cand[1] = t; }
       let last = -9, lastI = -1;
       for (let q = 0; q < cand.length; q++) {

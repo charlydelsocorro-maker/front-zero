@@ -1,6 +1,8 @@
 // FRONT ZÉRO — arsenal customisation screen and level rewards. Opened from menu.js; keeps its own DOM and scoped CSS.
 import { WEAPONS, TEST_UNLOCK_ALL } from './data.js';
 import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js';
+import { DICTS } from './i18n.js';
+import { attachShotControls, stillWanted } from './preview-shots.js';       // [vitrine] cinematic shots instead of the drag
 
 const CSS = `
 .fza{position:fixed;inset:0;z-index:60;background:#0f1211;color:#e8e4d8;overflow-y:auto;font:14px/1.4 inherit;-webkit-overflow-scrolling:touch}
@@ -122,18 +124,16 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   // a match starting (the host launched it) closes this screen: nothing of the preview stays alive during play
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
   if (glCanvas) glCanvas.addEventListener('webglcontextlost', onLost);
-  let dragId = null, dragX = 0, dragY = 0;
-  draw3d.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY; try { draw3d.setPointerCapture(dragId); } catch { /* synthetic pointer */ } });
-  draw3d.addEventListener('pointermove', e => { if (e.pointerId !== dragId || !preview) return; preview.rotate((e.clientX - dragX) * .011, (e.clientY - dragY) * .007); dragX = e.clientX; dragY = e.clientY; });
-  const endDrag = e => { if (e.pointerId === dragId) dragId = null; }; draw3d.addEventListener('pointerup', endDrag); draw3d.addEventListener('pointercancel', endDrag);
-  draw3d.addEventListener('keydown', e => { if (!preview) return; const k = { ArrowLeft: [-.18, 0], ArrowRight: [.18, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); preview.rotate(k[0], k[1]); } });
+  // [vitrine] the camera moves by itself (pause / play, next angle); fitting an accessory cuts to a close shot of it
+  const TT = k => { const d = DICTS[lang()] || DICTS.fr; return d[k] || DICTS.fr[k] || k; };
+  const ctl = attachShotControls(view, draw3d, () => preview, TT, { fid: 'att:shot' });
   async function start3d() {
     if (!glCanvas || engine.running || engine.loading) return;
     try {
       const { createWeaponPreview } = await import('./guns.js'); if (closed) return;
       const box = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       draw3d.width = Math.max(320, Math.min(720, Math.round((box.width || 520) * dpr))); draw3d.height = Math.round(draw3d.width / 2.2);
-      const p = createWeaponPreview(engine.internals.renderer, draw3d, def); preview = p;
+      const p = createWeaponPreview(engine.internals.renderer, draw3d, def, { motion: !stillWanted(null), onShot: ctl.sync, tag: 'arsenal' }); preview = p; if (ctl.paused) p.shots.rest();
       if (await p.start(applyAttachments(def, profile.attOf(def.id))) && preview === p) { view.classList.add('is-3d'); draw3d.classList.add('is-on'); } else if (preview === p) drop3d();
     } catch (e) { console.warn('[arsenal] 3D preview unavailable, keeping the drawing', e); drop3d(); }
   }
@@ -152,7 +152,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
     if (!names.length) right.append(el('p', { class: 'fza-note', text: T('noSlots') }));
     for (const s of names) {
       const cur = ids.find(i => ATTACHMENTS[i].slot === s) || null;
-      const pick = id => { if (profile.setAtt(def.id, s, id)) { if (sfx) sfx('ui'); lastFocus = id ? `att:${def.id}:${id}` : `att:${def.id}:none:${s}`; render(); } };
+      const pick = id => { if (profile.setAtt(def.id, s, id)) { if (sfx) sfx('ui'); lastFocus = id ? `att:${def.id}:${id}` : `att:${def.id}:none:${s}`; render(); if (id && preview && preview.showAtt) { try { preview.showAtt(id); } catch (e) { console.warn('[arsenal] shot', e); } } } };
       const opts = [el('button', { type: 'button', class: `fza-opt${cur ? '' : ' is-on'}`, 'aria-pressed': cur ? 'false' : 'true', 'data-fid': `att:${def.id}:none:${s}`, onclick: () => pick(null) }, el('span', { text: T('none') }))];
       for (const id of slots[s]) {
         const open = profile.attUnlocked(id), on = cur === id;

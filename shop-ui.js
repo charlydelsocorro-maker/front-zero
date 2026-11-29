@@ -6,6 +6,7 @@ import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js';
 import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js';
 import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js';
 import { createWeaponPreview } from './guns.js';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback } from './preview-shots.js';
 import { createSoldier, outfitHook } from './soldier.js';
 import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js';
 import './gear-data.js';
@@ -100,7 +101,7 @@ const hex = h => '#' + (h >>> 0).toString(16).padStart(6, '0');
 /* ---------- studio: soldier and equipment previews, same offscreen approach as the weapon preview ----------
    opts.stage: the outfit stage (round bevelled pedestal with a neon strip, spotlight, contact shadow, abstract backdrop).
    opts.fancy: haze cone, glow halos and backdrop lines (false = the simple static stage: lowest quality or reduced motion).
-   opts.motion: idle rotation and slow backdrop drift (false = still image, drag still rotates). opts.ring: neon colour. */
+   opts.motion: cinematic shots and slow backdrop drift (false = one still shot). opts.ring: neon colour. */
 const GLOW_VS = 'varying vec2 vUv;varying vec3 vP;varying vec3 vN;void main(){vUv=uv;vP=position;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 // one program for every glow: 0 band rising from the neon, 1 disc falloff (light pool, floor halo), 2 haze cone, 3 contact shadow, 4 the neon's reflection on the top
 const GLOW_FS = `uniform vec3 uColor;uniform float uK;uniform float uMode;uniform float uR0;uniform float uR1;varying vec2 vUv;varying vec3 vP;varying vec3 vN;
@@ -175,60 +176,49 @@ export function createStudio(renderer, canvas, opts = {}) {
   const blitMat = new THREE.ShaderMaterial({ uniforms: { t: { value: hdr.texture }, uStage: { value: stage ? 1 : 0 }, uLines: { value: fancy ? 1 : 0 }, uTime: { value: 0 }, uTint: { value: ringCol.clone() }, uAspect: { value: W / H } }, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec2 vUv;void main(){vUv=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: BLIT_FS });
   const blitScene = new THREE.Scene(), blitCam = new THREE.Camera(), blitGeo = new THREE.PlaneGeometry(2, 2), blit = new THREE.Mesh(blitGeo, blitMat); blit.frustumCulled = false; blitScene.add(blit);
-  let RW = W, RH = H, pixels = new Uint8ClampedArray(W * H * 4), image = new ImageData(pixels, W, H);       // RW x RH: the render size, raised while zoomed (rescale)
+  const RW = W, RH = H, pixels = new Uint8ClampedArray(W * H * 4), image = new ImageData(pixels, W, H);
   const _c = new THREE.Color();
   let pending = null;
-  let alive = true, raf = 0, last = 0, yaw = Math.PI - .55, pitch = stage ? .12 : .06, hold = 0, dirty = true, tickFn = null, ready = false, cy = 0, dist = 3, clock = 0;
-  /* zoom (rc8): from the full framing to about 3.5x tighter on `focus` (head and chest of a soldier), damped; at high zoom a vertical drag pans
-     along the body, clamped to the framed height; the near plane follows so the camera never cuts into the model or the pedestal */
-  const ZMAX = 3.5, SMAX = Math.max(1, Math.min(1.6, 1100 / W));
-  let zoom = 1, zoomT = 1, pan = 0, panT = 0, fH = 2, fR = 1, fFocus = 0, scale = 1, nearZ = 0;
-  const viewY = () => { if (zoom <= 1.0005) return cy; const k = (zoom - 1) / (ZMAX - 1), half = fH / (2 * zoom) * .92, lo = cy - fH / 2 + half, hi = cy + fH / 2 - half; return lo > hi ? cy : Math.max(lo, Math.min(hi, cy + (fFocus - cy) * k + pan)); };
-  const fitNear = () => { if (nearZ === zoom) return; nearZ = zoom; const d = dist / zoom; cam.near = Math.max(.02, d - fR * 2.2); cam.far = d + fR * 2.2 + 4; cam.updateProjectionMatrix(); };
-  function rescale() {       // sharper close-ups: up to 1.6x the pixels at full zoom (never above 1100 px wide), resized only once the zoom has settled
-    const want = Math.max(1, Math.min(SMAX, 1 + .6 * (zoom - 1) / (ZMAX - 1)));
-    if (Math.abs(want - scale) < .12 && !(want === 1 && scale !== 1)) return;
-    scale = want; RW = Math.round(W * scale); RH = Math.round(H * scale);
-    canvas.width = RW; canvas.height = RH; hdr.setSize(RW, RH); ldr.setSize(RW, RH); pixels = new Uint8ClampedArray(RW * RH * 4); image = new ImageData(pixels, RW, RH); dirty = true;
-  }
-  const draw = () => {
+  /* [vitrine] the camera follows cinematic shots (preview-shots.js) instead of the mouse: the subject stays still (front to the camera),
+     the camera moves around it. opts.shots: 'soldier' | 'object'; opts.motion false = one still shot; opts.shiftX: the subject drawn that
+     fraction of the width right of centre (the home tile keeps its text on the left); opts.onShot(info): each cut; opts.tag: the registry */
+  const shots = createShots(opts.shots || (stage ? 'soldier' : 'object'), { still: opts.motion === false });
+  const C = new THREE.Vector3(0, 1, 0), HALF = new THREE.Vector3(1, 1, 1), BASE_YAW = Math.PI;
+  let alive = true, raf = 0, last = 0, dirty = true, tickFn = null, ready = false, halted = false, D = 3, fR = 1, clock = 0;
+  if (opts.shiftX) cam.setViewOffset(W, H, -opts.shiftX * W, 0, W, H);
+  shots.onShot(() => { dirty = true; }); if (opts.onShot) shots.onShot(opts.onShot);
+  const rb = createReadback(renderer, RW, RH), frameMs = 1000 / (opts.fps || 30);       // the running shots copy their picture without stalling the page
+  let pend = false, pendFade = 1;
+  const collect = () => { if (!pend || !rb.poll(pixels)) return; pend = false; ctx2d.putImageData(image, 0, 0); dip(ctx2d, pendFade, RW, RH); };
+  const draw = (async = false) => {
     const prev = renderer.getRenderTarget(), ac = renderer.autoClear, ca = renderer.getClearAlpha(); renderer.getClearColor(_c);
+    const p = shots.pose(), later = async && !!rb;
     try {
-      fitNear(); const ty = viewY(), d = dist / zoom;
-      pivot.rotation.set(0, yaw, 0); cam.position.set(0, ty + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(0, ty, 0);       // the camera orbits: the pedestal never tilts
+      pivot.rotation.set(0, BASE_YAW, 0);
+      const r = aim(cam, p, C, HALF, D); cam.near = Math.max(.02, r - fR * 2.2); cam.far = r + fR * 2.2 + 4; cam.updateProjectionMatrix();       // the near plane follows the camera: never inside the model or the pedestal
       blitMat.uniforms.uTime.value = clock;
-      renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(hdr); renderer.render(scene, cam); renderer.setRenderTarget(ldr); renderer.render(blitScene, blitCam); renderer.readRenderTargetPixels(ldr, 0, 0, RW, RH, pixels);
+      renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(hdr); renderer.render(scene, cam); renderer.setRenderTarget(ldr); renderer.render(blitScene, blitCam);
+      if (later) rb.start(); else renderer.readRenderTargetPixels(ldr, 0, 0, RW, RH, pixels);
     } finally { renderer.setRenderTarget(prev); renderer.autoClear = ac; renderer.setClearColor(_c, ca); }
-    ctx2d.putImageData(image, 0, 0);
+    if (later) { pend = true; pendFade = p.fade; return; }
+    pend = false; ctx2d.putImageData(image, 0, 0); dip(ctx2d, p.fade, RW, RH);
   };
-  let autoOn = motion, frames = 0, spent = 0, avg = 0;       // a slow machine keeps the preview but stops its idle motion, like the weapon preview
+  let autoOn = !shots.still, frames = 0, spent = 0, avg = 0;       // a slow machine keeps the preview but holds one still shot, like the weapon preview
   const tick = now => {
-    if (!alive) return; raf = requestAnimationFrame(tick); if (!ready || document.hidden || now - last < 40) return;
+    if (!alive || halted) return; raf = requestAnimationFrame(tick); if (pend && !gl.isContextLost()) { const t1 = performance.now(); collect(); spent += performance.now() - t1; } if (!ready || document.hidden || now - last < frameMs - 1) return;
     const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (document.activeElement === canvas && navigator.getGamepads) {       // gamepad while the preview has focus: RT zooms in, LT out, right stick up/down too
-      for (const g of navigator.getGamepads()) { if (!g || !g.connected) continue; const b = i => (g.buttons[i] ? g.buttons[i].value : 0), ry = Math.abs(g.axes[3] || 0) > .2 ? g.axes[3] : 0, v = (b(7) - b(6)) * 1.8 - ry * 1.5; if (v) { zoomT = Math.max(1, Math.min(ZMAX, zoomT * Math.exp(v * dt))); hold = now + 2600; } break; }
-    }
-    if (zoomT !== zoom || panT !== pan) {
-      const a = 1 - Math.exp(-dt * 12); zoom += (zoomT - zoom) * a; pan += (panT - pan) * a;
-      if (Math.abs(zoomT - zoom) < .003) zoom = zoomT; if (Math.abs(panT - pan) < .002) pan = panT;
-      dirty = true; if (zoom === zoomT) rescale();
-    }
-    if (autoOn && now > hold) { yaw += dt * .42; dirty = true; } if (autoOn && tickFn) { tickFn(dt); dirty = true; } if (autoOn && fancy) clock += dt;
-    if (!dirty || gl.isContextLost()) return; dirty = false;
-    const t0 = performance.now(); draw(); spent += performance.now() - t0; if (++frames === 24) { avg = spent / frames; if (avg > 22) autoOn = false; frames = 0; spent = 0; }
+    if (autoOn && shots.step(dt)) dirty = true;
+    if (autoOn && !shots.paused && tickFn) { tickFn(dt); dirty = true; } if (autoOn && !shots.paused && fancy) clock += dt;
+    if (!dirty || pend || gl.isContextLost()) return; dirty = false;       // a copy still on its way: this frame waits for the GPU
+    const t0 = performance.now(); draw(!shots.still); spent += performance.now() - t0; if (++frames === 24) { avg = spent / frames; if (avg > 22) { autoOn = false; shots.setStill(true); } frames = 0; spent = 0; }
   };
-  return {
-    pivot, scene,
-    /** Average draw time of the last 24 frames (ms) and whether the idle motion still runs. */
-    get stats() { return { avg: +avg.toFixed(2), autoOn, stage, fancy, W, H }; },
-    frame(height, centerY, radius, focus) { cy = centerY; fH = height; fR = radius; fFocus = focus ?? centerY; nearZ = 0; const vf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)); dist = Math.max(height / (2 * vf), radius * 2 / (2 * vf * cam.aspect)) * 1.12; cam.near = Math.max(.02, dist - radius * 2.2); cam.far = dist + radius * 2.2 + 4; cam.updateProjectionMatrix(); },
-    /** Zoom (1 = the full framing, up to 3.5): by a factor, to a value, or back to the full framing. */
-    zoomBy(f) { zoomT = Math.max(1, Math.min(ZMAX, zoomT * f)); if (zoomT <= 1.02) { zoomT = 1; panT = 0; } hold = performance.now() + 2600; dirty = true; },
-    setZoom(z) { zoomT = Math.max(1, Math.min(ZMAX, z)); if (zoomT === 1) panT = 0; dirty = true; },
-    resetView() { zoomT = 1; panT = 0; dirty = true; },
+  const api = {
+    pivot, scene, shots,
+    /** Average draw time of the last 24 frames (ms) and whether the shots still move. */
+    get stats() { return { avg: +avg.toFixed(2), autoOn, stage, fancy, W, H, shot: shots.info, halted }; },
+    frame(height, centerY, radius) { C.set(0, centerY, 0); HALF.set(radius, height / 2, radius); fR = radius; const vf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)); D = Math.max(height / (2 * vf), radius * 2 / (2 * vf * cam.aspect)) * 1.12; dirty = true; },
     /** Resolves once the shaders started by start() are linked (or gave up): dispose what the scene holds only then (rc8). */
     get settled() { return pending || Promise.resolve(); },
-    get zoomLevel() { return { zoom: +zoom.toFixed(3), target: zoomT, pan: +pan.toFixed(3), scale, size: [RW, RH] }; },
     onTick(fn) { tickFn = fn; },
     /** The neon colour (rarity of the item shown). */
     setRing(hex) { ringCol.set(hex); if (neonMat) neonMat.color.copy(ringCol).multiplyScalar(2.6); for (const m of glows) if (m.uniforms.uMode.value === 0 || m.uniforms.uMode.value === 4 || (m.uniforms.uMode.value === 1 && m.uniforms.uR1.value > 1)) m.uniforms.uColor.value.copy(ringCol); if (stage) { rim.color.copy(ringCol); hemi.groundColor.copy(ringCol).multiplyScalar(.55); if (under) under.color.copy(ringCol); } blitMat.uniforms.uTint.value.copy(ringCol); dirty = true; },
@@ -237,45 +227,30 @@ export function createStudio(renderer, canvas, opts = {}) {
       try { renderer.setRenderTarget(hdr); wait = renderer.compileAsync ? renderer.compileAsync(scene, cam) : null; renderer.setRenderTarget(ldr); renderer.compile(blitScene, blitCam); } finally { renderer.setRenderTarget(prev); }
       if (wait) { pending = Promise.race([wait, new Promise(r => setTimeout(r, 6000))]).catch(() => {}); await pending; pending = null; }
       if (!alive || gl.isContextLost()) return false;
-      draw(); ready = true; last = performance.now(); raf = requestAnimationFrame(tick); return true;
+      draw(); ready = true; last = performance.now(); if (!halted) raf = requestAnimationFrame(tick); if (opts.onShot) opts.onShot(shots.info); return true;
     },
-    rotate(dx, dy) { yaw += dx; if (zoomT > 1.05) panT = Math.max(-fH / 2, Math.min(fH / 2, panT + dy * .85 / zoomT)); else pitch = Math.max(-.3, Math.min(.6, pitch + dy)); hold = performance.now() + 2600; dirty = true; },       // zoomed: vertical drag pans along the body
+    /** Stops drawing (the picture stays on the canvas) / draws again: the home tile holds the subject it does not show. */
+    halt() { halted = true; cancelAnimationFrame(raf); },
+    resume() { if (!halted) return; halted = false; if (alive && ready) { last = performance.now(); raf = requestAnimationFrame(tick); } },
+    /** Former drag, kept for the capture scripts: a still shot turned from the former framing. */
+    rotate(dx, dy) { shots.turn(dx, dy); dirty = true; },
     /** Draws one frame now (captures reuse one studio). False if the context is lost. */
     render() { if (!alive || gl.isContextLost()) return false; draw(); return true; },
     get lost() { return gl.isContextLost(); },
     dispose() {
-      if (!alive) return; alive = false; cancelAnimationFrame(raf);
+      if (!alive) return; alive = false; cancelAnimationFrame(raf); studios.remove(api); if (rb) rb.dispose();
       const free = () => { for (const o of own) o.dispose(); blitGeo.dispose(); blitMat.dispose(); hdr.dispose(); ldr.dispose(); key.dispose(); rim.dispose(); hemi.dispose(); if (back) back.dispose(); if (spot) spot.dispose(); if (under) under.dispose(); };
       if (pending) pending.then(free); else free();       // rc8: three's compileAsync polls each material's program; freeing one before it is linked throws in its timer
     },
   };
+  studios.add(api, opts.tag);
+  return api;
 }
 
-/* ---------- zoom inputs of a studio preview (rc8; the shop and the wardrobe, wardrobe-ui.js) ----------
-   wheel and trackpad pinch (ctrl+wheel), two-finger pinch, double-click or double-tap to reset, + / − / reset buttons in a corner. get() = the live studio or null. */
-const ZOOM_CSS = `.fzz{position:absolute;right:10px;top:10px;z-index:3;display:flex;gap:6px}
-.fzz button{display:grid;place-items:center;width:40px;height:40px;padding:0;font:800 22px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;color:#f4ecd8;background:rgba(12,14,10,.78);border:1px solid rgba(236,226,198,.32);clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);cursor:pointer}
-.fzz button:hover{border-color:#e8a628;color:#fff}.fzz button:focus-visible{outline:2px solid #e8a628;outline-offset:-3px}
-@media (pointer:coarse){.fzz button{width:44px;height:44px}}`;
-export const zoomHint = T => { let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch { /* desktop */ } return T(coarse ? 'store.dragHintPinch' : 'store.dragHintZoom'); };
-export function attachZoom(view, canvas, get, T) {
-  if (!document.getElementById('fzz-style')) { const s = document.createElement('style'); s.id = 'fzz-style'; s.textContent = ZOOM_CSS; document.head.append(s); }
-  canvas.style.touchAction = 'none';
-  const run = fn => { const s = get(); if (s && s.zoomBy) fn(s); };
-  const b = (fid, label, key, fn) => el('button', { type: 'button', 'data-fid': fid, 'aria-label': T(key), title: T(key), onclick: e => { e.stopPropagation(); run(fn); } }, label);
-  view.append(el('div', { class: 'fzz' }, b('zoom:in', '+', 'store.zoomIn', s => s.zoomBy(1.4)), b('zoom:out', '−', 'store.zoomOut', s => s.zoomBy(1 / 1.4)), b('zoom:reset', '⟲', 'store.zoomReset', s => s.resetView())));
-  canvas.addEventListener('wheel', e => { const s = get(); if (!s || !s.zoomBy) return; e.preventDefault(); s.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
-  canvas.addEventListener('dblclick', () => run(s => s.resetView()));
-  const pts = new Map(); let pinch = 0, lastTap = 0;
-  const spread = () => { const a = [...pts.values()]; return a.length < 2 ? 0 : Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); };
-  canvas.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { pinch = spread(); canvas.dataset.pinch = '1'; } });
-  canvas.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size >= 2 && pinch > 0) { const d = spread(); if (d > 0) run(s => s.zoomBy(d / pinch)); pinch = d; } });
-  const up = e => {
-    pts.delete(e.pointerId); if (pts.size < 2) { pinch = 0; if (!pts.size) delete canvas.dataset.pinch; }
-    if (e.type === 'pointerup' && e.pointerType === 'touch' && !canvas.dataset.pinch) { const t = performance.now(); if (t - lastTap < 320) { run(s => s.resetView()); lastTap = 0; } else lastTap = t; }
-  };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-}
+/* ---------- [vitrine] controls of a studio preview (the shop, the wardrobe): pause / play, next angle, the shots' timeline.
+   The rc8 zoom (wheel, pinch, + / −) and the drag are gone: the camera now moves by itself (player, 29/11). attachZoom keeps its name. ---------- */
+export const zoomHint = T => { let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch { /* desktop */ } return T(coarse ? 'store.shotHintTouch' : 'store.shotHint'); };
+export function attachZoom(view, canvas, get, T, o) { return attachShotControls(view, canvas, get, T, o); }
 
 /* ---------- the screen ---------- */
 const TABS = [['weekly', 'store.tab.weekly'], ['weapons', 'store.tab.weapons'], ['gear', 'store.tab.gear'], ['finishes', 'store.tab.finishes'], ['outfits', 'store.tab.outfits'], ['sets', 'store.tab.sets']];
@@ -287,6 +262,41 @@ const finShot = id => shotUrl('fin-' + id);
 const outfitShot = id => new URL(`outfit-shots/${encodeURIComponent(id)}.webp`, import.meta.url).href;
 let shotsP = null;
 const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/index.json', import.meta.url)).then(r => (r.ok ? r.json() : null)).then(j => new Set(j && Array.isArray(j.ids) ? j.ids : [])).catch(() => new Set()));       // the real weapon in this finish (.handoff/shop/capture-finishes.cjs)
+
+/** The weekly pool: everything sold for credits (the shop and the home tile draw the same selection from it). */
+const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
+  ...outfits.filter(o => !notSold(o) && creditsOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
+let fitsMod = null;
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+/** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
+    { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
+export async function weeklyShowcase() {
+  const m = await loadFits(), outfits = [...OUTFITS, ...(m.OUTFIT_SETS || [])], week = weeklyRotation(weeklyPool(outfits));
+  const items = week.keys.map(key => { const i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1), def = kind === 'finish' ? finishById(id) : outfits.find(o => o.id === id);
+    return def ? { key, kind, id, def, rarity: kind === 'finish' ? def.rarity : outfitRarity(def) } : null; }).filter(Boolean);
+  return { week, items, pictures: await loadOutfitShots() };
+}
+/** [vitrine] One live preview for the home tile: { type: 'weapon', def, fin } or { type: 'soldier', outfit, weaponId, fin }, in the shots' studio.
+    opts: createStudio / createWeaponPreview options (motion, shiftX, onShot, tag) + fancy. Resolves { obj, dispose } once drawn, or null. */
+export async function buildPreview(renderer, canvas, spec, opts = {}) {
+  if (spec.fin) await prepareFinishes([spec.fin]);
+  if (spec.type === 'weapon') {
+    const obj = createWeaponPreview(renderer, canvas, spec.def, opts); obj.setFinish(spec.fin || null);
+    if (!(await obj.start(spec.def))) { obj.dispose(); return null; }
+    return { obj, dispose: () => obj.dispose() };
+  }
+  const m = await loadFits(), o = [...OUTFITS, ...(m.OUTFIT_SETS || [])].find(x => x.id === spec.outfit) || null;
+  if (o && o.colorway && m.prepareOutfits) { try { await m.prepareOutfits(() => new Promise(r => setTimeout(r, 0)), [o.id]); } catch (e) { console.warn('[shop] outfit', e); } }
+  const obj = createStudio(renderer, canvas, { stage: true, fancy: opts.fancy !== false, ring: ringColorOf(outfitRarity(o)), ...opts });
+  const pal = !o ? undefined : Array.isArray(o.c) ? o.c : [o.palette?.cloth ?? 0x4c5238, o.palette?.cloth2 ?? 0x2a2e22, o.palette?.plate ?? 0x7c7a5c];
+  const sol = createSoldier(obj.pivot, { palette: pal, weaponId: spec.weaponId, outfit: o && o.colorway ? o.id : undefined, outfitLod: 0 });
+  soldierFinish(sol, spec.fin || null);
+  const pose = { vx: 0, vz: 0, yaw: 0, aimPitch: -.08, grounded: true, crouch: 0, y: 0 }; sol.update(1 / 60, pose);
+  obj.frame(2.55, .8, 1.1); obj.onTick(dt => sol.update(dt, pose));
+  const dispose = () => { obj.dispose(); (obj.settled || Promise.resolve()).then(() => { try { sol.dispose(); } catch { /* gone */ } }); };
+  if (!(await obj.start())) { dispose(); return null; }
+  return { obj, dispose };
+}
 
 let live = null;       // one shop at a time: a second openShop() call focuses the open one
 /** deps: { engine, profile, i18n } required; optional { sfx(name), weaponType(w), outfitName(o), onChange(), onClose(), focus: { tab: 'finishes' | 'outfits' | ..., id } }.
@@ -305,8 +315,7 @@ export async function openShop(deps) {
   const outLabel = o => (o.colorway ? (T('outfit.' + o.id) !== 'outfit.' + o.id ? T('outfit.' + o.id) : `${o.name} ${o.colorway}`) : outfitName(o));       // a colourway with its own i18n label uses it
   const gearIds = GX ? SLOT_ORDER.flatMap(s => GX.listFor(s)) : [];
   // weekly rotation: everything sold for credits, the same for everyone; "new" = not in last week's selection
-  const pool = [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
-    ...allOutfits().filter(o => !notSold(o) && creditsOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
+  const pool = weeklyPool(allOutfits());
   let week = null, fresh = new Set();
   const refreshWeek = () => { week = weeklyRotation(pool); const prev = weeklyRotation(pool, new Date(week.start.getTime() - 864e5)); fresh = new Set(week.keys.filter(k => !prev.keys.includes(k))); };
   refreshWeek();
@@ -317,13 +326,8 @@ export async function openShop(deps) {
 
   /* ---------- preview ---------- */
   const canvas = el('canvas', { role: 'img', tabindex: '0', 'aria-label': T('store.preview'), 'data-fid': 'shop:preview' }), fallback = el('img', { alt: '' }), view = el('div', { class: 'fzs-view' }, fallback, canvas, el('span', { class: 'fzs-hint', text: zoomHint(T) }));
-  attachZoom(view, canvas, () => (cur && cur.obj && cur.obj.zoomBy ? cur.obj : null), T);       // rc8: zoom on the outfit and equipment studio (the weapon preview of guns.js has none)
+  const ctl = attachShotControls(view, canvas, () => (cur && cur.obj && cur.obj.shots ? cur.obj : null), T, { fid: 'shop:shot' });       // [vitrine] cinematic shots on every preview: pause / play, next angle (no drag, no zoom)
   const dropPreview = () => { const p = cur; cur = null; curKey = ''; if (p) { try { p.obj.dispose(); } catch (e) { console.warn('[shop] preview', e); } if (p.extra) { const ex = p.extra; (p.obj.settled || Promise.resolve()).then(() => { try { ex(); } catch { /* ignore */ } }); } } canvas.classList.remove('is-on'); };       // rc8: the soldier is freed once its shaders are linked
-  let dragId = null, dragX = 0, dragY = 0;
-  canvas.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY; try { canvas.setPointerCapture(dragId); } catch { /* synthetic */ } });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== dragId || !cur || canvas.dataset.pinch) return; cur.obj.rotate((e.clientX - dragX) * .011, (e.clientY - dragY) * .007); dragX = e.clientX; dragY = e.clientY; });
-  const endDrag = e => { if (e.pointerId === dragId) dragId = null; }; canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('keydown', e => { if (!cur) return; const k = { ArrowLeft: [-.18, 0], ArrowRight: [.18, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); cur.obj.rotate(k[0], k[1]); } });
   const onLost = () => { load++; clearTimeout(previewTimer); dropPreview(); }, onBack = () => { if (!closed) syncPreview(); };       // lost: the card's picture stays; restored: the 3D comes back
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', onLost); glCanvas.addEventListener('webglcontextrestored', onBack); }
   const sizeCanvas = () => { const b = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(360, Math.min(720, Math.round((b.width || 600) * dpr))), h = Math.max(220, Math.round(w * ((b.height || 375) / (b.width || 600)))); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
@@ -339,7 +343,9 @@ export async function openShop(deps) {
   }
   // the simple static stage: lowest graphics preset, or reduced motion (game setting or system)
   const lowFx = () => { try { return !!(deps.settings && /^(bas|mobile)$/.test(deps.settings.get('graphics.preset'))); } catch { return false; } };
-  const stillFx = () => { try { return !!(deps.settings && deps.settings.get('gameplay.reducedMotion')) || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
+  const stillFx = () => stillWanted(deps.settings);
+  const shotOpts = (motion, extra) => ({ motion, onShot: ctl.sync, tag: 'shop', ...extra });       // [vitrine] the shots: paused by the player = the new item waits on its full view
+  const held = p => { if (ctl.paused && p.obj.shots) p.obj.shots.rest(); };
   const paletteOf = o => { if (!o) return undefined; if (Array.isArray(o.c)) return o.c; const p = o.palette || {}; return [p.cloth ?? 0x4c5238, p.cloth2 ?? 0x2a2e22, p.plate ?? 0x7c7a5c]; };
   function syncPreview(now) { clearTimeout(previewTimer); previewTimer = setTimeout(applyPreview, now ? 0 : 110); }
   async function applyPreview() {
@@ -355,22 +361,22 @@ export async function openShop(deps) {
       let p;
       if (w.type === 'weapon') {
         const def = WEAPONS.find(x => x.id === w.id); if (!def) return;
-        p = { obj: createWeaponPreview(R, canvas, profile.armed ? profile.armed(def) : def) }; cur = p;
+        p = { obj: createWeaponPreview(R, canvas, profile.armed ? profile.armed(def) : def, shotOpts(!stillFx())) }; cur = p; held(p);
         p.obj.setFinish('ecl_rouge');         // both kinds of finished material exist while the shaders link: changing finish later compiles nothing
         finishTexture('ecl_rouge');
         if (!(await p.obj.start(profile.armed ? profile.armed(def) : def)) || tok !== load) { if (cur === p) dropPreview(); return; }
         p.obj.setFinish(w.fin);
       } else if (w.type === 'gear') {
-        const m = gearModel(THREE, w.id), s = createStudio(R, canvas); p = { obj: s }; cur = p;
+        const m = gearModel(THREE, w.id), s = createStudio(R, canvas, shotOpts(!stillFx())); p = { obj: s }; cur = p; held(p);
         const mesh = new THREE.Mesh(m.geo, gearMaterial(THREE, true)); m.geo.computeBoundingBox(); const c = m.geo.boundingBox.getCenter(new THREE.Vector3()); mesh.position.copy(c).negate(); s.pivot.add(mesh); s.frame(m.radius * 2.1, 0, m.radius * 1.1);
         if (!(await s.start()) || tok !== load) { if (cur === p) dropPreview(); return; }
       } else {
-        const o = outfitById(w.outfit), s = createStudio(R, canvas, { stage: true, fancy: !lowFx(), motion: !lowFx() && !stillFx(), ring: ringColorOf(outfitRarity(o)) }); p = { obj: s }; cur = p;
+        const o = outfitById(w.outfit), s = createStudio(R, canvas, shotOpts(!lowFx() && !stillFx(), { stage: true, fancy: !lowFx(), ring: ringColorOf(outfitRarity(o)) })); p = { obj: s }; cur = p; held(p);
         if (o && o.colorway && deps.prepOutfits) { try { await deps.prepOutfits(() => new Promise(r => setTimeout(r, 0)), [o.id]); } catch (e) { console.warn('[shop] outfit', e); } if (tok !== load) { if (cur === p) dropPreview(); return; } }
-        const sol = createSoldier(s.pivot, { palette: paletteOf(o), weaponId: w.weaponId, outfit: o && o.colorway ? o.id : undefined, outfitLod: 0 });       // rc8: the finest outfit level (the zoom gets close)
+        const sol = createSoldier(s.pivot, { palette: paletteOf(o), weaponId: w.weaponId, outfit: o && o.colorway ? o.id : undefined, outfitLod: 0 });       // rc8: the finest outfit level (the close-up shots get near the helmet)
         soldierFinish(sol, w.fin); p.extra = () => sol.dispose();
         const pose = { vx: 0, vz: 0, yaw: 0, aimPitch: -.08, grounded: true, crouch: 0, y: 0 }; sol.update(1 / 60, pose);
-        s.frame(2.55, .8, 1.1, 1.5); s.onTick(dt => sol.update(dt, pose));       // zoom focus: head and chest
+        s.frame(2.55, .8, 1.1); s.onTick(dt => sol.update(dt, pose));
         if (!(await s.start()) || tok !== load) { if (cur === p) dropPreview(); return; }
       }
       if (tok === load && cur === p) canvas.classList.add('is-on');
@@ -567,15 +573,17 @@ export async function openShop(deps) {
     if (Date.now() >= week.end) { refreshWeek(); if (st.tab === 'weekly') { st.sel.weekly = week.featured; drawList(); drawDetail(); syncPreview(); } return; }
     const n = listEl.querySelector('[data-fid="shop:countdown"]'), t = countdown(); if (n && n.textContent !== t) n.textContent = t;
   }, 30000);
-  const KIND = { finishes: 'finish', outfits: 'outfit', sets: 'set', gear: 'gear', weapons: 'weapon' };
+  const KIND = { finishes: 'finish', outfits: 'outfit', sets: 'set', gear: 'gear', weapons: 'weapon', weekly: 'weekly' };
   /** Opens a tab on one item (the season pass uses it to show its rewards in the 3D preview). Returns false for an unknown tab or item. */
   function focusOn(fo) {
     if (closed || !fo || !KIND[fo.tab] || !itemOf(fo.tab, fo.id)) return false;
+    if (fo.tab === 'weekly' && !week.keys.includes(fo.id)) return false;       // [vitrine] the home tile: this week's item, in the weekly tab
     st.tab = fo.tab; st.filter = 'all'; st.status = 'all'; st.sel[fo.tab] = fo.id; draw(); syncPreview(true);
-    listEl.querySelector('[data-fid="shop:item:' + KIND[fo.tab] + ':' + CSS_ESC(fo.id) + '"]')?.scrollIntoView({ block: 'nearest' });
+    const it = itemOf(fo.tab, fo.id);
+    listEl.querySelector('[data-fid="shop:item:' + it.kind + ':' + CSS_ESC(it.id) + '"]')?.scrollIntoView({ block: 'nearest' });
     return true;
   }
-  if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id)) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; }
+  if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id) && (deps.focus.tab !== 'weekly' || week.keys.includes(deps.focus.id))) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; }
   document.body.append(root); draw();
   root.querySelector('[data-fid="shop:close"]')?.focus({ preventScroll: true });
   syncPreview(true);

@@ -6,6 +6,12 @@ export const STEP_H = 0.32;
    is climbed up to STEP_T per step (0,5 m on the 0,5 m cells: 45°); everything else keeps STEP_H. A solid flagged `cliff` (with cnx, cnz:
    the way back to the play area) is never stepped on, and a body that lands on it slides back off (move()). */
 export const STEP_T = 0.5;
+/* [toits] Roofs: a solid flagged `roof` (layers of a pitched roof, a flat roof no stair leads to) is never stepped on. A body resting on
+   roofs only is not grounded (no jump, no sprint from a roof) and slides off at ROOF_SLIP m per move: down the slope (`pa`: axis of the
+   slope), else toward the nearest edge of the top; where that way is walled, along the roof. Walled in on every side, or still on a roof
+   after ROOF_T moves, it is grounded as usual (never a trap). A solid flagged `mvo` (e.g. the invisible fill of a parapeted roof) exists
+   for the mover and the nav only: rays (bullets, sight, grenades), floorAt and gather go through it. */
+export const ROOF_SLIP = 0.12, ROOF_T = 150;
 
 export function createGrid(cell = 4) {
   let S = [], inv = 1 / cell, gx0 = 0, gz0 = 0, nx = 1, nz = 1;
@@ -61,7 +67,7 @@ export function createGrid(cell = 4) {
       if (dy < 0) { const tg = -oy / dy; if (tg < best) { best = tg < 0 ? 0 : tg; g.ground = true; } }
       const lx = ox - gx0, lz = oz - gz0;
       if (lx < 0 || lz < 0 || lx >= nx * cell || lz >= nz * cell) {       // origin outside the grid: rare, brute force
-        for (let i = 0; i < S.length; i++) { if (g.skipPane && S[i].pane) continue; const t = rayBox(ox, oy, oz, dx, dy, dz, S[i]); if (t < best) { best = t; g.hit = S[i]; g.ground = false; } }
+        for (let i = 0; i < S.length; i++) { if ((g.skipPane && S[i].pane) || S[i].mvo) continue; const t = rayBox(ox, oy, oz, dx, dy, dz, S[i]); if (t < best) { best = t; g.hit = S[i]; g.ground = false; } }
         return best;
       }
       let ix = Math.floor(lx * inv), iz = Math.floor(lz * inv);
@@ -74,7 +80,7 @@ export function createGrid(cell = 4) {
         const c = iz * nx + ix;
         for (let k = start[c], e = start[c + 1]; k < e; k++) {
           const si = items[k]; if (stamp[si] === id) continue; stamp[si] = id;
-          if (g.skipPane && S[si].pane) continue;
+          if ((g.skipPane && S[si].pane) || S[si].mvo) continue;       // [toits] mvo: a volume for the mover only (bullets, sight, grenades go through)
           const t = rayBox(ox, oy, oz, dx, dy, dz, S[si]); if (t < best) { best = t; g.hit = S[si]; g.ground = false; }
         }
         const te = tx < tz ? tx : tz;
@@ -99,13 +105,13 @@ export function createGrid(cell = 4) {
     /** Solids near a point, for ragdoll colliders. Fills and truncates `out`. */
     gather(x, y, z, r, out) {
       const n = g.boxQuery(x - r, x + r, z - r, z + r, gbuf); let m = 0;
-      for (let i = 0; i < n && m < 60; i++) { const c = gbuf[i]; if (c.x1 < x - r || c.x0 > x + r || c.z1 < z - r || c.z0 > z + r || c.y1 < y - r - 1 || c.y0 > y + r) continue; out[m++] = c; }
+      for (let i = 0; i < n && m < 60; i++) { const c = gbuf[i]; if (c.mvo || c.x1 < x - r || c.x0 > x + r || c.z1 < z - r || c.z0 > z + r || c.y1 < y - r - 1 || c.y0 > y + r) continue; out[m++] = c; }
       out.length = m; return out;
     },
     /** Highest solid top under the point at or below y+tol (the ground plane counts as 0). Sets g.hit. */
     floorAt(x, y, z, tol = 0.25) {
       const n = g.boxQuery(x, x, z, z, gbuf); let top = 0; g.hit = null;
-      for (let i = 0; i < n; i++) { const c = gbuf[i]; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 <= y + tol && c.y1 > top) { top = c.y1; g.hit = c; } }
+      for (let i = 0; i < n; i++) { const c = gbuf[i]; if (!c.mvo && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 <= y + tol && c.y1 > top) { top = c.y1; g.hit = c; } }
       return top;
     },
   };
@@ -174,7 +180,7 @@ export function createMover(g) {
       const c = A[i]; if (!ov(p, r, h, c)) continue;
       if (ringIn(p, r, h, c)) { ringPush(b, c.ring); bump = true; continue; }       // [vis] the true circle: the body slides along it
       const rise = c.y1 - p.y;
-      if (rise > 0 && !c.cliff && rise <= (c.slope ? STEP_T : STEP_H) + EPS) { if (c.y1 > stepTo) stepTo = c.y1; continue; }       // [objc] natural slopes: STEP_T; a cliff is never stepped on
+      if (rise > 0 && !c.cliff && (c.roof ? lift && rise <= ROOF_LIFT + EPS && sameRoof(c, lift) : rise <= (c.slope ? STEP_T : STEP_H) + EPS)) { if (c.y1 > stepTo) stepTo = c.y1; continue; }       // [objc] natural slopes: STEP_T; a cliff (and [toits] a roof) is never stepped on
       if (c.slide && slideOut(b, ax, c)) { bump = true; continue; }
       if (ax === 0) p.x = d > 0 ? Math.max(c.x0 - r - EPS, o) : Math.min(c.x1 + r + EPS, o); else p.z = d > 0 ? Math.max(c.z0 - r - EPS, o) : Math.min(c.z1 + r + EPS, o);
       bump = true;
@@ -208,6 +214,33 @@ export function createMover(g) {
     if (top < 0) return false;
     b.stepOff -= p.y - top; p.y = top; b.vy = 0; b.grounded = true; b.ground = gs; return true;
   }
+  /* [toits] roofs (see ROOF_SLIP). roofUnder: the widest roof under the feet when there is nothing but roofs there (a floor, terrace or ledge
+     under part of the body grounds it as usual: null); the widest one gives one way off where two roofs meet (a parapet on a roof fill).
+     roofWay: sets RW = the way off roof c: down the slope; else the way of the last move while free; else, on a pitched roof, up and over the
+     ridge (RW.up: the mover then lifts the body onto the next layers, at most ROOF_LIFT, a gutter against a taller house is no trap); else along
+     the roof toward the nearer end, then the far end, then up. False when walled in. */
+  const RS = [], RW = { x: 0, z: 0, up: false }, ROOF_LIFT = 0.75; let lift = null;       // lift: the roof the body is carried over (its upper layers only)
+  /* a higher layer of the same pitched roof: same slope axis, same extent along the ridge, nested across it */
+  const sameRoof = (c, L) => c.pa === L.pa && (c.pa === 'z' ? Math.abs(c.x0 - L.x0) < 0.05 && Math.abs(c.x1 - L.x1) < 0.05 && c.z0 > L.z0 - 0.05 && c.z1 < L.z1 + 0.05 : Math.abs(c.z0 - L.z0) < 0.05 && Math.abs(c.z1 - L.z1) < 0.05 && c.x0 > L.x0 - 0.05 && c.x1 < L.x1 + 0.05);
+  function roofUnder(b) {
+    const p = b.pos, r = b.r, n = g.boxQuery(p.x - r, p.x + r, p.z - r, p.z + r, RS); let best = null, ba = -1;
+    for (let i = 0; i < n; i++) { const c = RS[i]; if (!(p.x + r > c.x0 && p.x - r < c.x1 && p.z + r > c.z0 && p.z - r < c.z1 && c.y1 - p.y < 0.02 && c.y1 - p.y > -0.02)) continue; if (!c.roof) return null; const a = (c.x1 - c.x0) * (c.z1 - c.z0); if (a > ba) { ba = a; best = c; } }
+    return best;
+  }
+  function roofWay(b, c) {
+    const p = b.pos, mx = (c.x0 + c.x1) / 2, mz = (c.z0 + c.z1) / 2; let ax, s;
+    if (c.pa === 'x' || c.pa === 'z') { ax = c.pa; s = (ax === 'x' ? p.x >= mx : p.z >= mz) ? 1 : -1; }
+    else { const a = p.x - c.x0, e = c.x1 - p.x, d = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, e, d, f); ax = m === a || m === e ? 'x' : 'z'; s = m === a || m === d ? -1 : 1; }
+    const oth = ax === 'x' ? 'z' : 'x', so = (oth === 'x' ? p.x >= mx : p.z >= mz) ? 1 : -1;
+    const pa = c.pa === 'x' || c.pa === 'z';
+    for (let q = 0; q < 6; q++) {       // k: 1 the way of the last move while free (no back and forth), 0 down, 2 over the ridge, 3 / 4 along, 5 up
+      const k = q === 0 ? 1 : q === 1 ? 0 : q; let ex, ez, up;
+      if (k === 1) { ex = b.rwx || 0; ez = b.rwz || 0; up = !!b.rwu; if (!ex && !ez) continue; }
+      else { if (k === 2 && !pa) continue; const a2 = k === 0 || k === 2 || k === 5 ? ax : oth, s2 = k === 0 ? s : k === 3 ? so : k === 4 ? -so : -s; ex = a2 === 'x' ? s2 : 0; ez = a2 === 'z' ? s2 : 0; up = k === 2; }
+      if (!blocked(p.x + ex * 0.2, p.y + (up ? ROOF_LIFT : 0.02), p.z + ez * 0.2, b.r, b.h)) { RW.x = ex; RW.z = ez; RW.up = up; b.rwx = ex; b.rwz = ez; b.rwu = up; return true; }
+    }
+    return false;
+  }
   return {
     blocked,
     /** Moves the body by (dx,dy,dz), sub-stepped so nothing tunnels. Returns true when a wall was hit. */
@@ -216,12 +249,22 @@ export function createMover(g) {
       if (!blocked(b.pos.x, b.pos.y, b.pos.z, b.r, b.h)) { b.fx = b.pos.x; b.fy = b.pos.y; b.fz = b.pos.z; b.fh = b.h; } else if (b.fx !== undefined && Math.abs(b.pos.x - b.fx) + Math.abs(b.pos.z - b.fz) + Math.abs(b.pos.y - b.fy) > 1.5) b.fx = undefined;       // a teleport (spawn, correction) is never undone
       /* [objc] a body standing on a cliff (solid flagged cliff, cnx/cnz = the way back to the play area) cannot go further out and slides back */
       const gc = b.grounded && b.ground; if (gc && gc.cliff) { const o = dx * gc.cnx + dz * gc.cnz; if (o < 0) { dx -= o * gc.cnx; dz -= o * gc.cnz; } dx += gc.cnx * 0.12; dz += gc.cnz * 0.12; }
+      /* [toits] resting on a roof: no way up the slope, slide off */
+      const rf = b.roofOn; if (rf) { if (roofWay(b, rf)) { const o = dx * RW.x + dz * RW.z; if (o < 0) { dx -= o * RW.x; dz -= o * RW.z; } dx += RW.x * ROOF_SLIP; dz += RW.z * ROOF_SLIP; lift = RW.up && rf.pa ? rf : null; } else b.roofT = ROOF_T; }
       const m = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)), n = m > 0.3 ? Math.min(16, Math.ceil(m / 0.3)) : 1, was = b.grounded;
       let bump = false; b.ceil = false;
+      const ox = b.pos.x, oz = b.pos.z;
       for (let i = 0; i < n; i++) { if (axis(b, 0, dx / n)) bump = true; if (axis(b, 1, dz / n)) bump = true; vert(b, dy / n); }
+      if (rf && (b.pos.x - ox) * RW.x + (b.pos.z - oz) * RW.z < 0.03) { b.rwx = b.rwz = 0; b.rwu = false; }       // [toits] that way is shut: choose again next move
+      lift = null;
       if (was && !b.grounded && b.vy <= 0 && !noSnap) snap(b);
       for (let k = 0; k < 3; k++) { const c = blocked(b.pos.x, b.pos.y, b.pos.z, b.r, b.h); if (!c) break; depen(b, c); }
       if (b.fx !== undefined && b.fh === b.h && blocked(b.pos.x, b.pos.y, b.pos.z, b.r, b.h) && !blocked(b.fx, b.fy, b.fz, b.r, b.h)) { b.pos.x = b.fx; b.pos.y = b.fy; b.pos.z = b.fz; if (b.vy > 0) b.vy = 0; bump = true; }
+      /* [toits] on roofs only: not grounded (until ROOF_T moves), slides next move */
+      const ru = b.grounded && b.ground && b.ground.roof ? roofUnder(b) : null;
+      if (ru) { const prv = b.roofOn; if (prv && prv !== ru && !sameRoof(ru, prv) && !sameRoof(prv, ru)) { b.rwx = b.rwz = 0; b.rwu = false; }       // another roof: its own way off
+        b.roofOn = ru; b.roofT = (b.roofT || 0) + 1; if (b.roofT < ROOF_T) b.grounded = false; }
+      else if (b.roofOn || b.roofT) { b.roofOn = null; if (b.grounded || b.vy > 0) { b.roofT = 0; b.rwx = b.rwz = 0; b.rwu = false; } }       // the count runs on while it drops from layer to layer; ground or a jump ends it
       if (b.stepOff > 0.7) b.stepOff = 0.7; else if (b.stepOff < -0.7) b.stepOff = -0.7;
       return bump;
     },

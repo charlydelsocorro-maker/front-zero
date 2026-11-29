@@ -7,6 +7,7 @@
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
 import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js';
 import './gear-data.js';
+let Tile = null; try { Tile = await import('./weekly-tile.js'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -405,6 +406,14 @@ export function create(api, deps = {}) {
       h('div', { class: 'fzh-gtext' }, h('small', { text: L('clsT') }), h('b', { text: K.className(cls) }), h('span', { text: [w && w.name, fit.name].filter(Boolean).join(' · ') })),
       K.button('fzh-gearbtn', 'hub:loadout', [h('span', { text: L('gearBtn') }), h('i', { class: 'fzh-chev', 'aria-hidden': 'true' })], openLoadout));
   }
+  /* [vitrine] the weekly tile: one instance for the menu's life (its element is placed again on each render of the hub) */
+  let tile = null;
+  function weekTile() {
+    if (!Tile) return null;
+    try { if (/[?&]tile=0(?:&|$)/.test(location.search)) return null; } catch { /* no location */ }       // ?tile=0: the hub without the tile (A/B measures)
+    try { if (!tile) tile = Tile.createWeeklyTile({ engine: K.engine, profile, i18n, settings: deps.settings, sfx: K.sfx, outfitName: K.outfitName, openStore: f => (K.openStore ? K.openStore(f) : null) }); return tile.node(); }
+    catch (e) { console.warn('[flow] weekly tile', e); return null; }
+  }
   const PIC = { quick: 'port', friends: 'col-blanc', solo: 'bunker' };       // three pictures that read apart at a glance: orange dusk, snow, red corridor
   const pic = (k, alt) => (K.mapOf(PIC[k]) ? PIC[k] : alt);
   function hub() {
@@ -417,11 +426,11 @@ export function create(api, deps = {}) {
     const solo = card({ kind: 'solo', fid: 'playmode:solo', pic: pic('solo', 'depot'), kicker: L('soloK'), title: L('soloT'), desc: L('soloD'), go: L('soloGo'), onclick: () => { K.sfx('ui'); setFlow('solo'); },
       meta: L('soloMeta', { mode: K.modeName(mode), map: K.mapName(st.map), n: bots }) });
     if (!K.net) quick.classList.add('is-off');
-    const gear = gearBox(), front = h('div', { class: 'fzh-front' });
+    const gear = gearBox(), front = h('div', { class: 'fzh-front' }), week = weekTile();
     // DOM order = focus order (keyboard Tab, pad): PARTIE RAPIDE first; the title row is drawn above by CSS (order:-1)
     const view = h('div', { class: 'fzm-wrap fzh-view fzh-hub' },
       h('div', { class: 'fzh-cards', role: 'group', 'aria-label': L('hubTitle') }, quick, friends, solo),
-      h('div', { class: 'fzh-row2' }, gear, front),
+      h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week, front),
       h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') })), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
       h('footer', { class: 'fzh-legal' }));       // filled by account-ui.js: Confidentialité · Mentions légales
     coach(quick, gear, front);

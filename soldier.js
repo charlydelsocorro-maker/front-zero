@@ -1195,6 +1195,15 @@ export function createSoldier(scene, opts = {}) {
       }
     }
   }
+  function ragLimits() {
+    ragFrames();
+    // joint limits (frames: 0 = pelvis, 6 = chest)
+    hinge(R_HIPL, R_KNL, R_ANL, 0, 1); hinge(R_HIPR, R_KNR, R_ANR, 0, 1);
+    hinge(R_SHL, R_ELL, R_WRL, 6, -1); hinge(R_SHR, R_ELR, R_WRR, 6, -1);
+    cone(R_HIPL, R_KNL, 0, -.12, -.75, -.66, 1.2, .5); cone(R_HIPR, R_KNR, 0, .12, -.75, -.66, 1.2, .5);
+    cone(R_SHL, R_ELL, 6, -.35, -.6, -.5, 1.75, .4); cone(R_SHR, R_ELR, 6, .35, -.6, -.5, 1.75, .4);
+    cone(R_NEC, R_HC, 6, 0, 1, -.25, .62, .4);
+  }
   function ragStep(h) {
     const act = RD.nActive, g = -9.81 * h * h;
     limK = rT < 1.2 ? 1 : Math.max(0, 1 - (rT - 1.2) / .5);   // limits matter while falling; fade at rest to avoid solver fights
@@ -1206,13 +1215,7 @@ export function createSoldier(scene, opts = {}) {
     }
     for (let it = 0; it < 8; it++) {
       if (!(it & 1) && it < 6 && limK > 0) {
-        ragFrames();
-        // joint limits (frames: 0 = pelvis, 6 = chest)
-        hinge(R_HIPL, R_KNL, R_ANL, 0, 1); hinge(R_HIPR, R_KNR, R_ANR, 0, 1);
-        hinge(R_SHL, R_ELL, R_WRL, 6, -1); hinge(R_SHR, R_ELR, R_WRR, 6, -1);
-        cone(R_HIPL, R_KNL, 0, -.12, -.75, -.66, 1.2, .5); cone(R_HIPR, R_KNR, 0, .12, -.75, -.66, 1.2, .5);
-        cone(R_SHL, R_ELL, 6, -.35, -.6, -.5, 1.75, .4); cone(R_SHR, R_ELR, 6, .35, -.6, -.5, 1.75, .4);
-        cone(R_NEC, R_HC, 6, 0, 1, -.25, .62, .4);
+        ragLimits();
       }
       solveDist();
       collide(it === 7);
@@ -1288,6 +1291,13 @@ export function createSoldier(scene, opts = {}) {
       rp[i * 3] = _v4.x; rp[i * 3 + 1] = _v4.y; rp[i * 3 + 2] = _v4.z;
       rq[i * 3] = _v4.x - velX * h; rq[i * 3 + 1] = _v4.y; rq[i * 3 + 2] = _v4.z - velZ * h;
     }
+    /* [envol] settle the starting pose before any push. A downed soldier (zone-squads.js: kneeling, tipped forward 0,95 rad, 12 cm lower)
+       starts with shins in the floor and limbs past their joint limits; the solver pushed them out in the first steps and that push became
+       speed: the body flew 1 to 3,7 m up when it was finished, bled out or when its squad was wiped. The settle moves positions only, then
+       the body gets back the speed it had (velX, velZ) and the death push below. */
+    gatherColliders(); limK = 1;
+    for (let it = 0; it < 10; it++) { if (!(it & 1)) ragLimits(); solveDist(); collide(false); }
+    for (let i = 0; i < NP; i++) { const i3 = i * 3; rq[i3] = rp[i3] - velX * h; rq[i3 + 1] = rp[i3 + 1]; rq[i3 + 2] = rp[i3 + 2] - velZ * h; }
     let l = Math.hypot(dirX, dirZ); if (!(l > 1e-6)) { dirX = Math.sin(yawS); dirZ = Math.cos(yawS); l = 1; }   // default: pushed backward
     dirX /= l; dirZ /= l; force = clamp(fin(force, 1), .2, 4);
     const fx = -Math.sin(yawS), fz = -Math.cos(yawS);                  // facing (forward)

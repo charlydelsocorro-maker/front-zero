@@ -1777,6 +1777,7 @@ export function createMenu(rootEl, deps = {}) {
       root, main, profile, net, engine, camo, gun, stat, go, renderNow: () => render(), modeTag, modeDesc, mapDesc, className, classDesc, outfitName, weaponType, slotName, rankName, num,
       soloPanel, soloCta, multiCta, nameField, joinField, busyLine, alertBox, loadoutLine, extPart, deploySolo, playerName, commitName, savePrefs,
       syncLoadout: () => { if (st.room) syncLoadout(st.room); },
+      openStore: focus => openStore(focus),       // [vitrine] the hub's « Sortie de la semaine » opens the shop on its item
       cancelPending() { if (!st.pending) return; st.pending = null; st.lastIntent = null; clearTimeout(connTimer); if (net && !st.room) { st.leaving = !!net.connected; try { net.disconnect(); } catch { /* already closed */ } } render(); },
     },
     showEnd(result) {

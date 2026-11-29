@@ -90,9 +90,10 @@ class Kit{
    return hole};
   for(const s of['zn','zp','xn','xp']){const ds=(dn[s]||[]).map(c=>D(c));w(s,0,F,[...ds,...autoW(s,ds,o.stair===s)]);const us=(up[s]||[]).map(c=>D(c,2,2.4));w(s,F,R-.2,[...us,...autoW(s,us,o.roofStair===s)])}
   this.slab(x0,x1,z0,z1,F,o.fm||'wood',.2,flight(o.stair||'zn',0,F));
-  const rh=o.roofStair?flight(o.roofStair,F,R):null;if(rh)this.slab(x0,x1,z0,z1,R,o.rm||'tile',.2,rh);else this.box(x0,x1,R-.2,R,z0,z1,o.rm||'tile');
+  const rh=o.roofStair?flight(o.roofStair,F,R):null;if(rh)this.slab(x0,x1,z0,z1,R,o.rm||'tile',.2,rh);else this.box(x0,x1,R-.2,R,z0,z1,o.rm||'tile').roof=1;
   /* plafond de l'étage : plaque de 2 cm sous le toit, rendu seul (on voyait les tuiles par en dessous, MAP QA) */{const a0=x0+t,a1=x1-t,c0=z0+t,c1=z1-t,pl=(a,b,c,d)=>{a=Math.max(a,a0);b=Math.min(b,a1);c=Math.max(c,c0);d=Math.min(d,c1);if(b-a>.01&&d-c>.01)this.vis(a,b,R-.22,R-.2,c,d,o.fm||'wood')};if(!rh)pl(a0,a1,c0,c1);else{const[a,b,c,d]=rh;pl(a0,a,c0,c1);pl(b,a1,c0,c1);pl(a,b,c0,c);pl(a,b,d,c1)}}
-  const g=o.gaps||{};for(const s of['zn','zp','xn','xp']){const hs=(g[s]||[]).map(c=>({a:c-1.1,b:c+1.1,s:.0001,t:9}));const pm=o.pm||m,pt=q=>q===o.roofStair?t:.24;/* [stairs2] côté de l'escalier du toit : acrotère aussi épais que le mur (il restait 6 cm de toit entre la trémie et l'acrotère, la descente le long du mur restait dessus) */if(s==='zn')this.wall('x',z0+pt('zn')/2,x0,x1,R,R+.85,hs,pm,pt('zn'));if(s==='zp')this.wall('x',z1-pt('zp')/2,x0,x1,R,R+.85,hs,pm,pt('zp'));if(s==='xn')this.wall('z',x0+pt('xn')/2,z0+pt('zn'),z1-pt('zp'),R,R+.85,hs,pm,pt('xn'));if(s==='xp')this.wall('z',x1-pt('xp')/2,z0+pt('zn'),z1-pt('zp'),R,R+.85,hs,pm,pt('xp'))}
+  const g=o.gaps||{},pn0=this.solids.length;for(const s of['zn','zp','xn','xp']){const hs=(g[s]||[]).map(c=>({a:c-1.1,b:c+1.1,s:.0001,t:9}));const pm=o.pm||m,pt=q=>q===o.roofStair?t:.24;/* [stairs2] côté de l'escalier du toit : acrotère aussi épais que le mur (il restait 6 cm de toit entre la trémie et l'acrotère, la descente le long du mur restait dessus) */if(s==='zn')this.wall('x',z0+pt('zn')/2,x0,x1,R,R+.85,hs,pm,pt('zn'));if(s==='zp')this.wall('x',z1-pt('zp')/2,x0,x1,R,R+.85,hs,pm,pt('zp'));if(s==='xn')this.wall('z',x0+pt('xn')/2,z0+pt('zn'),z1-pt('zp'),R,R+.85,hs,pm,pt('xn'));if(s==='xp')this.wall('z',x1-pt('xp')/2,z0+pt('zn'),z1-pt('zp'),R,R+.85,hs,pm,pt('xp'))}
+  /* [toits] toit sans escalier : acrotères et remplissage invisible (mouvement seul, mvo) jusqu'à leur dessus = un toit dont on glisse, jamais une fosse */if(!o.roofStair){for(let i=pn0;i<this.solids.length;i++)this.solids[i].roof=1;const f=this.col(x0,x1,R,R+.85,z0,z1);f.roof=1;f.mvo=1;f.mm=0}
   /* bandeau de façade : un anneau dans l'épaisseur des murs, jamais en travers de la cage d'escalier */for(const[a,b,c,d]of[[x0-.06,x1+.06,z0-.06,z0+t-.02],[x0-.06,x1+.06,z1-t+.02,z1+.06],[x0-.06,x0+t-.02,z0+t-.02,z1-t+.02],[x1-t+.02,x1+.06,z0+t-.02,z1-t+.02]])this.vis(a,b,F-.1,F+.04,c,d,'stone');}
  trench(pts,hw,h,m){const nrm=(a,b)=>{const dx=Math.sign(b[0]-a[0]),dz=Math.sign(b[1]-a[1]);return[-dz,dx]},L=[],R=[];
   for(let i=0;i<pts.length;i++){const n0=i>0?nrm(pts[i-1],pts[i]):nrm(pts[i],pts[i+1]),n1=i<pts.length-1?nrm(pts[i],pts[i+1]):n0,nx=i>0&&i<pts.length-1?n0[0]+n1[0]:n0[0],nz=i>0&&i<pts.length-1?n0[1]+n1[1]:n0[1];L.push([pts[i][0]+nx*hw,pts[i][1]+nz*hw]);R.push([pts[i][0]-nx*hw,pts[i][1]-nz*hw])}
@@ -343,7 +344,7 @@ const BT={
 function mapDepot(){const k=new Kit('desert',52,7007);k.limit('sand');
  // Hangar traversant : grandes portes E/O, portes piétons N/S, mezzanine nord
  const hz=10;k.room(-16,16,-hz,hz,0,7.6,{xn:[D(0,6.5,4.4)],xp:[D(0,6.5,4.4)],zn:[D(-9,3.2,2.8),D(9,3.2,2.8)],zp:[D(-9,3.2,2.8),D(9,3.2,2.8)]},'corr',.4);
- k.box(-16.6,16.6,7.6,8.1,-hz-.6,hz+.6,'rust');for(let x=-14;x<=14;x+=4){k.dbox(x,6.9,0,.25,.5,19.2,'steel');k.dbox(x,8.1,0,.4,.35,21,'steel')}
+ k.box(-16.6,16.6,7.6,8.1,-hz-.6,hz+.6,'rust').roof=1;/* [toits] */for(let x=-14;x<=14;x+=4){k.dbox(x,6.9,0,.25,.5,19.2,'steel');k.dbox(x,8.1,0,.4,.35,21,'steel')}
  for(const x of[-15.2,15.2]){for(const z of[-3.7,3.25])k.box(x-.275,x+.275,0,4.6,z,z+.45,'frame',{surface:'metal'});k.box(x-.275,x+.275,4.4,4.6,-3.25,3.25,'frame',{surface:'metal'})}
  k.slab(-15.6,15.6,6,9.6,3.2,'plate',.25);k.rail(-6.3,6.4,5.93,6,3.2);k.rail(-15.6,-12.6,5.93,6,3.2);k.rail(12.6,15.6,5.93,6,3.2);
  k.stairs(-12.4,5.05,1.8,'x+',0,3.2,'plate');k.stairs(12.4,5.05,1.8,'x-',0,3.2,'plate');
@@ -358,11 +359,11 @@ function mapDepot(){const k=new Kit('desert',52,7007);k.limit('sand');
  k.trench([[-47,-11],[-40,-11],[-40,-3],[-31,-3],[-31,7],[-22,7]],1.45,1.45,'sandbag');
  k.trench([[47,11],[40,11],[40,3],[31,3],[31,-7],[22,-7]],1.45,1.45,'sandbag');
  // Baraquements creux
- k.room(-46,-32,13,21,0,3,{zn:[D(-39)],zp:[D(-42),D(-35)],xn:[D(17)],xp:[D(17)]},'conc');k.box(-46.3,-31.7,3,3.3,12.7,21.3,'corr');
- k.room(32,46,-21,-13,0,3,{zp:[D(39)],zn:[D(35),D(42)],xn:[D(-17)],xp:[D(-17)]},'conc');k.box(31.7,46.3,3,3.3,-21.3,-12.7,'corr');
+ k.room(-46,-32,13,21,0,3,{zn:[D(-39)],zp:[D(-42),D(-35)],xn:[D(17)],xp:[D(17)]},'conc');k.box(-46.3,-31.7,3,3.3,12.7,21.3,'corr').roof=1;
+ k.room(32,46,-21,-13,0,3,{zp:[D(39)],zn:[D(35),D(42)],xn:[D(-17)],xp:[D(-17)]},'conc');k.box(31.7,46.3,3,3.3,-21.3,-12.7,'corr').roof=1;
  k.crate(-44,19.3,1.3);k.crate(44,-19.2,1.3);k.light(-39,2.7,17,0xffb070,6,10,2);k.dbox(-39,2.9,17,.5,.1,.5,'lampA');
  // Poste de commandement (sur sacs) au NE
- k.room(26,38,30,40,0,3.2,{zn:[D(32,2.4)],xn:[D(35)],xp:[D(35)]},'plasterO');k.box(25.7,38.3,3.2,3.45,29.7,40.3,'conc');for(const x of[28,36])k.dbox(x,3.45,35,.06,3.5,.06,'steel');k.dbox(28,6.9,35,1.6,.08,1.6,'frame');
+ k.room(26,38,30,40,0,3.2,{zn:[D(32,2.4)],xn:[D(35)],xp:[D(35)]},'plasterO');k.box(25.7,38.3,3.2,3.45,29.7,40.3,'conc').roof=1;for(const x of[28,36])k.dbox(x,3.45,35,.06,3.5,.06,'steel');k.dbox(28,6.9,35,1.6,.08,1.6,'frame');
  // Tour de guet (plateforme 5.2 m, escalier)
  const tx0=-44,tx1=-38,tz0=-47.5,tz1=-41.5;for(const[a,b]of[[tx0,tz0],[tx1-.4,tz0],[tx0,tz1-.4],[tx1-.4,tz1-.4]])k.box(a,a+.4,0,5,b,b+.4,'woodD');
  k.slab(tx0,tx1,tz0,tz1,5.2,'wood',.25);k.box(tx0,tx1,5.2,6.2,tz0,tz0+.3,'sandbag');k.box(tx0,tx0+.3,5.2,6.2,tz0+.3,tz1,'sandbag');k.box(tx1-.3,tx1,5.2,6.2,tz0+.3,tz1-.3,'sandbag');k.box(tx0+.3,-42,5.2,6.2,tz1-.3,tz1,'sandbag');
@@ -421,7 +422,7 @@ function mapVille(){const k=new Kit('urban',46,4242);k.limit('concrete');const H
  yard(-25,-13);yard(13,25);
  // place du marché : étals, fontaine, monument
  k.dcyl(0,.4,0,2.6,.8,'stone',20);k.disc(0,0,2.6,0,.8);k.box(-.6,.6,.8,3.8,-.6,.6,'stone');k.dcyl(0,4.2,0,.5,.8,'brick',8);k.col(-.5,.5,3.8,4.6,-.5,.5);
- const stall=(x,z,c)=>{k.box(x-1.5,x+1.5,0,.9,z-.6,z+.6,'woodD');for(const a of[-1.4,1.4])for(const b of[-.55,.55])k.dbox(x+a,0,z+b,.08,2.3,.08,'woodD');k.dbox(x,2.3,z,3.4,.06,1.8,c);k.col(x-1.7,x+1.7,2.3,2.36,z-.9,z+.9,'wood')};
+ const stall=(x,z,c)=>{k.box(x-1.5,x+1.5,0,.9,z-.6,z+.6,'woodD');for(const a of[-1.4,1.4])for(const b of[-.55,.55])k.dbox(x+a,0,z+b,.08,2.3,.08,'woodD');k.dbox(x,2.3,z,3.4,.06,1.8,c);k.col(x-1.7,x+1.7,2.3,2.36,z-.9,z+.9,'wood').roof=1};/* [toits] auvent d'étal : un toit */
  stall(-7,-7,'tarp');stall(7,-7,'tarpR');stall(-7,7,'tarpR');stall(7,7,'tarp');stall(0,-9.5,'tarpR');
  for(const p of[[-10,0],[10,0],[0,10],[3.5,-4]])k.crate(...p,1.1);k.truck(-35,0,true,true);k.truck(35,2,true,false);
  for(const p of[[-43.5,-40],[43.5,40],[-26.5,26],[26.5,-26.5],[-44,26],[44,-26]])k.barrel(...p);
@@ -440,7 +441,7 @@ function mapPort(){const k=new Kit('port',56,1312);const S=56;
  k.water=S+.8;
  // Entrepôt traversant (NO)
  k.room(-48,-18,-48,-24,0,7,{zp:[D(-40,5,4.2),D(-26,5,4.2)],xp:[D(-36,3,2.8),D(-30,2.4,2.5)],xn:[D(-36,2.4)],zn:[D(-33,2.4)]},'corr',.35);
- k.box(-48.5,-17.5,7,7.4,-48.5,-23.5,'rust');for(let x=-46;x<=-20;x+=4)k.dbox(x,6.3,-36,.2,.6,24,'steel');
+ k.box(-48.5,-17.5,7,7.4,-48.5,-23.5,'rust').roof=1;/* [toits] */for(let x=-46;x<=-20;x+=4)k.dbox(x,6.3,-36,.2,.6,24,'steel');
  for(const z of[-43.5,-28.5]){k.col(-40,-23,0,3.2,z-.55,z+.55,'metal');/* rayonnage dessiné (c'était un pavé d'acier lisse, MAP QA) : âme pleine au milieu (la collision est pleine), trois tablettes, montants, caisses des deux côtés */k.vis(-40,-23,.14,3.14,z-.03,z+.03,'corr');for(const y of[.08,1.55,3.14])k.vis(-40,-23,y,y+.06,z-.55,z+.55,'plate');for(let i=0;i<=6;i++)for(const s of[-1,1])k.dbox(-39.96+i*16.92/6,0,z+s*.51,.08,3.2,.08,'steel');let i=0;for(let x=-39;x<=-24;x+=2.2,i++)for(const s of[-1,1]){const q=(i*.37+(s>0?.5:0))%1;k.dbox(x+s*.25,.14,z+s*.27,1.05,.75+.35*q,.42,'crate');if(q>.25)k.dbox(x-s*.35,1.61,z+s*.27,.85,.6+.3*(1-q),.42,'crate')}}
  k.slab(-47.6,-42.5,-47.6,-24.4,3.2,'plate',.2);k.rail(-42.5,-42.43,-47.6,-36,3.2);k.rail(-42.5,-42.43,-29.8,-24.4,3.2);k.stairs(-41.6,-30,1.8,'z-',0,3.2,'plate');
  for(const x of[-38,-30,-22])k.dbox(x,6.5,-36,1.6,.1,.4,'lampW');k.light(-33,5.8,-36,0xdfe8ff,22,22,1);
@@ -461,7 +462,7 @@ function mapPort(){const k=new Kit('port',56,1312);const S=56;
  k.box(-28.5,-25.5,0,1.9,14,15.4,'paint');k.dbox(-25.4,0,14.7,.12,2.6,1,'steel');k.dbox(-27,1.9,14.7,1.6,.9,1.2,'glass');k.col(-25.5,-25.34,0,2.6,14.2,15.2,'metal');k.col(-27.8,-26.2,1.9,2.8,14.1,15.3,'metal');
  for(const[a,b,c,d]of[[-52,-44,6,6.8],[44,52,6,6.8],[-2,6,12,12.8],[-20,-12,46,46.8]])k.jersey(a,b,c,d);
  // Bureau du port (creux) à l'est
- k.room(40,52,-52,-44,0,3,{zp:[D(46)],xn:[D(-48)]},'plasterB');k.box(39.7,52,3,3.25,-52.3,-43.7,'rust');k.light(46,2.6,-48,0xfff2d0,6,10,1);
+ k.room(40,52,-52,-44,0,3,{zp:[D(46)],xn:[D(-48)]},'plasterB');k.box(39.7,52,3,3.25,-52.3,-43.7,'rust').roof=1;k.light(46,2.6,-48,0xfff2d0,6,10,1);
  // Eau, navire au large, horizon
  k.ops.push({t:'r',x:20,y:-6,z:92,w:110,h:18,d:20,m:'hull',ry:.06},{t:'r',x:48,y:12,z:93,w:20,h:12,d:16,m:'farU',ry:.06});
  for(let i=0;i<6;i++)k.dbox(-14+i*12,12,92,11,5.2,8,'cont'+(i%4),.06);
@@ -530,10 +531,10 @@ function mapCol(){const k=new Kit('snow',54,2718);k.limit('snow');const S=54;
  const pile=(x,z,w,d,h)=>{k.rock(x,h*.3,z,w*.38,h*.56,d*.38,'rockS');k.rock(x-w*.12,h*.72,z+d*.08,w*.3,h*.32,d*.3,'rock');k.rock(x+w*.12,h*.18,z-d*.1,w*.3,h*.32,d*.3,'rock')};
  for(const[x,z,w,d,h]of[[-30,-40,6,4,3.5],[22,-44,5,6,4.2],[-22,40,7,4,3],[30,42,4,5,3.8],[-46,-38,4,4,2.6],[46,36,4,4,2.8],[-18,-12,3,3,2.2],[18,12,3,3,2.2],[-44,30,3.5,3,2],[44,-30,3.5,3,2],[0,-46,5,3,3.2],[0,46,5,3,3.2]])pile(x,z,w,d,h);
  // chalets en bois creux
- const cabin=(x0,x1,z0,z1,doors)=>{k.room(x0,x1,z0,z1,0,2.9,doors,'woodD',.3);k.box(x0-.4,x1+.4,2.9,3.1,z0-.4,z1+.4,'wood');const cx=(x0+x1)/2,cz=(z0+z1)/2,lx=x1-x0>z1-z0;
+ const cabin=(x0,x1,z0,z1,doors)=>{k.room(x0,x1,z0,z1,0,2.9,doors,'woodD',.3);k.box(x0-.4,x1+.4,2.9,3.1,z0-.4,z1+.4,'wood').roof=1;const cx=(x0+x1)/2,cz=(z0+z1)/2,lx=x1-x0>z1-z0;
   k.ops.push({t:'p',x:cx,y:3.1,z:cz,w:(lx?x1-x0:z1-z0)+.9,d:(lx?z1-z0:x1-x0)+.9,h:1.8,ry:lx?0:Math.PI/2,m:'woodD'},{t:'p',x:cx,y:3.3,z:cz,w:(lx?x1-x0:z1-z0)+1,d:(lx?z1-z0:x1-x0)+1,h:1.75,ry:lx?0:Math.PI/2,m:'snow'});
-  k.dcyl(x0+1,4,z0+1,.3,2.2,'stone',8);k.col(x0+.7,x0+1.3,2.9,5.1,z0+.7,z0+1.3);k.light(cx,2.5,cz,0xffa860,5,9,2);
-  {const hw=((lx?x1-x0:z1-z0)+1)/2,hd=((lx?z1-z0:x1-x0)+1)/2;for(const[ya,yb,f]of[[3.1,3.7,1],[3.7,4.3,.78],[4.3,5.05,.44]])lx?k.col(cx-hw,cx+hw,ya,yb,cz-hd*f,cz+hd*f,'snow'):k.col(cx-hd*f,cx+hd*f,ya,yb,cz-hw,cz+hw,'snow')}/* [objc] plancher de planches (la neige du sol se voyait dans la pièce), volume couvert (les flocons ne tombent plus dedans), suspension à abat-jour au lieu d'un pavé blanc */k.box(x0+.3,x1-.3,0,.1,z0+.3,z1-.3,'wood');(k.covered||(k.covered=[])).push({x0,x1,y0:0,y1:3.1,z0,z1});k.dcyl(cx,2.83,cz,.012,.14,'steel',4);k.dcyl(cx,2.69,cz,.24,.16,'steel',12,0,0,.07);k.dbox(cx,2.6,cz,.09,.07,.09,'lampA');k.glow(cx,cz,4,'#ffb070',.25)};
+  k.dcyl(x0+1,4,z0+1,.3,2.2,'stone',8);k.col(x0+.7,x0+1.3,2.9,5.1,z0+.7,z0+1.3).roof=1;k.light(cx,2.5,cz,0xffa860,5,9,2);
+  {const hw=((lx?x1-x0:z1-z0)+1)/2,hd=((lx?z1-z0:x1-x0)+1)/2;for(const[ya,yb,f]of[[3.1,3.7,1],[3.7,4.3,.78],[4.3,5.05,.44]]){const q=lx?k.col(cx-hw,cx+hw,ya,yb,cz-hd*f,cz+hd*f,'snow'):k.col(cx-hd*f,cx+hd*f,ya,yb,cz-hw,cz+hw,'snow');q.roof=1;q.pa=lx?'z':'x'}}/* [toits] toit du chalet (et sa cheminée) : on en glisse *//* [objc] plancher de planches (la neige du sol se voyait dans la pièce), volume couvert (les flocons ne tombent plus dedans), suspension à abat-jour au lieu d'un pavé blanc */k.box(x0+.3,x1-.3,0,.1,z0+.3,z1-.3,'wood');(k.covered||(k.covered=[])).push({x0,x1,y0:0,y1:3.1,z0,z1});k.dcyl(cx,2.83,cz,.012,.14,'steel',4);k.dcyl(cx,2.69,cz,.24,.16,'steel',12,0,0,.07);k.dbox(cx,2.6,cz,.09,.07,.09,'lampA');k.glow(cx,cz,4,'#ffb070',.25)};
  cabin(-42,-32,-50,-43,{zp:[D(-37)],xp:[D(-46.5)]});cabin(32,42,43,50,{zn:[D(37)],xn:[D(46.5)]});cabin(-48,-40,38,48,{xp:[D(43)],zn:[D(-44)]});cabin(40,48,-48,-38,{xn:[D(-43)],zp:[D(44)]});
  cabin(18,26,-26,-19,{xn:[D(-22.5)],zn:[D(22)],zp:[D(22)]});cabin(-26,-18,19,26,{xp:[D(22.5)],zn:[D(-22)],zp:[D(-22)]});
  k.crate(-36,-41.5,1.2);k.crate(36,41.5,1.2);k.box(-31.5,-29,0,1.1,-50,-48.6,'wood');k.box(29,31.5,0,1.1,48.6,50,'wood');
@@ -567,7 +568,7 @@ function tree(k,x,z,y=0,s=1,m='leaf'){k.dcyl(x,y+1.6*s,z,.2*s,3.2*s,'woodD',6);k
 function mapAir(){const S=88,k=new Kit('airbase',S,8101);k.chunk=60;k.limit('concrete');
  const hangar=(x0,x1,z0,z1,lamp)=>{const cx=(x0+x1)/2,cz=(z0+z1)/2,H=9;
   k.room(x0,x1,z0,z1,0,H,{zp:[D(cx-7.5,9,5.4),D(cx+7.5,9,5.4)],zn:[D(cx,3,2.7)],xn:[D(cz,5,4.4)],xp:[D(cz,5,4.4)]},'corr',.4);
-  k.box(x0-.5,x1+.5,H,H+.4,z0-.5,z1+.5,'rust');for(let x=x0+3;x<x1-1;x+=4)k.dbox(x,H-.5,cz,.22,.5,z1-z0-.8,'steel');
+  k.box(x0-.5,x1+.5,H,H+.4,z0-.5,z1+.5,'rust').roof=1;/* [toits] */for(let x=x0+3;x<x1-1;x+=4)k.dbox(x,H-.5,cz,.22,.5,z1-z0-.8,'steel');
   k.slab(x0+.4,x1-.4,z0+.4,z0+4.6,3.4,'plate',.2);k.rail(x0+.4,cx-2,z0+4.6,z0+4.67,3.4);k.rail(cx+2,x1-.4,z0+4.6,z0+4.67,3.4);k.stairs(cx,z0+4.6+13*.42,3,'z-',0,3.4,'plate');
   for(const x of[x0+7,x1-7])k.dbox(x,0,z0+4.5,.2,3.2,.2,'steel');
   for(const x of[cx-8,cx+8]){k.dbox(x,H-1,cz,1.6,.1,.5,'lampW');k.glow(x,cz,7,'#ffe8c0',.2)}if(lamp)k.light(cx,H-1.4,cz,0xfff0d8,85,36,1)};
@@ -589,7 +590,7 @@ function mapAir(){const S=88,k=new Kit('airbase',S,8101);k.chunk=60;k.limit('con
  for(const[x,z]of[[-12,-10],[12,-13],[-34,-12],[36,-16],[-6,30],[20,20],[-20,28]])k.crate(x,z,1.7);for(const[x0,x1,z0,z1]of[[-30,-24,-4,-3.3],[24,30,-2,-1.3],[-16,-10,36,36.7],[10,16,36,36.7],[-46,-40,28,28.7],[40,46,30,30.7]])k.jersey(x0,x1,z0,z1);
  // Fosse antiaérienne (sacs, centre-est), abris
  {const c=28,d=-27;for(const[a,b,e,f]of[[c-6,c-1.4,d-6,d-5.2],[c+1.4,c+6,d-6,d-5.2],[c-6,c-1.4,d+5.2,d+6],[c+1.4,c+6,d+5.2,d+6],[c-6,c-5.2,d-5.2,d-1.4],[c-6,c-5.2,d+1.4,d+5.2],[c+5.2,c+6,d-5.2,d-1.4],[c+5.2,c+6,d+1.4,d+5.2]])k.bags(a,b,e,f,1.3);k.box(c-3.6,c-2.2,0,.9,d-3.6,d-2.2,'paint');k.dcyl(c-2.9,1.25,d-2.9,.5,.7,'burn',10);k.disc(c-2.9,d-2.9,.5,.9,1.6,'metal');hcyl(k,c-1.4,1.45,d-2.9,.09,2.6,'x','steel',6,false)}
- const hut=(x0,x1,z0,z1,door)=>{k.room(x0,x1,z0,z1,0,3.1,door,'corr',.25);k.box(x0-.3,x1+.3,3.1,3.35,z0-.3,z1+.3,'corr')};
+ const hut=(x0,x1,z0,z1,door)=>{k.room(x0,x1,z0,z1,0,3.1,door,'corr',.25);k.box(x0-.3,x1+.3,3.1,3.35,z0-.3,z1+.3,'corr').roof=1};
  hut(-40,-30,16,23,{zp:[D(-35)],xp:[D(19.5)]});hut(-24,-14,16,23,{zp:[D(-19)],xn:[D(19.5)]});hut(14,24,14,21,{zp:[D(19)],xp:[D(17.5)]});hut(30,40,25,32,{zn:[D(35)],xn:[D(28.5)]});
  // Casemates à munitions (ouest)
  const cas=(x0,x1,z0,z1)=>{k.room(x0,x1,z0,z1,0,3,{xp:[D((z0+z1)/2,2.4,2.5)],zn:[D((x0+x1)/2,2.2,2.4)]},'conc',.4);k.box(x0-.5,x1+.5,3,3.6,z0-.5,z1+.5,'hesco');k.crate(x0+2,z0+2,1.4);k.crate(x1-2.4,z1-2,1.2)};
@@ -651,7 +652,7 @@ function mapRaf(){const S=88,k=new Kit('refinery',S,6203);k.chunk=60;k.limit('co
  // Liaisons nord-sud en hauteur vers le centre
  walk(-17,-15,-26,-3.2,3.6,[]);walk(15,17,3.2,26,3.6,[]);
  // Entrepôts traversants
- const shed=(x0,x1,z0,z1)=>{const cz=(z0+z1)/2,cx=(x0+x1)/2;k.room(x0,x1,z0,z1,0,6.6,{xn:[D(cz,5,4.2)],xp:[D(cz,5,4.2)],zn:[D(cx,3,2.7)],zp:[D(cx,3,2.7)]},'corr',.35);k.box(x0-.4,x1+.4,6.6,7,z0-.4,z1+.4,'rust');k.slab(x0+.35,x0+5,z0+.35,z1-.35,3.2,'plate',.18);k.rail(x0+5,x0+5.07,z0+.35,cz-1.4,3.2);k.rail(x0+5,x0+5.07,cz+1.4,z1-.35,3.2);k.stairs(x0+5+12*.42,cz,2.4,'x-',0,3.2,'plate');for(const q of[z0+3,z1-3]){k.crate(x1-3,q,1.6);k.crate(x1-5,q,1.2)}for(const x of[cx-4,cx+6])k.dbox(x,6.1,cz,1.6,.08,.4,'lampW')};
+ const shed=(x0,x1,z0,z1)=>{const cz=(z0+z1)/2,cx=(x0+x1)/2;k.room(x0,x1,z0,z1,0,6.6,{xn:[D(cz,5,4.2)],xp:[D(cz,5,4.2)],zn:[D(cx,3,2.7)],zp:[D(cx,3,2.7)]},'corr',.35);k.box(x0-.4,x1+.4,6.6,7,z0-.4,z1+.4,'rust').roof=1;k.slab(x0+.35,x0+5,z0+.35,z1-.35,3.2,'plate',.18);k.rail(x0+5,x0+5.07,z0+.35,cz-1.4,3.2);k.rail(x0+5,x0+5.07,cz+1.4,z1-.35,3.2);k.stairs(x0+5+12*.42,cz,2.4,'x-',0,3.2,'plate');for(const q of[z0+3,z1-3]){k.crate(x1-3,q,1.6);k.crate(x1-5,q,1.2)}for(const x of[cx-4,cx+6])k.dbox(x,6.1,cz,1.6,.08,.4,'lampW')};
  shed(-62,-36,37,57);shed(36,62,37,57);k.light(-49,5.6,47,0xffe6c8,60,26,1);k.light(49,5.6,47,0xffe6c8,60,26,1);
  // Gare de triage (sud) : voies, wagons-citernes, wagons plats, quai
  const wagon=(x,z,tankCar)=>{k.box(x-6,x+6,.5,1,z-1.3,z+1.3,'steel');for(const u of[-4.2,4.2])k.box(x+u-1,x+u+1,0,.5,z-1.1,z+1.1,'frame');if(tankCar){hcyl(k,x,2.2,z,1.25,11,'x','tank',12)}else k.container(x,z,false,1,(Math.abs(x)|0)%4)};

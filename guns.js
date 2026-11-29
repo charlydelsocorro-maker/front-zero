@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { registerExtraGuns, extraMaterials } from './guns-extra.js';
 import { createSkinner } from './weapon-skins.js';
+import { createShots, aim, dip, studios, createReadback } from './preview-shots.js';       // [vitrine] cinematic camera of the arsenal / shop preview
 
 /* ---------- math ---------- */
 const sat = t => t < 0 ? 0 : t > 1 ? 1 : t;
@@ -1606,7 +1607,7 @@ function attachmentFitter(mats) {
     e = { root: k.root, len: o.len || 0, emit: o.emit || null, sight: k.anchors.sight ? k.anchors.sight.position.clone() : null };
     attLib.set(id, e); return e;
   };
-  const place = (nw, id, parent, x, y, z) => { const o = attModel(id).root.clone(true); o.visible = true; o.position.set(x, y, z); parent.add(o); nw.attObjs.push(o); return o; };
+  const place = (nw, id, parent, x, y, z) => { const o = attModel(id).root.clone(true); o.visible = true; o.userData.att = id; o.position.set(x, y, z); parent.add(o); nw.attObjs.push(o); return o; };       // [vitrine] att: the preview's close shot finds it
   const fitAttachments = (nw, def) => {
     const list = def.att || NO_ATT, key = def.attKey || '';
     if (!nw.mount) nw.mount = measureMount(nw);       // measured the first time the weapon is built, in the loader: mounting in a match only places clones
@@ -1649,8 +1650,12 @@ function attachmentFitter(mats) {
 
 /* ---------- arsenal preview ----------
    The real weapon model, drawn with the game's own WebGL context into an offscreen target and copied to a 2D canvas:
-   no second context exists. Everything it allocates (materials, textures, geometry, targets, programs) is released by dispose(). */
-export function createWeaponPreview(renderer, canvas, baseDef) {
+   no second context exists. Everything it allocates (materials, textures, geometry, targets, programs) is released by dispose().
+   [vitrine] The camera follows cinematic shots (preview-shots.js): the weapon stays still, right side to the camera, muzzle to the right.
+   opts: { motion: false = one still shot, shiftX: subject drawn right of centre (home tile), onShot(info), tag (one studio at a time) } */
+const ATT_VIEW = { optic: [.5, .42], muzzle: [.98, .06], mag: [.34, -.34], under: [.46, -.3], rail: [.36, .04] };
+const ATT_SLOT_OF = { dot: 'optic', holo: 'optic', x4: 'optic', sup: 'muzzle', comp: 'muzzle', hider: 'muzzle', ext: 'mag', fast: 'mag', vg: 'under', ag: 'under', laser: 'rail' };
+export function createWeaponPreview(renderer, canvas, baseDef, opts = {}) {
   const gl = renderer.getContext(); if (!gl || gl.isContextLost()) throw new Error('no WebGL context');
   const ctx2d = canvas.getContext('2d', { alpha: false }), W = canvas.width, H = canvas.height;
   const mats = makeMaterials(), fitter = attachmentFitter(mats), skin = createSkinner(mats), scene = new THREE.Scene(), pivot = new THREE.Group(); scene.add(pivot);
@@ -1658,6 +1663,8 @@ export function createWeaponPreview(renderer, canvas, baseDef) {
   const key = new THREE.DirectionalLight(0xffe2bd, 2.9); key.position.set(1.4, 2.6, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0xb9cfff, 1.1); rim.position.set(-2.4, 1.2, -2.2); scene.add(rim);
   const cam = new THREE.PerspectiveCamera(22, W / H, .05, 12);
+  if (opts.shiftX) cam.setViewOffset(W, H, -opts.shiftX * W, 0, W, H);
+  pivot.rotation.set(0, -Math.PI / 2, 0);       // right side to the camera, muzzle to the right: only the camera moves
   const w = buildWeapon(baseDef, mats); pivot.add(w.root); w.attObjs = [];
   for (const n of ['held']) if (w.parts[n]) w.parts[n].visible = false;
   if (w.cfg.animate) { const rest = {}; for (const key of [...IN_KEYS, 'lhZ', 'rhZ', 'beltAttach', 'heldShell', 'shellPush', 'held', 'lhY']) rest[key] = 0; w.cfg.animate(w, rest, 0, null, 0, 0); }       // string, drum and rounds in their ready pose
@@ -1671,38 +1678,46 @@ export function createWeaponPreview(renderer, canvas, baseDef) {
   });
   const blitScene = new THREE.Scene(), blitCam = new THREE.Camera(), blitGeo = new THREE.PlaneGeometry(2, 2), blit = new THREE.Mesh(blitGeo, blitMat); blit.frustumCulled = false; blitScene.add(blit);
   const pixels = new Uint8ClampedArray(W * H * 4), image = new ImageData(pixels, W, H), _clear = new THREE.Color(), box = new THREE.Box3(), tmpB = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
-  let alive = true, dirty = true, raf = 0, last = 0, yaw = -Math.PI / 2, pitch = .1, holdUntil = 0, sway = 0, slow = 0, frames = 0, spent = 0, autoOn = true, ready = false, dist = 1;
+  const shots = createShots('weapon', { still: opts.motion === false }), C0 = new THREE.Vector3(), HALF = new THREE.Vector3(.5, .1, .1);
+  let alive = true, dirty = true, raf = 0, last = 0, frames = 0, spent = 0, avg = 0, autoOn = !shots.still, ready = false, halted = false, D = 1, long = 1;
+  shots.onShot(() => { dirty = true; }); if (opts.onShot) shots.onShot(opts.onShot);
+  const rb = createReadback(renderer, W, H), frameMs = 1000 / (opts.fps || 30);       // the running shots copy their picture without stalling the page
+  let pend = false, pendFade = 1;
+  const collect = () => { if (!pend || !rb.poll(pixels)) return; pend = false; ctx2d.putImageData(image, 0, 0); dip(ctx2d, pendFade, W, H); };
   const frameIt = () => {
     box.makeEmpty(); w.root.updateWorldMatrix(true, true);
     w.root.traverse(o => { if (!o.isMesh) return; for (let p = o; p && p !== w.root; p = p.parent) if (!p.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tmpB.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmpB); });
     if (box.isEmpty()) return;
-    pivot.worldToLocal(box.getCenter(mid)); box.getSize(size); w.root.position.sub(mid);
-    const long = Math.max(size.x, size.z), vf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    dist = Math.max(long / (2 * vf * cam.aspect), size.y / (2 * vf)) * 1.14 + long * .08; cam.near = Math.max(.02, dist - long); cam.far = dist + long + .5; cam.updateProjectionMatrix();
+    pivot.worldToLocal(box.getCenter(mid)); box.getSize(size); w.root.position.sub(mid); w.root.updateWorldMatrix(true, true);
+    long = Math.max(size.x, size.z); const vf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    D = Math.max(long / (2 * vf * cam.aspect), size.y / (2 * vf)) * 1.14 + long * .08; HALF.set(Math.max(.01, size.x / 2), Math.max(.01, size.y / 2), Math.max(.01, size.z / 2));
   };
-  const draw = () => {
+  const draw = (async = false) => {
     const prev = renderer.getRenderTarget(), ac = renderer.autoClear, ca = renderer.getClearAlpha(); renderer.getClearColor(_clear);
+    const p = shots.pose(), later = async && !!rb;
     try {
-      pivot.rotation.set(pitch, yaw + sway, 0, 'XYZ'); cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0);
+      const r = aim(cam, p, C0, HALF, D); cam.near = Math.max(.01, r - long * 1.2); cam.far = r + long * 1.2 + .5; cam.updateProjectionMatrix();
       renderer.autoClear = true; renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(hdr); renderer.render(scene, cam);
       renderer.setRenderTarget(ldr); renderer.render(blitScene, blitCam);
-      renderer.readRenderTargetPixels(ldr, 0, 0, W, H, pixels);
+      if (later) rb.start(); else renderer.readRenderTargetPixels(ldr, 0, 0, W, H, pixels);
     } finally { renderer.setRenderTarget(prev); renderer.autoClear = ac; renderer.setClearColor(_clear, ca); }
-    ctx2d.putImageData(image, 0, 0);
+    if (later) { pend = true; pendFade = p.fade; return; }
+    pend = false; ctx2d.putImageData(image, 0, 0); dip(ctx2d, p.fade, W, H);
   };
   const tick = now => {
-    if (!alive) return; raf = requestAnimationFrame(tick);
-    if (!ready || document.hidden || now - last < 40) return;
+    if (!alive || halted) return; raf = requestAnimationFrame(tick); if (pend && !gl.isContextLost()) { const t1 = performance.now(); collect(); spent += performance.now() - t1; }
+    if (!ready || document.hidden || now - last < frameMs - 1) return;
     const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (autoOn && now > holdUntil) { slow += dt; sway = Math.sin(slow * .55) * .5; dirty = true; }
-    if (!dirty || gl.isContextLost()) return; dirty = false;
-    const t0 = performance.now(); draw(); spent += performance.now() - t0;
-    if (++frames === 24) { if (spent / frames > 22) autoOn = false; frames = 0; spent = 0; }       // a slow machine keeps the preview, it only stops the idle motion
+    if (autoOn && shots.step(dt)) dirty = true;
+    if (!dirty || pend || gl.isContextLost()) return; dirty = false;       // a copy still on its way: this frame waits for the GPU
+    const t0 = performance.now(); draw(!shots.still); spent += performance.now() - t0;
+    if (++frames === 24) { avg = spent / frames; if (avg > 22) { autoOn = false; shots.setStill(true); } frames = 0; spent = 0; }       // a slow machine keeps the preview, on one still shot
   };
   let compiling = null;       // three's compileAsync polls each material's program: freeing one before it is linked throws in its timer (shop-ui.js createStudio has the same wait)
   const api = {
-    get stats() { return { W, H, autoOn, ready }; },
+    shots,
+    get stats() { return { avg: +avg.toFixed(2), W, H, autoOn, ready, halted, shot: shots.info }; },
     /** Resolves true when the shaders are linked and the first image is on the canvas. */
     async start(def) {
       api.setDef(def);
@@ -1710,14 +1725,28 @@ export function createWeaponPreview(renderer, canvas, baseDef) {
       try { renderer.setRenderTarget(hdr); wait = renderer.compileAsync ? renderer.compileAsync(scene, cam) : null; renderer.setRenderTarget(ldr); renderer.compile(blitScene, blitCam); } finally { renderer.setRenderTarget(prev); }
       if (wait) { compiling = Promise.resolve(wait).catch(() => {}); await Promise.race([compiling, new Promise(r => setTimeout(r, 6000))]); }
       if (!alive || gl.isContextLost()) return false;
-      draw(); ready = true; last = performance.now(); raf = requestAnimationFrame(tick); return true;
+      draw(); ready = true; last = performance.now(); if (!halted) raf = requestAnimationFrame(tick); if (opts.onShot) opts.onShot(shots.info); return true;
     },
     setDef(def) { if (!alive) return; fitter.fitAttachments(w, def); frameIt(); dirty = true; },
     /** Weapon finish (weapon-skins.js), null = factory look. */
     setFinish(id) { if (!alive) return; skin.apply(w, id); dirty = true; },
-    rotate(dx, dy) { yaw += dx; pitch = clamp(pitch + dy, -.7, .7); holdUntil = performance.now() + 2600; dirty = true; },
+    /** A close shot on a mounted accessory (the arsenal shows what was just fitted), then the loop goes on. */
+    showAtt(id) {
+      if (!alive) return false;
+      const o = (w.attObjs || []).find(x => x.userData && x.userData.att === id && x.parent); if (!o) return false;
+      tmpB.setFromObject(o); if (tmpB.isEmpty()) return false;
+      const c = tmpB.getCenter(new THREE.Vector3()), s = tmpB.getSize(new THREE.Vector3()), v = ATT_VIEW[ATT_SLOT_OF[id]] || [.4, .15];
+      const tx = c.x / HALF.x, ty = c.y / HALF.y, tz = c.z / HALF.z, dd = Math.max(.22, Math.min(.7, (Math.max(s.x, s.y, s.z) * 4.2 + .12) / D));
+      shots.show({ dur: 6, from: { az: v[0] - .16, el: v[1] + .06, d: dd * .85, tx, ty, tz }, to: { az: v[0] + .1, el: v[1], d: dd * 1.3, tx: tx * .6, ty: ty * .6, tz: tz * .6 } });
+      dirty = true; return true;
+    },
+    /** Former drag, kept for the capture scripts: a still shot turned from the former framing. */
+    rotate(dx, dy) { shots.turn(dx, dy); dirty = true; },
+    /** Stops drawing (the picture stays) / draws again: the home tile holds the subject it does not show. */
+    halt() { halted = true; cancelAnimationFrame(raf); },
+    resume() { if (!halted) return; halted = false; if (alive && ready) { last = performance.now(); raf = requestAnimationFrame(tick); } },
     dispose() {
-      if (!alive) return; alive = false; cancelAnimationFrame(raf);
+      if (!alive) return; alive = false; cancelAnimationFrame(raf); studios.remove(api); if (rb) rb.dispose();
       if (compiling) { const c = compiling; compiling = null; Promise.race([c, new Promise(r => setTimeout(r, 8000))]).then(api.dispose2); return; }       // freed once the compile has settled (8 s at most)
       api.dispose2();
     },
@@ -1729,6 +1758,7 @@ export function createWeaponPreview(renderer, canvas, baseDef) {
       for (const t of tex) t.dispose(); blitMat.dispose(); hdr.dispose(); ldr.dispose(); key.dispose(); rim.dispose();
     },
   };
+  studios.add(api, opts.tag);
   return api;
 }
 

@@ -401,7 +401,7 @@ export class Arch {
       for (let i = 0; i < ds.length; i++) { const d = ds[i], [x, , z] = P3(at + sg * d, 0); ROD(x, foot(d), z, x, railY(d), z, .017, 4); if (i < ds.length - 1) { const e = ds[i + 1], [x2, , z2] = P3(at + sg * e, 0); if (d < span - 1e-6 && e > span + 1e-6) { const [xm, , zm] = P3(at + sg * span, 0); ROD(x, railY(d), z, xm, railY(span), zm, .024, 5); ROD(xm, railY(span), zm, x2, railY(e), z2, .024, 5); } else ROD(x, railY(d), z, x2, railY(e), z2, .024, 5); } }
       { const [x, , z] = P3(at + sg * ds[0], 0), [x1, , z1] = P3(at + sg * (ds[0] - .07), 0); ROD(x, railY(ds[0]), z, x1, railY(ds[0]) - .05, z1, .024, 5); ROD(x1, railY(ds[0]) - .05, z1, x1, railY(ds[0]) - .2, z1, .022, 5); }   /* crosse au pied */
     }
-    this.end(true);
+    this.end();   /* [murs] lot normal : la main courante a une collision (une boîte par marche ci-dessous) ; en lot fin elle disparaissait en qualité basse et au-delà de 5 m, invisible mais solide */
     { const n = Math.max(1, Math.ceil(L / .42)); for (let i = 0; i < n; i++) { const a = at + sg * L * i / n, b = at + sg * L * (i + 1) / n, top = y0 + (y1 - y0) * (i + 1) / n + H + .03, lo = Math.min(a, b), hi = Math.max(a, b); if (ax === 'x') this.k.col(lo, hi, y0 + (y1 - y0) * i / n, top, c - .03, c + .03, 'metal'); else this.k.col(c - .03, c + .03, y0 + (y1 - y0) * i / n, top, lo, hi, 'metal'); } }
   }
   /** Palier dallé (collision incluse). */
@@ -483,7 +483,7 @@ export class Arch {
     for (let i = 0; i <= nR; i++) { const u = a0 + .1 + (a1 - a0 - .2) * i / nR; for (const sd of [-1, 1]) { const wi = cm + sd * (hw - .05), wf = cm + sd * (half - (tin ? .1 : .035)); EXT(axC, [[wi, Y(wi) - th + .02], [wf, Y(wf) - th + .02], [wf, Y(wf) - th - .11], [wi, Y(wi) - th - .11]], u - .045, u + .045); } }
     if (gab && og > .12) { this.tint(.52, .4, .3); for (const [ua, ub] of [[U0 + .045, a0 - .02], [a1 + .02, U1 - .045]]) for (const c of [cm, cm - hw * .55, cm + hw * .55]) { const yt = Y(c) - th; BU(ua, ub, yt - .13, yt + .05, c - .055, c + .055); } }
     this.end(true);
-    if (o.col !== false) { const layers = Math.max(2, Math.floor(rH / .36)); for (let l = 0; l < layers; l++) { const f0 = l / layers, f1 = (l + 1) / layers, inset = ((c1 - c0) / 2) * f0, a = c0 + inset, b = c1 - inset, yA = y + rH * f0, yB = y + rH * f1; if (b - a < .1) break; const q = along ? this.col(x0, x1, yA, yB, a, b, 'concrete') : this.col(a, b, yA, yB, z0, z1, 'concrete'); if (q) { q.pa = along ? 'z' : 'x'; q.pr = Math.max(0, Math.min((b - a) / 2 - .05, ((c1 - c0) / 2) * (f1 - f0))); } } }
+    if (o.col !== false) { const layers = Math.max(2, Math.floor(rH / .36)); for (let l = 0; l < layers; l++) { const f0 = l / layers, f1 = (l + 1) / layers, inset = ((c1 - c0) / 2) * f0, a = c0 + inset, b = c1 - inset, yA = y + rH * f0, yB = y + rH * f1; if (b - a < .1) break; const q = along ? this.col(x0, x1, yA, yB, a, b, 'concrete') : this.col(a, b, yA, yB, z0, z1, 'concrete'); if (q) { q.pa = along ? 'z' : 'x'; q.pr = Math.max(0, Math.min((b - a) / 2 - .05, ((c1 - c0) / 2) * (f1 - f0))); q.roof = 1; } } }       /* [toits] roof: nobody stands on it (engine-grid ROOF_SLIP) */
     return top;
   }
   /** Cheminée maçonnée avec chapeau de tuiles, hauteur au-dessus du toit. */

@@ -194,7 +194,7 @@ export function* valferradeSteps(Kit) {
     if (brick) r.cornice(ax, w, s, u0, u1, wallTop - .3, { d: .14, h: .26 });
   }
   let nP = 0; for (const p of parcels) { if (!(++nP & 7)) yield;
-    const s = sol(p.x0, p.x1, p.base, p.top, p.z0, p.z1); s.occ = 1; const st = p.style, lowTop = p.base + (st === 'stone' ? (p.st === 2 ? 3.05 : p.top - p.base) : st === 'brick' ? 0 : st === 'plaster' ? .9 : p.mill ? 2.4 : .6);
+    const s = sol(p.x0, p.x1, p.base, p.top, p.z0, p.z1); s.occ = 1; if (!p.flat) s.roof = 1; /* [toits] top of a house without a terrace: a roof */ const st = p.style, lowTop = p.base + (st === 'stone' ? (p.st === 2 ? 3.05 : p.top - p.base) : st === 'brick' ? 0 : st === 'plaster' ? .9 : p.mill ? 2.4 : .6);
     const faces = [['x', p.z0, -1, p.x0, p.x1], ['x', p.z1, 1, p.x0, p.x1], ['z', p.x0, -1, p.z0, p.z1], ['z', p.x1, 1, p.z0, p.z1]];
     for (const [ax, w, sd, a, b] of faces) { let u = a; while (u < b - 1e-6) { const oX = ax === 'x' ? u + .25 : w + sd * .25, oZ = ax === 'x' ? w + sd * .25 : u + .25, t0 = TOPAT(oX, oZ); if (t0 >= p.top - .05) { u += G; continue; } let e = u + G; while (e < b - 1e-6) { const q = ax === 'x' ? TOPAT(e + .25, w + sd * .25) : TOPAT(w + sd * .25, e + .25); if (Math.abs(q - t0) > .01) break; e += G; } const y0 = Math.max(p.base, t0);
       if (st === 'brick') A.sheet('ar_brick', ax, w, sd, u, e, y0, p.top, { rough: .006, du: 1.6, dy: 1.2, tone: .95 });
@@ -210,7 +210,7 @@ export function* valferradeSteps(Kit) {
     else if (p.x1 - p.x0 >= 2 && p.z1 - p.z0 >= 2) { const ridge = (p.x1 - p.x0 >= p.z1 - p.z0) ? 'x' : 'z', gm = st === 'brick' ? 'ar_brick' : st === 'timber' ? 'ar_plank' : st === 'plaster' ? 'ar_plaster' : p.up, t = A.roof(p.x0, p.x1, p.z0, p.z1, p.top, ridge, { pitch: p.mill ? .5 : st === 'brick' ? .4 : .72 + A.rnd(.18), m: p.roofM, gm, gt: gm === 'ar_plaster' ? .95 : .82, over: .5 });
       if (!p.mill && A.r() < .75) { const cx = A.rnd(p.x0 + .7, p.x1 - .7), cz = A.rnd(p.z0 + .7, p.z1 - .7), cT = t + A.rnd(.3, .8);
         if (st === 'timber') { A.begin('ar_iron'); A.tint(.26, .25, .24); A.log(cx, p.top, cz, cx, cT + .9, cz, .085, { seg: 8, n: 1, taper: 0, wob: 0 }); A.log(cx, cT + .88, cz, cx, cT + 1.08, cz, .2, { seg: 8, n: 1, taper: .85, wob: 0 }); A.end(); sol(cx - .1, cx + .1, p.top, cT + 1.05, cz - .1, cz + .1, 'metal'); }
-        else { A.chimney(cx, cz, p.top, cT, .55); sol(cx - .35, cx + .35, p.top, cT + .4, cz - .35, cz + .35); } } }
+        else { A.chimney(cx, cz, p.top, cT, .55); sol(cx - .35, cx + .35, p.top, cT + .4, cz - .35, cz + .35).roof = 1;       /* [toits] chimney top */ } } }
     else A.parapet('x', (p.z0 + p.z1) / 2, p.x0, p.x1, p.top, .12, p.z1 - p.z0, { m: 'ar_plank', col: false });
   }
 

@@ -1,6 +1,6 @@
 // FRONT ZÉRO — TENUES (rc8): the real wardrobe. Every outfit the game has: the 6 base camos, ÉCLIPSE and the standalone sets, the map outfits
 // (4 colourways each) and the season-pass colourways (the zombie-only MUTANT is not an outfit and never listed), grouped by set, each card with its
-// outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, drag to rotate, zoom),
+// outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
 import { OUTFITS } from './data.js';
@@ -163,10 +163,10 @@ export function createWardrobe(deps) {
     const b = list.querySelector(`[data-fid="fit:${String(id).replace(/["\\]/g, '')}"]`); if (b) { b.setAttribute('aria-pressed', 'true'); b.classList.add('is-primary'); }       // (this module's CSS string hides the global CSS object)
     drawDetail(); preview();
   }
-  function draw() { drawList(); drawDetail(); hint.textContent = M && M.shop.zoomHint ? M.shop.zoomHint(T) : T('store.dragHint'); }
+  function draw() { drawList(); drawDetail(); hint.textContent = M && M.shop.zoomHint ? M.shop.zoomHint(T) : T('store.shotHint'); }
 
   /* ---------- the 3D preview: the shop's studio, one at a time, only while the screen is shown ---------- */
-  let cur = null, curKey = '', tok = 0, previewTimer = 0;
+  let cur = null, curKey = '', tok = 0, previewTimer = 0, ctl = null;       // ctl: [vitrine] the shots' controls (pause / play, next angle)
   const lowFx = () => { try { return /^(bas|mobile)$/.test(settings.get('graphics.preset')); } catch { return false; } };
   const stillFx = () => { try { return !!settings.get('gameplay.reducedMotion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const paletteOf = o => { if (!o) return undefined; if (Array.isArray(o.c)) return o.c; const p = o.palette || {}; return [p.cloth ?? 0x4c5238, p.cloth2 ?? 0x2a2e22, p.plate ?? 0x7c7a5c]; };
@@ -181,21 +181,16 @@ export function createWardrobe(deps) {
     const my = ++tok; drop(); curKey = o.id;
     try {
       sizeCanvas(); const R = engine.internals.renderer, { createStudio, ringColorOf } = M.shop;
-      const s = createStudio(R, canvas, { stage: true, fancy: !lowFx(), motion: !lowFx() && !stillFx(), ring: ringColorOf(outfitRarity(o)) }), p = { s }; cur = p;
+      const s = createStudio(R, canvas, { stage: true, fancy: !lowFx(), motion: !lowFx() && !stillFx(), ring: ringColorOf(outfitRarity(o)), onShot: ctl ? ctl.sync : null, tag: 'wardrobe' }), p = { s }; cur = p; if (ctl && ctl.paused) s.shots.rest();
       if (o.colorway && M.fits.prepareOutfits) { await M.fits.prepareOutfits(() => new Promise(r => setTimeout(r, 0)), [o.id]); if (my !== tok) { if (cur === p) drop(); return; } }
       const sol = M.soldier.createSoldier(s.pivot, { palette: paletteOf(o), weaponId: profile.data.primary, outfit: o.colorway ? o.id : undefined, outfitLod: 0 }); p.sol = sol;
       try { M.skins.soldierFinish(sol, profile.finOf ? profile.finOf(profile.data.primary) : null); } catch { /* plain weapon */ }
       const pose = { vx: 0, vz: 0, yaw: 0, aimPitch: -.08, grounded: true, crouch: 0, y: 0 }; sol.update(1 / 60, pose);
-      s.frame(2.55, .8, 1.1, 1.5); s.onTick(dt => sol.update(dt, pose));
+      s.frame(2.55, .8, 1.1); s.onTick(dt => sol.update(dt, pose));
       if (!(await s.start()) || my !== tok) { if (cur === p) drop(); return; }
       canvas.classList.add('is-on');
     } catch (e) { console.warn('[wardrobe] 3D preview unavailable, keeping the picture', e); if (my === tok) drop(); }
   }
-  let dragId = null, dragX = 0, dragY = 0;
-  canvas.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY; try { canvas.setPointerCapture(dragId); } catch { /* synthetic */ } });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== dragId || !cur || canvas.dataset.pinch) return; cur.s.rotate((e.clientX - dragX) * .011, (e.clientY - dragY) * .007); dragX = e.clientX; dragY = e.clientY; });
-  const endDrag = e => { if (e.pointerId === dragId) dragId = null; }; canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('keydown', e => { if (!cur) return; const k = { ArrowLeft: [-.18, 0], ArrowRight: [.18, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); cur.s.rotate(k[0], k[1]); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); cur.s.zoomBy(1.4); } else if (e.key === '-') { e.preventDefault(); cur.s.zoomBy(1 / 1.4); } });
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
     const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js'), import('./shop-ui.js'), import('./soldier.js'), import('./weapon-skins.js')]);
@@ -206,7 +201,7 @@ export function createWardrobe(deps) {
     specials = fits.OUTFIT_SETS; setList = fits.setOf ? fits.setOf() : [];
     if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = specials;       // the profile reads it to know what it may wear
     try { const r = await fetch(new URL('outfit-shots/index.json', import.meta.url)); const j = r.ok ? await r.json() : null; shots = new Set(j && Array.isArray(j.ids) ? j.ids : []); } catch { shots = new Set(); }
-    shop.attachZoom(viewBox, canvas, () => (cur ? cur.s : null), T);
+    ctl = shop.attachZoom(viewBox, canvas, () => (cur ? cur.s : null), T, { fid: 'fit:shot' });       // [vitrine] the shots' controls (the drag and the zoom are gone)
     ready = true;
   }
   return {
@@ -226,6 +221,6 @@ export function createWardrobe(deps) {
     /** Leaves the screen: the studio is disposed (nothing kept on the GPU), the pictures stay. */
     leave() { shown = false; clearTimeout(previewTimer); tok++; drop(); },
     select(id) { if (byId(id)) { st.sel = id; if (shown) { draw(); preview(); } } },
-    get stats() { return { ready, shown, sel: st.sel, studio: !!cur, studioStats: cur ? cur.s.stats : null, zoom: cur && cur.s.zoomLevel ? cur.s.zoomLevel : null, items: all().length, shots: shots.size }; },
+    get stats() { return { ready, shown, sel: st.sel, studio: !!cur, studioStats: cur ? cur.s.stats : null, items: all().length, shots: shots.size }; },
   };
 }
