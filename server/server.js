@@ -18,6 +18,13 @@ const SCALE = Math.min(1, Math.max(0.02, Number(process.env.FZ_TIME_SCALE) || 1)
 const T = ms => Math.max(1, ms * SCALE);
 
 const MAX_PLAYERS = 12, MAX_ROOMS = 200, MAX_PER_IP = 32, MAX_PAYLOAD = 8192;
+// [cinquante] Zone up to 50 soldiers (humans + bots, player 29/11): room option zs (2..50). Its humans are capped lower for the free host's CPU
+// (measured on the dev PC with 16 humans + 34 bots; FZ_ZONE_HUMANS overrides). A room above 12 takes only clients that announced z50 (older pages: client_outdated).
+const ZONE_MAX = 50, ZONE_HUMANS = Math.max(MAX_PLAYERS, Math.min(ZONE_MAX, Number(process.env.FZ_ZONE_HUMANS) || 16));
+const zsOf = room => (room && room.mode === 'zone' && Number.isInteger(room.zs) && room.zs > 0 ? room.zs : 0);
+const bigZone = room => zsOf(room) > MAX_PLAYERS;
+const capOf = room => (bigZone(room) ? Math.min(zsOf(room), ZONE_HUMANS) : MAX_PLAYERS);       // seats for humans in this room
+const zsOk = v => Number.isInteger(v) && v >= 2 && v <= ZONE_MAX;
 const TICK_MS = 50, HEARTBEAT_MS = 15000, UNJOINED_TTL = 120000;
 const SOFT_BUFFER = 512 * 1024, HARD_BUFFER = 4 * 1024 * 1024;
 
@@ -77,9 +84,9 @@ const CLASSES = {
 const MODES = new Set(['ffa', 'tdm', 'dom', 'bomb', 'zombie']);
 const TEAM_MODES = new Set(['tdm', 'dom', 'bomb']);
 const MODE_RULES = {
-  ffa: { limit: 30, time: 480000 }, tdm: { limit: 75, time: 600000 }, dom: { limit: 200, time: 600000 },
+  ffa: { limit: 60, time: 960000 }, tdm: { limit: 150, time: 1200000 }, dom: { limit: 400, time: 1200000 },       // [bots] matches about twice as long (player, 29/11); modes.js ONLINE_LIMIT shows the same numbers
 };
-const BOMB = { freeze: 5000, round: 100000, fuse: 40000, plant: 3000, defuse: 5000, gap: 5000, win: 5, half: 4, defuseR: 3.5 };
+const BOMB = { freeze: 5000, round: 100000, fuse: 40000, plant: 3000, defuse: 5000, gap: 5000, win: 9, half: 8, defuseR: 3.5 };       // [bots] first to 9, sides swap after 8 (was 5 / 4)
 const ZOMBIE = { waves: 10, gap: 12000, first: 5000, bleed: 30000, revive: 3000, reviveR: 3, maxHit: 50 };
 const DOM = { capture: 8000, radius: 6 };
 const RESPAWN_MS = 3000, MAX_SPEED = 25, MAX_RAY = 185, CREDIT_TTL = 1500, ASSIST_MS = 10000;
@@ -263,7 +270,7 @@ function strike(p, code) {
 const publicPlayer = q => ({ id: q.id, name: q.name, ready: q.ready, team: q.team, status: q.status, cls: q.cls, ...(q.att ? { att: q.att } : null), ...(q.fin ? { fin: q.fin } : null), ...(q.fit ? { fit: q.fit } : null), ...(q.bot ? { bot: 1 } : null) });
 function roomView(room) {
   return {
-    code: room.code, hostId: room.hostId, mode: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, state: room.state, maxPlayers: MAX_PLAYERS,       // 'zone2'..'zone4': Zone in squads (data.js MODES; only clients that know squads sit in such a room)
+    code: room.code, hostId: room.hostId, mode: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, state: room.state, maxPlayers: capOf(room), ...(room.mode === 'zone' ? { zs: zsOf(room) } : null),       // zs [cinquante]: soldiers asked for (0: the map's count); 'zone2'..'zone4': Zone in squads (data.js MODES; only clients that know squads sit in such a room)
     players: [...room.players.values()].map(publicPlayer), domPoints: room.domPoints, sites: room.sites, ...(Online ? Online.view(room) : null),
   };
 }
@@ -977,10 +984,10 @@ function onCreate(p, m) {
   if (Online && !Online.mayCreate(p, m)) return;       // per-address creation rate, public rooms per address (room-list.js)
   const code = makeCode();
   if (!code) return reject(p, 'server_full');
-  p.zv = m.zv === 1; p.mf = m.mf === 1; p.sqv = m.sqv === 1;
+  p.zv = m.zv === 1; p.mf = m.mf === 1; p.sqv = m.sqv === 1; p.z50 = m.z50 === 1;
   if (mode === 'zone' && !p.zv) return reject(p, 'client_outdated');
   if (sqm && !p.sqv) return reject(p, 'client_outdated');
-  const room = { code, hostId: p.id, mode, map, state: 'lobby', players: new Map(), match: null, domPoints: null, sites: null, sq: sqm ? sqm.sq : 0 };
+  const room = { code, hostId: p.id, mode, map, state: 'lobby', players: new Map(), match: null, domPoints: null, sites: null, sq: sqm ? sqm.sq : 0, zs: mode === 'zone' && p.z50 && zsOk(m.zs) ? m.zs : 0 };
   rooms.set(code, room);
   if (Online) Online.setup(room, p, m);       // private or public, bots on or off (room-list.js)
   addToRoom(p, room, m.name);
@@ -992,8 +999,9 @@ function onJoin(p, m) {
   const room = rooms.get(m.code.toUpperCase());
   if (!room) return reject(p, 'room_not_found');
   if (Online && !Online.beforeJoin(room, p, m)) return;       // a bot gives up its seat in a full room (room-list.js)
-  if (room.players.size >= MAX_PLAYERS) return reject(p, 'room_full');
-  p.zv = m.zv === 1; p.mf = m.mf === 1; p.sqv = m.sqv === 1;
+  p.zv = m.zv === 1; p.mf = m.mf === 1; p.sqv = m.sqv === 1; p.z50 = m.z50 === 1;
+  if (bigZone(room) && !p.z50) return reject(p, 'room_full');       // [cinquante] an older page could not run 50 soldiers; 'room_full' is the closest message it knows (rc8.3 ignores client_outdated in the menu)
+  if (room.players.size >= capOf(room)) return reject(p, 'room_full');
   if (room.mode === 'zone' && !p.zv) return reject(p, 'client_outdated');      // a client without this mode could not play it
   if (room.mode === 'zone' && room.sq > 1 && !p.sqv) return reject(p, 'client_outdated');      // nor squads (rc7 and older)
   if (Flow) Flow.beforeJoin(room, p);
@@ -1027,19 +1035,32 @@ function onConfig(p, m) {
   if (sqm) for (const q of room.players.values()) if (!q.bot && !q.sqv) return reject(p, 'client_outdated');
   if (m.mode !== undefined && !sqm && !MODES.has(m.mode)) return strike(p, 'bad_mode');
   if (m.map !== undefined && !validMap(m.map)) return strike(p, 'bad_map');
+  if (m.mode !== undefined && (sqm ? 'zone' : m.mode) !== 'zone' && room.players.size > MAX_PLAYERS) return reject(p, 'room_full');       // [cinquante] a big Zone room cannot turn into a 12-seat mode
   if (m.mode !== undefined) { room.mode = sqm ? 'zone' : m.mode; room.sq = sqm ? sqm.sq : 0; }
+  if (m.zs !== undefined && room.mode === 'zone' && p.z50) { const e = zoneSize(room, m.zs); if (e) reject(p, e); }       // the mode and map still change
+  if (bigZone(room)) for (const q of room.players.values()) if (!q.bot && !q.z50) { room.zs = 0; break; }       // back to Zone with an older page in the room: the map's own count
   if (m.map !== undefined && m.map !== room.map) { room.map = m.map; room.domPoints = null; room.sites = null; }
   for (const q of room.players.values()) if (q.id !== room.hostId) q.ready = false;
   normalizeTeams(room);
   if (Online) Online.onConfig(room);       // a new mode may have bots or not (room-list.js)
   sendRoom(room);
 }
+/** [cinquante] The host sets the Zone size (config, room options). Above 12 every human in the room must know it (z50), and the humans already in must fit. Returns an error code or null. */
+function zoneSize(room, v) {
+  if (room.mode !== 'zone' || !Zone) return 'bad_mode';
+  if (!zsOk(v)) return 'bad_opts';
+  if (room.state !== 'lobby' || room.match) return 'not_in_lobby';
+  if (v > MAX_PLAYERS) for (const q of room.players.values()) if (!q.bot && !q.z50) return 'client_outdated';
+  const old = room.zs; room.zs = v;
+  if (room.players.size > capOf(room)) { room.zs = old; return 'room_full'; }
+  return null;
+}
 function onStart(p) {
   const room = needHost(p);
   if (!room) return;
   if (room.state !== 'lobby') return reject(p, 'already_started');
   if (room.mode !== 'zombie' && room.mode !== 'zone' && room.players.size < 2) return reject(p, 'not_enough_players');
-  if (room.mode === 'zone') for (const q of room.players.values()) if (!q.zv || (room.sq > 1 && !q.bot && !q.sqv)) return reject(p, 'client_outdated');
+  if (room.mode === 'zone') for (const q of room.players.values()) if (!q.zv || (room.sq > 1 && !q.bot && !q.sqv) || (bigZone(room) && !q.bot && !q.z50)) return reject(p, 'client_outdated');
   for (const q of room.players.values()) if (q.id !== room.hostId && !q.ready) return reject(p, 'players_not_ready');
   startMatch(room);
 }
@@ -1442,7 +1463,7 @@ const HANDLERS = {
 let Online = null;
 try {
   Online = require('../room-list.js')({ rooms, MODES, TEAM_MODES, MAX_PLAYERS, LIMITS, ORIGINS, TRUST_PROXY, WEAPONS, send, reject, strike, notify, sendRoom, sendScore, onCreate, onJoin, startMatch,
-    guardStart, validMap, isObj, num, onState, onShot, onHit, onBoom, onAction, resetLife, checkBombElimination, FIT_IDS });
+    guardStart, validMap, isObj, num, onState, onShot, onHit, onBoom, onAction, resetLife, checkBombElimination, FIT_IDS, capOf, bigZone, zoneSize, ZONE_MAX, ZONE_HUMANS });
   Object.assign(HANDLERS, Online.handlers);
 } catch (e) { Online = null; console.warn('public rooms and online bots unavailable:', e.message); }
 /* ---------- living front (front-war.js and front-store.js at the root): sides, territories, weekly offensive, seasons. Without them: no front. ---------- */
@@ -1534,7 +1555,7 @@ function onConnection(ws, ip) {
     if (Relay && p.dq && Relay.hold(p, m)) return;
     try { fn(p, m); } catch (e) { console.error('handler error', m.t, e); reject(p, 'server_error'); }
   });
-  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null) });
+  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null) });
 }
 
 setInterval(() => {

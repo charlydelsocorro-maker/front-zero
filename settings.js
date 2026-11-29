@@ -100,6 +100,7 @@ const SPEC = {
   'gameplay.minimapRotate': bool(true),
   'gameplay.compass': bool(true),
   'gameplay.reducedMotion': bool(false),
+  'gameplay.cameraFx': en('normal', ['off', 'reduced', 'normal']),       // [mouvement] head bob, sway, roll, landing dip, sprint FOV (player-feel.js)
   'gameplay.replay': bool(true),
   'gameplay.replayFormat': en('portrait', ['portrait', 'landscape']),
   language: en('fr', LANGS),
@@ -846,6 +847,7 @@ function mountScreen(s, container, i18n, layoutListeners) {
         row('set.minimapRotate', toggle('gameplay.minimapRotate')),
         row('set.compass', toggle('gameplay.compass'))),
       ...group('group.accessibility',
+        row('set.cameraFx', select('gameplay.cameraFx', ['off', 'reduced', 'normal'].map(id => [id, t(`opt.camFx.${id}`)])), { hint: 'set.cameraFxHint' }),       // [mouvement]
         row('set.reducedMotion', toggle('gameplay.reducedMotion'), { hint: 'set.reducedMotionHint' })),
       ...group('group.replay',
         row('set.replay', toggle('gameplay.replay'), { hint: 'set.replayHint' }),

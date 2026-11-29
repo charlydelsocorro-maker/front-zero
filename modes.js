@@ -51,7 +51,7 @@ const BOT_NAMES = ['Renard', 'Vautour', 'Lynx', 'Corbeau', 'Mistral', 'Granit', 
 const BOT_GUNS = WEAPONS.filter(w => w.slot === 0).map(w => w.id);
 const BOT_GUN_WEIGHT = { ar: 5, smg: 3, sg: 2, lmg: 2, sr: 1, rl: 0.6, gl: 0.6 };      // every other weapon of the arsenal weighs 1
 const ZONE_IDS = ['A', 'B', 'C'];
-const ONLINE_LIMIT = { ffa: 30, tdm: 75, dom: 200 };        // display only: mirrors MODE_RULES in server/server.js
+const ONLINE_LIMIT = { ffa: 60, tdm: 150, dom: 400 };        // display only: mirrors MODE_RULES in server/server.js ([bots] 29/11: doubled, matches twice as long)
 const NET_DEFUSE_R = 3.5, NET_REVIVE_R = 3, SITE_A = { site: 'A' }, SITE_B = { site: 'B' }, NO_DATA = {};                 // mirrors BOMB.defuseR / ZOMBIE.reviveR (prompts only)
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -277,7 +277,7 @@ function pickSites(E) { const fixedS = E.world && E.world.objectives && E.world.
 /* ====================================================================== */
 
 function ffaOffline(c) {
-  const { E, cfg, t } = c, P = E.player, LIMIT = 20, TIME = 240;
+  const { E, cfg, t } = c, P = E.player, LIMIT = 40, TIME = 480;       // [bots] 29/11: doubled (was 20 kills, 240 s)
   const S = { limit: LIMIT, left: TIME, done: false };
   function refresh() {
     let top = null;
@@ -332,7 +332,7 @@ function spawnTeams(c, def) {
 }
 
 function tdmOffline(c) {
-  const { E, t } = c, P = E.player, LIMIT = 40, TIME = 420;
+  const { E, t } = c, P = E.player, LIMIT = 80, TIME = 840;       // [bots] 29/11: doubled (was 40 kills, 420 s)
   const S = { limit: LIMIT, left: TIME, score: [0, 0], done: false };
   function end(timeUp) {
     const my = P.team, a = S.score[my], b = S.score[1 - my], won = a === b ? null : a > b;
@@ -367,7 +367,7 @@ function tdmOffline(c) {
 }
 
 function domOffline(c) {
-  const { E, t } = c, P = E.player, LIMIT = 150, TIME = 480, CAP = 8, R = 6, R2 = R * R;
+  const { E, t } = c, P = E.player, LIMIT = 300, TIME = 960, CAP = 8, R = 6, R2 = R * R;       // [bots] 29/11: doubled (was 150 points, 480 s)
   const S = { limit: LIMIT, left: TIME, score: [0, 0], zones: [], caps: 0 };
   const sCap = [], sCon = [], cnt = [0, 0, 0];
   const T = { acc: 0, orderT: 0 };
@@ -484,7 +484,7 @@ function domOffline(c) {
 
 function bombOffline(c) {
   const { E, t } = c, P = E.player;
-  const FREEZE = 4, ROUND = 105, FUSE = 40, PLANT = 3.2, DEFUSE = 5, GAP = 4.5, WIN = 5, HALF = 4, SITE_R = 5, DEFUSE_R2 = 3 * 3, BOT_PLANT_R2 = 3 * 3, BOT_DEFUSE_R2 = 2.6 * 2.6, PICK_R2 = 1.6 * 1.6;
+  const FREEZE = 4, ROUND = 105, FUSE = 40, PLANT = 3.2, DEFUSE = 5, GAP = 4.5, WIN = 9, HALF = 8, SITE_R = 5, DEFUSE_R2 = 3 * 3, BOT_PLANT_R2 = 3 * 3, BOT_DEFUSE_R2 = 2.6 * 2.6, PICK_R2 = 1.6 * 1.6;       // [bots] 29/11: first to 9 rounds, sides swap after 8 (was 5 and 4)
   const S = {
     round: 0, wins: [0, 0], att: 0, phase: 'idle', left: 0, sites: [], carrier: null, target: 0,
     bomb: { state: 'none', x: 0, z: 0, site: -1 }, plantBy: null, plantT: 0, defBy: null, defT: 0, pDefT: 0,
@@ -1418,7 +1418,7 @@ function zombieOnline(c) {
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
 try { ZoneMod = await import('./engine-zone.js'); } catch (e) { console.error('[modes] zone module unavailable', e); }
-const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => BOT_NAMES[i % BOT_NAMES.length] };
+const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));
 

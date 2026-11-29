@@ -57,11 +57,12 @@ module.exports = function createZoneReferee(api) {
     const z = zoneOf(room);
     z.hello.add(p.id);
     if (z.plan) { send(p, syncMsg(room, z, p)); return; }
-    if (!isObj(d) || !num(d.size, 10, 500) || !pts(d.anchors, 64, 2) || !pts(d.crates, 60, 4) || !pts(d.spawns, 24, 2)) return strike(p, 'bad_zone');
+    if (!isObj(d) || !num(d.size, 10, 500) || !pts(d.anchors, 64, 2) || !pts(d.crates, (R.CRATE_MAX || 56) + 4, 4) || !pts(d.spawns, R.SPAWN_MAX || 24, 2)) return strike(p, 'bad_zone');       // [cinquante] 50 soldiers: up to 100 crates and 64 spawns
     const seed = crypto.randomInt(1, 0x7fffffff), rnd = R.rng(seed);
     z.plan = R.buildPlan({ seed, size: d.size, anchors: d.anchors, scale });
     z.crates = d.crates.map((c, i) => ({ id: i, x: r2(c[0]), y: r2(c[1]), z: r2(c[2]), rot: c[3] ? 1 : 0, open: false, c: R.rollCrate(rnd) }));
-    const humans = [...room.players.values()].filter(q => q.status === 'alive'), sq = squads(z), want = sq ? SQ.total(z, R.matchSize(d.size)) : R.matchSize(d.size), nBots = Math.max(0, Math.min(11, want - humans.length));
+    const zs = Number.isInteger(room.zs) && room.zs > 0 ? room.zs : undefined;       // [cinquante] the room's size (2..50); none: the map's own count, as before
+    const humans = [...room.players.values()].filter(q => q.status === 'alive'), sq = squads(z), want = sq ? SQ.total(z, R.matchSize(d.size, zs)) : R.matchSize(d.size, zs), nBots = Math.max(0, Math.min(zs ? (R.MAX_SOLDIERS || 12) - 1 : 11, want - humans.length));
     // the report lists spawns farthest-apart first: keep as many as there are soldiers (squads: one per squad), then deal them at random
     const sp = d.spawns.slice(0, Math.max(1, sq ? Math.ceil((humans.length + nBots) / room.sq) : humans.length + nBots)).map(s => [r2(s[0]), r2(s[1])]);
     for (let i = sp.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = sp[i]; sp[i] = sp[j]; sp[j] = t; }
@@ -70,7 +71,7 @@ module.exports = function createZoneReferee(api) {
     for (const q of humans) { const s = dealt ? dealt.get(q.id) : sp[k++ % sp.length]; z.spawns.set(q.id, s); q.zoneTp = s; }
     for (let i = 0; i < nBots; i++) {
       const id = 'b' + (i + 1), s = dealt ? dealt.get(id) : sp[k++ % sp.length];
-      z.bots.set(id, { id, isBot: true, name: BOT_NAMES[i % BOT_NAMES.length], status: 'alive', hp: 100, armor: 0, x: s[0], y: 0, z: s[1], yaw: 0, pitch: 0, vx: 0, vz: 0, weapon: 'p9', crouch: false, kills: 0, deaths: 0, assists: 0, score: 0, hasPos: true, dirty: true, damageBy: new Map() });
+      z.bots.set(id, { id, isBot: true, name: i < BOT_NAMES.length ? BOT_NAMES[i] : R.moreName(i - BOT_NAMES.length, BOT_NAMES), status: 'alive', hp: 100, armor: 0, x: s[0], y: 0, z: s[1], yaw: 0, pitch: 0, vx: 0, vz: 0, weapon: 'p9', crouch: false, kills: 0, deaths: 0, assists: 0, score: 0, hasPos: true, dirty: true, damageBy: new Map() });
       z.spawns.set(id, s);
     }
     z.total = humans.length + nBots;
@@ -203,7 +204,7 @@ module.exports = function createZoneReferee(api) {
   function onTick(room, z, p, d) {
     if (p.id !== z.sim || !isObj(d)) return;
     const now = Date.now();
-    if (Array.isArray(d.s) && d.s.length <= 16) for (const e of d.s) {
+    if (Array.isArray(d.s) && d.s.length <= 64) for (const e of d.s) {       // [cinquante] up to 49 bots in one report
       if (!Array.isArray(e) || e.length !== 11) return strike(p, 'bad_zone');
       const b = z.bots.get(e[0]);
       if (!b || b.status !== 'alive') continue;
@@ -213,7 +214,7 @@ module.exports = function createZoneReferee(api) {
       b.dirty = true;
     }
     if (!canFight(room)) return;
-    if (Array.isArray(d.f) && d.f.length <= 24) for (const f of d.f) {
+    if (Array.isArray(d.f) && d.f.length <= 64) for (const f of d.f) {
       if (!Array.isArray(f) || (f.length !== 8 && f.length !== 12)) return strike(p, 'bad_zone');
       const b = z.bots.get(f[0]), w = typeof f[7] === 'string' && Object.hasOwn(WEAPONS, f[7]) ? WEAPONS[f[7]] : null;
       if (!b || b.status !== 'alive' || b.down || !w || (f.length === 8) !== (w.kind === 'hitscan' || w.kind === 'melee')) continue;
@@ -226,13 +227,13 @@ module.exports = function createZoneReferee(api) {
       }
       all(room, out, p);
     }
-    if (Array.isArray(d.b) && d.b.length <= 8) for (const q of d.b) {
+    if (Array.isArray(d.b) && d.b.length <= 16) for (const q of d.b) {
       if (!Array.isArray(q) || q.length !== 5) return strike(p, 'bad_zone');
       const b = z.bots.get(q[0]), w = typeof q[4] === 'string' && Object.hasOwn(WEAPONS, q[4]) ? WEAPONS[q[4]] : null;
       if (!b || !w || !w.blast || !num(q[1], -6000, 6000) || !num(q[2], -200, 1000) || !num(q[3], -6000, 6000)) continue;
       all(room, { t: 'boom', id: b.id, x: r2(q[1]), y: r2(q[2]), z: r2(q[3]), weapon: q[4], pid: 0 }, p);
     }
-    if (Array.isArray(d.d) && d.d.length <= 32) for (const h of d.d) {
+    if (Array.isArray(d.d) && d.d.length <= 64) for (const h of d.d) {
       if (!Array.isArray(h) || h.length !== 5) return strike(p, 'bad_zone');
       const b = z.bots.get(h[0]), t = room.players.get(h[1]), w = WEAPONS[h[4]];
       if (!b || b.status !== 'alive' || !t || t.status !== 'alive' || !w || !num(h[2], 0.01, 2000)) continue;

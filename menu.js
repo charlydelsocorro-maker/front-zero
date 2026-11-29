@@ -12,6 +12,9 @@ try { Flow = await import('./menu-flow.js'); } catch (e) { console.warn('[menu] 
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
+/* [cinquante] Zone : nombre de soldats (2..50, 50 par défaut), le même réglage en solo et pour les salons en ligne (net.js le lit). */
+const ZONE_KEY = 'frontzero.zoneN', ZONE_MIN = 4, ZONE_MAX = 50;
+const zonePref = () => { try { const v = Number(localStorage.getItem(ZONE_KEY)); if (Number.isInteger(v) && v >= ZONE_MIN && v <= ZONE_MAX) return v; } catch { /* stockage indisponible */ } return ZONE_MAX; };
 const XP_PER_LEVEL = 1000;
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
 const RARITY_KEY = { 'Standard': 'standard', 'Spécial': 'special', 'Élite': 'elite', 'Légende': 'legend' };
@@ -32,7 +35,7 @@ const SCREEN_ALIASES = {
 /* Codes d’erreur du serveur qui concernent le salon (les autres relèvent de la partie en cours). */
 const LOBBY_ERRORS = new Set(['too_many_rooms', 'in_progress', 'no_public', 'connect_failed', 'not_connected', 'room_not_found', 'room_full', 'server_full', 'bad_code', 'bad_mode', 'bad_map',
   'not_enough_players', 'players_not_ready', 'not_host', 'not_in_lobby', 'not_in_room', 'already_started', 'already_in_room', 'rate_limited',
-  'no_teams_in_mode', 'server_error']);
+  'no_teams_in_mode', 'server_error', 'client_outdated']);       // client_outdated [cinquante]: a 50-soldier Zone needs every page up to date
 
 /* Textes absents de i18n.js : [fr, en, es, de, pt, it]. */
 const LOCAL = {
@@ -40,8 +43,8 @@ const LOCAL = {
   'm.tagTeams': ['En équipe', 'Team-based', 'Por equipos', 'Im Team', 'Em equipa', 'A squadre'],
   'm.tagFfa': ['Chacun pour soi', 'Free-for-all', 'Todos contra todos', 'Jeder gegen jeden', 'Todos contra todos', 'Tutti contro tutti'],
   'm.tagCoop': ['Coopération', 'Co-op', 'Cooperativo', 'Koop', 'Cooperativo', 'Cooperativa'],
-  'm.modeDesc.ffa': ['Chacun pour soi. Le premier à 20 éliminations gagne.', 'Every soldier for themselves. First to 20 eliminations wins.', 'Cada soldado por su cuenta. Gana el primero en lograr 20 eliminaciones.', 'Jeder für sich. Wer zuerst 20 Eliminierungen erzielt, gewinnt.', 'Cada um por si. Vence o primeiro a chegar às 20 eliminações.', 'Ognuno per sé. Vince il primo che arriva a 20 eliminazioni.'],
-  'm.modeDesc.tdm': ['Deux équipes. La première à 40 éliminations gagne.', 'Two teams. First team to 40 eliminations wins.', 'Dos equipos. Gana el primero en lograr 40 eliminaciones.', 'Zwei Teams. Das erste Team mit 40 Eliminierungen gewinnt.', 'Duas equipas. Vence a primeira a chegar às 40 eliminações.', 'Due squadre. Vince la prima che arriva a 40 eliminazioni.'],
+  'm.modeDesc.ffa': ['Chacun pour soi. Le premier à 40 éliminations gagne.', 'Every soldier for themselves. First to 40 eliminations wins.', 'Cada soldado por su cuenta. Gana el primero en lograr 40 eliminaciones.', 'Jeder für sich. Wer zuerst 40 Eliminierungen erzielt, gewinnt.', 'Cada um por si. Vence o primeiro a chegar às 40 eliminações.', 'Ognuno per sé. Vince il primo che arriva a 40 eliminazioni.'],
+  'm.modeDesc.tdm': ['Deux équipes. La première à 80 éliminations gagne.', 'Two teams. First team to 80 eliminations wins.', 'Dos equipos. Gana el primero en lograr 80 eliminaciones.', 'Zwei Teams. Das erste Team mit 80 Eliminierungen gewinnt.', 'Duas equipas. Vence a primeira a chegar às 80 eliminações.', 'Due squadre. Vince la prima che arriva a 80 eliminazioni.'],
   'm.modeDesc.dom': ['Capture et tiens trois zones pour marquer des points.', 'Capture and hold three zones to score points.', 'Captura y mantén tres zonas para sumar puntos.', 'Erobert und haltet drei Zonen, um Punkte zu sammeln.', 'Captura e mantém três zonas para marcar pontos.', 'Conquista e mantieni tre zone per segnare punti.'],
   'm.modeDesc.bomb': ['Les attaquants posent la bombe, les défenseurs la désamorcent. Pas de réapparition pendant la manche.', 'Attackers plant the bomb, defenders defuse it. No respawns during a round.', 'Los atacantes colocan la bomba y los defensores la desactivan. Sin reapariciones durante la ronda.', 'Angreifer legen die Bombe, Verteidiger entschärfen sie. Kein Wiedereinstieg während der Runde.', 'Os atacantes plantam a bomba, os defensores desarmam-na. Sem reaparecimento durante a ronda.', 'Gli attaccanti piazzano la bomba, i difensori la disinnescano. Nessun rientro durante il round.'],
   'm.modeDesc.zombie': ['Survis à des vagues de plus en plus dures.', 'Survive increasingly tough waves.', 'Sobrevive a oleadas cada vez más duras.', 'Überlebe immer härtere Wellen.', 'Sobrevive a vagas cada vez mais duras.', 'Sopravvivi a ondate sempre più dure.'],
@@ -71,6 +74,9 @@ const LOCAL = {
   'm.randomDesc': ['Une carte tirée au sort à chaque déploiement.', 'A map drawn at random on every deployment.', 'Un mapa elegido al azar en cada despliegue.', 'Bei jedem Einsatz wird eine Karte ausgelost.', 'Um mapa sorteado em cada mobilização.', 'Una mappa estratta a sorte a ogni schieramento.'],
   'm.brief': ['Ordre de mission', 'Mission brief', 'Orden de misión', 'Einsatzbefehl', 'Ordem de missão', 'Ordine di missione'],
   'm.bots': ['Bots', 'Bots', 'Bots', 'Bots', 'Bots', 'Bot'],
+  /* [cinquante] Zone : taille de la partie, toi compris (jusqu’à 50) */
+  'm.soldiers': ['Soldats (toi compris)', 'Soldiers (you included)', 'Soldados (tú incluido)', 'Soldaten (du inklusive)', 'Soldados (tu incluído)', 'Soldati (tu compreso)'],
+  'm.errOutdated': ['Cette partie demande la dernière version du jeu : rechargez la page (Ctrl+F5) sur chaque écran.', 'This match needs the latest version of the game: reload the page (Ctrl+F5) on every screen.', 'Esta partida necesita la última versión del juego: recarga la página (Ctrl+F5) en cada pantalla.', 'Dieses Match braucht die neueste Spielversion: Seite auf jedem Bildschirm neu laden (Strg+F5).', 'Esta partida precisa da versão mais recente do jogo: recarrega a página (Ctrl+F5) em cada ecrã.', 'Questa partita richiede l’ultima versione del gioco: ricarica la pagina (Ctrl+F5) su ogni schermo.'],
   'm.allies': ['Alliés (bots)', 'Allies (bots)', 'Aliados (bots)', 'Verbündete (Bots)', 'Aliados (bots)', 'Alleati (bot)'],
   'm.less': ['Moins de bots', 'Fewer bots', 'Menos bots', 'Weniger Bots', 'Menos bots', 'Meno bot'],
   'm.more': ['Plus de bots', 'More bots', 'Más bots', 'Mehr Bots', 'Mais bots', 'Più bot'],
@@ -762,7 +768,7 @@ export function createMenu(rootEl, deps = {}) {
 
   /* ---------- état ---------- */
   const st = {
-    screen: 'play', playMode: 'solo', mode: MODES[0].id, map: MAPS[0].id, bots: 7, difficulty: 'normal',
+    screen: 'play', playMode: 'solo', mode: MODES[0].id, map: MAPS[0].id, bots: 7, difficulty: 'normal', zoneN: zonePref(),       // zoneN [cinquante]: soldiers of a Zone match (frontzero.zoneN, shared with the online rooms)
     room: null, pending: null, netError: null, joinCode: '', lastCode: null, lastIntent: null, leaving: false,
     deploying: false, lastCfg: null, end: null,
     flow: 'hub', back: null,       // menu-flow.js: hub | solo | friends | quick | loadout; back = where RETOUR leads from a top tab
@@ -1101,9 +1107,20 @@ export function createMenu(rootEl, deps = {}) {
     const slider = h('input', { type: 'range', min: String(range.min), max: String(range.max), step: '1', value: String(value), 'data-fid': 'play:bots', 'aria-label': L('m.bots') });
     const setBots = v => { st.bots = clamp(v, range.min, range.max); slider.value = String(st.bots); out.textContent = String(st.bots); savePrefs(); };
     slider.addEventListener('input', () => setBots(Number(slider.value)));
+    // [cinquante] Zone (and its squads): the number of soldiers, you included, 4 to 50 (squads round it to whole squads)
+    const zOut = h('b', { text: String(st.zoneN) });
+    const zSlider = h('input', { type: 'range', min: String(ZONE_MIN), max: String(ZONE_MAX), step: '1', value: String(st.zoneN), 'data-fid': 'play:zoneN', 'aria-label': L('m.soldiers') });
+    const setZone = v => { st.zoneN = clamp(Math.round(v), ZONE_MIN, ZONE_MAX); zSlider.value = String(st.zoneN); zOut.textContent = String(st.zoneN); try { localStorage.setItem(ZONE_KEY, String(st.zoneN)); } catch { /* stockage indisponible */ } };
+    zSlider.addEventListener('input', () => setZone(Number(zSlider.value)));
+    const zoneField = h('div', { class: 'fzm-field' },
+      h('div', { class: 'fzm-label' }, h('span', { text: L('m.soldiers') }), zOut),
+      h('div', { class: 'fzm-step' },
+        h('button', { type: 'button', 'data-fid': 'play:zoneN-', 'aria-label': L('m.less'), onclick: () => { sfx('ui'); setZone(st.zoneN - 1); } }, '−'),
+        zSlider,
+        h('button', { type: 'button', 'data-fid': 'play:zoneN+', 'aria-label': L('m.more'), onclick: () => { sfx('ui'); setZone(st.zoneN + 1); } }, '+')));
     return h('div', { class: 'fzm-panel' },
       heading(L('m.brief')), summary,
-      /^zone/.test(st.mode) ? null : h('div', { class: 'fzm-field' },       // Zone (and its squads) sizes the match from the map
+      /^zone/.test(st.mode) ? zoneField : h('div', { class: 'fzm-field' },       // Zone (and its squads): soldiers instead of bots
         h('div', { class: 'fzm-label' }, h('span', { text: st.mode === 'zombie' ? L('m.allies') : L('m.bots') }), out),
         h('div', { class: 'fzm-step' },
           h('button', { type: 'button', 'data-fid': 'play:bots-', 'aria-label': L('m.less'), onclick: () => { sfx('ui'); setBots(st.bots - 1); } }, '−'),
@@ -1123,7 +1140,7 @@ export function createMenu(rootEl, deps = {}) {
 
   function deploySolo() {
     if (st.deploying) return;
-    launch({ mode: st.mode, map: st.map === 'random' ? randomMap() : st.map, online: false, bots: botCount(), difficulty: st.difficulty });
+    launch({ mode: st.mode, map: st.map === 'random' ? randomMap() : st.map, online: false, bots: botCount(), difficulty: st.difficulty, ...(/^zone/.test(st.mode) ? { zoneN: st.zoneN } : null) });
   }
 
   function launch(cfg) {
@@ -1217,6 +1234,7 @@ export function createMenu(rootEl, deps = {}) {
       case 'players_not_ready': return L('m.needReady');
       case 'not_host': return L('m.hostOnly');
       case 'rate_limited': return L('m.errRate');
+      case 'client_outdated': return L('m.errOutdated');
       case 'no_net': return L('m.errNoNet');
       default: return extPart('errorText', code) || L('m.errGeneric', { code });
     }
@@ -1631,7 +1649,7 @@ export function createMenu(rootEl, deps = {}) {
     if (cfg && cfg.online) { st.screen = 'play'; st.playMode = 'multi'; render(); return; }
     st.screen = 'play';
     st.playMode = 'solo';
-    if (cfg) launch({ mode: cfg.mode, map: cfg.map, online: false, bots: cfg.bots, difficulty: cfg.difficulty });
+    if (cfg) launch({ mode: cfg.mode, map: cfg.map, online: false, bots: cfg.bots, difficulty: cfg.difficulty, ...(cfg.zoneN ? { zoneN: cfg.zoneN } : null) });
     else deploySolo();
   }
   function endBack() {

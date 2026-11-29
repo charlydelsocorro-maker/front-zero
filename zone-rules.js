@@ -22,9 +22,18 @@
     return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   /** Players in a match, bots included: bigger map, more soldiers. */
-  const matchSize = size => (size < 45 ? 8 : size < 75 ? 10 : 12);
+  const baseSize = size => (size < 45 ? 8 : size < 75 ? 10 : 12);
+  /** [cinquante] Up to 50 soldiers (player, 29/11): `want` (2..50, the menu or the room option) replaces the map's own count; without it, the map's count as before. */
+  const MAX_SOLDIERS = 50, CRATE_MAX = 96, SPAWN_MAX = 64;
+  const matchSize = (size, want) => (Number.isInteger(want) && want >= 2 ? Math.min(MAX_SOLDIERS, want) : baseSize(size));
   const phaseCount = size => (size < 45 ? 4 : size < 75 ? 5 : 6);
-  const crateCount = size => (size < 45 ? 16 : size < 75 ? 26 : 40);
+  /** Crates: the map's count, then with the square root of the crowd above it (50 soldiers: 40 on the bunker, 58 on a medium map, 82 on a large one). */
+  const crateCount = (size, n) => { const c = size < 45 ? 16 : size < 75 ? 26 : 40, b = baseSize(size); return Number.isInteger(n) && n > b ? Math.min(CRATE_MAX, Math.round(c * Math.sqrt(n / b))) : c; };
+  /** Bot names past the first list of each side (modes.js offline, zone-referee.js online), so a 50-soldier match has no twins. */
+  const MORE_NAMES = ['Héron', 'Milan', 'Busard', 'Chacal', 'Blaireau', 'Furet', 'Hermine', 'Martre', 'Épervier', 'Grêle', 'Tonnerre', 'Foudre', 'Bise', 'Noroît', 'Galet', 'Schiste',
+    'Quartz', 'Ardoise', 'Onyx', 'Jaspe', 'Cèdre', 'Chêne', 'Frêne', 'Saule', 'Houx', 'Genêt', 'Bruyère', 'Chardon', 'Ortie', 'Sureau', 'Torrent', 'Glacier', 'Volcan', 'Comète',
+    'Cyclone', 'Mousson', 'Typhon', 'Harfang', 'Lièvre', 'Sanglier', 'Bouquetin', 'Chamois', 'Taupe', 'Castor', 'Loutre', 'Ronce'];
+  const moreName = (i, taken) => { for (let k = 0; k < MORE_NAMES.length; k++) { const s = MORE_NAMES[(i + k) % MORE_NAMES.length]; if (!taken || taken.indexOf(s) < 0) return s; } return MORE_NAMES[i % MORE_NAMES.length] + ' ' + (i + 2); };
 
   /** The whole timeline. o = {seed, size, anchors:[[x,z]...] walkable and reachable, scale (test clock, 1 = real time)}. Times in ms from the start. */
   function buildPlan(o) {
@@ -92,6 +101,6 @@
   /** Where a crate's contents fall: just outside it, on the side of whoever opened it. */
   function dropSpot(cx, cz, px, pz) { const dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz) || 1, k = Math.min(0.95, d); return { x: round(cx + dx / d * k), z: round(cz + dz / d * k) }; }
 
-  const api = { TIERS, MED, ARMOR, CRATE, rng, matchSize, phaseCount, crateCount, buildPlan, circleAt, rollCrate, tierOf, dropRounds, armorCap, dropSpot };
+  const api = { TIERS, MED, ARMOR, CRATE, MAX_SOLDIERS, CRATE_MAX, SPAWN_MAX, MORE_NAMES, rng, baseSize, matchSize, moreName, phaseCount, crateCount, buildPlan, circleAt, rollCrate, tierOf, dropRounds, armorCap, dropSpot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FZZoneRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

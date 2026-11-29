@@ -86,8 +86,8 @@ export const CLASSES=[
 export const RANKS=['Recrue','Soldat','Caporal','Sergent','Adjudant','Lieutenant','Capitaine','Commandant','Colonel','Général'];
 // Mode ids match server/server.js. solo = playable offline with bots, online = playable through the server.
 export const MODES=[
- {id:'ffa',teams:false,solo:true,online:true,name:'Match à mort',desc:'Chacun pour soi. Le premier à 20 éliminations gagne.'},
- {id:'tdm',teams:true,solo:true,online:true,name:'Équipes',desc:'Deux équipes. La première à 40 éliminations gagne.'},
+ {id:'ffa',teams:false,solo:true,online:true,name:'Match à mort',desc:'Chacun pour soi. Le premier à 40 éliminations gagne.'},
+ {id:'tdm',teams:true,solo:true,online:true,name:'Équipes',desc:'Deux équipes. La première à 80 éliminations gagne.'},
  {id:'dom',teams:true,solo:true,online:true,name:'Domination',desc:'Capture et tiens trois zones pour marquer des points.'},
  {id:'bomb',teams:true,solo:true,online:true,name:'Bombe',desc:'Les attaquants posent la bombe, les défenseurs la désamorcent. Pas de réapparition pendant la manche.'},
  {id:'zombie',teams:false,coop:true,solo:true,online:true,name:'Zombies',desc:'Survis à des vagues de plus en plus dures.'},

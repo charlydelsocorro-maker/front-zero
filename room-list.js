@@ -16,6 +16,8 @@ const QUICK_START_MS = 3000;
 
 module.exports = function createRoomList(api) {
   const { rooms, MODES, MAX_PLAYERS, LIMITS, ORIGINS, TRUST_PROXY, reject, strike, sendRoom, onCreate, onJoin, startMatch, guardStart, validMap } = api;
+  // [cinquante] Zone up to 50 soldiers (server.js): seats per room, rooms only pages with z50 may enter; an older server.js passes none of them
+  const capOf = api.capOf || (() => MAX_PLAYERS), bigZone = api.bigZone || (() => false), zoneSize = api.zoneSize || null;
   let Bots = null;
   try { Bots = require('./net-bots.js')(api); } catch (e) { Bots = null; console.warn('online bots unavailable:', e.message); }
   LIMITS.bt = [30, 45]; LIMITS.bp = [1, 4];
@@ -38,24 +40,30 @@ module.exports = function createRoomList(api) {
 
   /* ---------- the list ---------- */
   const humans = room => { let n = 0; for (const q of room.players.values()) if (!isBot(q)) n++; return n; };
-  const joinable = room => humans(room) < MAX_PLAYERS && (!room.match || LATE[room.mode] !== false);
-  function item(room) {
+  const joinable = room => humans(room) < capOf(room) && (!room.match || LATE[room.mode] !== false);
+  function item(room, z50) {
     const n = humans(room), h = room.players.get(room.hostId), m = room.match;
-    const o = { c: room.code, m: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, n, b: room.players.size - n, max: MAX_PLAYERS, st: m ? 'playing' : room.flow ? 'flow' : 'lobby',
+    const o = { c: room.code, m: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, n, b: room.players.size - n, max: capOf(room), st: m ? 'playing' : room.flow ? 'flow' : 'lobby',
       bo: room.botsOn ? 1 : 0, bz: Bots ? Bots.sizeOf(room) : 0, j: joinable(room) ? 1 : 0, h: h && !isBot(h) ? h.name : '' };
+    if (room.mode === 'zone' && room.zs) o.zs = room.zs;
+    if (!z50 && bigZone(room)) { o.j = 0; o.max = n; }       // [cinquante] a page without z50 (no ?z=1) sees a 50-soldier room full
     if (m && room.mode === 'bomb' && m.round) o.r = m.round;
     return o;
   }
-  let cache = { at: 0, body: '' };
-  function listBody() {
+  let cache = { at: 0, body: '', bodyZ: '' };       // cache.at = 0 invalidates both lists
+  /** z50: a page that knows 50-soldier rooms (asks /api/rooms?z=1); the other list shows those rooms locked. */
+  function listBody(z50) {
     const now = Date.now();
-    if (now - cache.at < LIST.cacheMs) return cache.body;
-    const out = [];
-    for (const room of rooms.values()) if (room.pub && room.players.size) out.push(item(room));
-    out.sort((a, b) => b.j - a.j || b.n - a.n || (a.st === 'lobby' ? -1 : 0) - (b.st === 'lobby' ? -1 : 0));
-    const total = out.length;
-    cache = { at: now, body: JSON.stringify({ v: 1, t: now, total, rooms: out.slice(0, LIST.cap) }) };
-    return cache.body;
+    if (now - cache.at >= LIST.cacheMs) {
+      const make = z => {
+        const out = [];
+        for (const room of rooms.values()) if (room.pub && room.players.size) out.push(item(room, z));
+        out.sort((a, b) => b.j - a.j || b.n - a.n || (a.st === 'lobby' ? -1 : 0) - (b.st === 'lobby' ? -1 : 0));
+        return JSON.stringify({ v: 1, t: now, total: out.length, rooms: out.slice(0, LIST.cap), ...(z && api.ZONE_MAX ? { z50: api.ZONE_MAX, zh: api.ZONE_HUMANS } : null) });       // z50, zh [cinquante]: the menu knows the Zone size before its socket opens
+      };
+      cache = { at: now, body: make(false), bodyZ: make(true) };
+    }
+    return z50 ? cache.bodyZ : cache.body;
   }
 
   /* ---------- HTTP: /api/ping and /api/rooms ---------- */
@@ -80,7 +88,7 @@ module.exports = function createRoomList(api) {
     const ip = fwd || (req.socket && req.socket.remoteAddress) || '?';
     if (!allow(ip, 'list', LIST.rate, LIST.burst)) { end(429, '{"err":"rate_limited"}', { 'Retry-After': '3' }); return true; }
     if (pathname === '/api/ping') { let n = 0; for (const r of rooms.values()) if (r.pub) n++; end(200, JSON.stringify({ ok: 1, v: 1, t: Date.now(), pub: n })); return true; }
-    end(200, listBody()); return true;
+    end(200, listBody(/[?&]z=1(?:&|#|$)/.test(url))); return true;
   }
 
   /* ---------- hooks called by server.js ---------- */
@@ -107,7 +115,7 @@ module.exports = function createRoomList(api) {
   function beforeJoin(room, p, m) {
     p.bc = m.bc === 1;
     if (m.ls === 1 && room.match && LATE[room.mode] === false) { reject(p, 'in_progress'); return false; }
-    if (room.players.size >= MAX_PLAYERS && Bots && humans(room) < MAX_PLAYERS) Bots.makeRoom(room);
+    if (room.players.size >= capOf(room) && Bots && humans(room) < capOf(room)) Bots.makeRoom(room);
     return true;
   }
   /** onJoin, once in: one bot leaves for the newcomer, and a newcomer in a running match is protected when it first appears. */
@@ -138,10 +146,12 @@ module.exports = function createRoomList(api) {
     if (m.pub !== undefined && typeof m.pub !== 'boolean') return strike(p, 'bad_opts');
     if (m.bots !== undefined && typeof m.bots !== 'boolean') return strike(p, 'bad_opts');
     if (m.bz !== undefined && !(Number.isInteger(m.bz) && m.bz >= 2 && m.bz <= MAX_PLAYERS)) return strike(p, 'bad_opts');
+    if (m.zs !== undefined && (!zoneSize || !Number.isInteger(m.zs))) return strike(p, 'bad_opts');       // [cinquante] Zone size, checked by server.js below
     if (m.pub === true && !room.pub) { let n = 0; for (const r of rooms.values()) if (r.pub && r.pubIp === p.ip) n++; if (n >= CREATE.publicPerIp) return reject(p, 'too_many_rooms'); room.pubIp = p.ip; }
     if (m.pub !== undefined) room.pub = m.pub;
     if (m.bots !== undefined) room.botsOn = !!Bots && m.bots;
     if (m.bz !== undefined) room.botSize = m.bz;
+    if (m.zs !== undefined && p.z50) { const e = zoneSize(room, m.zs); if (e) reject(p, e); }
     if (Bots) Bots.fit(room);
     cache.at = 0;
     sendRoom(room);
@@ -156,16 +166,17 @@ module.exports = function createRoomList(api) {
     for (const room of rooms.values()) {
       if (!room.pub || room.mode !== mode || (room.sq > 1 ? room.sq : 0) !== sq || !room.players.size || !joinable(room)) continue;
       if (room.mode === 'zone' && !m.zv) continue;
+      if (bigZone(room) && m.z50 !== 1) continue;       // [cinquante] an older page never lands in a 50-soldier room
       const n = humans(room), s = n * 10 + (room.match ? 0 : 4) + (room.players.size - n > 0 ? 2 : 0) - (room.flow ? 1 : 0);
       if (s > ps) { ps = s; pick = room; }
     }
-    const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0 };
+    const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0, z50: m.z50 === 1 ? 1 : 0 };
     if (pick) {
       onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps });
       if (p.room === pick && !pick.match) { p.ready = true; sendRoom(pick); }      // came to play: ready at once
       return;
     }
-    onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map: validMap(m.map) ? m.map : 'depot', name: m.name, pub: 1, bots: 1, quick: 1, ...caps });
+    onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map: validMap(m.map) ? m.map : 'depot', name: m.name, pub: 1, bots: 1, quick: 1, ...caps, ...(Number.isInteger(m.zs) ? { zs: m.zs } : null) });
   }
 
   /* ---------- 4 Hz: late joiners' protection, quick-play start, simulator health ---------- */

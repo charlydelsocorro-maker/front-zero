@@ -409,7 +409,7 @@ export function create(api, deps = {}) {
   const pic = (k, alt) => (K.mapOf(PIC[k]) ? PIC[k] : alt);
   function hub() {
     const mode = byId(K.MODES, st.mode);
-    const bots = st.mode === 'zombie' ? Math.min(3, Math.max(0, st.bots)) : Math.min(11, Math.max(1, st.bots));
+    const bots = st.mode === 'zombie' ? Math.min(3, Math.max(0, st.bots)) : /^zone/.test(st.mode) && st.zoneN > 1 ? st.zoneN - 1 : Math.min(11, Math.max(1, st.bots));       // [cinquante] Zone: the soldiers of the match, minus you
     const quick = card({ kind: 'quick', fid: 'hub:quick', pic: pic('quick', 'port'), kicker: L('quickK'), title: L('quickT'), desc: L('quickD'), go: L('quickGo'), onclick: startQuick,
       meta: mode && mode.online !== false ? L('modeIs', { m: K.modeName(mode) }) : null, pill: ext('statusPill'),
       acts: K.net ? K.button('fzm-btn--sm fzh-more', 'hub:public', L('quickMore'), () => { K.sfx('ui'); setFlow('quick'); }) : h('span') });

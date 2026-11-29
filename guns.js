@@ -1881,7 +1881,9 @@ export function createViewModel(camera, scene) {
   const sp = {
     z: new Spring(150, .62), y: new Spring(170, .66), pitch: new Spring(135, .56), yaw: new Spring(150, .6), roll: new Spring(130, .55),
     swayX: new Spring(70, .72), swayY: new Spring(70, .72), swayR: new Spring(55, .7), tilt: new Spring(60, .8), land: new Spring(95, .48), block: new Spring(110, .86), dead: new Spring(34, .9),
+    moveX: new Spring(48, .8), moveY: new Spring(55, .7),       // [mouvement] inertia of the weapon against strafes and jumps
   };
+  let landPulse = 0, landF = 0;       // [mouvement] the landing kick is a 50 ms push, not an instant velocity change (smooth at any frame rate)
   const anim = { slide: 0, bolt: 0, boltRot: 0, pump: 0, cover: 0, handle: 0, lhZ: 0, rhZ: 0, magSeat: 0, beltAttach: 0, heldShell: 0, shellPush: 0,
     cyl: 0, rod: 0, brk: 0, draw: 0, held: 0, lhY: 0, rigX: 0, rigY: 0, rigZ: 0, rigRX: 0, rigRY: 0, rigRZ: 0 };
   const clearAnim = () => { for (const key in anim) anim[key] = 0; };
@@ -2157,6 +2159,8 @@ export function createViewModel(camera, scene) {
       const f = w.feel, ads = f.noAim ? 0 : sat(st?.ads ?? 0), a = ads * ads * (3 - 2 * ads);
       const speed = Number.isFinite(st?.speed) ? st.speed : 0, grounded = st?.grounded !== false, sliding = !!st?.sliding, blocked = sat(st?.blocked ?? 0), dead = !!st?.dead;
       const yawD = Number.isFinite(st?.yawDelta) ? st.yawDelta : 0, pitchD = Number.isFinite(st?.pitchDelta) ? st.pitchDelta : 0;
+      /* [mouvement] optional, from game.js: stride phase and envelope of the camera's footfalls, lateral / vertical speed, effect intensity, landing strength */
+      const gaitIn = Number.isFinite(st?.gait), fxv = .4 + .6 * sat(Number.isFinite(st?.fx) ? st.fx : 1), sideV = Number.isFinite(st?.side) ? st.side : 0, vyV = Number.isFinite(st?.vy) ? st.vy : 0, impact = Number.isFinite(st?.impact) ? st.impact : -1;
       time += dt;
       if (dead && gren.active) stopNade();
 
@@ -2252,17 +2256,19 @@ export function createViewModel(camera, scene) {
       /* springs */
       const rate = dt > 0 ? 1 / Math.max(dt, 1 / 240) : 0, weight = f.weight;
       const yr = clamp(yawD * rate, -7, 7), pr = clamp(pitchD * rate, -7, 7);
-      sp.swayX.step(dt, -yr * .0135 / weight); sp.swayY.step(dt, -pr * .0115 / weight); sp.swayR.step(dt, yr * .022);
+      sp.swayX.step(dt, -yr * .0135 / weight * fxv); sp.swayY.step(dt, -pr * .0115 / weight * fxv); sp.swayR.step(dt, yr * .022 * fxv);
       sp.z.step(dt); sp.y.step(dt); sp.pitch.step(dt); sp.yaw.step(dt); sp.roll.step(dt);
-      sp.tilt.step(dt, sliding ? 1 : 0); sp.land.step(dt); sp.block.step(dt, blocked); sp.dead.step(dt, dead ? 1 : 0);
-      if (grounded && !wasGrounded) sp.land.v -= clamp(.9 + speed * .05, .9, 1.5);
+      if (grounded && !wasGrounded) { if (impact >= 0) { landPulse = .05; landF = -(.35 + 1.35 * impact) * fxv / .05; } else sp.land.v -= clamp(.9 + speed * .05, .9, 1.5); }       // [mouvement] scaled by the fall speed when the game gives it
       wasGrounded = grounded;
+      if (landPulse > 0) { const la = Math.min(dt, landPulse); sp.land.step(la, landF / sp.land.k); landPulse -= la; if (dt > la) sp.land.step(dt - la); } else sp.land.step(dt);
+      sp.tilt.step(dt, sliding ? 1 : 0); sp.block.step(dt, blocked); sp.dead.step(dt, dead ? 1 : 0);
+      sp.moveX.step(dt, -clamp(sideV / 7.5, -1.3, 1.3) * .011 * fxv); sp.moveY.step(dt, grounded ? 0 : clamp(-vyV * .0028, -.022, .022) * fxv);       // [mouvement] lags behind a strafe; low on the way up, high on the way down
 
       /* locomotion */
-      const moving = grounded && !sliding ? clamp(speed / 6.5, 0, 1.45) : 0;
+      const moving = grounded && !sliding ? (gaitIn ? clamp((st.gaitA || 0) * 1.15, 0, 1.7) : clamp(speed / 6.5, 0, 1.45)) : 0;
       bobAmt += (moving - bobAmt) * (1 - Math.exp(-dt * 9));
-      bob += dt * (3.2 + speed * 1.28);
-      const free = 1 - a, bx = Math.cos(bob) * .0105 * bobAmt, by = -Math.abs(Math.sin(bob)) * .0125 * bobAmt, br = Math.cos(bob) * .018 * bobAmt;
+      if (gaitIn) bob = st.gait + 1.2208; else bob += dt * (3.2 + speed * 1.28);       // [mouvement] one dip per footfall of the camera, 0.35 rad behind it (was its own clock, out of step)
+      const free = 1 - a, bAmt = bobAmt * fxv * (1 - a * .96), sb = Math.sin(bob), bx = Math.cos(bob) * .0105 * bAmt, by = -(gaitIn ? sb * sb : Math.abs(sb)) * .0125 * bAmt, br = Math.cos(bob) * .018 * bAmt;       // sin² instead of |sin|: no bounce at the top of each step
       sprintK += (seg(7.5, 11, speed) * (grounded ? 1 : .4) - sprintK) * (1 - Math.exp(-dt * 12));
       const sprint = sprintK * free;
       const br1 = Math.sin(time * 1.35), br2 = Math.sin(time * .73 + 1.1);
@@ -2287,6 +2293,7 @@ export function createViewModel(camera, scene) {
       let rx = sp.pitch.x * .105 * recoilK + sp.swayY.x * -1.4 * (1 - a * .9) + br2 * .0046 * free + sp.land.x * -.05 * (1 - a * .7) - sprint * .16;
       let ry = sp.yaw.x * .07 * recoilK + sp.swayX.x * 1.6 * (1 - a * .9) + sprint * .34;
       let rz = sp.roll.x * .09 * recoilK + sp.swayR.x * (1 - a * .9) + br * (1 - a * .9) + sp.tilt.x * .34 * free - a * (1 - a) * .22 + sprint * .1;
+      x += sp.moveX.x * (1 - a * .9); y += sp.moveY.x * (1 - a * .8); rz -= sp.moveX.x * 3.2 * (1 - a * .9);       // [mouvement] strafe right: the weapon trails left and cants; jumps lift / drop it a little
       if (tilt) { rx += tilt[0] * reloadAmt; ry += tilt[1] * reloadAmt; rz += tilt[2] * reloadAmt; y -= reloadAmt * .02; x -= reloadAmt * .03 * free; }
       if (f.rot) { rx += f.rot[0] * free; ry += f.rot[1] * free; rz += f.rot[2] * free; }
       x += anim.rigX; y += anim.rigY; z += anim.rigZ; rx += anim.rigRX; ry += anim.rigRY; rz += anim.rigRZ;

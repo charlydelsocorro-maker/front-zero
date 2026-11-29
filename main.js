@@ -58,6 +58,7 @@ if (dev) window.__fz = { engine, menu, settings, profile, net, i18n, audio, MAPS
 // ON by default since 24/11 (exclusive GPU: load +0.2 %, CPU x4 +1.4 %, no task over 250 ms from these layers; see the dev notes). ?motion=0 turns them off.
 if (params.get('motion') !== '0') for (const f of ['./ui-motion.js', './hud-motion.js', './engine-ambient.js']) import(f).then(m => m.install({ engine, settings, i18n, profile, menuRoot, hudRoot })).catch(e => console.warn('[motion]', f, e));
 import('./net-hud.js').then(m => m.install({ net, engine, settings, hudRoot })).catch(e => console.warn('[boot] network indicator unavailable', e));
+import('./bug-pos.js').then(m => m.install({ engine, settings, hudRoot })).catch(e => console.warn('[boot] bug position line unavailable', e));       // [bugpos] map, x y z and heading above the FPS counter (F9), for bug screenshots
 // modern in-match HUD (compass, round minimap, restyle): wraps the HUD's own methods; ?hud=classic or a failure keeps the classic HUD (the dev notes)
 if (params.get('hud') !== 'classic') import('./hud-theme.js').then(m => m.install({ engine, settings, i18n, hudRoot })).catch(e => console.warn('[boot] hud theme unavailable', e));
 // menus v2 (the HUD v2 panel language on the menus, lobby, end screens, settings, shop and pass chrome): style only; ?ui=v1 skips it (the dev notes)

@@ -144,7 +144,7 @@
 
   /* ---------- the bots a client simulates, client to server (Zone) ---------- */
   function encodeBots(list, weaponIndex) {
-    const n = Math.min(32, list.length), b = new Uint8Array(2 + n * UP_BOT);
+    const n = Math.min(64, list.length), b = new Uint8Array(2 + n * UP_BOT);       // [cinquante] up to 49 Zone bots (an older server never has more than 11)
     b[0] = FRAME.UP_BOTS; b[1] = n;
     let o = 2;
     for (let i = 0; i < n; i++, o += UP_BOT) {

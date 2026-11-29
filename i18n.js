@@ -416,6 +416,12 @@ const TABLE = {
   'gfx.nextMatch': ['Qualité plus haute : appliquée à la prochaine partie.', 'Higher quality: applied at the next match.', 'Mayor calidad: se aplicará en la próxima partida.', 'Höhere Qualität: gilt ab dem nächsten Match.', 'Qualidade mais alta: aplicada na próxima partida.', 'Qualità più alta: applicata alla prossima partita.'],
   'set.reducedMotion': ['Mouvements de caméra réduits', 'Reduced camera motion', 'Movimiento de cámara reducido', 'Reduzierte Kamerabewegung', 'Movimento de câmara reduzido', 'Movimento della telecamera ridotto'],
   'set.reducedMotionHint': ['Atténue les secousses, le balancement et le recul visuel.', 'Softens camera shake, head bob and visual recoil.', 'Atenúa las sacudidas, el balanceo y el retroceso visual.', 'Mildert Kamerawackeln, Kopfbewegung und sichtbaren Rückstoß.', 'Atenua os abanões, o balanço e o recuo visual.', 'Attenua scosse, oscillazione e rinculo visivo.'],
+  // [mouvement] camera effects intensity (Settings > Gameplay)
+  'set.cameraFx': ['Effets de caméra', 'Camera effects', 'Efectos de cámara', 'Kameraeffekte', 'Efeitos de câmara', 'Effetti della telecamera'],
+  'set.cameraFxHint': ['Balancement de la tête, roulis en pas chassé, choc à l’atterrissage, champ de vision en sprint. Presque coupés en visée, coupés avec « Mouvements de caméra réduits ».', 'Head bob, strafe roll, landing dip, sprint field of view. Nearly off while aiming, off with “Reduced camera motion”.', 'Balanceo de la cabeza, inclinación lateral, golpe al aterrizar, campo de visión al esprintar. Casi desactivados al apuntar, desactivados con «Movimiento de cámara reducido».', 'Kopfbewegung, Seitenneigung, Landestoß, Sichtfeld beim Sprinten. Beim Zielen fast aus, aus mit „Reduzierte Kamerabewegung“.', 'Balanço da cabeça, inclinação lateral, impacto ao aterrar, campo de visão a correr. Quase desligados ao apontar, desligados com «Movimento de câmara reduzido».', 'Oscillazione della testa, inclinazione laterale, colpo all’atterraggio, campo visivo in scatto. Quasi disattivati mirando, disattivati con «Movimento della telecamera ridotto».'],
+  'opt.camFx.off': ['Désactivés', 'Off', 'Desactivados', 'Aus', 'Desligados', 'Disattivati'],
+  'opt.camFx.reduced': ['Réduits', 'Reduced', 'Reducidos', 'Reduziert', 'Reduzidos', 'Ridotti'],
+  'opt.camFx.normal': ['Normaux', 'Normal', 'Normales', 'Normal', 'Normais', 'Normali'],
 
   /* Noms de touches */
   'keyname.Space': ['Espace', 'Space', 'Espacio', 'Leertaste', 'Espaço', 'Spazio'],

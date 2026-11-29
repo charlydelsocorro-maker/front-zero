@@ -36,6 +36,10 @@ const TX = {
   fill: ['Compléter avec des bots', 'Fill with bots', 'Completar con bots', 'Mit Bots auffüllen', 'Completar com bots', 'Completa con bot'],
   fillDesc: ['Les bots prennent les places libres et en cèdent une à chaque joueur qui arrive.', 'Bots take the empty seats and give one up whenever a player arrives.', 'Los bots ocupan las plazas libres y ceden una a cada jugador que llega.', 'Bots belegen freie Plätze und machen für jeden neuen Spieler einen frei.', 'Os bots ocupam os lugares livres e cedem um a cada jogador que chega.', 'I bot occupano i posti liberi e ne cedono uno a ogni giocatore che arriva.'],
   size: ['Taille visée', 'Target size', 'Tamaño objetivo', 'Zielgröße', 'Tamanho alvo', 'Dimensione obiettivo'],
+  /* [cinquante] Zone : soldats de la partie, bots compris */
+  zsize: ['Soldats (bots compris)', 'Soldiers (bots included)', 'Soldados (bots incluidos)', 'Soldaten (inkl. Bots)', 'Soldados (bots incluídos)', 'Soldati (bot compresi)'],
+  zsizeD: ['Jusqu’à {h} joueurs, les bots complètent.', 'Up to {h} players, bots fill the rest.', 'Hasta {h} jugadores, los bots completan.', 'Bis zu {h} Spieler, Bots füllen auf.', 'Até {h} jogadores, os bots completam.', 'Fino a {h} giocatori, i bot completano.'],
+  zsMap: ['selon la carte', 'set by the map', 'según el mapa', 'je nach Karte', 'conforme o mapa', 'secondo la mappa'],
   players: ['{n} joueurs', '{n} players', '{n} jugadores', '{n} Spieler', '{n} jogadores', '{n} giocatori'],
   noBots: ['Ce mode a ses propres adversaires : pas de bots.', 'This mode has its own opponents: no bots.', 'Este modo tiene sus propios rivales: sin bots.', 'Dieser Modus hat eigene Gegner: keine Bots.', 'Este modo tem os seus próprios adversários: sem bots.', 'Questa modalità ha i suoi avversari: niente bot.'],
   createBtn: ['Créer le salon', 'Create room', 'Crear sala', 'Raum erstellen', 'Criar sala', 'Crea stanza'],
@@ -69,6 +73,9 @@ Object.assign(TX, {
 });
 const BOT_SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8 }, BOT_MODES = Object.keys(BOT_SIZE);       // default target size per mode (same table in net-bots.js)
 const sizeKey = mode => 'frontzero.botSize.' + mode;
+/** [cinquante] Zone size, the same preference as the solo menu (menu.js) and the quick play (net.js). */
+const ZONE_KEY = 'frontzero.zoneN';
+const zonePref = () => { try { const v = Number(localStorage.getItem(ZONE_KEY)); if (Number.isInteger(v) && v >= 4 && v <= 50) return v; } catch { /* storage unavailable */ } return 50; };
 const BACKOFF = [3000, 6000, 12000, 24000, 30000, 30000, 30000];      // after a failed ping; then it waits for the multiplayer tab or a click
 const POLL_MS = 5000, POLL_SLOW = 12000, PING_TIMEOUT = 70000, LIST_TIMEOUT = 15000;
 
@@ -147,6 +154,7 @@ const CSS = `
 .fzm .fzo-size .fzm-step button{height:40px}
 .fzm .fzo-size .fzm-step output{font-size:22px;font-weight:800;text-align:center;color:var(--white);font-variant-numeric:tabular-nums}
 .fzm .fzo-size.is-off{opacity:.45;pointer-events:none}
+.fzm .fzo-size .fzo-zsd{display:block;margin-top:3px;opacity:.72;font-size:12.5px;line-height:1.3}
 .fzm .fzo-note{font-size:16px;color:var(--dim)}
 /* lobby options */
 .fzm .fzo-opts{display:grid;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
@@ -247,6 +255,11 @@ export function install({ net, menu, i18n, engine }) {
     if (W.state !== 'ok') { if (!W.inflight && !W.timer) { W.tries = Math.min(W.tries, 2); ping(); } return; }
     if (!W.old && !LST.timer && !LST.inflight) poll();
   }
+  /** [cinquante] The Zone size this server takes (room list ?z=1), when neither the socket nor the list told it yet. */
+  async function zoneCap() {
+    try { const r = await fetch(base + '/api/rooms?z=1', { cache: 'no-store', credentials: 'omit' }); if (r.ok) { const j = await r.json(); W.z50 = j && j.z50 > 12 ? j.z50 : 0; W.zh = j ? j.zh | 0 : 0; } } catch { /* an older or sleeping server: no size option */ }
+    return W.z50 || 0;
+  }
   async function poll() {
     LST.timer = 0;
     if (!shown() || W.state !== 'ok' || W.old) return;
@@ -254,10 +267,10 @@ export function install({ net, menu, i18n, engine }) {
     let next = POLL_MS;
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), LIST_TIMEOUT);
     try {
-      const r = await fetch(base + '/api/rooms', { cache: 'no-store', credentials: 'omit', signal: ctl.signal });
+      const r = await fetch(base + '/api/rooms?z=1', { cache: 'no-store', credentials: 'omit', signal: ctl.signal });       // z=1 [cinquante]: this page may join 50-soldier Zone rooms
       if (r.status === 429) next = POLL_SLOW;
       else if (r.status === 404) { W.old = true; paintStatus(); }
-      else if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.rooms)) { LST.rooms = j.rooms.filter(x => x && typeof x.c === 'string' && /^[A-Z]{6}$/.test(x.c)); LST.total = j.total | 0; paintList(); } }
+      else if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.rooms)) { LST.rooms = j.rooms.filter(x => x && typeof x.c === 'string' && /^[A-Z]{6}$/.test(x.c)); LST.total = j.total | 0; W.z50 = j.z50 > 12 ? j.z50 : 0; W.zh = j.zh | 0; paintList(); } }       // z50 [cinquante]: this server takes Zone matches of up to 50, known before the socket opens
     } catch {
       // no list: an older server (its 404 has no CORS header) still answers an opaque request; otherwise it went down again
       clearTimeout(to); next = 0;
@@ -381,7 +394,8 @@ export function install({ net, menu, i18n, engine }) {
   function create(createRoom) {
     if (busy() || W.old || !menuRoot()) return false;
     const st = K.st, botsHere = BOT_MODES.includes(st.mode);
-    const S = { pub: false, bots: false, touched: false, bz: BOT_SIZE[st.mode] || 8 };
+    const S = { pub: false, bots: false, touched: false, bz: BOT_SIZE[st.mode] || 8, zs: zonePref() };
+    let zMax = net.zoneMax > 12 ? net.zoneMax : W.z50 > 12 ? W.z50 : 0, zoneHere = /^zone/.test(st.mode) && zMax > 12;       // [cinquante] a server that takes up to 50 soldiers in Zone (welcome, or the room list before the socket opens)
     try { const v = Number(localStorage.getItem(sizeKey(st.mode))); if (v >= 2 && v <= 12) S.bz = v; } catch { /* storage unavailable */ }
     const box = h('div', { class: 'fzm-dialog fzo-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fzo-dlg-t', 'data-fid': 'online:create' });
     const layer = h('div', { class: 'fzm-layer' }, box);
@@ -396,24 +410,31 @@ export function install({ net, menu, i18n, engine }) {
       sw.addEventListener('change', () => { S.bots = sw.checked; S.touched = true; K.sfx('ui'); body(); focus('[data-fid="online:bots"]'); });
       const out = h('output', { text: String(S.bz), 'aria-live': 'polite' });
       const step = d => { S.bz = Math.min(12, Math.max(2, S.bz + d)); out.textContent = String(S.bz); K.sfx('ui'); };
+      const zOut = h('output', { text: String(S.zs), 'aria-live': 'polite' });
+      const zStep = d => { S.zs = Math.min(zMax || 50, Math.max(4, S.zs + d)); zOut.textContent = String(S.zs); K.sfx('ui'); };
       box.append(
         h('h3', { id: 'fzo-dlg-t', text: L('createTitle') }),
         h('div', { class: 'fzo-sum' }, K.thumb(env(map), map), h('div', null, h('b', { text: K.mapName(map) }), h('span', { text: modeName(st.mode) }))),
         h('div', { class: 'fzm-field' }, h('div', { class: 'fzm-label' }, h('span', { text: L('visibility') })), vis),
-        botsHere ? h('label', { class: 'fzo-sw' }, sw, h('i', { 'aria-hidden': 'true' }), h('b', { text: L('fill') }), h('small', { id: 'fzo-fill-d', text: L('fillDesc') })) : h('p', { class: 'fzo-note', text: L('noBots') }),
+        botsHere ? h('label', { class: 'fzo-sw' }, sw, h('i', { 'aria-hidden': 'true' }), h('b', { text: L('fill') }), h('small', { id: 'fzo-fill-d', text: L('fillDesc') })) : zoneHere ? '' : h('p', { class: 'fzo-note', text: L('noBots') }),
+        zoneHere ? h('div', { class: 'fzo-size', 'data-fid': 'online:zs' }, h('div', null, h('div', { class: 'fzm-label' }, h('span', { text: L('zsize') })), h('small', { class: 'fzo-zsd', text: L('zsizeD', { h: net.zoneHumans > 12 ? net.zoneHumans : W.zh > 12 ? W.zh : 16 }) })),
+          h('div', { class: 'fzm-step' }, h('button', { type: 'button', 'data-fid': 'online:zs-', 'aria-label': L('zsize') + ' −', onclick: () => zStep(-2) }, '−'), zOut,
+            h('button', { type: 'button', 'data-fid': 'online:zs+', 'aria-label': L('zsize') + ' +', onclick: () => zStep(2) }, '+'))) : '',       // '': box.append would print null
         botsHere ? h('div', { class: 'fzo-size' + (S.bots ? '' : ' is-off') }, h('div', { class: 'fzm-label' }, h('span', { text: L('size') })),
           h('div', { class: 'fzm-step' }, h('button', { type: 'button', 'data-fid': 'online:bz-', 'aria-label': L('size') + ' −', onclick: () => step(-1), tabindex: S.bots ? null : '-1' }, '−'), out,
-            h('button', { type: 'button', 'data-fid': 'online:bz+', 'aria-label': L('size') + ' +', onclick: () => step(1), tabindex: S.bots ? null : '-1' }, '+'))) : null,
+            h('button', { type: 'button', 'data-fid': 'online:bz+', 'aria-label': L('size') + ' +', onclick: () => step(1), tabindex: S.bots ? null : '-1' }, '+'))) : '',       // [cinquante] was null: Zone and Zombies showed the word null in this dialog
         h('div', { class: 'fzm-dialog-actions' },
           K.button('', 'online:cancel', L('cancel'), () => { K.sfx('ui'); closeDlg(); }),
           K.button('fzm-btn--primary', 'online:confirm', L('createBtn'), () => {
-            const opts = S.pub ? { pub: 1, bots: S.bots && botsHere ? 1 : 0, bz: S.bz } : S.bots && botsHere ? { bots: 1, bz: S.bz } : undefined;
+            let opts = S.pub ? { pub: 1, bots: S.bots && botsHere ? 1 : 0, bz: S.bz } : S.bots && botsHere ? { bots: 1, bz: S.bz } : undefined;
+            if (zoneHere) { opts = Object.assign({}, opts, { zs: S.zs }); try { localStorage.setItem(ZONE_KEY, String(S.zs)); } catch { /* storage unavailable */ } }
             try { if (botsHere && S.bots) localStorage.setItem(sizeKey(st.mode), String(S.bz)); } catch { /* storage unavailable */ }
             closeDlg(); createRoom(opts);
           })));
     }
     const focus = sel => { const e = box.querySelector(sel); if (e) e.focus(); };
     body();
+    if (/^zone/.test(st.mode) && !zMax && !W.old) zoneCap().then(v => { if (v > 12 && box.isConnected && !zoneHere) { zMax = v; zoneHere = true; body(); } });       // [cinquante] not known yet: one look at the room list
     layer.addEventListener('mousedown', e => { if (e.target === layer) closeDlg(); });
     layer.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDlg(); return; }
@@ -439,6 +460,14 @@ export function install({ net, menu, i18n, engine }) {
       id => net.sendRoomOpts({ pub: id === 'public' }), 'fzm-seg')
       : h('span', { class: 'fzo-badge' + (room.pub ? '' : ' is-private'), text: room.pub ? L('public') : L('private') });
     const kids = [h('h3', { class: 'fzm-h', text: L('roomOpts') }), h('div', { class: 'fzo-row' }, h('span', { text: L('visibility') }), vis)];
+    if (/^zone/.test(room.mode) && Number.isInteger(room.zs) && net.zoneMax > 12) {       // [cinquante] Zone: soldiers of the match, bots included
+      if (canEdit) {
+        const zset = d => { const v = Math.min(net.zoneMax, Math.max(4, (room.zs || 12) + d)); if (v !== room.zs) { K.sfx('ui'); try { localStorage.setItem(ZONE_KEY, String(v)); } catch { /* storage unavailable */ } net.sendRoomOpts({ zs: v }); } };
+        kids.push(h('div', { class: 'fzo-size', 'data-fid': 'lobby:zs' }, h('div', null, h('div', { class: 'fzm-label' }, h('span', { text: L('zsize') })), h('small', { class: 'fzo-zsd', text: L('zsizeD', { h: Math.min(room.maxPlayers || 12, net.zoneHumans || 12) }) })),
+          h('div', { class: 'fzm-step' }, h('button', { type: 'button', 'data-fid': 'lobby:zs-', 'aria-label': L('zsize') + ' −', onclick: () => zset(-2) }, '−'), h('output', { text: room.zs ? String(room.zs) : L('zsMap') }),
+            h('button', { type: 'button', 'data-fid': 'lobby:zs+', 'aria-label': L('zsize') + ' +', onclick: () => zset(2) }, '+'))));
+      } else kids.push(h('div', { class: 'fzo-row', 'data-fid': 'lobby:zs' }, h('span', { text: L('zsize') }), h('b', { class: 'fzo-state', text: room.zs ? String(room.zs) : L('zsMap') })));
+    }
     if (botsHere) {
       if (canEdit) {
         const sw = h('input', { type: 'checkbox', role: 'switch', 'data-fid': 'lobby:bots' }); sw.checked = room.bo === 1;

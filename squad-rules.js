@@ -10,11 +10,12 @@
   const REVIVE_HP = 30;       // health after a revive
   const CRAWL = 0.24;         // speed of a downed soldier, as a share of the normal run speed
   const PING_TTL = 9;         // seconds a ping stays on the teammates' screens
-  const SQUAD_NAMES = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT'];
+  const SQUAD_NAMES = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL', 'INDIA', 'JULIETT', 'KILO', 'LIMA', 'MIKE', 'NOVEMBER', 'OSCAR', 'PAPA', 'QUEBEC', 'ROMEO', 'SIERRA', 'TANGO', 'UNIFORM', 'VICTOR', 'WHISKEY', 'XRAY', 'YANKEE', 'ZULU'];       // [cinquante] 25 duos in a 50-soldier match
 
   const validSize = n => SIZES.indexOf(n) >= 0;
   /** Soldiers in a squad match on a map of this size: the solo count rounded up to whole squads, at least three squads, at most twelve soldiers. */
-  function matchSize(base, sq) { return Math.min(12, Math.max(3 * sq, Math.ceil(base / sq) * sq)); }
+  /** [cinquante] cap: 12 as before, or the asked size when it is bigger (50: 25 duos, 16 trios, 12 quatuors), always whole squads. */
+  function matchSize(base, sq, cap) { const k = Number.isInteger(cap) ? cap : Math.max(12, base | 0); return Math.min(Math.floor(k / sq) * sq, Math.max(3 * sq, Math.ceil(base / sq) * sq)); }
   /** Squad of the n-th soldier dealt (humans first, then bots): 0-based. */
   const squadOf = (n, sq) => Math.floor(n / sq);
   /** Team id on the wire ('S1'...) and in the engine (101...): never 0/1, which are the two team colours of the team modes. */

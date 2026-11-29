@@ -139,7 +139,7 @@ export function createNet(url) {
     switch (m.t) {
       case 'nc': if (wire) wire.onAck(m); return;
       case 'nd': if (wire) wire.onDict(m); return;
-      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sqOk = m.sq === 1; n.attOk = m.att === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
+      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sqOk = m.sq === 1; n.zoneMax = m.z50 > 12 ? m.z50 : 0; n.zoneHumans = m.zh > 0 ? m.zh : 12; n.attOk = m.att === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
       case 'att': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') attMap.set(m.id, m.w); break;
       case 'fin': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') finMap.set(m.id, m.w); break;
       case 'fit': if (typeof m.id === 'string') { if (typeof m.o === 'string') fitMap.set(m.id, m.o); else fitMap.delete(m.id); } return;
@@ -175,6 +175,8 @@ export function createNet(url) {
     }
   }
 
+  /** [cinquante] Zone size of this page (2..50, default 50): the same preference as the solo menu. */
+  const zoneAsk = mode => { if (!/^zone/.test(String(mode || ''))) return null; let v = 50; try { const s = Number(localStorage.getItem('frontzero.zoneN')); if (Number.isInteger(s) && s >= 2 && s <= 50) v = s; } catch { /* storage unavailable */ } return { zs: v }; };
   const n = {
     id: null, room: null, rtt: 0, lastRound: null, lastScore: null, url: target,
     get connected() { return isOpen() && !!n.id; },
@@ -238,11 +240,12 @@ export function createNet(url) {
     },
 
     // extra: public room, bots, target size ({pub, bots, bz}) or a join from the public list ({ls}); joinCaps: what this client can do (bots-sim.js sets {bc: 1}). Older servers ignore both.
-    createRoom({ name, mode, map, ...extra } = {}) { withConnection({ t: 'create', name, mode, map, zv: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...extra }); },
-    joinRoom(code, name, extra) { withConnection({ t: 'join', code, name, zv: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...(extra || null) }); },
+    // [cinquante] z50: this page runs Zone matches of up to 50 soldiers; zs: the Zone size asked for (menu, frontzero.zoneN). Older servers ignore both.
+    createRoom({ name, mode, map, ...extra } = {}) { withConnection({ t: 'create', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...extra }); },
+    joinRoom(code, name, extra) { withConnection({ t: 'join', code, name, zv: 1, z50: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...(extra || null) }); },
     /** Quick play (room-list.js): connects if needed, then asks the server for the best public room of a mode. Only when the server announced it. */
     quickPlay({ name, mode, map } = {}) {       // connect() resolves inside the 'welcome' event, before onMessage has read its flags: look at them one turn later
-      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
+      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
     },
     /** Room options, bot reports and measurements (room-list.js, net-bots.js): only on a server that announced them. */
     sendRoomOpts(o) { if (n.pubOk && isOpen() && n.id) raw({ t: 'ro', ...o }); },

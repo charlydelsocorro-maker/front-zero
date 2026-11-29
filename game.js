@@ -9,6 +9,7 @@ import { createWorld } from './maps.js';
 import { createViewModel } from './guns.js';
 import { createSoldier, outfitHook } from './soldier.js';
 import { createGrid, createMover, settleStep } from './engine-grid.js';
+import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js';       // [mouvement] speed curves, exact jump arc, camera effects
 import { createNav } from './engine-nav.js';
 import { createFx, createPost } from './engine-fx.js';
 import { createHud, makeT } from './engine-hud.js';
@@ -23,6 +24,7 @@ import { createGear } from './engine-gear.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const RUN = 7.5, SPRINT = 1.24, GRAV = 23, JUMP = 8.1, H_STAND = 1.75, H_LOW = 1.15;
+const JUMP_V = takeOff(JUMP, GRAV);       // [mouvement] 7.91 m/s with the exact arc = the 1.36 m apex the old integration gave at 60 fps
 const PAL_TEAM = [[0x4c5238, 0x2a2e22, 0x7c7a5c], [0x7d5a3c, 0x3b2a20, 0x9c7c58]];
 const PAL_FFA = [[0x6a6a4e, 0x41452f, 0x8a8160], [0x74777a, 0x45484b, 0xa1a3a3], [0x59633e, 0x3a4429, 0x7b7650], [0x8e7a51, 0x6b5a3a, 0xb9a678], [0x2e3540, 0x1c2026, 0x4a5462], [0x6b3a2a, 0x2a211c, 0xb5441f]];
 const SURF_COL = { sand: 0x9a8a68, concrete: 0x8a8880, metal: 0xc8b48a, wood: 0x7a5c3a, snow: 0xe8eef4 };
@@ -67,7 +69,7 @@ export function createEngine(opts) {
   const rules = { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: true, playerLoadout: true, frozen: false, killFeed: true };
   const actors = [], held = Object.create(null), keyTurn = { l: false, r: false, u: false, d: false };
   const inAxis = { f: 0, s: 0 };      // analog move (touch stick, gamepad: input-*.js), length <= 1; used only while no movement key is held
-  const budget = { path: 1, cover: 1 }, stats = { unstuck: 0 };
+  const budget = { path: 1, cover: 1, far2: 0, cx: 0, cz: 0 }, stats = { unstuck: 0 };       // far2, cx, cz [cinquante]: in a crowd, bots farther than that from the camera repath half as often (engine-ai.js)
   let cfg = null, mode = null, online = false, net = null, netOff = [], netT = 0, myId = 'player';
   let guard = null;       // spawn protection (engine-guard.js, loaded below): null = the match runs as before
   let running = false, paused = false, menuOpen = false, loading = false, earned = 0, idSeq = 0, botSeq = 0;
@@ -284,18 +286,37 @@ export function createEngine(opts) {
   /* ---------- shooting ---------- */
   const hbH = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 }, hbB = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 };
   let hitT = 0, hitHead = false, shotVictim = null, shotDmg = 0, shotHead = false;
+  /* [achever] Zone in squads: a downed soldier is drawn on its knees tipped forward (zone-squads.js tilts its root by -0.95 rad), so its torso
+     and head lie 0.6 to 1.3 m from the upright box, which only held its legs: shots at the body or the head went past it, a downed enemy could
+     hardly be finished. A soldier whose root is tilted is also hit where it is drawn: spheres on its spine bones and its head, in the pose last
+     drawn; the box stays (legs, and where the bots aim), all of it body. Only a downed soldier has a tilted root: nothing changes for the others. */
+  const LEAN_R = [0.26, 0.26, 0.27, 0.2];       // sol.bones 0..3: pelvis, spine, chest, neck; the head (4): a 0.2 m sphere 7 cm past its bone
+  let leanHead = false;
+  function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
+    const wx = cx - ox, wy = cy - oy, wz = cz - oz, b = wx * dx + wy * dy + wz * dz, c2 = wx * wx + wy * wy + wz * wz - b * b - r * r;
+    if (c2 > 0) return Infinity; const h = Math.sqrt(-c2); return b - h >= 0 ? b - h : b + h >= 0 ? 0 : Infinity;
+  }
+  function rayLean(a, ox, oy, oz, dx, dy, dz) {
+    const B = a.sol.bones, rs = a.rScale; B[4].updateWorldMatrix(true, false);       // root, pelvis, spine, chest, neck, head: no allocation
+    let t = Infinity; leanHead = false;
+    for (let k = 0; k < 4; k++) { const e = B[k].matrixWorld.elements, q = raySphere(ox, oy, oz, dx, dy, dz, e[12], e[13], e[14], LEAN_R[k] * rs); if (q < t) t = q; }
+    const n = B[3].matrixWorld.elements, h = B[4].matrixWorld.elements, hx = h[12] - n[12], hy = h[13] - n[13], hz = h[14] - n[14], k = 0.07 / (Math.sqrt(hx * hx + hy * hy + hz * hz) || 1);
+    const q = raySphere(ox, oy, oz, dx, dy, dz, h[12] + hx * k, h[13] + hy * k, h[14] + hz * k, 0.2 * rs); if (q < t) { t = q; leanHead = true; }
+    return t;
+  }
   function hitActors(shooter, ox, oy, oz, dx, dy, dz, tMax) {
     let best = null; hitT = tMax; hitHead = false;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]; if (a === shooter || !a.alive || a.ghost) continue;
+      const lean = !!(a.sol && a.sol.bones && a.sol.root.rotation.x !== 0), reach = lean ? 1.85 : 1.2;       // [achever] a downed soldier lies up to 1.5 m from its feet
       const hs = a.hScale, px = a.pos.x - ox, py = a.pos.y + 0.9 * hs - oy, pz = a.pos.z - oz, along = px * dx + py * dy + pz * dz;
-      if (along < -1.2 || along > hitT + 1.2) continue;
-      const cx = px - dx * along, cy = py - dy * along, cz = pz - dz * along; if (cx * cx + cy * cy + cz * cz > 1.7 * hs * hs) continue;
+      if (along < -reach || along > hitT + reach) continue;
+      const cx = px - dx * along, cy = py - dy * along, cz = pz - dz * along; if (cx * cx + cy * cy + cz * cz > (lean ? reach * reach : 1.7 * hs * hs)) continue;
       const ch = a.crouch > 0.5 ? 0.72 : 1, rs = a.rScale, x = a.pos.x, y = a.pos.y, z = a.pos.z, neck = 1.42 * hs * ch, top = 1.82 * hs * ch;
       hbH.x0 = x - 0.2 * rs; hbH.x1 = x + 0.2 * rs; hbH.y0 = y + neck; hbH.y1 = y + top; hbH.z0 = z - 0.2 * rs; hbH.z1 = z + 0.2 * rs;
-      hbB.x0 = x - 0.34 * rs; hbB.x1 = x + 0.34 * rs; hbB.y0 = y; hbB.y1 = y + neck; hbB.z0 = z - 0.34 * rs; hbB.z1 = z + 0.34 * rs;
-      const q = grid.rayBox(ox, oy, oz, dx, dy, dz, hbH), w = grid.rayBox(ox, oy, oz, dx, dy, dz, hbB);
-      if (q < hitT) { hitT = q; best = a; hitHead = true; }
+      hbB.x0 = x - 0.34 * rs; hbB.x1 = x + 0.34 * rs; hbB.y0 = y; hbB.y1 = y + (lean ? top : neck); hbB.z0 = z - 0.34 * rs; hbB.z1 = z + 0.34 * rs;
+      const q = lean ? rayLean(a, ox, oy, oz, dx, dy, dz) : grid.rayBox(ox, oy, oz, dx, dy, dz, hbH), w = grid.rayBox(ox, oy, oz, dx, dy, dz, hbB);
+      if (q < hitT) { hitT = q; best = a; hitHead = lean ? leanHead : true; }
       if (w < hitT) { hitT = w; best = a; hitHead = false; }
     }
     return best;
@@ -544,33 +565,36 @@ export function createEngine(opts) {
     if (wantAds && !P.adsOn && D.kind !== 'melee' && D.kind !== 'thrown') { try { if (audio.aim) audio.aim(); } catch { /* optional */ } }       // once per move into the sights
     P.adsOn = wantAds;
     P.ads += ((wantAds ? 1 : 0) - P.ads) * (1 - Math.exp(-dt * 15.94 / (D.aimK ?? 1)));       // same speed as before at 60 fps, now the same at any frame rate
-    const max = (P.gxSpeed || 1) * RUN * P.cls.spd * D.mob * (1 - P.ads * 0.48) * (P.crouched ? 0.5 : 1) * (P.sprinting ? SPRINT : 1), sp = Math.hypot(P.v.x, P.v.z);
+    // [mouvement] the sprint builds up over ~0.35 s and drops at once; it is not lost in the air (a sprint jump lands at sprint speed)
+    const sprintOn = P.sprint && P.slide <= 0 && !P.crouched;
+    P.sprintK = (P.sprintK || 0) + ((sprintOn ? 1 : 0) - (P.sprintK || 0)) * (1 - Math.exp(-(sprintOn ? FEEL.sprintUp : FEEL.sprintDown) * dt));
+    const max = (P.gxSpeed || 1) * RUN * P.cls.spd * D.mob * (1 - P.ads * 0.48) * (P.crouched ? 0.5 : 1) * (P.sprinting ? 1 + (SPRINT - 1) * P.sprintK : 1), sp = Math.hypot(P.v.x, P.v.z);
     P.slideCd -= dt;
     if (held.slide && !frozen && b.grounded && P.slide <= 0 && P.slideCd <= 0 && sp > 4.2) { P.slide = P.cls.id === 'eclaireur' ? 0.85 : 0.68; P.slideCd = 0.28; const k = Math.min(sp * 1.3, 14.5 * P.cls.spd) / sp; P.v.x *= k; P.v.z *= k; b.h = H_LOW; try { audio.slide(surfaceOf(b)); } catch { /* optional */ } }
+    const mv = P.mv || (P.mv = { x: 0, z: 0 });       // [mouvement] this frame's horizontal move: the integral of the speed over the frame (same path at 30, 60, 144 fps)
     if (b.grounded) {
-      if (P.slide > 0) { P.slide -= dt; const k = Math.exp(-1.25 * dt); P.v.x = P.v.x * k + wx * 2.6 * dt; P.v.z = P.v.z * k + wz * 2.6 * dt; if (sp < 3.2) P.slide = 0; }
-      else { const k = 1 - Math.exp(-13 * dt); P.v.x += (wx * max - P.v.x) * k; P.v.z += (wz * max - P.v.z) * k; }
-    } else { P.v.x += wx * 17 * dt; P.v.z += wz * 17 * dt; const n = Math.hypot(P.v.x, P.v.z), cap = Math.max(max, sp); if (n > cap) { P.v.x *= cap / n; P.v.z *= cap / n; } }
+      if (P.slide > 0) { P.slide -= dt; const k = Math.exp(-1.25 * dt), x0 = P.v.x, z0 = P.v.z; P.v.x = P.v.x * k + wx * 2.6 * dt; P.v.z = P.v.z * k + wz * 2.6 * dt; mv.x = (x0 + P.v.x) * 0.5 * dt; mv.z = (z0 + P.v.z) * 0.5 * dt; if (sp < 3.2) P.slide = 0; }
+      else groundStep(P.v, wx * max, wz * max, dt, mv);       // capped acceleration then a quick finish; firmer braking and reversals
+    } else airStep(P.v, wx, wz, Math.max(max, sp), dt, mv);       // air control as before (17 m/s², never above the take-off speed)
     let jumped = false;
     const wantJump = held.jump || P.jumpBuf > 0;      // a tap shorter than one frame still counts
     P.jumpBuf = Math.max(0, (P.jumpBuf || 0) - dt);
     if (wantJump && !frozen && b.grounded) {
       P.jumpBuf = 0;
-      b.vy = JUMP; b.grounded = false; jumped = true; try { audio.jump(); } catch { /* optional */ }
-      if (P.slide > 0) { P.slide = 0; const n = Math.hypot(P.v.x, P.v.z), k = Math.min(n * 1.03, 15.5 * P.cls.spd) / Math.max(n, 0.01); P.v.x *= k; P.v.z *= k; }
+      b.vy = JUMP_V; b.grounded = false; jumped = true; try { audio.jump(); } catch { /* optional */ }
+      if (P.slide > 0) { P.slide = 0; const n = Math.hypot(P.v.x, P.v.z), k = Math.min(n * 1.03, 15.5 * P.cls.spd) / Math.max(n, 0.01); P.v.x *= k; P.v.z *= k; mv.x *= k; mv.z *= k; }
     }
-    const was = b.grounded || jumped, preVy = b.vy;
-    b.vy -= GRAV * dt; const px = p.x, pz = p.z;
-    mover.move(b, P.v.x * dt, b.vy * dt, P.v.z * dt, jumped);
-    if (dt > 0) { const ax = (p.x - px) / dt, az = (p.z - pz) / dt; if (Math.abs(ax) < Math.abs(P.v.x) * 0.5) P.v.x = ax * P.v.x > 0 ? ax : 0; if (Math.abs(az) < Math.abs(P.v.z) * 0.5) P.v.z = az * P.v.z > 0 ? az : 0; a.vx = ax; a.vz = az; }       // a wall removes the speed going into it, the rest slides along
+    const was = b.grounded || jumped, preVy = b.vy, fy = fallStep(b.vy, GRAV, dt, P.fy || (P.fy = [0, 0]));       // [mouvement] exact arc: the same jump height at any frame rate (was 1.29 m at 30 fps, 1.40 m at 144)
+    b.vy = fy[1]; const px = p.x, pz = p.z;
+    mover.move(b, mv.x, fy[0], mv.z, jumped);
+    if (dt > 0) { const ax = (p.x - px) / dt, az = (p.z - pz) / dt; if (Math.abs(p.x - px) < Math.abs(mv.x) * 0.5) P.v.x = ax * P.v.x > 0 ? ax : 0; if (Math.abs(p.z - pz) < Math.abs(mv.z) * 0.5) P.v.z = az * P.v.z > 0 ? az : 0; a.vx = ax; a.vz = az; }       // a wall removes the speed going into it, the rest slides along
     if (!(p.x === p.x && p.y === p.y && p.z === p.z) || p.y < -20) { const q = nav.nearest(0, 0); p.set(q[0], q[2] || 0, q[1]); P.v.set(0, 0, 0); b.vy = 0; }
-    if (b.grounded && !was) { if (preVy < -6) { try { audio.land(surfaceOf(b)); } catch { /* optional */ } P.land = Math.min(1, -preVy / 14); P.bob = 0; } if (!held.slide) P.slide = 0; }
-    P.eye += ((P.slide > 0 ? 0.92 : b.h < 1.5 ? 1.05 : 1.62) - P.eye) * (1 - Math.exp(-16 * dt));
+    if (b.grounded && !was) { if (preVy < -6) { try { audio.land(surfaceOf(b)); } catch { /* optional */ } P.bob = 0; } P.impact = impactOf(-preVy); if (!held.slide) P.slide = 0; }       // [mouvement] landing strength from the touch-down speed (a stair step gives none)
+    P.eye = camFx.eyeStep(P.eye, P.slide > 0 ? 0.92 : b.h < 1.5 ? 1.05 : 1.62, dt);       // [mouvement] crouch / slide / stand: critically damped, no jerk at the start
     settleStep(b, dt);
-    P.land = Math.max(0, P.land - dt * 5); P.landS = (P.landS || 0) + (P.land - (P.landS || 0)) * (1 - Math.exp(-30 * dt));       // the landing dip eases in instead of jumping
     { // one head dip per footfall, driven by the distance really covered: no bobbing or footsteps while pushing against a wall
       const gs = Math.min(sp, Math.hypot(a.vx, a.vz)), on = b.grounded && P.slide <= 0 && gs > 0.5;
-      if (on) { if ((P.bobA || 0) < 0.02) P.bob = Math.PI; P.bob += gs * dt / (P.sprinting ? 2.5 : 2.15) * Math.PI * 2; if (P.bob >= Math.PI * 2) { P.bob -= Math.PI * 2; sndOwnStep.run = sp > 6; sndOwnStep.vol = P.crouched ? 0.45 : P.sprinting ? 1.2 : 1; try { audio.step(surfaceOf(b), sndOwnStep); } catch { /* optional */ } } }       // crouched: soft, not silent
+      if (on) { if ((P.bobA || 0) < 0.02) P.bob = Math.PI; P.bob += gs * dt / (2.15 + 0.35 * (P.sprinting ? P.sprintK : 0)) * Math.PI * 2; if (P.bob >= Math.PI * 2) { P.bob -= Math.PI * 2; P.bobPar = !P.bobPar; sndOwnStep.run = sp > 6; sndOwnStep.vol = P.crouched ? 0.45 : P.sprinting ? 1.2 : 1; try { audio.step(surfaceOf(b), sndOwnStep); } catch { /* optional */ } } }       // crouched: soft, not silent; [mouvement] bobPar: left / right foot, for the head sway
       P.bobA = (P.bobA || 0) + ((on ? clamp(gs / 4.7, 0.35, 1) : 0) - (P.bobA || 0)) * (1 - Math.exp(-10 * dt));
     }
     if (rules.regen && !online && a.hp < a.maxHp) { a.regenT -= dt; if (a.regenT <= 0) a.hp = Math.min(a.maxHp, a.hp + dt * (P.cls.regen ? 34 : 17)); }
@@ -596,20 +620,27 @@ export function createEngine(opts) {
     } else if (fire && (D.auto || !P.fired) && (!D.spin || P.spin >= 1 || w.ammo <= 0)) { playerFire(now); P.fired = true; }       // an empty rotary gun cannot spin up: the pull still clicks and reloads
     if (!held.fire) P.fired = false;
     if (D.kind === 'projectile' && w.ammo <= 0 && P.reload <= 0 && w.res !== 0 && now > P.next - 60 / D.rpm + 0.4) startReload();       // launchers reload on their own
-    if (P.rc > 0 && now > P.next + 0.09) { const back = Math.min(P.rc, dt * (0.3 + P.rc * 8)); P.rc -= back; a.pitch -= back; }
+    if (P.rc > 0 && now > P.next + 0.09) { const e = Math.min(1, (now - P.next - 0.09) / 0.07), w = e * e * (3 - 2 * e), nr = Math.max(0, (P.rc + 0.0375) * Math.exp(-8 * w * dt) - 0.0375), back = P.rc - nr; P.rc = nr; a.pitch -= back; }       // [mouvement] same law (0.3 rad/s + 8 /s), solved exactly per frame, easing in over 70 ms instead of starting at full speed
   }
   const fitFov = f => { const asp = camera.aspect, ref = 16 / 9; if (asp >= ref) return f; return Math.min(128, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(f) / 2) * ref / asp))); };
-  const vmSt = { ads: 0, speed: 0, grounded: true, sliding: false, yawDelta: 0, pitchDelta: 0, blocked: 0, dead: false };
+  const vmSt = { ads: 0, speed: 0, grounded: true, sliding: false, yawDelta: 0, pitchDelta: 0, blocked: 0, dead: false, gait: 0, gaitA: 0, side: 0, vy: 0, fx: 1, impact: -1 };
   let baseFov = 84, reduced = false;
+  // [mouvement] camera effects (player-feel.js): head bob and sway on the footfalls, strafe / slide roll, landing dip by fall speed, sprint FOV.
+  // Position, roll and FOV only: pitch and yaw stay the player's, so the aim point never moves. fxK: Settings > Gameplay > camera effects (0 / 0.5 / 1), 0 with reduced motion.
+  const camFx = createCamFx(), camIn = { k: 1, ads: 0, crouched: false, sliding: false, sprintK: 0, bobA: 0, phase: 0, parity: 0, side: 0, impact: 0 };
+  let fxK = 1;
+  const readFx = () => { fxK = fxLevel(settings.get('gameplay.cameraFx'), !!settings.get('gameplay.reducedMotion')); };
+  readFx(); settings.on('change', path => { if (path === 'gameplay.cameraFx' || path === 'gameplay.reducedMotion') readFx(); });
   function updateCamera(dt) {
     const a = player, b = a.body, p = a.pos, D = wNow().def, sp = Math.hypot(P.v.x, P.v.z);
     if (!a.alive && !rules.autoRespawn && a.respawnT < 0) { spectateCam(dt); return; }
-    const bob = reduced ? 0 : -Math.cos(P.bob) * 0.016 * (P.bobA || 0) * (1 - P.ads);       // lowest on the footfall
-    P.rollS = (P.rollS || 0) + ((P.slide > 0 && !reduced ? 0.055 : 0) - (P.rollS || 0)) * (1 - Math.exp(-12 * dt));
-    camera.position.set(p.x, p.y + P.eye - b.stepOff + bob - (reduced ? 0 : (P.landS || 0) * 0.09), p.z);
-    camera.rotation.set(a.pitch, a.yaw, P.rollS, 'YXZ');
-    if (P.shake > 0.003) { if (!reduced) { const s = P.shake; camera.rotation.x += rnd(-0.028, 0.028) * s; camera.rotation.y += rnd(-0.028, 0.028) * s; camera.rotation.z += rnd(-0.05, 0.05) * s; camera.position.y += rnd(-0.04, 0.04) * s; } P.shake *= Math.exp(-6.5 * dt); } else P.shake = 0;
-    const fov = baseFov + (D.fov / 84 * baseFov - baseFov) * P.ads + (reduced ? 0 : clamp(sp - 8, 0, 7) * 0.9 * (1 - P.ads)), fit = fitFov(fov);
+    const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw), side = P.v.x * cy - P.v.z * sy;       // speed along the view's right
+    camIn.k = fxK; camIn.ads = P.ads; camIn.crouched = P.crouched; camIn.sliding = P.slide > 0; camIn.sprintK = (P.sprintK || 0) * clamp((sp - 3) / 4.5, 0, 1); camIn.bobA = P.bobA || 0; camIn.phase = P.bob; camIn.parity = P.bobPar ? 1 : 0; camIn.side = side; camIn.impact = P.impact || 0;
+    const fx = camFx.step(dt, camIn);
+    camera.position.set(p.x + cy * fx.x, p.y + P.eye - b.stepOff + fx.y, p.z - sy * fx.x);
+    camera.rotation.set(a.pitch, a.yaw, fx.roll, 'YXZ');
+    if (P.shake > 0.003) { if (fxK > 0) { const s = P.shake * fxK; camera.rotation.x += rnd(-0.028, 0.028) * s; camera.rotation.y += rnd(-0.028, 0.028) * s; camera.rotation.z += rnd(-0.05, 0.05) * s; camera.position.y += rnd(-0.04, 0.04) * s; } P.shake *= Math.exp(-6.5 * dt); } else P.shake = 0;       // blast shake: scaled by the setting
+    const fov = baseFov + (D.fov / 84 * baseFov - baseFov) * P.ads + fx.fov, fit = fitFov(fov);       // fx.fov: +4.5 deg eased in at a sprint, +6 in a slide (was +1.2 / +5.9 from the raw speed)
     if (Math.abs(camera.fov - fit) > 0.05) { camera.fov = fit; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     P.kick = Math.max(0, P.kick - dt * 6.5);
@@ -619,8 +650,9 @@ export function createEngine(opts) {
     // Flashlight on a near wall: the beam is a point-like spot (I / d^1.25), so a wall at 0.6 m got ~25x the light of one at 10 m and clipped to white. Cap the illuminance at what a wall 10 m away gets; the reach beyond 10 m is untouched. One extra grid ray, only while the lamp is on.
     if (P.torchK > 0) { const wl = grid.ray(camera.position.x, camera.position.y, camera.position.z, v1.x, v1.y, v1.z, 14.8) + torch.position.z; const nk = wl >= 14 ? 1 : Math.pow(Math.max(0.15, wl) / 14, 1.25);   /* [restes] the spot on a near wall stays a third dimmer (14 m reference, was 10): no more blown-out white disc (8e capture, Bunker) */ torchN += (nk - torchN) * Math.min(1, dt * 14); torch.intensity = TORCH_I * P.torchK * P.torchK * torchN; }
     vmSt.ads = P.ads; vmSt.speed = sp; vmSt.grounded = b.grounded; vmSt.sliding = P.slide > 0; vmSt.yawDelta = wrap(a.yaw - P.yawPrev); vmSt.pitchDelta = a.pitch - P.pitchPrev; vmSt.blocked = P.vmBlock; vmSt.dead = !a.alive;
+    vmSt.gait = fx.gait; vmSt.gaitA = fx.gaitA; vmSt.side = side; vmSt.vy = b.vy; vmSt.fx = fxK; vmSt.impact = P.impact || 0;       // [mouvement] the weapon steps with the camera, lags behind strafes and jumps
     P.yawPrev = a.yaw; P.pitchPrev = a.pitch;
-    vm.update(dt, vmSt); hud.scope(vm.scoped && a.alive);
+    vm.update(dt, vmSt); hud.scope(vm.scoped && a.alive); if (dt > 0) P.impact = 0;
   }
   function spectateCam(dt) {
     if (!specTarget || !specTarget.alive) nextSpectate();
@@ -713,8 +745,16 @@ export function createEngine(opts) {
   }
   const gxPress = s => { try { return gear.press(s); } catch (e) { console.warn('[gear] press', e); return false; } }, gxCancel = () => { try { return gear.cancelUse(); } catch { return false; } };
   let gxWarned = false;
+  let lodFrame = 0;
+  const CROWD_SH2 = 35 * 35, lodPM = new THREE.Matrix4(), lodFr = new THREE.Frustum(), lodS = new THREE.Sphere();       // [cinquante] crowd LOD
   function updateActors(dt) {
     budget.path = 1; budget.cover = 1;
+    // [cinquante] crowd LOD (more than 16 soldiers alive: the 50-soldier Zone; 12-soldier matches never enter it): shadows to 35 m, slower distant
+    // animation, and a soldier off screen beyond 35 m is neither drawn, animated (1 frame in 8) nor matrix-updated until it comes back into view.
+    let crowdN = 0; for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.alive && a.kind !== 'zombie') crowdN++; }
+    const crowd = crowdN > 16 && E.crowdLod !== false;       // E.crowdLod = false: off (A/B measurements)
+    lodFrame++;
+    if (crowd) { lodPM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); lodFr.setFromProjectionMatrix(lodPM); budget.far2 = 60 * 60; budget.cx = camera.position.x; budget.cz = camera.position.z; } else budget.far2 = 0;
     const cp = camera.position, fxv = -Math.sin(camera.rotation.y), fzv = -Math.cos(camera.rotation.y), far2 = camera.far * camera.far, now = performance.now();
     if (fitMod) fitMod.setOutfitView(cp.x, cp.y, cp.z, qLevel, fxv, fzv);
     for (let i = 0; i < actors.length; i++) {
@@ -722,6 +762,7 @@ export function createEngine(opts) {
       if (a.shotT > 0) a.shotT -= dt;
       if (!a.alive) {
         if (a.respawnT >= 0) { a.respawnT -= dt; if (a.respawnT < 0) { respawn(a, { at: a.respawnAt }); continue; } }
+        if (a.sol && a.lodHid) { a.lodHid = false; a.sol.setVisible(true); a.sol.root.matrixWorldAutoUpdate = true; }       // [cinquante] killed while the crowd LOD hid it: the body shows
         if (a.sol) {       // the body keeps falling during the respawn delay; its colliders follow it while it travels
           if (a.sol.ragCenter(ragC)) { a.ragT -= dt; if (a.ragT <= 0) { a.ragT = 0.12; grid.gather(ragC.x, ragC.y, ragC.z, 3.4, a.cols); a.sol.setColliders(a.cols); } }
           a.sol.update(dt, solSt);
@@ -735,7 +776,10 @@ export function createEngine(opts) {
       } else if (a.isRemote || (a.ai && a.ai.puppet) || !a.ai) {
         if (dt > 0) { a.vx = (a.pos.x - a.px) / dt; a.vz = (a.pos.z - a.pz) / dt; }
       } else {
-        if (rules.frozen) { a.wishX = a.wishZ = 0; } else ai.update(a, dt);
+        if (rules.frozen) { a.wishX = a.wishZ = 0; }
+        else if (crowd && (a.pos.x - cp.x) * (a.pos.x - cp.x) + (a.pos.z - cp.z) * (a.pos.z - cp.z) > 3600) { a.aiAcc = (a.aiAcc || 0) + dt; if (((lodFrame + i) & 1) === 0) { ai.update(a, a.aiAcc); a.aiAcc = 0; } }       // [cinquante] a crowd: a bot over 60 m from the camera thinks every other frame (its move still runs every frame)
+        else if (a.aiAcc) { const t = dt + a.aiAcc; a.aiAcc = 0; ai.update(a, t); }
+        else ai.update(a, dt);
         const k = 1 - Math.exp(-10 * dt); a.vx += (a.wishX * a.wishSpeed - a.vx) * k; a.vz += (a.wishZ * a.wishSpeed - a.vz) * k;
         if (a.kx || a.kz) { const kd = Math.exp(-(b.grounded ? 5.5 : 1) * dt); a.kx *= kd; a.kz *= kd; if (a.kx * a.kx + a.kz * a.kz < 0.01) a.kx = a.kz = 0; }       // blast push
         const wvx = a.vx + a.kx, wvz = a.vz + a.kz;
@@ -753,9 +797,12 @@ export function createEngine(opts) {
       if (a.tag) { a.tag.x = a.pos.x; a.tag.y = a.pos.y + 2.05 * a.hScale; a.tag.z = a.pos.z; }
       const s = a.sol; if (!s) continue;
       s.root.position.set(a.pos.x, a.pos.y - b.stepOff, a.pos.z);
-      const vis = d2 < far2 && !a.ghost; if (s.root.visible !== vis) s.setVisible(vis);
-      const sh = d2 < 55 * 55; if (a.shadow !== sh) { a.shadow = sh; s.mesh.castShadow = sh; }
-      const front = dx * fxv + dz * fzv > -3, lod = d2 > 60 * 60 ? 3 : d2 > 30 * 30 || !front ? 2 : 1;
+      let vis = d2 < far2 && !a.ghost;
+      a.lodHid = false;
+      if (crowd && vis && d2 > CROWD_SH2) { lodS.center.set(a.pos.x, a.pos.y + 0.9, a.pos.z); lodS.radius = 3; if (!lodFr.intersectsSphere(lodS)) { vis = false; a.lodHid = true; } }       // [cinquante] off screen and beyond the shadow reach
+      if (s.root.visible !== vis) { s.setVisible(vis); if (crowd || !s.root.matrixWorldAutoUpdate) s.root.matrixWorldAutoUpdate = vis; }       // hidden in a crowd: its bone matrices are not recomputed (the muzzle and the ragdoll read their own pose)
+      const sh = d2 < (crowd ? CROWD_SH2 : 55 * 55); if (a.shadow !== sh) { a.shadow = sh; s.mesh.castShadow = sh; }
+      const front = dx * fxv + dz * fzv > -3, lod = crowd ? (!vis ? 8 : d2 > 50 * 50 ? 4 : d2 > 30 * 30 || !front ? 2 : 1) : d2 > 60 * 60 ? 3 : d2 > 30 * 30 || !front ? 2 : 1;
       a.lodAcc += dt; if (++a.lodN >= lod) { solSt.vx = a.vx; solSt.vz = a.vz; solSt.yaw = a.yaw; solSt.aimPitch = a.pitch; solSt.grounded = b.grounded; solSt.crouch = a.crouch; solSt.y = a.pos.y; s.update(a.lodAcc, solSt); solSt.y = NaN; a.lodAcc = 0; a.lodN = 0;
         if (s.contacts !== a.ctN) { a.ctN = s.contacts; if (d2 < (a.crouch > 0.5 ? 9 : 900) && b.grounded && sp > 0.8) { sndStep.x = a.pos.x; sndStep.y = a.pos.y; sndStep.z = a.pos.z; sndStep.run = sp > 3.5; sndStep.vol = a.crouch > 0.5 ? 0.25 : sp > 8.4 ? 1.25 : 1; try { audio.step(surfaceOf(b), sndStep); } catch { /* optional */ } } } }       // the footstep plays when the foot touches down
     }

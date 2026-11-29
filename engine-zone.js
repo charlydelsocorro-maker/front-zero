@@ -9,7 +9,7 @@ const R = globalThis.FZZoneRules;
 let SQM = null;
 import('./zone-squads.js').then(m => { SQM = m; }).catch(e => console.warn('[zone] squads unavailable', e));
 const squadSize = cfg => (SQM && cfg && SQM.valid(cfg.squad) ? cfg.squad : 0);
-const CAP = 60, OPEN_D = 2.6, OPEN_NEAR = 1.6, USE_D = 2.2, WALL_H = 46, DEPLOY = 4, BODY = 0.42, LID_OPEN = 1.95, LID_RATE = 5.5, HINGE_Y = 0.47, HINGE_Z = -0.31;
+const CAP = 96, OPEN_D = 2.6, OPEN_NEAR = 1.6, USE_D = 2.2, WALL_H = 46, DEPLOY = 4, BODY = 0.42, LID_OPEN = 1.95, LID_RATE = 5.5, HINGE_Y = 0.47, HINGE_Z = -0.31;
 const AMBER = '#e8a628', RED = '#ff5a4a', BLUE = '#4aa3ff';
 
 /* ---------- strings: [fr, en, es, de, pt, it] ---------- */
@@ -48,9 +48,11 @@ const interactKey = E => { try { const s = E.settings, code = s.get('keys.intera
 const fmtClock = s => { const v = Math.max(0, Math.ceil(s)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
 
 /* ---------- map survey: where crates, spawns and the final circle may go ---------- */
-export function surveyMap(E, H) {
+export function surveyMap(E, H, opt) {
   const I = E.internals, nav = I.nav, grid = I.grid, mover = I.mover, size = E.world.size, n = nav.nodes, o = { x: 0, y: 0, z: 0 }, lim = size - 1.5;
-  const crates = [], want = Math.min(CAP, R.crateCount(size)), sep = Math.max(3.5, size * 0.07), sep2 = sep * sep;
+  // [cinquante] opt = { n: soldiers, spawns: spawn points wanted, cap: most crates the referee takes }; without it, exactly the 12-soldier survey
+  const op = opt || {}, want = Math.min(op.cap || CAP, R.crateCount(size, op.n)), tries = Math.max(2600, want * 65), needSp = Math.max(16, Math.min(R.SPAWN_MAX || 64, op.spawns | 0));
+  const crates = [], sep = Math.max(3.5, size * 0.07 * Math.sqrt(R.crateCount(size) / want)), sep2 = sep * sep;
   const clearOf = (x, y, z) => { for (let i = 0; i < crates.length; i++) { const c = crates[i], dx = c[0] - x, dz = c[2] - z; if (dx * dx + dz * dz < sep2 && Math.abs(c[1] - y) < 2.4) return false; } return true; };
   const near = [], floorOk = (x, y, z) => Math.abs(grid.floorAt(x, y + 0.4, z, 0.05) - y) < 0.04;
   /** A crate here must stand on flat floor (no stairs, no ledge), clear of doors and drums, and must not close any passage. */
@@ -84,11 +86,11 @@ export function surveyMap(E, H) {
   // then interiors (about two thirds of the rest), then open ground
   const inWant = Math.round(want * 0.66);
   let inside = 0;
-  for (let k = 0; k < 2600 && crates.length < want && n > 0; k++) {
+  for (let k = 0; k < tries && crates.length < want && n > 0; k++) {
     nav.nodePos(Math.floor(Math.random() * n), o); const x = o.x, y = o.y, z = o.z;
     if (!clearOf(x, y, z) || !fits(x, y, z)) continue;
     const roof = roofed(x, y, z);
-    if (roof) { put(x, y, z); inside++; } else if (inside >= inWant || k > 1500) put(x, y, z);
+    if (roof) { put(x, y, z); inside++; } else if (inside >= inWant || k > tries * 0.577) put(x, y, z);
   }
   // final-circle anchors: open ground, away from walls
   const anchors = [], asep = Math.max(3, size * 0.05), inner = size * 0.82;
@@ -104,13 +106,13 @@ export function surveyMap(E, H) {
   if (!anchors.length) { const q = nav.nearest(0, 0); anchors.push([q[0], q[1]]); }
   // spawns: spread by farthest-point selection
   const pool = [];
-  for (let k = 0; k < 500 && pool.length < 140 && n > 0; k++) {
+  for (let k = 0, kn = Math.max(500, needSp * 24), pn = Math.max(140, needSp * 6); k < kn && pool.length < pn && n > 0; k++) {
     nav.nodePos(Math.floor(Math.random() * n), o);
     if (o.y <= 0.35 && Math.abs(o.x) <= lim && Math.abs(o.z) <= lim && !mover.blocked(o.x, 0.06, o.z, 0.42, 1.7) && offCrates(o.x, o.z, 1.8)) pool.push([Math.round(o.x * 100) / 100, Math.round(o.z * 100) / 100]);
   }
   for (const s of E.spawns(null) || []) { const q = nav.nearest(s[0], s[1]); if (offCrates(q[0], q[1], 1.8)) pool.push([q[0], q[1]]); }
   const spawns = [pool[Math.floor(Math.random() * pool.length)] || anchors[0]];
-  while (spawns.length < 16 && spawns.length < pool.length) {
+  while (spawns.length < needSp && spawns.length < pool.length) {
     let best = null, bs = -1;
     for (const q of pool) { let d = Infinity; for (const s of spawns) { const v = Math.hypot(q[0] - s[0], q[1] - s[1]); if (v < d) d = v; } if (d > bs) { bs = d; best = q; } }
     if (!best || bs < 1) break; spawns.push(best);
@@ -257,6 +259,8 @@ function createWorldView(E, look) {
   let scroll = 0;
   return {
     drawCrate, drawLid, drawSupply, flush, parts, wall, next, under,
+    /** [cinquante] instances drawn: the crates of this match only (96 slots for 50 soldiers, 16-40 as before otherwise). */
+    setCount(n) { for (const m of parts) m.count = Math.max(1, Math.min(CAP, n)); },
     setWall(C, dt) {
       setCyl(wall, C.x, C.z, C.r, Y0, H);
       const showNext = C.st === 0 && C.nr > 0.5; if (next.visible !== showNext) next.visible = showNext;
@@ -348,6 +352,7 @@ function createCore(c, H, net) {
       const q = list[i], cr = { i, id: q.i === undefined ? i : q.i, x: q.x, y: q.y, z: q.z, rot: q.r ? 1 : 0, open: !!q.o, lid: q.o ? LID_OPEN : 0, s: q.s || null, claim: null, wait: 0, content: q.content || null, solid: null };
       S.crates.push(cr); view.drawCrate(cr);
     }
+    if (view.setCount) view.setCount(S.crates.length);
     addSolids();
   }
   function crateById(id) { for (let i = 0; i < S.crates.length; i++) if (S.crates[i].id === id) return S.crates[i]; return null; }
@@ -646,13 +651,14 @@ export function zoneOffline(c, H) {
       E.clearActors(); E.setTeam(P, null); H.ensureData(P);
       E.rules.playerLoadout = false; P.weaponId = 'p9';
       core = createCore(c, H, net);
-      const setup = surveyMap(E, H), seed = cfg.seed == null ? Math.floor(Math.random() * 0x7fffffff) : Number(cfg.seed) || 1, rnd = R.rng(seed);
+      const sqn0 = squadSize(cfg), zn = Number.isInteger(+cfg.zoneN) ? +cfg.zoneN : undefined, n0 = R.matchSize(E.world.size, zn);       // [cinquante] up to 50 soldiers
+      const setup = surveyMap(E, H, { n: n0, spawns: sqn0 ? Math.ceil(n0 / sqn0) : n0, cap: R.CRATE_MAX }), seed = cfg.seed == null ? Math.floor(Math.random() * 0x7fffffff) : Number(cfg.seed) || 1, rnd = R.rng(seed);
       core.S.clock = -DEPLOY;
       core.setPlan(R.buildPlan({ seed, size: setup.size, anchors: setup.anchors, scale: cfg.zoneScale || 1 }));
       core.setCrates(setup.crates.map((q, i) => ({ i, x: q[0], y: q[1], z: q[2], r: q[3], content: R.rollCrate(rnd) })));
       const sqn = squadSize(cfg);
       if (sqn) { try { sq = SQM.createSquads(c, H, core, { size: sqn }); } catch (e) { console.warn('[zone] squads', e); sq = null; } }       // a failure here: plain Zone
-      const total = sq ? SQM.total(R.matchSize(setup.size), sqn) : R.matchSize(setup.size), nb = sq ? 0 : total - 1;
+      const total = sq ? SQM.total(R.matchSize(setup.size, zn), sqn) : R.matchSize(setup.size, zn), nb = sq ? 0 : total - 1;
       if (sq) { sq.spawnOffline(setup.spawns, total, rnd, bots, cfg.difficulty); E.lethal = (a, o) => sq.lethal(a, o); }       // a squad lands together; downed instead of dead while a squadmate stands
       // the first points of the survey are the farthest apart: keep just as many as there are soldiers, then deal them at random
       const sp = setup.spawns.slice(0, total); for (let i = sp.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = sp[i]; sp[i] = sp[j]; sp[j] = t; }
@@ -807,12 +813,13 @@ export function zoneOnline(c, H) {
       sbuf.push([a.id, rd(a.pos.x), rd(a.pos.y), rd(a.pos.z), rd(a.yaw), rd(a.pitch || 0), rd(a.vx || 0), rd(a.vz || 0), a.weaponId, a.crouch > 0.5 ? 1 : 0, rd(a.hp)]);
     }
     const msg = { s: sbuf.slice() };
-    if (outShots.length) { msg.f = outShots.splice(0, 24); outShots.length = 0; }
-    if (outHits.length) { msg.d = outHits.splice(0, 32); outHits.length = 0; }
+    if (outShots.length) { msg.f = outShots.splice(0, outCap()); outShots.length = 0; }
+    if (outHits.length) { msg.d = outHits.splice(0, outCap() + 8); outHits.length = 0; }
     if (outBooms.length) { msg.b = outBooms.splice(0, 8); outBooms.length = 0; }
     B.send('zb_tick', msg);
   }
   const rd = v => Math.round(v * 100) / 100;
+  const outCap = () => (botList.length > 11 ? 48 : 24);       // [cinquante] shots per report: 24 up to 11 bots (every server), 48 beyond (servers with z50 only)
   return {
     get core() { return core; }, get squads() { return sq; }, bots, base: B,
     start() {
@@ -847,7 +854,7 @@ export function zoneOnline(c, H) {
         // a blast is credited to the explosive that made it, not to the gun in hand (the server caps a hit by its weapon)
         const a = e.attacker, wd = a.wdef; let wid = a.weaponId;
         if (wd && e.amount > wd.dmg * (wd.hs || 1) * (wd.pellets || 1) + 0.01 && a.data && a.data.blast && c.time - a.data.blastT < 9) wid = a.data.blast;
-        if (outHits.length < 32) outHits.push([a.id, idOf(v), rd(e.amount), e.head ? 1 : 0, wid]);
+        if (outHits.length < outCap() + 8) outHits.push([a.id, idOf(v), rd(e.amount), e.head ? 1 : 0, wid]);
       });
       // explosives of the bots: the other screens get the flight (mirror) and the blast
       proj.spawn = function (def, owner, x, y, z, vx, vy, vz, mul, visual, pid, mx, my, mz, ix, iy, iz) {
@@ -855,20 +862,27 @@ export function zoneOnline(c, H) {
         try {
           if (id && !visual && sim && owner && owner.data && bots.get(owner.id) === owner) {
             if (def.proj.radius > 0) { owner.data.blast = def.id; owner.data.blastT = c.time; }
-            if (outShots.length < 24) { const ax = vx - (ix || 0), ay = vy - (iy || 0), az = vz - (iz || 0), l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; outShots.push([owner.id, rd(x), rd(y), rd(z), +(ax / l).toFixed(4), +(ay / l).toFixed(4), +(az / l).toFixed(4), def.id, rd(vx), rd(vy), rd(vz), id]); }
+            if (outShots.length < outCap()) { const ax = vx - (ix || 0), ay = vy - (iy || 0), az = vz - (iz || 0), l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; outShots.push([owner.id, rd(x), rd(y), rd(z), +(ax / l).toFixed(4), +(ay / l).toFixed(4), +(az / l).toFixed(4), def.id, rd(vx), rd(vy), rd(vz), id]); }
           }
         } catch { /* a lost mirror must not stop the shot */ }
         return id;
       };
       c.on('explosion', e => { if (sim && e.by && bots.get(e.by.id) === e.by && e.weaponId && outBooms.length < 8) outBooms.push([e.by.id, rd(e.x), rd(e.y), rd(e.z), e.weaponId]); });
       c.on('shot', e => {
-        const a = e.actor; if (!sim || !a || !isBot(a.id) || bots.get(a.id) !== a || outShots.length >= 24) return;
+        const a = e.actor; if (!sim || !a || !isBot(a.id) || bots.get(a.id) !== a || outShots.length >= outCap()) return;
         const def = a.wdef; if (!def || def.kind === 'melee' || def.kind === 'projectile' || def.kind === 'thrown') return;
         const cp = Math.cos(a.pitch || 0);
         outShots.push([a.id, rd(a.pos.x), rd(a.pos.y + 1.45), rd(a.pos.z), +(-Math.sin(a.yaw) * cp).toFixed(4), +Math.sin(a.pitch || 0).toFixed(4), +(-Math.cos(a.yaw) * cp).toFixed(4), def.id]);
       });
       // every client measures the map; the server keeps the first report and answers with the state of the match
-      if (!setupSent) { setupSent = true; const s = surveyMap(E, H); B.send('zone_setup', { size: s.size, anchors: s.anchors, crates: s.crates, spawns: s.spawns }); }
+      if (!setupSent) {
+        setupSent = true;
+        // [cinquante] a server with z50 takes up to 50 soldiers (room option zs): survey enough spawns and crates for that size; an older one keeps the old survey (its limits: 60 crates, 24 spawns)
+        const zmax = net && net.zoneMax > 12 ? net.zoneMax : 0, rm = (net && net.room) || cfg.room || {}, zs = zmax && Number.isInteger(rm.zs) ? Math.min(zmax, rm.zs) : 0;
+        const n0 = zs ? R.matchSize(E.world.size, zs) : 0, sqn0 = squadSize(cfg);
+        const s = surveyMap(E, H, zs ? { n: n0, spawns: sqn0 ? Math.ceil(n0 / sqn0) : n0, cap: R.CRATE_MAX } : null);
+        B.send('zone_setup', { size: s.size, anchors: s.anchors, crates: s.crates, spawns: s.spawns });
+      }
       c.center(core.L('deploy')); c.objective(core.L('obj'));
     },
     update(dt) {

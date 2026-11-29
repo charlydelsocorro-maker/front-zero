@@ -316,7 +316,15 @@ export function* roquesecheSteps(Kit) {
   /* portes du quai : grand arc au-dessus du passage laissé libre */
   A.arch('z', -22, 36.4, bank(-22) - .4, L1, L1 + 2.5, L1 + 3.6, .9, { th: .4, pointed: true }); A.arch('z', 22, 33.4, 35.6, L1, L1 + 2.5, L1 + 3.6, .9, { th: .4 }); A.wcol('z', 36.4, bank(-22) - .4, L1 + 3.6, L1 + 4.5, -22.45, -21.55); A.wcol('z', 33.4, 35.6, L1 + 3.6, L1 + 4.5, 21.55, 22.45);
   /* parapet du quai, ouvert sur les escaliers */
-  { let u = -60; for (const x of [...RIV, 61]) { const e = Math.min(x - 2.4, 60); for (let a = u; a < e; a += 3) { const b = Math.min(a + 3, e); if (b - a < .3) continue; const z = Math.max(bank(a), bank(b - .01)) - .12; if (z < 36.5) continue; A.parapet('x', z, a, b, L1, .78, .24, {}); } u = x + 2.4; } }
+  /* [murets] parapet du quai continu : la berge est en marches de 0,5 m ; avant, des tronçons de 3 m posés chacun à son z (décalés, jours entre eux, bouts en l'air). Maintenant un mur par palier de berge, relié au suivant par un retour, fini par un pilier aux escaliers. */
+  { const e0 = Math.floor((-60 + S) / G + 1e-6), e1 = Math.floor((60 + S) / G + 1e-6), WT = .24, zOf = i => bank(X(i)) - 0, post = (x, z) => { const rS = A.r; A.r = () => .5; A.rbox('ar_ashlar', x - .17, x + .17, L1, L1 + .9, z - .3, z + .02, { b: .04, solid: true }); A.r = rS; };   /* (tirage fixe : la suite de la carte garde ses tirages) */
+    let u = -60; const lanes = []; for (const x of [...RIV, 61]) { lanes.push([u, Math.min(x - 2.4, 60)]); u = x + 2.4; }
+    for (const [la, lb] of lanes) { if (lb - la < .5) continue; const i0 = Math.round((la + S) / G), i1 = Math.round((lb + S) / G); let a = i0;
+      while (a < i1) { let b = a + 1; while (b < i1 && zOf(b) === zOf(a)) b++; const v = zOf(a); if (v >= 36.6) { const xa = -S + a * G, xb = -S + b * G, vl = a > i0 ? zOf(a - 1) : null, vr = b < i1 ? zOf(b) : null;
+          const ua = xa + (vl !== null && v > vl ? WT : 0), ub = xb - (vr !== null && v > vr ? WT : 0); if (ub - ua > .05) A.parapet('x', v - WT / 2, ua, ub, L1, .78, WT, {});
+          if (vr !== null && vr !== v) { const hi = Math.max(v, vr), lo = Math.min(v, vr); A.parapet('z', vr > v ? xb + WT / 2 : xb - WT / 2, lo - WT, hi, L1, .78, WT, {}); } }
+        a = b; }
+      if (zOf(i0) >= 36.6) post(la, zOf(i0), 1); if (zOf(i1 - 1) >= 36.6) post(lb, zOf(i1 - 1), -1); } }
   /* auvents, linge, câbles, lanternes de rue, bacs */
   for (const [ax, c, s, a, b, y] of [['x', -14, 1, -11, -7, L2 + 2.7], ['x', -14, 1, 7, 11, L2 + 2.7], ['x', 12, -1, -16, -11, L1 + 2.65], ['x', 12, -1, 6, 12, L1 + 2.65], ['z', 16, -1, 20, 26, L1 + 2.7], ['x', 18, -1, 22, 28, L1 + 2.7], ['x', -36, 1, -12, -6, L2 + 2.7]]) if (ax === 'x') A.awning('x', c, s, a, b, y, { d: 1.55, floor: y - 2.7 }); else A.awning('z', c, s, a, b, y, { d: 1.5, floor: y - 2.7 });
   for (const [x0, z0, x1, z1, y] of [[-30, -33, -30, -29, L2 + 3.1], [-49, -12, -47, -8, L2 + 3], [42, -33, 42, -29, L2 + 3.1], [49, -12, 47, -8, L2 + 3.1], [-52, 14, -52, 18, L1 + 3], [52, 14, 52, 18, L1 + 3], [-28, 18, -28, 22, L1 + 3.1], [28, 18, 28, 22, L1 + 3.1], [-26, -8, -26, -4, L2 + 3], [26, -8, 26, -4, L2 + 3]]) A.cable(x0, y, z0, x1, y + .2, z1, .2, { laundry: true });

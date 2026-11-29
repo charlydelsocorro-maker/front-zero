@@ -73,7 +73,8 @@
       if (q.bfTok === m.bfTok && q.bf) { by[q.id] = q.bf; others.push([q.bf, q.team]); } else fresh.push(q);
     }
     for (const q of fresh) { q.bf = pick(pool, others, q.team); q.bfTok = m.bfTok; by[q.id] = q.bf; others.push([q.bf, q.team]); }
-    if (m.mode === 'zone') for (let i = 1; i <= ZONE_BOTS; i++) by['b' + i] = pool[(i - 1) % pool.length];
+    const nz = Number.isInteger(room.zs) && room.zs > 12 ? Math.min(49, room.zs - 1) : ZONE_BOTS;       // [cinquante] a 50-soldier room: b1..b49
+    if (m.mode === 'zone') for (let i = 1; i <= nz; i++) by['b' + i] = pool[(i - 1) % pool.length];
     return by;
   }
 
