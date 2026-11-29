@@ -236,8 +236,8 @@ export function createMover(g) {
     for (let q = 0; q < 6; q++) {       // k: 1 the way of the last move while free (no back and forth), 0 down, 2 over the ridge, 3 / 4 along, 5 up
       const k = q === 0 ? 1 : q === 1 ? 0 : q; let ex, ez, up;
       if (k === 1) { ex = b.rwx || 0; ez = b.rwz || 0; up = !!b.rwu; if (!ex && !ez) continue; }
-      else { if (k === 2 && !pa) continue; const a2 = k === 0 || k === 2 || k === 5 ? ax : oth, s2 = k === 0 ? s : k === 3 ? so : k === 4 ? -so : -s; ex = a2 === 'x' ? s2 : 0; ez = a2 === 'z' ? s2 : 0; up = k === 2; }
-      if (!blocked(p.x + ex * 0.2, p.y + (up ? ROOF_LIFT : 0.02), p.z + ez * 0.2, b.r, b.h)) { RW.x = ex; RW.z = ez; RW.up = up; b.rwx = ex; b.rwz = ez; b.rwu = up; return true; }
+      else { if (k === 2 && (!pa || (b.rwr && (b.rwr === c || sameRoof(c, b.rwr) || sameRoof(b.rwr, c))))) continue;       /* [crete] over the ridge once per roof (b.rwr: the roof crossed): in a pit between two taller houses both gutters are walled, the body went over and back for ever (then grounded after ROOF_T, and stayed): the second time it slides along the roof */ const a2 = k === 0 || k === 2 || k === 5 ? ax : oth, s2 = k === 0 ? s : k === 3 ? so : k === 4 ? -so : -s; ex = a2 === 'x' ? s2 : 0; ez = a2 === 'z' ? s2 : 0; up = k === 2; }
+      if (!blocked(p.x + ex * 0.2, p.y + (up ? ROOF_LIFT : 0.02), p.z + ez * 0.2, b.r, b.h)) { RW.x = ex; RW.z = ez; RW.up = up; b.rwx = ex; b.rwz = ez; b.rwu = up; if (k === 2) b.rwr = c; return true; }
     }
     return false;
   }
@@ -255,16 +255,16 @@ export function createMover(g) {
       let bump = false; b.ceil = false;
       const ox = b.pos.x, oz = b.pos.z;
       for (let i = 0; i < n; i++) { if (axis(b, 0, dx / n)) bump = true; if (axis(b, 1, dz / n)) bump = true; vert(b, dy / n); }
-      if (rf && (b.pos.x - ox) * RW.x + (b.pos.z - oz) * RW.z < 0.03) { b.rwx = b.rwz = 0; b.rwu = false; }       // [toits] that way is shut: choose again next move
+      b.rsh = !!rf && (b.pos.x - ox) * RW.x + (b.pos.z - oz) * RW.z < 0.03; if (b.rsh) { b.rwx = b.rwz = 0; b.rwu = false; }       // [toits] that way is shut: choose again next move
       lift = null;
       if (was && !b.grounded && b.vy <= 0 && !noSnap) snap(b);
       for (let k = 0; k < 3; k++) { const c = blocked(b.pos.x, b.pos.y, b.pos.z, b.r, b.h); if (!c) break; depen(b, c); }
       if (b.fx !== undefined && b.fh === b.h && blocked(b.pos.x, b.pos.y, b.pos.z, b.r, b.h) && !blocked(b.fx, b.fy, b.fz, b.r, b.h)) { b.pos.x = b.fx; b.pos.y = b.fy; b.pos.z = b.fz; if (b.vy > 0) b.vy = 0; bump = true; }
       /* [toits] on roofs only: not grounded (until ROOF_T moves), slides next move */
       const ru = b.grounded && b.ground && b.ground.roof ? roofUnder(b) : null;
-      if (ru) { const prv = b.roofOn; if (prv && prv !== ru && !sameRoof(ru, prv) && !sameRoof(prv, ru)) { b.rwx = b.rwz = 0; b.rwu = false; }       // another roof: its own way off
-        b.roofOn = ru; b.roofT = (b.roofT || 0) + 1; if (b.roofT < ROOF_T) b.grounded = false; }
-      else if (b.roofOn || b.roofT) { b.roofOn = null; if (b.grounded || b.vy > 0) { b.roofT = 0; b.rwx = b.rwz = 0; b.rwu = false; } }       // the count runs on while it drops from layer to layer; ground or a jump ends it
+      if (ru) { const prv = b.roofOn; if (prv && prv !== ru && !sameRoof(ru, prv) && !sameRoof(prv, ru)) { b.rwx = b.rwz = 0; b.rwu = false; b.rwr = null; }       // another roof: its own way off
+        b.roofOn = ru; b.roofT = (b.roofT || 0) + (b.rsh || !prv ? 1 : .25);       /* [crete] ROOF_T counts moves that make no way off (a quarter while it slides): a climber fighting the slide across two roofs stood up after 2,5 s and stayed */ if (b.roofT < ROOF_T) b.grounded = false; }
+      else if (b.roofOn || b.roofT) { b.roofOn = null; if (b.grounded || b.vy > 0) { b.roofT = 0; b.rwx = b.rwz = 0; b.rwu = false; b.rwr = null; } }       // the count runs on while it drops from layer to layer; ground or a jump ends it
       if (b.stepOff > 0.7) b.stepOff = 0.7; else if (b.stepOff < -0.7) b.stepOff = -0.7;
       return bump;
     },
