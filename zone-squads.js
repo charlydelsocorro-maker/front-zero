@@ -202,7 +202,7 @@ export function createSquads(c, H, core, o) {
     const s = squadOf(a); if (!s) return false;
     const C = core.C, dc = Math.hypot(a.pos.x - C.x, a.pos.z - C.z); if (dc > C.r - 1.5) return false;       // the gas first: the zone director runs it inside
     const ai = a.ai, fighting = ai && ai.visible && ai.target && ai.target.alive && Math.hypot(ai.target.pos.x - a.pos.x, ai.target.pos.z - a.pos.z) < 16;
-    const t = !fighting ? downedFor(a, s) : null;
+    const t = !fighting && !underFire(a) && !(d.revCool > c.time) ? downedFor(a, s) : null;       // [ranime] not while shot at, nor just after giving up a revive
     if (t) {
       const dist = Math.hypot(t.pos.x - a.pos.x, t.pos.z - a.pos.z);
       if (dist <= SR.REVIVE_R - 0.4 && Math.abs(t.pos.y - a.pos.y) < 1.6) { startRevive(a, t); return true; }
@@ -260,7 +260,11 @@ export function createSquads(c, H, core, o) {
     try { E.input.set('fire', false); E.input.set('aim', false); E.input.set('jump', false); E.input.set('slide', false); E.input.set('crouch', true); } catch { /* optional */ }
     const IP = I.P; if (IP) { IP.jumpBuf = 0; IP.sprint = false; IP.gxSpeed = SR.CRAWL / 0.5; IP.reload = 0; }       // crouched speed is half the run: x CRAWL / 0.5 = CRAWL
   });
-  if (online) c.on('kill', onKill);       // offline, engine-zone.js calls onKill itself (then refreshes the board)
+  if (online) c.on('kill', onKill);
+  /* [ranime] (joueur, 30/11 : « quand un bot réanime son coéquipier il se laisse tuer ») : a bot under fire, or with an enemy close, stops reviving and fights; it may go back to the revive 4 s later */
+  c.on('damage', e => { const v = e && e.victim; if (v && v.ai && v.data && e.attacker && e.attacker !== v) { v.data.hitT = c.time; v.data.hitBy = e.attacker; } });
+  function threatNear(a, R2 = 12) { const s = squadOf(a); for (let i = 0; i < E.actors.length; i++) { const m = E.actors[i]; if (m === a || !m.alive || m.kind === 'zombie' || (m.data && m.data.down) || !squadOf(m) || squadOf(m) === s) continue; const dx = m.pos.x - a.pos.x, dz = m.pos.z - a.pos.z; if (dx * dx + dz * dz < R2 * R2 && Math.abs(m.pos.y - a.pos.y) < 3) return m; } return null; }
+  const underFire = a => !!(a && a.data && c.time - (a.data.hitT ?? -99) < 1.5);       // offline, engine-zone.js calls onKill itself (then refreshes the board)
 
   /* ---------- HUD: squad panel, downed screen, pings ---------- */
   const hudRoot = (I.hud && I.hud.el && I.hud.el.top && I.hud.el.top.parentNode) || document.body;
@@ -353,6 +357,7 @@ export function createSquads(c, H, core, o) {
       } else if (d.reviving && sim) {
         const r = d.reviving, t = r.t;
         if (!t || !isDown(t) || Math.hypot(t.pos.x - a.pos.x, t.pos.z - a.pos.z) > SR.REVIVE_R + 0.8 || (online && c.time - r.at > SR.REVIVE + 3)) { stopRevive(a); continue; }
+        if (a.ai && (underFire(a) || threatNear(a))) { const foe = (a.data.hitBy && a.data.hitBy.alive && a.data.hitBy) || threatNear(a); stopRevive(a); d.revCool = c.time + 4; if (foe && a.ai) { a.ai.target = foe; a.ai.visible = true; } continue; }       // [ranime] fight first
         a.crouch = 1; r.time += dt;
         if (!online && r.time >= SR.REVIVE) { stopRevive(a); markUp(t); }
       }

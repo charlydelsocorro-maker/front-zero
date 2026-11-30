@@ -530,6 +530,7 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-lvl-bar{height:10px;background:rgba(255,255,255,.12)}
 .fzm-lvl-bar i{display:block;height:100%;background:var(--amber);transition:width .7s cubic-bezier(.2,.7,.2,1)}
 .fzm-lvl-bar i.is-snap{transition:none}
+.fzm-firstwin{margin:0;padding:8px 12px;font-size:17px;font-weight:700;text-align:center;color:var(--amber-2);background:rgba(232,166,40,.12);border:1px solid var(--amber)}
 .fzm-levelup{padding:8px 14px;font-size:23px;font-weight:800;letter-spacing:.12em;text-align:center;text-transform:uppercase;color:var(--ink);background:var(--amber);animation:fzm-pop .5s cubic-bezier(.2,1.3,.4,1) both}
 .fzm-levelup[hidden]{display:none}
 .fzm-end-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:min(100%,640px)}
@@ -1582,6 +1583,7 @@ export function createMenu(rootEl, deps = {}) {
         h('div', { class: 'fzm-reward-row' },
           h('div', { class: 'fzm-gain' }, h('b', { 'data-end': 'cr', text: `+${num(e.animated ? e.credits : 0)} ₡` }), h('span', tx('end.credits'))),
           h('div', { class: 'fzm-gain' }, h('b', { 'data-end': 'xp', text: `+${num(e.animated ? e.xp : 0)} XP` }), h('span', { text: L('m.xp') }))),
+        e.firstWin ? h('p', { class: 'fzm-firstwin', 'data-fid': 'end:firstwin', role: 'status', text: T('end.firstWin', { n: num(e.firstWin) }) }) : null,       // [eco]
         h('div', { class: 'fzm-levelup', 'data-end': 'up', hidden: !(up && e.animated), text: `${L('m.levelUp')} · ${L('m.levelN', { n: lvlAfter })} · ${rankName(lvlAfter)}` }),
         e.unlocks && e.unlocks.length ? rewardBlock(e.unlocks, attLang) : null,
         h('div', { class: 'fzm-lvl' },
@@ -1793,7 +1795,7 @@ export function createMenu(rootEl, deps = {}) {
         won: r.won === true ? true : r.won === false ? false : null,
         title: typeof r.title === 'string' ? r.title : '',
         stats: Array.isArray(r.stats) ? r.stats.filter(s => s && typeof s === 'object').slice(0, 8) : [],
-        credits, xp, xpAfter, xpBefore: Math.max(0, xpAfter - xp),
+        credits, xp, xpAfter, xpBefore: Math.max(0, xpAfter - xp), firstWin: Math.max(0, Math.floor(+r.firstWin || 0)),       // [eco] first win of the day, already inside credits
         cfg: st.lastCfg || (engine && engine.cfg) || null, animated: false,
       };
       try { st.end.unlocks = rewardLines(profile, attLang); } catch { st.end.unlocks = []; }

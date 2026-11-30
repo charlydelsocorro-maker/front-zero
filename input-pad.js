@@ -293,7 +293,9 @@ export function createPad(ctx) {
     if (!tgt || !vis(tgt) || big(tgt)) { ringBox.hidden = true; rk = ''; return; }
     const r = tgt.getBoundingClientRect(), k = Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height);
     ringBox.hidden = false; if (k === rk) return; rk = k;
-    ringBox.style.transform = 'translate(' + Math.round(r.left - 5) + 'px,' + Math.round(r.top - 5) + 'px)'; ringBox.style.width = Math.round(r.width + 10) + 'px'; ringBox.style.height = Math.round(r.height + 10) + 'px';
+    /* [anneau] (joueur, 30/11 : petit défaut esthétique dans la boutique) : l'anneau débordait de 5 px autour de l'onglet, mordait sur l'onglet voisin et sortait par le haut de l'écran ; sur un onglet il est dessiné à l'intérieur, et partout il reste dans la fenêtre */
+    const m = tgt.getAttribute('role') === 'tab' || /(^|s)S*tab(s|$)/.test(String(tgt.className || '')) ? -2 : 5, x0 = Math.max(1, Math.round(r.left - m)), y0 = Math.max(1, Math.round(r.top - m)), x1 = Math.min(innerWidth - 1, Math.round(r.right + m)), y1 = Math.min(innerHeight - 1, Math.round(r.bottom + m));
+    ringBox.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px)'; ringBox.style.width = Math.max(4, x1 - x0) + 'px'; ringBox.style.height = Math.max(4, y1 - y0) + 'px';
   }
   function hint() {
     const want = ctx.padActive && connectedV && !(E.running && !E.paused && !E.loading);

@@ -1,6 +1,7 @@
 // FRONT ZÉRO — "where am I" line for bug reports (player, 28/11: « comment je peux faire en sorte que tu voies les bugs mieux ? »).
 // While the FPS counter is shown (F9, or Settings › Graphics), a second line just above it gives the map, the position (x y z, metres)
 // and the compass heading, so a screenshot says exactly where a map bug is. Nothing runs while the FPS counter is off; a failure only hides the line.
+import { TIER_FR } from './device-profile.js';       // [appareil]
 export function install({ engine: E, settings, hudRoot }) {
   if (!E || !settings || !hudRoot) return null;
   const I = E.internals, camera = I && I.camera;
@@ -19,7 +20,8 @@ export function install({ engine: E, settings, hudRoot }) {
       const P = E.player, alive = P && P.alive, w = E.world, m = camera && camera.matrixWorld.elements;
       const x = alive ? P.pos.x : camera.position.x, y = alive ? P.pos.y : camera.position.y, z = alive ? P.pos.z : camera.position.z;
       let deg = m ? Math.round(Math.atan2(m[2], m[0]) * 180 / Math.PI) % 360 : 0; if (deg < 0) deg += 360;       // same heading as the compass bar
-      const t = `${(w && w.id) || '?'} · ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)} · cap ${deg}°`;
+      const dv = E.device;       // [appareil] detected tier, for bug reports
+      const t = `${(w && w.id) || '?'} · ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)} · cap ${deg}°` + (dv ? ` · appareil : ${TIER_FR[dv.tier] || dv.tier}` : '');
       if (t !== text) { text = t; el.textContent = t; }
       el.style.left = Math.round(r.left) + 'px'; el.style.bottom = Math.round(innerHeight - r.top + 3) + 'px';
       el.style.display = 'block';

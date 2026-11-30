@@ -9,6 +9,8 @@ import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js';
 import './gear-data.js';
 let Tile = null; try { Tile = await import('./weekly-tile.js'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
+let Daily = null; try { Daily = await import('./daily-ui.js'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
   let q = null; try { q = new URLSearchParams(location.search).get('flow'); } catch { /* no location */ }
@@ -414,6 +416,14 @@ export function create(api, deps = {}) {
     try { if (!tile) tile = Tile.createWeeklyTile({ engine: K.engine, profile, i18n, settings: deps.settings, sfx: K.sfx, outfitName: K.outfitName, openStore: f => (K.openStore ? K.openStore(f) : null) }); return tile.node(); }
     catch (e) { console.warn('[flow] weekly tile', e); return null; }
   }
+  /* [eco] 7-day login streak: a closable card opened once a day on the hub (daily-ui.js), and a chip to reopen it while today's reward is not taken */
+  let daily = null;
+  function dailyCard() {
+    if (!Daily) return null;
+    try { if (/[?&]daily=0(?:&|$)/.test(location.search)) return null; } catch { /* no location */ }
+    try { if (!daily) { daily = Daily.createDaily({ profile, root: K.root, i18n, sfx: K.sfx, toast: K.toast, visible: () => st.screen === 'play' && st.flow === 'hub' }); document.addEventListener('fz-daily', e => { if (e.detail === 'claimed' && st.screen === 'play' && st.flow === 'hub') K.render(); }); } return daily; }
+    catch (e) { console.warn('[flow] daily card', e); return null; }
+  }
   const PIC = { quick: 'port', friends: 'col-blanc', solo: 'bunker' };       // three pictures that read apart at a glance: orange dusk, snow, red corridor
   const pic = (k, alt) => (K.mapOf(PIC[k]) ? PIC[k] : alt);
   function hub() {
@@ -426,14 +436,15 @@ export function create(api, deps = {}) {
     const solo = card({ kind: 'solo', fid: 'playmode:solo', pic: pic('solo', 'depot'), kicker: L('soloK'), title: L('soloT'), desc: L('soloD'), go: L('soloGo'), onclick: () => { K.sfx('ui'); setFlow('solo'); },
       meta: L('soloMeta', { mode: K.modeName(mode), map: K.mapName(st.map), n: bots }) });
     if (!K.net) quick.classList.add('is-off');
-    const gear = gearBox(), front = h('div', { class: 'fzh-front' }), week = weekTile();
+    const gear = gearBox(), front = h('div', { class: 'fzh-front' }), week = weekTile(), dc = dailyCard();
     // DOM order = focus order (keyboard Tab, pad): PARTIE RAPIDE first; the title row is drawn above by CSS (order:-1)
     const view = h('div', { class: 'fzm-wrap fzh-view fzh-hub' },
       h('div', { class: 'fzh-cards', role: 'group', 'aria-label': L('hubTitle') }, quick, friends, solo),
       h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week, front),
-      h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') })), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
+      h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') }), dc ? dc.chip() : null), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
       h('footer', { class: 'fzh-legal' }));       // filled by account-ui.js: Confidentialité · Mentions légales
     coach(quick, gear, front);
+    if (dc) setTimeout(() => { try { if (st.screen === 'play' && st.flow === 'hub') dc.maybeShow(); } catch { /* optional */ } }, 400);       // [eco] once per local day, never steals the focus
     return view;
   }
 

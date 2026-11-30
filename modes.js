@@ -2,6 +2,7 @@
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
 import { WEAPONS } from './data.js';
 import { DICTS, LANGS } from './i18n.js';
+import { matchPay, endPay } from './economy.js';       // [eco] one place for the pay of every mode (economy.js)
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -136,8 +137,9 @@ function makeCtx(E, cfg) {
       lastProgL = label; lastProgF = f; E.hud.progress(label, f / 200);
     },
     msg(text, kind) { E.hud.message(text, kind === 'good' ? MSG_GOOD : kind === 'bad' ? MSG_BAD : MSG_INFO); },
-    // Economy: every credit reward in every mode is tripled here (players asked to unlock weapons faster).
-    reward(n, reason) { n = Math.round(n * 3); if (n > 0) { c.earned += n; E.reward(n, reason); } },
+    // [eco] Economy: every in-match credit reward of every mode (kill, streak, objective, online score gain) goes through here and is scaled by
+    // economy.js (was x3, players got far too many credits; now x0.3). The end bonus is scaled apart, in finish().
+    reward(n, reason) { n = matchPay(n); if (n > 0) { c.earned += n; E.reward(n, reason); } },
     // Player kill bookkeeping shared by every offline mode. Returns true when the local player scored the kill.
     trackKill(e, credits, streaks) {
       const P = E.player, st = c.st;
@@ -159,7 +161,7 @@ function makeCtx(E, cfg) {
       if (c.ended) return;
       c.ended = true;
       c.prompt(null); c.progress(null);
-      c.reward(bonus, title);
+      { const b = endPay(bonus); if (b > 0) { c.earned += b; E.reward(b, title); } }       // [eco] end bonus: win / draw / loss, scaled by economy.js
       const xp = Math.round(c.st.score * 0.5) + (won === true ? 300 : won === null ? 180 : 100);
       E.endMatch({ won, title, stats, credits: c.earned, xp });
     },

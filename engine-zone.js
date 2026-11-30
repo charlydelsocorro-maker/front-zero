@@ -636,13 +636,14 @@ export function zoneOffline(c, H) {
     rows.sort((x, y) => (y.alive ? 1 : 0) - (x.alive ? 1 : 0) || y[1] - x[1]);
     E.hud.scoreboard({ columns: [c.t('l.player'), c.t('end.kills'), core.L('place')], rows });
   }
+  // [eco] Zone end bonus (win / top 3 / out) doubled against the other modes' scale: a Zone match is long and most are lost by survival, not by kills (economy.js scales it)
   function end() {
     if (finished) return; finished = true;
     const S = core.S, sr = sq ? sq.result() : null, place = sr ? sr.place : ranks.get(P) || (P.alive ? 1 : S.alive + 1), won = sr ? sr.won : place === 1;       // squads: the squad's placement
     const stats = c.baseStats();
     stats.unshift({ label: core.L('place'), value: '#' + place + ' / ' + (sr ? sr.of : S.total) });
     if (!won && winnerName && !sq) stats.push({ label: core.L('winner'), value: winnerName });
-    c.finish(won, sq ? sq.title(won, place) : won ? core.L('won') : core.L('out', { n: place }), stats, won ? 150 : place <= 3 ? 80 : 40);
+    c.finish(won, sq ? sq.title(won, place) : won ? core.L('won') : core.L('out', { n: place }), stats, won ? 300 : place <= 3 ? 150 : 60);
   }
   return {
     get core() { return core; }, get squads() { return sq; }, bots,
@@ -761,7 +762,7 @@ export function zoneOnline(c, H) {
       return;
     }
     const title = sq && (won || place) ? sq.title(won, place) : won ? core.L('won') : place ? core.L('out', { n: place }) : c.t('end.defeat');
-    c.finish(won, title, stats, won ? 150 : place && place <= 3 ? 80 : 40);
+    c.finish(won, title, stats, won ? 300 : place && place <= 3 ? 150 : 60);
   }
   const link = {
     openCrate(cr) { B.send('zone_open', { id: cr.id }); },

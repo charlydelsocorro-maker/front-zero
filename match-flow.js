@@ -159,6 +159,7 @@ export function installMatchFlow({ net, engine, menu, i18n, profile, audio, MAPS
       try { if (e && e.unlocks && e.unlocks.length) unlocks = rewardBlock(e.unlocks, () => i18n.lang); } catch { /* optional */ }
       rewards = h('div', { class: 'fzf-rew' },
         h('div', { class: 'fzf-rew-row' }, h('div', { class: 'fzf-gain' }, cr, h('span', { text: T('end.credits') })), h('div', { class: 'fzf-gain' }, xp, h('span', { text: T('flow.xp') }))),
+        r.firstWin ? h('div', { class: 'fzf-up', 'data-fid': 'flow:firstwin', role: 'status', text: T('end.firstWin', { n: fmt(r.firstWin) }) }) : null,       // [eco]
         upLine, unlocks,
         h('div', null, h('div', { class: 'fzf-lvl-line' }, lvl, into), h('div', { class: 'fzf-lvl-bar' }, fill)));
       const credits = Math.max(0, r.credits | 0), gain = Math.max(0, r.xp | 0), done = () => {

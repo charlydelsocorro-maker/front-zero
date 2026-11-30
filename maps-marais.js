@@ -75,7 +75,7 @@ export function* maraisSteps(Kit) {
   const TUN = [[-47, -44, -37, 12, 'b'], [-44, 42, -37, -34, 'c'], [-47, 13, 9, 12, 'b'], [10, 13, 12, 47, 'c'], [-47, -44, 12, 31, 'b']];
   for (const [x0, x1, z0, z1] of TUN) fill(x0, x1, z0, z1, c => { V[c] = TC; });
   /* fosses : x0,x1,z0,z1, sol de la fosse */
-  const SLOTS = [[-47, -44, -44, -37, 0], [-15, -12, 2, 9, 0], /* [debarcadere] la fosse s'arrête à la berge (z 2) : plus de plateforme dans le fleuve ; palier de pierre au bord de l'eau plus bas */ [-11, -8, -2, 1.5, 3.3], [10, 13, 47, 55, 0], [-47, -44, 31, 39, 0], [42, 49, -37, -34, 0]];
+  const SLOTS = [[-47, -44, -44, -37, 0], [-15, -12, 2, 9, 0], /* [debarcadere] la fosse s'arrête à la berge (z 2) : plus de plateforme dans le fleuve ; palier de pierre au bord de l'eau plus bas */ [-11, -8, -2, 2, 3.3] /* [debarcadere2] bord de fosse sur la maille de 1 m du sol dessiné : à z 1,5 la case de terrain z 1..2 disparaissait (trou noir) */, [10, 13, 47, 55, 0], [-47, -44, 31, 39, 0], [42, 49, -37, -34, 0]];
   for (const [x0, x1, z0, z1, h] of SLOTS) fill(x0, x1, z0, z1, c => { H[c] = h; V[c] = 0; B[c] = 5; });
   /* emprises (sol plat, pas de terrain dessiné) : x0,x1,z0,z1,h */
   const SHEDS = [[-17, -13, -26, -22, 'zp'], [56, 60, 10, 13, 'xn'], [-62, -58, -38, -35, 'xp'], [-12, -8, 45, 49, 'zn']], TENT = [24, 28, -38, -35];
@@ -194,7 +194,7 @@ export function* maraisSteps(Kit) {
   /* escaliers des fosses : marches de pierre, rampe, garde-corps autour des trémies */
   A.stairs(-45.5, -37, 3, 'z-', 0, EHF, { walls: false, rail: 1, m: 'ar_ashlar' });
   A.stairs(-13.5, 9, 3, 'z-', 0, 3.7, { walls: false, rail: -1, m: 'ar_ashlar' });   /* [debarcadere] la volée monte jusqu'à la berge ; escalier de pierre qui longe la berge vers l'est, puis palier au ras de l'eau */
-  A.stairs(-9.5, .66, 3, 'z+', 3.3, 3.7, { walls: false, rail: -1, m: 'ar_ashlar' });
+  A.stairs(-9.5, 1.16, 3, 'z+', 3.3, 3.7, { walls: false, rail: -1, m: 'ar_ashlar' });
   A.stairs(11.5, 47, 3, 'z+', 0, QY, { walls: false, rail: 1, m: 'ar_ashlar' });
   A.stairs(-45.5, 31, 3, 'z+', 0, QY, { walls: false, rail: -1, m: 'ar_ashlar' });
   A.stairs(42, -35.5, 3, 'x+', 0, BASE, { walls: false, rail: 1, m: 'ar_ashlar' });

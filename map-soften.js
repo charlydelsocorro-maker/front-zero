@@ -576,6 +576,7 @@ function commitSink(s, Bf) {
 }
 export function softenLevel(renderer) {
   try { const v = localStorage.getItem('frontzero.q'); if (v !== null) return parseInt(v) || 0 } catch { return 0 }
+  try { const D = window.__fzDevice; if (D && D.tier) return D.tier === 'high' ? 0 : 2 } catch { /* [appareil] profile unavailable: name check below */ }
   try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'), n = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; return /NVIDIA|GeForce|RTX|GTX|Radeon RX|Radeon Pro|Apple M|Arc\(TM\) A/i.test(n) ? 0 : 2 } catch { return 0 }
 }
 /* accroche Batch.geo : attribut d'occlusion (0 pour les sommets non traités) */

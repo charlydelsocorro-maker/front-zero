@@ -228,7 +228,7 @@ export async function openPassScreen(deps) {
     const row = (c, box) => {
       const done = box.n === (c.scope === 'd' ? cs.day : cs.week) && box.done.includes(c.k), v = done ? c.n : box.n === (c.scope === 'd' ? cs.day : cs.week) ? Math.min(c.n, box.p[c.k] | 0) : 0;
       return el('div', { class: `fzp-ct${done ? ' is-done' : ''}${c.scope === 'w' && c.k === 'map' ? ' is-feat' : ''}`, 'data-fid': `pass:contract:${c.key}` },
-        el('p', { text: PS.contractText(c, L(), pass.names) }), el('em', { text: `+${num(c.xp)} XP` }),
+        el('p', { text: PS.contractText(c, L(), pass.names) }), el('em', { text: `+${num(c.xp)} XP${c.cr ? ` · +${num(c.cr)} ₡` : ''}` }),       // [eco] credits next to the XP
         el('div', { class: 'fzp-bar' }, el('i', { style: `width:${(v / c.n) * 100}%` })),
         el('small', { text: done ? `✓ ${T('done')}` : `${num(v)} / ${num(c.n)}` }));
     };

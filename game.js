@@ -20,6 +20,8 @@ import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js';
 import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js';
 import { createProps } from './engine-props.js';
 import { createGear } from './engine-gear.js';
+import { takeFirstWin, matchPay, endPay } from './economy.js';       // [eco] first win of the day, pay scale
+import * as DEV from './device-profile.js';       // [appareil] hardware profile (tier, starting quality)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -823,7 +825,8 @@ export function createEngine(opts) {
   let pfN = 0, pfT0 = 0, pfLast = 0, pfBad = false, pfSkip = 2, pfGood = 0, pfRaised = false, pfRetry = 0, pfBack = 120000, fpsN = 0, fpsT = 0, manual = false, vclock = 0, autoRes = true;
   try { qLevel = clamp(parseInt(localStorage.getItem('frontzero.q')) || 0, 0, QL.length - 1); } catch { /* storage unavailable */ }
   // First run on an integrated or unknown GPU: start two steps down (72 % scale, no MSAA) and let the ladder climb, rather than start at the top and stutter down.
-  try { if (localStorage.getItem('frontzero.q') === null) { const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), name = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : ''; if (!/NVIDIA|GeForce|RTX|GTX|Radeon RX|Radeon Pro|Apple M|Arc(TM) A/i.test(name)) qLevel = 2; } } catch { /* keep the default */ }
+  // [appareil] first run: the starting level comes from the hardware profile (device-profile.js: high 0, mid 1, low 2, minimal 4); the ladder below still steps down on its own.
+  let devP = null; try { devP = DEV.detect(renderer.getContext()); DEV.measureRefresh(); if (localStorage.getItem('frontzero.q') === null) qLevel = clamp(devP.startQ, 0, QL.length - 1); } catch { /* keep the default */ }
   function resize() {
     const w = Math.max(1, canvas.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || innerHeight); vw = w; vh = h;
     const pr = clamp(basePr * QL[qLevel][0], 0.3, 2);
@@ -888,9 +891,11 @@ export function createEngine(opts) {
     if (!running || paused || menuOpen || document.hidden || manual || !autoRes) { pfN = 0; pfT0 = ms; pfBad = false; return; }
     if (gap > 250) pfBad = true; pfN++; if (ms - pfT0 < 2000) return;
     const fps = pfN * 1000 / (ms - pfT0), bad = pfBad; pfN = 0; pfT0 = ms; pfBad = false;
-    if (bad) return; if (pfSkip > 0) { pfSkip--; return; }
-    const target = fpsLimit > 0 ? Math.min(60, fpsLimit) : 60;
-    if (fps < target * 0.83) { pfGood = 0; if (pfRaised) { pfRetry = ms + pfBack; pfBack = Math.min(pfBack * 2, 960000); pfRaised = false; } if (qLevel < QL.length - 1) setQ(qLevel + 1); }
+    // [appareil] target = 60, or the cap, or the screen's refresh when it is slower than 60 Hz (a 50 Hz screen is not a slow machine)
+    const rf = devP && devP.refresh >= 45 ? devP.refresh : 60, target = Math.min(60, rf, fpsLimit > 0 ? fpsLimit : 60);
+    if (bad && fps >= target * 0.5) return;       // [appareil] a window with one long hitch is ignored (shader compile, GC), unless the machine is slow overall: then it counts, or a very weak device would never step down
+    if (pfSkip > 0) { pfSkip--; return; }
+    if (fps < target * 0.83) { pfGood = 0; if (pfRaised) { pfRetry = ms + pfBack; pfBack = Math.min(pfBack * 2, 960000); pfRaised = false; } if (qLevel < QL.length - 1) setQ(qLevel + (fps < target * 0.5 && qLevel < QL.length - 2 ? 2 : 1)); }       // [appareil] under half the target: two steps at once
     else { pfRaised = false; if (fps > target * 0.95 && qLevel > 0 && ms > pfRetry) { if (++pfGood >= 4) { pfGood = 0; if (qPending === null) qPending = qLevel - 1; } /* the ladder never steps up inside a match: the higher level applies at the next load */ } else pfGood = 0; }
   }
 
@@ -1320,6 +1325,7 @@ export function createEngine(opts) {
   function endMatch(result) {
     if (!running) return; const r = result || {};
     stopMatch();
+    try { const fw = takeFirstWin(profile, r.won); if (fw > 0) { r.credits = Math.max(0, Math.floor(+r.credits || 0)) + fw; r.firstWin = fw; } } catch (e) { console.warn('[eco] first win', e); }       // [eco] +200 once per local day, shown in the end screens (result.firstWin)
     try { profile.award(r.credits || 0, r.xp || 0); } catch (e) { console.error('[engine] profile.award', e); }
     emit('matchEnd', r);
   }
@@ -1448,6 +1454,7 @@ export function createEngine(opts) {
     get earned() { return earned; },
     /** Dev/test: advance one frame by `ms` with a virtual clock (stops the rAF loop from stepping). Returns the frame cost in ms. */
     debugFrame(ms = 1000 / 60, finish, noRender) { manual = true; vclock += ms; skipRender = !!noRender; const t0 = performance.now(); frame(vclock, ms / 1000); skipRender = false; if (finish) renderer.getContext().finish(); return performance.now() - t0; },
+    get device() { return devP; }, setQuality(l) { if (!running) setQ(l); },       // [appareil] profile (tier, reason, refresh) for reports; setQuality: after a graphics reset
     get perf() { return { sim: simMs, render: renderMs, qLevel, pixelRatio: renderer.getPixelRatio(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, navNodes: nav.nodes, solids: grid.size, unstuck: stats.unstuck, pathSearches: nav.searches }; },
     setQuality: setQ, loadMap, lock,
     internals: { P, grid, nav, mover, vm, renderer, scene, camera, hud, loot, props, gear, switchW, startReload, wNow, post, get mode() { return mode; } },       // post: the replay video renders at its own size (replay-export.js)
@@ -1474,7 +1481,7 @@ export function createEngine(opts) {
 function fallbackMode(E, cfg, t) {
   const LIMIT = 20, off = [], guns = ['ar', 'smg', 'ar', 'sg', 'lmg', 'ar', 'sr', 'smg', 'p9'];
   let time = 240, sec = -1, kills = 0, deaths = 0, heads = 0, credits = 0, done = false;
-  const finish = won => { if (done) return; done = true; const bonus = won ? 400 : 75; E.reward(bonus, t(won ? 'end.win' : 'end.timeUp')); credits += bonus; E.endMatch({ won, title: t(won ? 'end.win' : 'end.timeUp'), stats: [{ label: t('end.kills'), value: kills }, { label: t('end.deaths'), value: deaths }, { label: t('end.headshots'), value: heads }], credits, xp: kills * 90 + (won ? 500 : 120) }); };
+  const finish = won => { if (done) return; done = true; const bonus = endPay(won ? 150 : 40); E.reward(bonus, t(won ? 'end.win' : 'end.timeUp')); credits += bonus; E.endMatch({ won, title: t(won ? 'end.win' : 'end.timeUp'), stats: [{ label: t('end.kills'), value: kills }, { label: t('end.deaths'), value: deaths }, { label: t('end.headshots'), value: heads }], credits, xp: kills * 90 + (won ? 500 : 120) }); };
   const score = () => E.hud.set({ left: { label: t('eliminations'), value: kills + ' / ' + LIMIT, color: '#fff' } });
   return {
     id: 'fallback-ffa',
@@ -1486,7 +1493,7 @@ function fallbackMode(E, cfg, t) {
       off.push(E.on('kill', e => {
         if (e.victim === E.player) deaths++;
         if (e.killer !== E.player || e.victim === E.player) return;
-        kills++; if (e.head) heads++; const c = 50 + (e.head ? 25 : 0); credits += c; E.reward(c, t(e.head ? 'headReward' : 'killReward')); score();
+        kills++; if (e.head) heads++; const c = Math.max(1, matchPay(25 + (e.head ? 10 : 0))); credits += c; E.reward(c, t(e.head ? 'headReward' : 'killReward')); score();
         if (kills >= LIMIT) setTimeout(() => finish(true), 350);
       }));
       score(); E.hud.set({ timer: time, objective: null, center: '' });

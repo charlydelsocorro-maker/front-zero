@@ -5,6 +5,7 @@
 import { TEST_UNLOCK_ALL, WEAPONS } from './data.js';
 import * as COS from './cosmetics.js';
 import * as PS from './pass-season.js';
+import * as ECOM from './economy.js';       // [eco] contracts pay credits
 
 const KEY = 'frontzero.pass', PASS_LOCK = 'frontzero-pass', SHOP_LOCK = 'frontzero-shop';
 const lockOf = name => fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(name, fn) : Promise.resolve().then(fn));
@@ -111,6 +112,8 @@ export function install(deps) {
     settling = true;
     try {
       const sum = await inPass(() => { const st = read(); const s = PS.applyMatch(st, season(), m, now()); s.seq = seq; write(st); state = st; return s; });
+      // [eco] a completed contract also pays credits (each key once: a clock moved back never pays twice). The end block shows the total.
+      try { const cr = ECOM.takeContractCredits(profile, sum.done); sum.crContracts = cr; if (cr > 0) await inShop(() => profile.award(cr, 0)); } catch (e) { console.warn('[pass] contract credits', e); }
       lastSum = { ...sum, seq };
     } catch (e) { console.warn('[pass] settle', e); lastSum = null; }
     finally { settling = false; }
@@ -181,10 +184,11 @@ export function install(deps) {
     for (const [k, v] of [['gainTime', g.time], ['gainFinish', g.finish], ['gainKills', g.kills], ['gainObj', g.obj], ['gainWin', g.win], ['gainContracts', g.contracts]]) {
       if (!v) continue; const li = mk('li', null, `${T(k)} `); li.append(mk('b', null, `+${num(v)}`)); parts.append(li);
     }
+    if (sum.crContracts > 0) { const li = mk('li', null, `${T('gainCredits')} `); li.append(mk('b', null, `+${num(sum.crContracts)} ₡`)); parts.append(li); }       // [eco]
     if (parts.childElementCount) box.append(parts);
     if (sum.done.length) {
       const ul = mk('ul', 'fzp-end-done');
-      for (const c of sum.done) { const li = mk('li', null, `${T('contractDone')} : ${PS.contractText(c, L, names)} `); li.append(mk('span', null, `+${num(c.xp)}`)); ul.append(li); }
+      for (const c of sum.done) { const li = mk('li', null, `${T('contractDone')} : ${PS.contractText(c, L, names)} `); li.append(mk('span', null, `+${num(c.xp)}${c.cr ? ` · +${num(c.cr)} ₡` : ''}`)); ul.append(li); /* [eco] credits next to the XP */ }
       box.append(ul);
     }
     const n = PS.claimable(state, s, TEST).length;

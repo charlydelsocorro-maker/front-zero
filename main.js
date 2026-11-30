@@ -10,12 +10,15 @@ import { MAPS } from './maps.js';
 import { MODES } from './data.js';
 import { createEngine } from './game.js';
 import { makeT } from './engine-hud.js';
+import * as DEV from './device-profile.js';       // [appareil] hardware profile
 
 const params = new URLSearchParams(location.search), dev = params.has('dev'), forceFallback = params.has('fallback');
 const settings = createSettings(), i18n = createI18n(settings), profile = createProfile(), audio = createAudio();
 let net = null; try { net = createNet(); } catch (e) { console.warn('[boot] net unavailable', e); }
 const canvas = document.getElementById('c'), hudRoot = document.getElementById('hud'), menuRoot = document.getElementById('menu');
 const engine = createEngine({ canvas, hudRoot, settings, i18n, profile, audio });
+// [appareil] first run (or after a graphics reset): settings that fit this machine; never over a choice the player made (device-profile.js)
+try { DEV.applyStart(settings, engine); DEV.hookReset(settings, engine); } catch (e) { console.warn('[boot] device profile', e); }
 
 // audio needs a user gesture; the deploy click also unlocks it through the engine
 const unlock = () => { try { audio.unlock(); } catch { /* optional */ } removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
@@ -49,6 +52,7 @@ if (!forceFallback) {
   } catch (e) { console.warn('[boot] menu.js unavailable, using the built-in start screen:', e && e.message); menuRoot.textContent = ''; menu = null; }
 }
 if (!menu) menu = fallbackMenu(menuRoot);
+try { DEV.softwareNotice({ menuRoot, i18n }); } catch { /* optional */ }       // [appareil] software rendering: one closable message
 // safety nets: the pause menu's "quit" must bring the menu back, and a started match must hide it
 engine.on('quit', () => { try { menu.show(); } catch (e) { console.error('[boot] menu.show', e); } });
 engine.on('matchStart', () => { try { menu.hide(); } catch { /* the menu hides itself */ } });

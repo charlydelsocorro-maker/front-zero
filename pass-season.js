@@ -80,17 +80,18 @@ export function matchXp(raw) {
 /* ---------- contracts: 3 daily and 7 weekly, the same for everyone on the same date (seeded, no server) ---------- */
 export const CATS = ['assault', 'smg', 'shotgun', 'sniper', 'pistol', 'lmg'];
 export const CONTRACT_MODES = ['ffa', 'tdm', 'dom', 'bomb', 'zombie', 'zone'];
+// [eco] cr = credits paid once when the contract is completed (economy.js keeps a clock moved back from paying twice): daily 100 / 150 / 250 by difficulty, weekly 500.
 const DAILY = [
-  { k: 'done', metric: 'done', n: 3, xp: 200 }, { k: 'kills', metric: 'kills', n: 15, xp: 200 }, { k: 'heads', metric: 'heads', n: 5, xp: 220 },
-  { k: 'wins', metric: 'wins', n: 1, xp: 200 }, { k: 'min', metric: 'min', n: 20, xp: 200 }, { k: 'obj', metric: 'obj', n: 3, xp: 220 },
-  { k: 'cat', metric: 'cat', n: 8, xp: 220, param: 'cat' }, { k: 'map', metric: 'map', n: 2, xp: 220, param: 'map' }, { k: 'mode', metric: 'mode', n: 1, xp: 200, param: 'mode' },
+  { k: 'done', cr: 100, metric: 'done', n: 3, xp: 200 }, { k: 'kills', cr: 100, metric: 'kills', n: 15, xp: 200 }, { k: 'heads', cr: 150, metric: 'heads', n: 5, xp: 220 },
+  { k: 'wins', cr: 150, metric: 'wins', n: 1, xp: 200 }, { k: 'min', cr: 100, metric: 'min', n: 20, xp: 200 }, { k: 'obj', cr: 150, metric: 'obj', n: 3, xp: 220 },
+  { k: 'cat', cr: 250, metric: 'cat', n: 8, xp: 220, param: 'cat' }, { k: 'map', cr: 150, metric: 'map', n: 2, xp: 220, param: 'map' }, { k: 'mode', cr: 100, metric: 'mode', n: 1, xp: 200, param: 'mode' },
 ];
 const WEEKLY = [
-  { k: 'map', metric: 'map', n: 5, xp: 900, param: 'featured' },       // always there: the season map of the week
-  { k: 'done', metric: 'done', n: 15, xp: 900 }, { k: 'kills', metric: 'kills', n: 80, xp: 900 }, { k: 'heads', metric: 'heads', n: 25, xp: 900 },
-  { k: 'wins', metric: 'wins', n: 6, xp: 900 }, { k: 'min', metric: 'min', n: 90, xp: 800 }, { k: 'obj', metric: 'obj', n: 15, xp: 900 },
-  { k: 'cat', metric: 'cat', n: 30, xp: 800, param: 'cat' }, { k: 'online', metric: 'online', n: 4, xp: 800 }, { k: 'streak', metric: 'streak', n: 5, xp: 700 },
-  { k: 'waves', metric: 'waves', n: 15, xp: 800 }, { k: 'mode', metric: 'mode', n: 4, xp: 800, param: 'mode' },
+  { k: 'map', cr: 500, metric: 'map', n: 5, xp: 900, param: 'featured' },       // always there: the season map of the week
+  { k: 'done', cr: 500, metric: 'done', n: 15, xp: 900 }, { k: 'kills', cr: 500, metric: 'kills', n: 80, xp: 900 }, { k: 'heads', cr: 500, metric: 'heads', n: 25, xp: 900 },
+  { k: 'wins', cr: 500, metric: 'wins', n: 6, xp: 900 }, { k: 'min', cr: 500, metric: 'min', n: 90, xp: 800 }, { k: 'obj', cr: 500, metric: 'obj', n: 15, xp: 900 },
+  { k: 'cat', cr: 500, metric: 'cat', n: 30, xp: 800, param: 'cat' }, { k: 'online', cr: 500, metric: 'online', n: 4, xp: 800 }, { k: 'streak', cr: 500, metric: 'streak', n: 5, xp: 700 },
+  { k: 'waves', cr: 500, metric: 'waves', n: 15, xp: 800 }, { k: 'mode', cr: 500, metric: 'mode', n: 4, xp: 800, param: 'mode' },
 ];
 export const DAILY_COUNT = 3, WEEKLY_COUNT = 7;
 /** Deterministic generator: FNV-1a of the text, then mulberry32. Same numbers in every browser. */
@@ -106,7 +107,7 @@ const paramOf = (def, r, s, week) => def.param === 'cat' ? CATS[Math.floor(r() *
 export function contractsAt(s, t) {
   const day = seasonDay(s, t), week = Math.floor(day / 7);
   const rd = seeded(`${s.id}:d:${day}`), rw = seeded(`${s.id}:w:${week}`);
-  const make = (def, scope, r) => ({ key: `${scope}${scope === 'd' ? day : week}:${def.k}`, scope, k: def.k, metric: def.metric, n: def.n, xp: def.xp, param: paramOf(def, r, s, week) });
+  const make = (def, scope, r) => ({ key: `${scope}${scope === 'd' ? day : week}:${def.k}`, scope, k: def.k, metric: def.metric, n: def.n, xp: def.xp, cr: def.cr | 0, param: paramOf(def, r, s, week) });       // [eco] cr: credits paid with the contract (daily 100 / 150 / 250, weekly 500)
   const daily = shuffle(DAILY, rd).slice(0, DAILY_COUNT).map(d => make(d, 'd', rd));
   const weekly = [make(WEEKLY[0], 'w', rw), ...shuffle(WEEKLY.slice(1), rw).slice(0, WEEKLY_COUNT - 1).map(d => make(d, 'w', rw))];
   return { day, week, daily, weekly };
@@ -267,7 +268,7 @@ export function applyMatch(state, s, rawMatch, t) {
     if (box.done.includes(c.k)) continue;
     const before = box.p[c.k] | 0, add = contractGain(c, m), now = c.metric === 'streak' ? Math.max(before, Math.min(add, c.n)) : Math.min(c.n, before + add);
     box.p[c.k] = now;
-    if (now >= c.n) { box.done.push(c.k); sum.gain.contracts += c.xp; sum.done.push({ key: c.key, scope: c.scope, k: c.k, metric: c.metric, n: c.n, param: c.param, xp: c.xp }); }
+    if (now >= c.n) { box.done.push(c.k); sum.gain.contracts += c.xp; sum.done.push({ key: c.key, scope: c.scope, k: c.k, metric: c.metric, n: c.n, param: c.param, xp: c.xp, cr: c.cr | 0 }); }
   }
   sum.gain.total = g.total + sum.gain.contracts;
   state.xp = Math.min(1e7, state.xp + sum.gain.total);
@@ -377,6 +378,7 @@ export const W = {
   gainObj: ['Objectifs', 'Objectives', 'Objetivos', 'Ziele', 'Objetivos', 'Obiettivi'],
   gainWin: ['Victoire', 'Victory', 'Victoria', 'Sieg', 'Vitória', 'Vittoria'],
   gainContracts: ['Contrats', 'Contracts', 'Contratos', 'Aufträge', 'Contratos', 'Contratti'],
+  gainCredits: ['Crédits des contrats', 'Contract credits', 'Créditos de contratos', 'Auftrags-Credits', 'Créditos dos contratos', 'Crediti dei contratti'],       // [eco]
   contractDone: ['Contrat rempli', 'Contract complete', 'Contrato cumplido', 'Auftrag erfüllt', 'Contrato cumprido', 'Contratto completato'],
   tierUp: ['Nouveau palier !', 'New tier!', '¡Nuevo nivel!', 'Neue Stufe!', 'Novo patamar!', 'Nuovo livello!'],
   toClaim: ['{n} récompense(s) à récupérer', '{n} reward(s) to claim', '{n} recompensa(s) por recoger', '{n} Belohnung(en) abholbereit', '{n} recompensa(s) por recolher', '{n} ricompensa/e da riscattare'],

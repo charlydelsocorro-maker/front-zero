@@ -162,7 +162,7 @@ export function createWeeklyTile(deps) {
         const prim = WEAPONS.find(w => w.id === profile.data.primary && w.slot < 2) || WEAPONS.find(w => w.id === 'ar') || WEAPONS[0];
         const spec = it.kind === 'finish' ? { type: 'weapon', def: profile.armed ? profile.armed(prim) : prim, fin: it.id }
           : { type: 'soldier', outfit: it.id, weaponId: prim.id, fin: profile.finOf ? profile.finOf(prim.id) : null };
-        const made = await shop.buildPreview(R, cv, spec, { motion: !still, shiftX: SHIFT, tag: 'tile', fps: 24, fancy: !lowFx(), onShot: info => onShot(k, info) });
+        const made = await shop.buildPreview(R, cv, spec, { motion: !still, shiftX: SHIFT, tag: 'tile', fps: 30, fancy: !lowFx(), onShot: info => onShot(k, info) });
         if (!made) break;
         if (my !== gen || dead) { made.dispose(); break; }
         subs[k] = { obj: made.obj, dispose: made.dispose, last: 0 };

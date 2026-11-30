@@ -208,6 +208,7 @@ const TABLE = {
   'end.kills': ['Éliminations', 'Eliminations', 'Eliminaciones', 'Eliminierungen', 'Eliminações', 'Eliminazioni'],
   'end.deaths': ['Morts', 'Deaths', 'Muertes', 'Tode', 'Mortes', 'Morti'],
   'end.headshots': ['Tirs à la tête', 'Headshots', 'Disparos a la cabeza', 'Kopfschüsse', 'Tiros na cabeça', 'Colpi alla testa'],
+  'end.firstWin': ['Première victoire du jour : +{n} ₡', 'First win of the day: +{n} ₡', 'Primera victoria del día: +{n} ₡', 'Erster Sieg des Tages: +{n} ₡', 'Primeira vitória do dia: +{n} ₡', 'Prima vittoria del giorno: +{n} ₡'],       // [eco]
   'end.credits': ['Crédits', 'Credits', 'Créditos', 'Credits', 'Créditos', 'Crediti'],
   'end.again': ['REJOUER', 'PLAY AGAIN', 'JUGAR DE NUEVO', 'NOCHMAL SPIELEN', 'JOGAR NOVAMENTE', 'GIOCA ANCORA'],
   'end.back': ['RETOUR AU QG', 'BACK TO HQ', 'VOLVER AL CG', 'ZURÜCK ZUM HQ', 'VOLTAR AO QG', 'TORNA AL QG'],
@@ -413,6 +414,7 @@ const TABLE = {
   'set.minimap': ['Mini-carte', 'Minimap', 'Minimapa', 'Minikarte', 'Minimapa', 'Minimappa'],
   'set.minimapRotate': ['Mini-carte tournante (sinon nord en haut)', 'Rotating minimap (otherwise north up)', 'Minimapa giratorio (si no, norte arriba)', 'Drehende Minikarte (sonst Norden oben)', 'Minimapa rotativo (senão, norte em cima)', 'Minimappa rotante (altrimenti nord in alto)'],
   'set.compass': ['Boussole en haut de l’écran', 'Compass at the top of the screen', 'Brújula en la parte superior', 'Kompass oben am Bildschirm', 'Bússola no topo do ecrã', 'Bussola in alto sullo schermo'],
+  'device.software': ['L’accélération matérielle de ton navigateur semble désactivée : active-la pour jouer de façon fluide.', 'Your browser’s hardware acceleration seems to be off: turn it on to play smoothly.', 'La aceleración por hardware de tu navegador parece desactivada: actívala para jugar con fluidez.', 'Die Hardwarebeschleunigung deines Browsers scheint deaktiviert zu sein: Aktiviere sie, um flüssig zu spielen.', 'A aceleração por hardware do teu navegador parece estar desativada: ativa-a para jogares sem falhas.', 'L’accelerazione hardware del tuo browser sembra disattivata: attivala per giocare in modo fluido.'],       // [appareil]
   'gfx.nextMatch': ['Qualité plus haute : appliquée à la prochaine partie.', 'Higher quality: applied at the next match.', 'Mayor calidad: se aplicará en la próxima partida.', 'Höhere Qualität: gilt ab dem nächsten Match.', 'Qualidade mais alta: aplicada na próxima partida.', 'Qualità più alta: applicata alla prossima partita.'],
   'set.reducedMotion': ['Mouvements de caméra réduits', 'Reduced camera motion', 'Movimiento de cámara reducido', 'Reduzierte Kamerabewegung', 'Movimento de câmara reduzido', 'Movimento della telecamera ridotto'],
   'set.reducedMotionHint': ['Atténue les secousses, le balancement et le recul visuel.', 'Softens camera shake, head bob and visual recoil.', 'Atenúa las sacudidas, el balanceo y el retroceso visual.', 'Mildert Kamerawackeln, Kopfbewegung und sichtbaren Rückstoß.', 'Atenua os abanões, o balanço e o recuo visual.', 'Attenua scosse, oscillazione e rinculo visivo.'],

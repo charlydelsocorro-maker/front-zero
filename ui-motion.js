@@ -221,7 +221,7 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
     }
     if (bg) bg.style.display = live ? 'none' : '';
     if (can && !live) setShot(mapId());
-    E.menuFps = live ? (qLevel() <= 1 ? 24 : 15) : 3;       // static picture: the map behind it is not visible, the GPU only idles
+    E.menuFps = live ? (qLevel() <= 1 ? 60 : 30) : 3;       // static picture: the map behind it is not visible, the GPU only idles. [fluide] the live map ran at 24 / 15 images per second and the player saw it judder (29/11): 60 on good machines, 30 lower down the quality ladder (which steps down by itself on a slow machine)
   }
   try {
     const W = E.world, up = W.update;

@@ -7,8 +7,11 @@ export const LANG_ORDER = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const pickLang = (arr, lang) => { if (!Array.isArray(arr)) return String(arr ?? ''); const i = LANG_ORDER.indexOf(lang); return arr[i < 0 ? 0 : i] ?? arr[0]; };
 
 /* ---------- rarity and price curve ----------
-   A match pays about 500 credits for a modest game and 1 500 to 2 200 for a good one (kill 75, headshot +30, streak bonuses, end bonus 120 to 900, rewards already ×3).
-   So: common after 1 match, uncommon after 2, rare after 3 to 5, epic after 6 to 10, legendary after 12 to 20. */
+   [eco] Prices unchanged; what a match pays was cut (the x3 boost is gone, see economy.js). Measured in a real match: a lost match pays about 130 credits,
+   a won one about 330 (a normal game averages about 200), a good won match 450 to 550; the first win of the day adds 200. Daily extras: login streak
+   100 to 800 (2 200 a week), daily contracts 100 / 150 / 250, weekly contracts 500. (Before: 960 lost, 2 130 won, 3 600 good, so a common item cost 1 match.)
+   At 5 matches a day, matches alone: common after 3 to 4 matches, uncommon about 7, rare about 14 (3 days), epic about 28 (6 days), legendary about 55 (11 days).
+   With the first win and the login streak (about 1 600 a day): rare after 2 days, epic after 4, legendary after 7 to 8. Contracts shorten that further. */
 export const RARITIES = [
   { id: 'common', color: '#9aa39a', rank: 0, n: ['Commun', 'Common', 'Común', 'Gewöhnlich', 'Comum', 'Comune'] },
   { id: 'uncommon', color: '#6fbf6a', rank: 1, n: ['Peu commun', 'Uncommon', 'Poco común', 'Ungewöhnlich', 'Incomum', 'Non comune'] },
@@ -17,8 +20,8 @@ export const RARITIES = [
   { id: 'legendary', color: '#e8a628', rank: 4, n: ['Légendaire', 'Legendary', 'Legendario', 'Legendär', 'Lendário', 'Leggendario'] },
 ];
 export const rarityOf = id => RARITIES.find(r => r.id === id) || RARITIES[0];
-export const FINISH_PRICE = { common: 800, uncommon: 1500, rare: 3000, epic: 6000, legendary: 12000 };
-export const OUTFIT_PRICE = { common: 1000, uncommon: 2000, rare: 3500, epic: 7000, legendary: 14000 };
+export const FINISH_PRICE = { common: 800, uncommon: 1500, rare: 3000, epic: 9000, legendary: 24000 };       // [eco] epic x1,5 and legendary x2 (29/11): with the slower match pay and the daily rewards, about 1 week for an epic and 2 to 3 weeks for a legendary
+export const OUTFIT_PRICE = { common: 1000, uncommon: 2000, rare: 3500, epic: 10500, legendary: 28000 };       // [eco] same steps as the finishes
 /** Set price: the sum of its parts, less this share, rounded down to 50 credits. */
 export const SET_DISCOUNT = 0.15;
 export const setPrice = sum => Math.floor(sum * (1 - SET_DISCOUNT) / 50) * 50;

@@ -94,7 +94,7 @@ function emitter() {
     }
     const lo = [x0, y0, z0], hi = [x1, y1, z1];
     /* posée (sans dessous) : pas de chanfrein en bas, les faces descendent jusqu'au sol (aucune fente au pied) */
-    const pt = (s, a, inA, inB) => { const p = [0, 0, 0]; for (let k = 0; k < 3; k++) { const v = s[k] > 0 ? hi[k] : lo[k], inn = (k === inA || k === inB) && !(k === 1 && s[1] < 0 && !bottom) ? b * -s[k] : 0; p[k] = v + inn; } return p; };
+    /* [boites] (joueur, 30/11 : « toutes les boîtes ont le même bug au niveau des arêtes ») : pt était appelé pt(s, axeA, axeB) mais déclaré (s, a, inA, inB) ; un seul axe était rentré, les arêtes et les coins sortaient plats (non dessinés) et chaque boîte chanfreinée avait une fente de la largeur du chanfrein le long de ses arêtes */ const pt = (s, inA, inB) => { const p = [0, 0, 0]; for (let k = 0; k < 3; k++) { const v = s[k] > 0 ? hi[k] : lo[k], inn = (k === inA || k === inB) && !(k === 1 && s[1] < 0 && !bottom) ? b * -s[k] : 0; p[k] = v + inn; } return p; };
     /* faces principales */
     for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
       if (ax === 1 && sg < 0 && !bottom) continue; const o1 = (ax + 1) % 3, o2 = (ax + 2) % 3, q = [];
