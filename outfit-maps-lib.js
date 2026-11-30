@@ -362,7 +362,18 @@ export const HC = [0, 1.664, -.006], HR = [.082, .101, .099];
 export function headP(lon, lat, off = 0) {
   const jaw = lerp(1, .84, sstep(-.3, -1.15, lat)), f = Math.max(0, Math.cos(lon)), c = Math.cos(lat);
   const nose = .017 * Math.exp(-((lon / .17) ** 2) - (((lat + .2) / .2) ** 2)) * (lat < .05 ? 1 : Math.exp(-(((lat - .05) / .05) ** 2))), chin = .008 * Math.exp(-((lon / .35) ** 2) - (((lat + .78) / .18) ** 2));
-  return [HC[0] + (HR[0] * jaw + off) * Math.sin(lon) * c, HC[1] + (HR[1] + off) * Math.sin(lat), HC[2] - (HR[2] + off + (nose + chin) * f) * Math.cos(lon) * c];
+  const rel = faceRelief(lon, lat) * 1.7;
+  return [HC[0] + (HR[0] * jaw + off + rel) * Math.sin(lon) * c, HC[1] + (HR[1] + off + rel * .6) * Math.sin(lat), HC[2] - (HR[2] + off + rel + (nose + chin) * f) * Math.cos(lon) * c];
+}
+/** [humains] the face and skull under a balaclava or a hood: brow ridge over shallow eye hollows, cheekbones, the bridge and wings of the nose, lips,
+ *  the angle of the jaw, the back of the skull, ears. A few millimetres (radial), so masks and goggles laid on headP still sit on it. */
+const gx = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+export function faceRelief(lon, lat) {
+  const al = Math.abs(lon), fr = Math.max(0, Math.cos(lon));
+  return fr * (.0055 * gx(lat, .25, .07) * gx(lon, 0, .62) - .0032 * gx(lat, .06, .09) * gx(al, .36, .18) + .0045 * gx(lat, -.12, .12) * gx(al, .72, .2)
+      + .0042 * gx(lat, -.08, .16) * gx(lon, 0, .1) + .0035 * gx(lat, -.27, .07) * gx(al, .17, .07) + .003 * gx(lat, -.47, .07) * gx(lon, 0, .32) - .0018 * gx(lat, -.56, .035) * gx(lon, 0, .3))
+    + .0045 * gx(lat, -.62, .14) * gx(al, 1.22, .22) - .003 * gx(lat, .32, .16) * gx(al, 1.15, .2)
+    + .006 * gx(lat, .12, .4) * gx(al, Math.PI, .7) + .006 * gx(lat, -.12, .14) * gx(al, 1.57, .13);
 }
 export const outH = (x, y, z) => [x - HC[0], y - HC[1] + .02, z - HC[2]];
 /** The head itself as a dark under-layer (only the odd gap of the headgear shows it). */

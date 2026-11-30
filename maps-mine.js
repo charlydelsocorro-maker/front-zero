@@ -193,7 +193,14 @@ export function* valferradeSteps(Kit) {
     if (L > 3 && !stoneLow && r.r() < .45) { const n = Math.floor(L / 1.1); for (let i = 0; i < n; i++) r.beam(ax, w, s, u0 + (i + .5) * L / n, wallTop - .25, .45, .12); }
     if (brick) r.cornice(ax, w, s, u0, u1, wallTop - .3, { d: .14, h: .26 });
   }
-  let nP = 0; for (const p of parcels) { if (!(++nP & 7)) yield;
+  /* [cartes-0112] (joueur : « refait bien », façade plate x 18..23 z 19,5..20) le découpage des parcelles laissait sur la rue une tranche de
+     50 cm de profondeur et 6,7 m de haut, sans toit (trop étroite), devant une maison basse : un décor en carton. Les trois parcelles du bloc
+     (maison de pierre 18..24 x 10..19,5 et deux tranches 18..24 x 19,5..20) sont tirées « à blanc » (mêmes tirages, rien de dessiné, aucune
+     collision) puis remplacées après la boucle par une vraie maison à étage sur la rue (18..24 x 15,5..20) et la maison de pierre raccourcie
+     derrière (18..24 x 10..15,5), dessinées comme les autres maisons sur un générateur local : la suite de la carte garde ses tirages. */
+  const REB = (() => { const f = (x0, x1, z0, z1) => parcels.find(p => Math.abs(p.base - L2) < .01 && p.x0 === x0 && p.x1 === x1 && p.z0 === z0 && p.z1 === z1), S0 = f(18, 24, 10, 19.5), SA = f(18, 23, 19.5, 20), SB = f(23, 24, 19.5, 20); return S0 && SA && SB ? [S0, SA, SB] : null; })();
+  const quiet = g => { const o0 = k.ops, s0 = k.solids; k.ops = []; k.solids = []; try { g(); } finally { k.ops = o0; k.solids = s0; } };
+  const drawParcel = p => {
     const s = sol(p.x0, p.x1, p.base, p.top, p.z0, p.z1); s.occ = 1; if (!p.flat) s.roof = 1; /* [toits] top of a house without a terrace: a roof */ const st = p.style, lowTop = p.base + (st === 'stone' ? (p.st === 2 ? 3.05 : p.top - p.base) : st === 'brick' ? 0 : st === 'plaster' ? .9 : p.mill ? 2.4 : .6);
     const faces = [['x', p.z0, -1, p.x0, p.x1], ['x', p.z1, 1, p.x0, p.x1], ['z', p.x0, -1, p.z0, p.z1], ['z', p.x1, 1, p.z0, p.z1]];
     for (const [ax, w, sd, a, b] of faces) { let u = a; while (u < b - 1e-6) { const oX = ax === 'x' ? u + .25 : w + sd * .25, oZ = ax === 'x' ? w + sd * .25 : u + .25, t0 = TOPAT(oX, oZ); if (t0 >= p.top - .05) { u += G; continue; } let e = u + G; while (e < b - 1e-6) { const q = ax === 'x' ? TOPAT(e + .25, w + sd * .25) : TOPAT(w + sd * .25, e + .25); if (Math.abs(q - t0) > .01) break; e += G; } const y0 = Math.max(p.base, t0);
@@ -212,7 +219,12 @@ export function* valferradeSteps(Kit) {
         if (st === 'timber') { A.begin('ar_iron'); A.tint(.26, .25, .24); A.log(cx, p.top, cz, cx, cT + .9, cz, .085, { seg: 8, n: 1, taper: 0, wob: 0 }); A.log(cx, cT + .88, cz, cx, cT + 1.08, cz, .2, { seg: 8, n: 1, taper: .85, wob: 0 }); A.end(); sol(cx - .1, cx + .1, p.top, cT + 1.05, cz - .1, cz + .1, 'metal'); }
         else { A.chimney(cx, cz, p.top, cT, .55); sol(cx - .35, cx + .35, p.top, cT + .4, cz - .35, cz + .35).roof = 1;       /* [toits] chimney top */ } } }
     else A.parapet('x', (p.z0 + p.z1) / 2, p.x0, p.x1, p.top, .12, p.z1 - p.z0, { m: 'ar_plank', col: false });
-  }
+  };
+  let nP = 0; for (const p of parcels) { if (!(++nP & 7)) yield; if (REB && REB.includes(p)) { quiet(() => drawParcel(p)); continue; } drawParcel(p); }
+  if (REB) { const [S0, SA, SB] = REB, F = { ...SA, x0: 18, x1: 24, z0: 15.5, z1: 20, w: 12, d: 9, top: L2 + 6.2, st: 2, style: 'plaster', up: 'ar_plaster', flat: false, mill: false }, Rr = { ...S0, z1: 15.5, d: 11 };
+    fill(18, 24, 15.5, 20, c => { TOP[c] = F.top; }); fill(18, 24, 10, 15.5, c => { TOP[c] = Rr.top; });
+    parcels.splice(parcels.indexOf(SB), 1); parcels[parcels.indexOf(SA)] = F; parcels[parcels.indexOf(S0)] = Rr;
+    const rS = A.r; let sd = 23;   /* (graine choisie : porte et balcon sur la rue) */ A.r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }; try { drawParcel(Rr); drawParcel(F); } finally { A.r = rS; } }
 
   yield;
   /* ---------- 10. bâtiments ouverts : magasin de la compagnie et pension, escalier intérieur ---------- */
@@ -299,7 +311,10 @@ export function* valferradeSteps(Kit) {
     A.roof(x0 - .2, x1 + .2, z0 - .2, z1 + .2, yt, 'x', { pitch: .5, m: 'ar_shingle', gm: 'ar_plank', gt: .75, over: .4 });
     A.begin('ar_wood'); A.tint(.38, .31, .25); for (const x of [x0 + .3, (x0 + x1) / 2, x1 - .3]) for (const z of [z0 + .3, (z0 + z1) / 2, z1 - .3]) { A.log(x, L3, z, x, yb, z, .2, { seg: 7, n: 1 }); k.disc(x, z, .22, L3, yb, 'wood'); } A.end();
     A.ladder(x0 - .1, L3, z0 + 1.2, x0 - .1, yt - .2, z0 + 1.2, {}); }
-  A.chute(47, L3 + 2.5, 22.6, 47, L2 + 1.9, 6.5, .85, { ground: (x, z) => H[Ic(z) * N + Ic(x)] });
+  /* [fix-1130] goulotte en deux pentes, coudée au-dessus du mur de soutènement (z 14, parapet jusqu'à L3+.95) : 0,9 m de garde au-dessus du chaperon, chevalets de part et d'autre, aucun élément dans la maçonnerie */
+  { const gr = (x, z) => (z > 13.4 && z < 14.9 ? 99 : H[Ic(z) * N + Ic(x)]), yc = L3 + 1.7, ys = L3 + 3, zc = 13;
+    A.chute(47, ys, 22.6, 47, yc, zc, .85, { ground: gr }); A.chute(47, yc, zc, 47, L2 + 1.9, 6.5, .85, { ground: gr });
+    A.begin('ar_wood'); A.tint(.4, .33, .26); for (const [zb, g] of [[zc, L2], [15.4, L3]]) { for (const sd of [-1, 1]) { const px = 47 + sd * .5, y = yc + (g === L3 ? (ys - yc) * (zb - zc) / (22.6 - zc) : 0) - .05; A.log(px, g, zb, px, y, zb, .11, { seg: 6, n: 1 }); k.disc(px, zb, .13, g, y, 'wood'); } A.log(46.3, yc + (zb === zc ? -.12 : (ys - yc) * (zb - zc) / (22.6 - zc) - .12), zb, 47.7, yc + (zb === zc ? -.12 : (ys - yc) * (zb - zc) / (22.6 - zc) - .12), zb, .07, { seg: 5, n: 1 }); } A.end(); }
   A.cart(47, 5.2, L2, 'z'); A.rails('z', 47, -8, 8, L2);
   /* voie sur chevalet le long du couloir ouest, au niveau du carreau */
   A.trestle('z', -44, -28, 36, u => H[Ic(u) * N + Ic(-44)], L3, { w: 3.2, span: 4, gaps: [[-2, 0, 1]] });

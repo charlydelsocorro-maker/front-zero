@@ -173,6 +173,10 @@ const TX = {
   tw_inverse: ['Front inversé : les camps échangent leurs moitiés', 'Reversed front: the sides swap halves', 'Frente invertido: los bandos cambian de mitad', 'Umgekehrte Front: Die Seiten tauschen ihre Hälften', 'Frente invertida: os lados trocam de metade', 'Fronte invertito: le parti si scambiano le metà'],
   sheet: ['Théâtre du Couchant', 'Couchant theatre', 'Teatro del Couchant', 'Kriegsschauplatz Couchant', 'Teatro do Couchant', 'Teatro del Couchant'],
   live: ['En direct', 'Live', 'En directo', 'Live', 'Em direto', 'In diretta'],
+  /* [menus-0112] the hub's large Front banner */
+  joinFront: ['Rejoindre le front', 'Join the front', 'Unirse al frente', 'Zur Front', 'Juntar-me à frente', 'Unisciti al fronte'],
+  seeFront: ['Voir le front', 'See the front', 'Ver el frente', 'Front ansehen', 'Ver a frente', 'Vedi il fronte'],
+  pitch: ['La guerre de tous les joueurs : chaque partie en ligne fait avancer ton camp sur la carte.', 'Everyone’s war: every online match pushes your side forward on the map.', 'La guerra de todos los jugadores: cada partida en línea hace avanzar a tu bando en el mapa.', 'Der Krieg aller Spieler: Jedes Online-Spiel bringt deine Seite auf der Karte voran.', 'A guerra de todos os jogadores: cada partida online faz avançar o teu lado no mapa.', 'La guerra di tutti i giocatori: ogni partita online fa avanzare la tua parte sulla mappa.'],
   forces: ['Rapport des forces', 'Balance of forces', 'Equilibrio de fuerzas', 'Kräfteverhältnis', 'Relação de forças', 'Rapporto di forze'],
   holds: ['Territoires tenus', 'Territories held', 'Territorios', 'Gehaltene Gebiete', 'Territórios', 'Territori tenuti'],
   sea: ['Golfe du Couchant', 'Gulf of Couchant', 'Golfo del Couchant', 'Golf von Couchant', 'Golfo do Couchant', 'Golfo del Couchant'],
@@ -723,12 +727,14 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   }
   function bandHtml() {
     const p = state(), s = side(), me = mem.me, f = s ? FACTIONS[s] : null;
-    const status = serverOld ? L('oldServer') : hasServer === false ? (pub ? L('offline') : L('waiting')) : seasonLine(p, true);
+    const status = serverOld ? L('oldServer') : hasServer === false ? (pub ? L('offline') : L('waiting')) : seasonLine(p, !bandCompact);       // [menus-0112] the hub's banner gives the season's countdown too
+    // [menus-0112] the actions sit in .fzw-bacts: room for a second entry (a season « Classement » is planned by another agent; not built here)
     const right = f
-      ? `<div class="fzw-me">${emblem(f, 44, true)}<div><b style="color:${f.main}">${esc(f.name)}</b>${me && me.pts !== undefined ? esc(L('pts', { n: fmt(me.pts) })) : esc(L('yourSide'))}</div></div><button type="button" class="fzw-btn" data-fid="front:open">${esc(L('open'))}</button>`
-      : `<div class="fzw-me"><div><b>${esc(L('noSide'))}</b>${esc(L('choose'))}</div></div><button type="button" class="fzw-btn fzw-invite" data-fid="front:pick">${esc(L('pickNow'))}</button>`;
+      ? `<div class="fzw-me">${emblem(f, 44, true)}<div><b style="color:${f.main}">${esc(f.name)}</b>${me && me.pts !== undefined ? esc(L('pts', { n: fmt(me.pts) })) : esc(L('yourSide'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn" data-fid="front:open">${esc(bandCompact ? L('seeFront') : L('open'))}</button></div>`
+      : `<div class="fzw-me"><div><b>${esc(L('noSide'))}</b>${esc(L('choose'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn fzw-invite" data-fid="front:pick">${esc(bandCompact ? L('joinFront') : L('pickNow'))}</button></div>`;
     return `<div class="fzw-bmap">${theatreSvg(p, { compact: true, uid: 'fzb', label: L, noFx: bandCompact })}</div>`       // the hub's compact band: still map (no 10 Hz overlay), the war room keeps the live one
       + `<div class="fzw-bmid"><div class="fzw-bhead"><b>${esc(L('title'))}</b>${hasServer && !serverOld ? `<span class="fzw-live">${esc(L('live'))}</span>` : ''}<span>${esc(status)}</span></div>`
+      + (bandCompact ? `<p class="fzw-bpitch">${esc(L('pitch'))}</p>` : '')
       + `<div class="fzw-tug"><span class="fzw-tug-side is-a">${emblem(FACTIONS.A, 26)}${esc(FACTIONS.A.name)} <small>${p.sides ? p.sides.A.terr : 0}</small></span>${tugBar(p)}<span class="fzw-tug-side is-b">${emblem(FACTIONS.B, 26)}${esc(FACTIONS.B.name)} <small>${p.sides ? p.sides.B.terr : 0}</small></span></div>`
       + ((p.off || []).length ? `<div class="fzw-offline"><b>${esc(L('offensive'))} ×2</b>${p.season && p.season.wEnd ? `<small>${esc(L('endsIn', { d: dur(p.season.wEnd - Date.now()) }))}</small>` : ''}</div><div class="fzw-chips">${offChips(p, 2)}</div>` : '')
       + (lastMatch && Date.now() - lastMatch.at < 6 * 36e5 && lastMatch.pts > 0 ? `<div class="fzw-note">${esc(L('lastContrib', { p: '+' + fmt(lastMatch.pts), map: mapName(lastMatch.map) }))}</div>` : bandSolo ? `<div class="fzw-note">${esc(L('soloNote'))}</div>` : '')

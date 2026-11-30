@@ -85,7 +85,7 @@ import('./front-ui.js').then(f => { const front = f.install({ net, engine, menu,
 // Player accounts (account-ui.js: « Continuer avec Google », profile sync, legal links). Guest: no network, no Google script. If it fails to load, guest play is unchanged.
 import('./account-ui.js').then(a => { const acc = a.install({ net, engine, menu, i18n, profile, menuRoot }); if (dev && window.__fz) window.__fz.account = acc;
   // Account status (account-status.js): suspended-account notice, and the ADMIN entry (admin-ui.js) only when the server's /api/me says admin. If it fails to load, nothing else changes.
-  import('./account-status.js').then(s => { const st = s.install({ acc, net, i18n, menuRoot }); if (dev && window.__fz) window.__fz.accountStatus = st; }).catch(e => console.warn('[boot] account status unavailable', e));
+  import('./account-status.js').then(s => { const st = s.install({ acc, net, i18n, menuRoot, profile }); if (dev && window.__fz) window.__fz.accountStatus = st; }).catch(e => console.warn('[boot] account status unavailable', e));
 }).catch(e => console.warn('[boot] accounts unavailable', e));
 // Best moment (replay-rec.js): 20 Hz record of the match, the best moment's card on the end screens, replay and video on demand. If it fails to load, matches and end screens are unchanged.
 import('./replay-rec.js').then(r => { const rp = r.install({ engine, settings, i18n, profile, audio, menu, net, MAPS }); if (dev && window.__fz) window.__fz.replay = rp; }).catch(e => console.warn('[boot] best moment unavailable', e));

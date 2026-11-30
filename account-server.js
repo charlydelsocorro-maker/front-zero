@@ -147,11 +147,11 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/')) return false;
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
     if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/account', '/api/account/export', '/api/contact'].includes(route)) {
-      if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/')) return false;       // e.g. /api/members or /api/contacts: not ours
+      if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/') && !route.startsWith('/api/pay/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', Vary: 'Origin' };
@@ -159,6 +159,7 @@ function createAccounts(api = {}) {
     let sent = false;
     const end = (code, obj, extra) => { if (sent) return; sent = true; try { res.writeHead(code, { ...headers, ...(extra || null) }); res.end(obj === undefined ? undefined : JSON.stringify(obj)); } catch { /* client gone */ } };
     if (!o.ok) { end(403, { err: 'origin' }); req.resume(); return true; }
+    if (route === '/api/pay/webhook') { if (!Pay) { req.resume(); end(404, { err: 'not_found' }); } else Pay.webhook(req, res); return true; }       // Stripe -> server: raw signed body (pay-server.js)
     if (req.method === 'OPTIONS') { end(204, undefined, { 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }); return true; }
     const fwd = TRUST_PROXY ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
     const ip = fwd || (req.socket && req.socket.remoteAddress) || '?';
@@ -167,6 +168,7 @@ function createAccounts(api = {}) {
       'POST /api/auth/logout': ['write', logout], 'GET /api/me': ['read', getMe], 'PUT /api/me': ['write', putMe],
       'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact],
       ...(Admin ? Admin.routes : null),       // /api/admin/* (admin-server.js)
+      ...(Pay ? Pay.routes : null),       // /api/pay/* (pay-server.js: Stripe Checkout, Éclats)
     };
     const r = routes[req.method + ' ' + route];
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
@@ -193,6 +195,9 @@ function createAccounts(api = {}) {
   /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
   let Admin = null;
   if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
+  let Pay = null;
+  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isAdmin && Admin.isAdmin(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
 
   /* ---------- routes ---------- */
   async function authGoogle(ctx) {
@@ -268,6 +273,7 @@ function createAccounts(api = {}) {
           google_account: { stored_as: 'salted HMAC-SHA256 of the Google account id', value: rec.sub } },
         sessions: rec.sessions.map(x => ({ created: iso(x.c), last_used: iso(x.u), expires: iso(x.r ? Math.min(x.e, x.r) : x.e) })),
         profile: rec.profile,
+        wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at) })) } : null,
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
       };
       ctx.end(200, out, { 'Content-Disposition': `attachment; filename="front-zero-${rec.pseudo}.json"` });

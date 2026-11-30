@@ -1,11 +1,13 @@
 // FRONT ZÉRO — « Obtenir des Éclats »: the packs screen. Opened by the « + » next to the Éclats balance (menu top bar, shop, season pass) and by every
 // « pas assez d'Éclats » message. Loaded on demand (eclats.js openPacks), nothing here runs in a match.
-// STEP 1: REAL PAYMENT IS NOT CONNECTED. The four packs and FRONT+ are shown with their price in euros (TTC), every buy button is DISABLED and reads « Bientôt disponible ».
-// No payment code, no SDK, no external request, no link, nothing is bought. Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
-// The only live buttons are the FRONT+ daily claim (reachable once FRONT+ was started with the dev hook __fz.devFrontPlus) and Back.
+// PAYMENT (eclats-pay.js + pay-server.js): a pack's buy button is live only when the server says this account may pay (GET /api/pay/wallet open:true:
+// a Stripe key is set, and in test mode only for admin accounts). It then opens Stripe's own checkout page; otherwise it stays DISABLED (« Bientôt disponible »).
+// FRONT+ (subscription) is not sold yet: its button stays disabled. Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
+// The other live buttons are the FRONT+ daily claim (reachable once FRONT+ was started with the dev hook __fz.devFrontPlus) and Back.
 import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js';
 import { SPRITE, art } from './eclats-art.js';
 import * as O from './eclats-offers.js';
+import { payInfo, startCheckout, payText } from './eclats-pay.js';
 
 const CSS = `
 .fz-ecs{--bg:#0c0e0a;--pan:#151812;--pan2:#1c2018;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a8a48d;--white:#f4ecd8;--amber:#f0ae2e;--green:#9fd26a;
@@ -123,13 +125,15 @@ export async function openPacks(deps) {
   const { profile, i18n, onClose, settings } = deps, sfx = deps.sfx || (() => {}), lang = () => (i18n && i18n.lang) || 'fr';
   const now = () => Date.now();
   let closed = false, timerEl = null, sig = '', tick = 0;
+  let pay = { open: false };       // server answer (eclats-pay.js payInfo): may this account pay, test or live, first purchase
+  let payMsg = '';
   const root = el('div', { class: 'fz-ecs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('title', lang()), 'data-fid': 'eclats:screen' });
   const balEl = el('div', { class: 'fz-ecs-bal', 'data-fid': 'eclats:balance' });
   const drawBal = () => balEl.replaceChildren(el('small', { text: tx('balance', lang()) }), el('b', null, amountEl('eclats', balanceOf(profile), lang())));
   const reduced = () => { try { return !!(settings && settings.get && settings.get('gameplay.reducedMotion')); } catch { return false; } };
   const applyMotion = () => root.classList.toggle('is-rm', reduced());
   const fmtT = ms => { const p = O.parts(ms); return `${p.d > 0 ? `${p.d} ${tx('dayU', lang())} ` : ''}${pad(p.h)}:${pad(p.m)}:${pad(p.s)}`; };
-  const ctx = () => { const w = O.weekend(now()); return { first: O.isFirst(profile), weekend: w.on, w }; };
+  const ctx = () => { const w = O.weekend(now()); return { first: pay.open && typeof pay.first === 'boolean' ? pay.first : O.isFirst(profile), weekend: w.on, w }; };
   const signature = () => { const c = ctx(), pl = O.plusStatus(profile, now()); return [c.first, c.weekend, pl.active, pl.canClaim, pl.claims, pl.ended].join('|'); };
   const best = O.bestId();
 
@@ -149,8 +153,18 @@ export async function openPacks(deps) {
         el('div', { class: 'fz-ecs-chips' }, c.weekend ? el('span', { class: 'fz-ecs-chip', text: tx('wkTag', lg, { n: O.OFFERS.WEEKEND_POINTS }) }) : null, q.doubled ? el('span', { class: 'fz-ecs-chip is-first', 'data-fid': `eclats:first:${p.id}`, text: tx('firstTag', lg) }) : null),
         el('div', { class: 'fz-ecs-val', 'data-fid': `eclats:value:${p.id}`, text: tx('perEuro', lg, { n: fmtNum(q.perEuro, lg) }) }),
         el('div', { class: 'fz-ecs-price', 'data-fid': `eclats:price:${p.id}` }, fmtEuro(p.cents, lg))),
-      // DISABLED on purpose: no payment is connected in this step. Nothing is bound to it.
-      el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': `eclats:buy:${p.id}`, text: tx('soon', lg) }));
+      buyBtn(p, lg));
+  }
+  /** Live only when the server opened payment for this account; otherwise disabled « Bientôt disponible ». */
+  function buyBtn(p, lg) {
+    if (!pay.open) return el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': `eclats:buy:${p.id}`, text: tx('soon', lg) });
+    const label = payText('pay', lg, { price: fmtEuro(p.cents, lg) });
+    return el('button', { type: 'button', class: 'fz-ecs-buy is-live', 'data-fid': `eclats:buy:${p.id}`, text: label, onclick: async e => {
+      const b = e.currentTarget; if (b.disabled) return;
+      b.disabled = true; b.textContent = payText('opening', lg); sfx('ui');
+      const r = await startCheckout(p.id);
+      if (!r.ok && !closed) { b.disabled = false; b.textContent = label; payMsg = payText('payErr', lang()); render(); }
+    } });
   }
 
   function banners(c) {
@@ -195,7 +209,8 @@ export async function openPacks(deps) {
   const dyn = el('div', { class: 'fz-ecs-dyn' });
   function render() {
     const c = ctx(); sig = signature();
-    dyn.replaceChildren(banners(c), el('p', { class: 'fz-ecs-rate', 'data-fid': 'eclats:rate', text: tx('rate', lang()) }),
+    const note = pay.open ? el('p', { class: 'fz-ecs-paynote' + (pay.mode === 'test' ? ' is-test' : ''), 'data-fid': 'eclats:paynote', text: payMsg || payText(pay.mode === 'test' ? 'test' : 'secure', lang()) }) : null;
+    dyn.replaceChildren(...(note ? [note] : []), banners(c), el('p', { class: 'fz-ecs-rate', 'data-fid': 'eclats:rate', text: tx('rate', lang()) }),
       el('div', { class: 'fz-ecs-grid', role: 'list' }, PACKS.map((p, k) => { const a = pack(p, k, c); a.setAttribute('role', 'listitem'); return a; })), plus());
   }
   const close = () => {
@@ -217,6 +232,7 @@ export async function openPacks(deps) {
       el('p', { class: 'fz-ecs-note', 'data-fid': 'eclats:note', text: tx('note', lang()) }),
       el('p', { class: 'fz-ecs-vat', text: tx('vat', lang()) })));
   applyMotion(); drawBal(); render(); document.body.append(root);
+  payInfo().then(s => { if (closed || !s || !s.open) return; pay = s; render(); }).catch(() => { /* stays « Bientôt disponible » */ });
   // The countdown is read from the real clock every second (never a looping number); a change of state (window opens or closes, a new day for the claim) redraws the cards.
   tick = setInterval(() => {
     if (closed) return;

@@ -37,8 +37,10 @@ export function torsoSkin(x, y) {
   if (y < 1.53) return blend2(BONE.CHE, BONE.NEC, y, 1.51, .03);
   return blend2(BONE.NEC, BONE.HEA, y, 1.585, .03);
 }
+/** Arm weights: hand / forearm / upper arm, and above 1.40 m the top of the deltoid keeps part of the chest's motion ([humains]: a raised arm
+ *  no longer swings the whole shoulder cap into the chest, the cap rolls between the two). */
 export const armSkin = s => { const U = s < 0 ? BONE.UAL : BONE.UAR, F = s < 0 ? BONE.FAL : BONE.FAR, H = s < 0 ? BONE.HAL : BONE.HAR;
-  return (x, y) => y > 1.0 ? blend2(F, U, y, 1.155, .045) : blend2(H, F, y, .895, .012); };
+  return (x, y) => { if (y > 1.4) { const c = .42 * sstep(1.4, 1.5, y); return c > .004 ? [U, 1 - c, BONE.CHE, c] : [U, 1]; } return y > 1.0 ? blend2(F, U, y, 1.155, .05) : blend2(H, F, y, .895, .012); }; };
 export const legSkin = s => { const TH = s < 0 ? BONE.THL : BONE.THR, SH = s < 0 ? BONE.SHL : BONE.SHR, FO = s < 0 ? BONE.FOL : BONE.FOR;
   return (x, y) => y > .75 ? blend2(TH, BONE.PEL, y, .95, .025) : y > .25 ? blend2(SH, TH, y, .505, .05) : blend2(FO, SH, y, .15, .035); };
 
@@ -274,13 +276,45 @@ export function legJoin(p, s, c, r, g, gap = .0016) {
   const t = Math.min(1, -s * dx / r), xi = c - s * (Math.abs(c) - gap) * t ** .3;
   return [lerp(p[0], xi, g), p[1], p[2]];
 }
+// [humains] the body under the clothes: anatomy shared by the kit's suit, the standard soldier and the sets that lay tapes on the suit.
+const bumpK = (x, c, w) => { const t = (x - c) / w; return t <= -1 || t >= 1 ? 0 : (1 - t * t) ** 2; };
+/** Torso relief, relative to the radius (a: 0 = front, + toward his right): chest and shoulder blades, a breastbone and a spine groove, the
+ *  ribcage narrowing into the waist, the seat. A few millimetres: whatever is laid on the suit still sits on it. */
+export function torsoAnat(a, y) {
+  const c = Math.cos(a), s = Math.sin(a), fr = Math.max(0, c), bk = Math.max(0, -c), mid = Math.exp(-((s / .13) ** 2));
+  return .034 * bumpK(y, 1.33, .085) * fr ** 1.4 * (1 - .6 * mid) - .006 * mid * fr * bumpK(y, 1.27, .16)
+    + .026 * bumpK(y, 1.36, .09) * bk ** 1.6 * (1 - .75 * mid) - .014 * mid * bk * bumpK(y, 1.2, .26)
+    + .022 * bumpK(y, .9, .085) * bk ** 2 * (1 - .5 * mid) - .012 * bumpK(y, 1.1, .07) * Math.abs(s) ** 2;
+}
+/** Sleeve of the suit: [y, r] (deltoid cap low and broad, the old one stood up as a ball over the shoulder line), its centre, its relief. */
+export const ARM_ROWS = [[1.49, .026], [1.478, .047], [1.458, .062], [1.43, .069], [1.39, .069], [1.34, .065], [1.26, .06], [1.2, .057], [1.16, .056], [1.12, .056], [1.05, .054], [.98, .049], [.92, .045], [.875, .043]];
+export const armCx = (s, y) => s * (.2 + .005 * bumpK(y, 1.37, .09) - .016 * sstep(1.44, 1.49, y));
+/** Relief of arm s at angle a (superRing angle: 0 = front, sin(a) toward +x) and height y: deltoid, biceps, triceps, elbow point, forearm. */
+export function armAnat(s, a, y) {
+  const fr = Math.cos(a), lat = s * Math.sin(a), F = Math.max(0, fr), Bk = Math.max(0, -fr), Lt = Math.max(0, lat);
+  return .045 * bumpK(y, 1.4, .07) * Lt ** 1.2 + .03 * bumpK(y, 1.43, .05) * F
+    + .055 * bumpK(y, 1.255, .085) * F ** 2 + .045 * bumpK(y, 1.3, .1) * Bk ** 2 * (1 - .4 * Lt)
+    + .05 * bumpK(y, 1.155, .035) * Bk ** 4 - .025 * bumpK(y, 1.165, .04) * F ** 2
+    + .06 * bumpK(y, 1.075, .07) * Math.max(0, (fr + lat) * .7071) ** 2 - .03 * bumpK(y, .925, .05) * Math.abs(Math.sin(a)) ** 2;
+}
+/** Leg relief (a: 0 = front, sin(a) toward +x): thigh muscles, the knee cap and the hollow behind it, the calf. Kept small: pads and greaves sit on it. */
+export function legAnat(s, a, y) {
+  const fr = Math.cos(a), lat = s * Math.sin(a), F = Math.max(0, fr), Bk = Math.max(0, -fr);
+  return .028 * bumpK(y, .73, .13) * F ** 1.5 + .018 * bumpK(y, .7, .12) * Math.max(0, lat) ** 2
+    + .03 * bumpK(y, .515, .04) * F ** 3 - .02 * bumpK(y, .5, .045) * Bk ** 2
+    + .045 * bumpK(y, .38, .085) * Bk ** 1.5 * (1 + .3 * Math.max(0, -lat));
+}
+/** The suit's own sleeve fold (unchanged), for sets that rebuild its surface. */
+export const armFold = s => (a, y) => .04 * Math.sin(a * 2 + y * 14 + s * 2) * Math.exp(-(((y - 1.16) / .12) ** 2)) + .018 * Math.sin(a * 2 - y * 10) * sstep(1.45, 1.3, y);
 export function buildSuit(m, o = {}) {
   const folds = (o.folds ?? 1) * (m.lod === 0 ? 1 : m.lod === 1 ? .5 : 0), slot = o.slot ?? SLOT.CLOTH;
   const nT = m.seg(22, 9);
-  const dT = (a, y) => folds * (.012 * Math.sin(a * 3 + y * 11) + .008 * Math.sin(a * 7 - y * 17) * sstep(1.0, 1.15, y));
-  const torso = [[.84, .066, .056, 0], [.875, .098, .076, .004], [.92, .126, .09, .005], [.97, .146, .103, .005], [1.03, .158, .117, 0], [1.09, .15, .111, 0], [1.16, .156, .113, 0], [1.24, .17, .12, 0], [1.32, .182, .125, 0], [1.39, .184, .124, .002], [1.435, .166, .112, .006], [1.47, .125, .092, .006], [1.5, .078, .07, .002], [1.56, .056, .056, -.004]];
+  const dT = (a, y) => folds * (.012 * Math.sin(a * 3 + y * 11) + .008 * Math.sin(a * 7 - y * 17) * sstep(1.0, 1.15, y)) + torsoAnat(a, y);
+  const torso = [[.84, .066, .056, 0], [.875, .098, .076, .004], [.92, .126, .09, .005], [.97, .146, .103, .005], [1.03, .158, .117, 0], [1.09, .15, .111, 0], [1.16, .156, .113, 0], [1.24, .17, .12, 0], [1.32, .182, .125, 0], [1.39, .184, .124, .002], [1.435, .17, .112, .006], [1.465, .138, .094, .006], [1.495, .088, .073, .003], [1.525, .062, .061, -.001], [1.56, .056, .056, -.004]];
   const rows = m.lod === 2 ? torso.filter((_, i) => i % 2 === 0 || i === torso.length - 1) : torso;
-  m.loft(rows.map(r => superRing(nT, 0, r[0], r[3], r[1], r[2], 2.5, dT)), { slot, skin: torsoSkin, crease: 180, capA: true, capB: true, out: (x, y, z) => [x, y > 1.53 ? .4 : y < .86 ? -.4 : 0, z], ao: (x, y) => .72 + .28 * sstep(.86, 1.0, y) });
+  // the outer end of the shoulder line follows the arm a little (the cap of the sleeve sits on it)
+  const tSkin = (x, y, z) => { const w = .28 * sstep(.13, .19, Math.abs(x)) * sstep(1.38, 1.44, y) * sstep(1.52, 1.47, y); if (w < .01) return torsoSkin(x, y); const b = torsoSkin(x, y), out = []; for (let i = 0; i < b.length; i += 2) out.push(b[i], b[i + 1] * (1 - w)); out.push(x < 0 ? BONE.UAL : BONE.UAR, w); return out; };
+  m.loft(rows.map(r => superRing(nT, 0, r[0], r[3], r[1], r[2], 2.5, dT)), { slot, skin: tSkin, crease: 180, capA: true, capB: true, out: (x, y, z) => [x, y > 1.53 ? .4 : y < .86 ? -.4 : 0, z], ao: (x, y) => .72 + .28 * sstep(.86, 1.0, y) });
   // legs: one garment with the torso. Toward the top each leg widens and deepens into the hip (their union meets the torso ring at 1.03), their inner
   // sides meet along the centre seam (a gusset: no edge round the crotch); folds at the hip, crotch and knee; an inside-leg seam up close.
   const nL = m.seg(16, 8), legR = [[1.035, .0775], [.985, .082], [.93, .096], [.85, .1], [.79, .098], [.75, .094], [.65, .083], [.57, .074], [.52, .071], [.47, .07], [.4, .07], [.345, .067], [.31, .065], [.28, .063], [.24, .06], [.18, .056], [.13, .052]], bl = o.blouse === false ? 0 : 1;
@@ -288,17 +322,17 @@ export function buildSuit(m, o = {}) {
   for (const s of [-1, 1]) {
     const dL = (a, y) => folds * (.034 * Math.sin(a * 2 + y * 11 + s) * sstep(.14, .32, y) * (1 - sstep(.72, .95, y)) + .022 * Math.sin(a * 3 - y * 13) * Math.exp(-(((y - .52) / .13) ** 2)) + .026 * Math.sin(a * 3 + y * 14) * (1 - sstep(.17, .3, y)));
     const dC = (a, y) => folds * (.014 * Math.sin(a * 4 + y * 30 + s) * Math.exp(-(((y - .87) / .045) ** 2)) * Math.max(0, -s * Math.sin(a)) + .009 * Math.sin(a * 3 - y * 26 + s) * Math.exp(-(((y - .98) / .04) ** 2)));
-    const dB = (a, y) => dL(a, y) + dC(a, y) + bl * (.14 * Math.exp(-(((y - .305) / .03) ** 2)) + (m.lod === 2 ? 0 : .03 * Math.sin(a * 5 + s * 2) * Math.exp(-(((y - .305) / .032) ** 2))));
+    const dB = (a, y) => dL(a, y) + dC(a, y) + legAnat(s, a, y) + bl * (.14 * Math.exp(-(((y - .305) / .03) ** 2)) + (m.lod === 2 ? 0 : .03 * Math.sin(a * 5 + s * 2) * Math.exp(-(((y - .305) / .032) ** 2))));
     const ring = (r, n = nL) => { const y = r[0], k = sstep(.9, 1.03, y), c = s * lerp(.1, .079, k); return superRing(n, c, y, y > .6 ? .004 : 0, r[1], r[1] * 1.04 * (1 + .42 * k), 2.1, dB).map(p => legJoin(p, s, c, r[1], sstep(.78, .85, y))); };
     m.loft(legRows.map(r => ring(r)), { slot: o.slotLegs ?? slot, skin: legSkin(s), crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .1, y > .95 ? .3 : y < .14 ? -.3 : 0, z], ao: (x, y) => .68 + .32 * sstep(.68, .9, y) * (1 - .3 * sstep(.2, .1, y)) + .12 * sstep(.2, .55, y) });
     if (m.keep(0)) { const ix = s < 0 ? 1 : 3, pts = legR.filter(r => r[0] <= .86 && r[0] >= .3).map(r => { const p = ring(r, 4)[ix]; return [p[0] - s * .0003, p[1], p[2]]; }); m.tube(pts, .0011, { slot: o.slotLegs ?? slot, skin: legSkin(s), sides: 4, n: pts.length * 3, cap: false, crease: 70 }); }
   }
-  // arms: sleeve with a shoulder cap, an elbow gather and a tighter wrist
-  const nA = m.seg(12, 6), armR = [[1.505, .026], [1.49, .056], [1.46, .074], [1.41, .075], [1.34, .068], [1.26, .061], [1.2, .057], [1.16, .056], [1.12, .056], [1.05, .054], [.98, .049], [.92, .045], [.875, .043]];
-  const armRows = m.lod === 2 ? armR.filter((_, i) => i % 2 === 0) : armR;
+  // arms: sleeve with a low deltoid cap, biceps and triceps, an elbow gather and point, the forearm swelling below the elbow, a tighter wrist
+  const nA = m.seg(o.armSides ?? 12, 6), armR = ARM_ROWS;
+  const armRows = m.lod === 2 ? armR.filter((_, i) => i % 2 === 0 || i === armR.length - 1) : armR;
   for (const s of [-1, 1]) {
-    const dA = (a, y) => folds * (.04 * Math.sin(a * 2 + y * 14 + s * 2) * Math.exp(-(((y - 1.16) / .12) ** 2)) + .018 * Math.sin(a * 2 - y * 10) * sstep(1.45, 1.3, y));
-    m.loft(armRows.map(r => superRing(nA, s * .2, r[0], 0, r[1], r[1] * 1.03, 2.05, dA)), { slot: o.slotArms ?? slot, skin: armSkin(s), crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .2, y > 1.48 ? .4 : y < .88 ? -.4 : 0, z], ao: (x, y) => .78 + .22 * sstep(1.0, 1.25, y) });
+    const fA = armFold(s), dA = (a, y) => folds * fA(a, y) + armAnat(s, a, y) * (m.lod === 2 ? .6 : 1);
+    m.loft(armRows.map(r => superRing(nA, armCx(s, r[0]), r[0], 0, r[1], r[1] * 1.03, 2.05, dA)), { slot: o.slotArms ?? slot, skin: armSkin(s), crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .2, y > 1.47 ? .4 : y < .88 ? -.4 : 0, z], ao: (x, y) => .78 + .22 * sstep(1.0, 1.25, y) });
   }
 }
 
@@ -309,19 +343,33 @@ export function knuckleGuard(m, place, ks, o = {}) {
   const ridge = u => { let r = 0; for (const k of ks) r = Math.max(r, Math.cos(Math.min(Math.abs(u - k) / (o.w ?? .24), 1) * Math.PI / 2) ** 2); return r; };
   m.grid(nu, nv, (a, b) => { const u = a * 2 - 1, edge = Math.min(1, (1 - Math.abs(u)) * 7) ** .5 * Math.sin(b * Math.PI) ** .6; return place(u, b, (t + bump * ridge(u) * Math.sin(b * Math.PI)) * edge + .0004); }, { slot: o.slot ?? SLOT.PLATE, skin: o.skin ?? 0, crease: 70, out: o.out, noEdge: !!o.noEdge });
 }
+// [humains] fingers curled round a grip (the hand holds a weapon in every pose): three phalanges bending toward the palm (-s), the little finger
+// shorter and more bent; the thumb closes over the other side. Shared by the glove, its close-range stitching and the standard soldier's hand.
+const FINGER_Z = [-.035, -.0155, .0045, .0225], FINGER_L = [.062, .068, .065, .052], FINGER_R = [.0102, .0105, .0099, .0089], FINGER_C = [[.5, 1.12, .72], [.54, 1.14, .74], [.58, 1.16, .76], [.64, 1.2, .8]];
+export const THUMB = [[-.008, .866, -.03], [-.016, .846, -.05], [-.024, .823, -.063], [-.034, .803, -.068], [-.046, .79, -.062], [-.054, .785, -.052]];
+/** Finger i (0 index .. 3 little; -1: the mitten of far LODs) of hand s: { pts, back } (path from inside the palm to the tip, outward normals on the back). */
+export function fingerPath(s, i) {
+  const x = s * .2, z = i < 0 ? -.006 : FINGER_Z[i], L = i < 0 ? .06 : FINGER_L[i], c = i < 0 ? [.4, 1.1, .7] : FINGER_C[i], seg = [.47, .31, .22];
+  const pts = [[x + s * .006, .814, z + .002], [x + s * .005, .8, z]], back = [[s, 0, 0], [s, 0, 0]];
+  let u = .005, y = .8, th = 0;
+  for (let k = 0; k < 3; k++) {
+    th += c[k]; const l = L * seg[k], du = -Math.sin(th) * l * .5, dy = -Math.cos(th) * l * .5;
+    for (let f = 0; f < 2; f++) { u += du; y += dy; pts.push([x + s * u, y, z - .0008 * (2 * k + f + 1)]); back.push([s * Math.cos(th), -Math.sin(th), 0]); }
+  }
+  return { pts, back };
+}
 /** Armoured tactical glove: palm block, three-segment fingers with guards on the first segment, moulded knuckle guard, back plate, cuff. */
 export function buildGlove(m, s, o = {}) {
   const H = s < 0 ? BONE.HAL : BONE.HAR, F = s < 0 ? BONE.FAL : BONE.FAR, x = s * .2, slot = o.slot ?? SLOT.RUBBER, sk = o.slotKnuckle ?? SLOT.PLATE;
   const nP = m.seg(10, 5), palm = [[.895, .026, .036], [.875, .027, .044], [.845, .026, .047], [.815, .024, .045], [.795, .021, .042]];
   m.loft(palm.map(r => superRing(nP, x, r[0], -.004, r[1], r[2], 3)), { slot, skin: H, crease: 180, capA: true, capB: true, out: [x, .845, -.004] });
-  const fN = m.keep(1) ? 4 : 1, zs = fN === 4 ? [-.033, -.012, .01, .03] : [0], lens = [.044, .05, .047, .036];
+  const fN = m.keep(1) ? 4 : 1;
   for (let i = 0; i < fN; i++) {
-    const z = zs[i] - .004, L = fN === 4 ? lens[i] : .05, r = fN === 4 ? .0098 - (i === 3 ? .0012 : 0) : .03, cu = -s;
-    const path = [[x + s * .004, .8, z], [x + s * .003, .8 - L * .55, z - .002], [x + cu * .012, .8 - L * 1.05, z - .004], [x + cu * .03, .8 - L * 1.35, z - .005], [x + cu * .046, .8 - L * 1.42, z - .006]];
-    m.tube(path, t => r * (1 - .14 * t + .07 * Math.sin(t * 9.4) ** 2), { slot, skin: H, sides: m.keep(0) ? 5 : 3, n: m.keep(0) ? 6 : 2, crease: 80 });
-    if (m.keep(0) && fN === 4 && o.guard !== false) m.tube(path.slice(0, 3).map((p, k) => k === 0 ? [p[0], p[1] - L * .1, p[2]] : p), t => r * 1.07 * (1 - .1 * t), { slot: sk, skin: H, sides: 5, n: 3, crease: 60, cap: true, tension: .3, noEdge: true });     // guard on the first segment
+    const r = fN === 4 ? FINGER_R[i] : .026, f = fingerPath(s, fN === 4 ? i : -1);
+    m.tube(f.pts, t => r * (1 - .16 * t + .06 * Math.sin(t * 9.4) ** 2), { slot, skin: H, sides: m.keep(0) ? 5 : 4, n: m.keep(0) ? 8 : 4, crease: 80 });
+    if (m.keep(0) && fN === 4 && o.guard !== false) m.tube(f.pts.slice(1, 4), t => r * 1.08 * (1 - .1 * t), { slot: sk, skin: H, sides: 5, n: 3, crease: 60, cap: true, tension: .3, noEdge: true });     // guard on the first segment
   }
-  m.tube([[x - s * .012, .862, -.035], [x - s * .022, .835, -.056], [x - s * .03, .805, -.066], [x - s * .036, .782, -.066]], t => .0118 * (1 - .18 * t), { slot, skin: H, sides: m.keep(1) ? 6 : 3, n: m.keep(0) ? 5 : 2 });
+  m.tube(THUMB.map(p => [x + s * p[0], p[1], p[2]]), t => .0122 * (1 - .2 * t) * (1 + .12 * Math.exp(-(((t - .12) / .12) ** 2))), { slot, skin: H, sides: m.keep(1) ? 6 : 4, n: m.keep(0) ? 6 : 3 });
   if (m.keep(1) && o.guard !== false) {        // guard: false = a plain glove (no knuckle guard, no back plate)
     const back = (u, v, h) => [x + s * (.0262 + h - .011 * u * u), .818 - v * .019 - .004 * u * u, u * .043 - .006];
     knuckleGuard(m, (u, v, h) => back(u, v, h), [-.73, -.27, .24, .7], { slot: sk, skin: H, out: () => [s, 0, 0], nu: m.keep(0) ? 18 : 8, bump: .0036, t: .0022, noEdge: true });
@@ -581,6 +629,8 @@ const NCAP = CAPS.length;
 const view = { x: 0, y: 0, z: 0, set: false };
 /** The engine tells the kit where the camera is (LOD choice). */
 export function setOutfitView(x, y, z, q, fx, fz) { view.x = x; view.y = y; view.z = z; view.set = true; if (q !== undefined) setOutfitQuality(q); rankFits(fx, fz); }
+/** [humains] where the engine's camera is (read by soldier.js for the standard soldier's far body); set: false until a match or replay draws. */
+export const fitView = () => view;
 function rankFits(fx, fz) {       // once per frame, at most 12 x 12 comparisons, no allocation
   const n = liveFits.length;
   for (let i = 0; i < n; i++) { const f = liveFits[i], r = f.rootObj.position, dx = r.x - view.x, dy = r.y - view.y, dz = r.z - view.z; let d = dx * dx + dy * dy + dz * dz; if (fx !== undefined && dx * fx + dz * fz < -1) d += 1e4; if (!f.rootObj.visible) d += 1e6; f.rankD = d; }
@@ -887,7 +937,7 @@ export function buildGloveDetail(m, s, o = {}) {
   const H = s < 0 ? BONE.HAL : BONE.HAR, F = s < 0 ? BONE.FAL : BONE.FAR, x = s * .2, zs = [-.037, -.016, .006, .026], lens = [.044, .05, .047, .036];
   const bm = planeMap([x + s * .0272, .848, -.004], [0, 0, 1], [0, 1, 0], s < 0 ? 1 : -1), bo = [[-.029, -.015], [.029, -.015], [.033, .013], [.015, .027], [-.015, .027], [-.033, .013], [-.029, -.015]];
   if (o.guard !== false) stitchLine(m, bo.map(p => bm(p[0], p[1], .0042)), { skin: H, n: 24 });
-  for (let i = 0; i < 4; i++) { const z = zs[i], L = lens[i], cu = -s; stitchLine(m, [[x + s * .0138, .8, z + .006], [x + s * .0128, .8 - L * .55, z + .0045], [x + cu * .003, .8 - L * 1.05, z + .003], [x + cu * .024, .8 - L * 1.33, z + .002]], { skin: H, n: 9, r: .0008 }); }
+  for (let i = 0; i < 4; i++) { const f = fingerPath(s, i), R = FINGER_R[i] * .88; stitchLine(m, f.pts.slice(1, 7).map((p, k) => [p[0] + f.back[k + 1][0] * R, p[1] + f.back[k + 1][1] * R, p[2] + .0052]), { skin: H, n: 11, r: .0008 }); }
   m.plate([[-.036, -.03], [.036, -.03], [.04, .018], [.024, .034], [-.024, .034], [-.04, .018]], planeMap([x - s * .0265, .84, -.004], [0, 0, 1], [0, 1, 0], s < 0 ? -1 : 1), { t: .0028, bevel: .0012, slot: o.slotPalm ?? SLOT.CLOTH2, skin: H, inner: 1 });
   m.revolve([[.0515, .008], [.0542, .0045], [.0542, -.0045], [.0515, -.008]], { sides: 12, slot: SLOT.CLOTH2, skin: F, m: T(x, .871, 0, 0, 0, 0, 1, 1, 1.04), crease: 50 });
   buckleAt(m, [x + s * .0555, .871, 0], [s, 0, 0], { up: [0, 0, 1], w: .014, d: .016, t: .0026, skin: F });

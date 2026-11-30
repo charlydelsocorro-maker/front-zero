@@ -69,6 +69,8 @@ const TX = {       // fr, en, es, de, pt, it
   coachFrontD: ['Choisis un camp : tes parties en ligne font bouger la ligne de front.', 'Pick a side: your online matches move the front line.', 'Elige un bando: tus partidas en línea mueven la línea del frente.', 'Wähle eine Seite: Deine Online-Spiele verschieben die Front.', 'Escolhe um lado: as tuas partidas online mexem a linha da frente.', 'Scegli una parte: le tue partite online spostano la linea del fronte.'],
   coachClose: ['Compris', 'Got it', 'Entendido', 'Verstanden', 'Entendido', 'Capito'],
   room: ['Salon', 'Room', 'Sala', 'Raum', 'Sala', 'Stanza'],
+  escKey: ['Échap', 'Esc', 'Esc', 'Esc', 'Esc', 'Esc'],       // [menus-0112] the settings' header bar
+  escBack: ['pour revenir', 'to go back', 'para volver', 'zum Zurückgehen', 'para voltar', 'per tornare'],
 };
 
 const CSS = `
@@ -78,7 +80,7 @@ const CSS = `
 .fzm .fzh-hello small{display:block;margin-bottom:4px;font-size:15px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:var(--amber)}
 .fzm .fzh-hello h2{font-size:clamp(30px,2.6vw,46px);font-weight:800;letter-spacing:.04em;line-height:1;text-transform:uppercase;color:var(--white)}
 .fzm .fzh-cards{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(12px,1.3vw,20px)}
-.fzm .fzh-card{position:relative;isolation:isolate;min-height:clamp(230px,calc(100vh - 450px),540px);min-width:0;overflow:hidden;border:1px solid var(--hair,var(--line));background:#12150f;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+.fzm .fzh-card{position:relative;isolation:isolate;min-height:clamp(210px,calc(100vh - 600px),500px);min-width:0;overflow:hidden;border:1px solid var(--hair,var(--line));background:#12150f;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
 .fzm .fzh-card>.fzm-thumb{position:absolute;inset:0;z-index:-2;width:100%;height:100%;aspect-ratio:auto}
 .fzm .fzh-card>.fzm-thumb::after{display:none}
 .fzm .fzh-card>.fzm-thumb img{transform:scale(1.07)}
@@ -137,7 +139,26 @@ const CSS = `
 .fzm .fzh-front .fzw-band{min-height:0;height:100%;grid-template-columns:minmax(150px,210px) minmax(0,1fr) auto}
 .fzm .fzh-front .fzw-band::after{display:none}
 .fzm .fzh-front .fzw-bmid{gap:6px;padding:10px 16px}
-.fzm .fzh-front .fzw-offline,.fzm .fzh-front .fzw-chips,.fzm .fzh-front .fzw-note{display:none}
+/* [menus-0112] the Front vivant on the hub: a large banner of its own (map, season and countdown, the two sides, the week's offensive, your side and REJOINDRE LE FRONT) */
+.fzm .fzh-frontrow{min-width:0}
+.fzm .fzh-hub .fzh-frontrow .fzw-band{min-height:clamp(170px,22vh,230px);grid-template-columns:minmax(260px,360px) minmax(0,1fr) minmax(230px,auto);border-color:rgba(240,174,46,.4);box-shadow:inset 4px 0 0 var(--amber)}
+.fzm .fzh-hub .fzh-frontrow .fzw-band::before{width:64px;height:3px}
+.fzm .fzh-hub .fzh-frontrow .fzw-bmap{grid-row:auto}
+.fzm .fzh-hub .fzh-frontrow .fzw-bmid{gap:10px;padding:16px 22px}
+.fzm .fzh-hub .fzh-frontrow .fzw-bhead b{font-size:clamp(26px,2.2vw,36px);letter-spacing:.12em}
+.fzm .fzh-hub .fzh-frontrow .fzw-bpitch{font-size:17px;line-height:1.3;color:#ddd4ba}
+.fzm .fzh-hub .fzh-frontrow .fzw-tug-side{font-size:22px}
+.fzm .fzh-hub .fzh-frontrow .fzw-tug-side svg{display:block}
+.fzm .fzh-hub .fzh-frontrow .fzw-tugbar{height:14px}
+.fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-column:auto;display:grid;align-content:center;justify-items:stretch;gap:12px;padding:16px 22px 16px 8px}
+.fzm .fzh-hub .fzh-frontrow .fzw-me{text-align:left}
+.fzm .fzh-hub .fzh-frontrow .fzw-bacts{display:grid;gap:8px}
+.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:58px;padding:0 26px;font-size:21px}
+@media (max-width:1180px){.fzm .fzh-hub .fzh-frontrow .fzw-band{grid-template-columns:minmax(200px,280px) minmax(0,1fr)}.fzm .fzh-hub .fzh-frontrow .fzw-bmap{grid-row:1/3}.fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:0 20px 16px}}
+@media (max-width:760px){.fzm .fzh-hub .fzh-frontrow .fzw-band{grid-template-columns:minmax(0,1fr)}.fzm .fzh-hub .fzh-frontrow .fzw-bmap{grid-row:auto;min-height:170px}.fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-column:auto;display:grid;padding:0 16px 16px}.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{width:100%}.fzm .fzh-hub .fzh-frontrow .fzw-tug-side{font-size:18px}.fzm .fzh-hub .fzh-frontrow .fzw-bhead b{font-size:26px}}
+@media (min-width:1181px) and (max-height:840px){.fzm .fzh-hub .fzh-frontrow .fzw-band{min-height:160px}.fzm .fzh-hub .fzh-frontrow .fzw-bmid{gap:7px;padding:12px 18px}.fzm .fzh-hub .fzh-frontrow .fzw-bpitch{display:none}.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:50px;font-size:19px}}
+/* the loadout and the weekly tile share the row under it */
+@media (min-width:1181px){.fzm .fzh-hub .fzh-row2.has-week{grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr)}}
 @media (max-width:1560px){.fzm .fzh-front .fzw-band{grid-template-columns:minmax(140px,190px) minmax(0,1fr)}}
 /* ---------- sub-screens: RETOUR + where you are ---------- */
 .fzm .fzh-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;margin-bottom:clamp(14px,1.6vw,24px)}
@@ -149,9 +170,19 @@ const CSS = `
 .fzm .fzh-sub{font-size:18px;line-height:1.25;color:var(--dim)}
 .fzm .fzh-tabhead{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-bottom:14px}
 .fzm .fzh-tabhead .fzh-crumb{font-size:14px}
-.fzm .fzm-settings{position:relative}
-.fzm .fzm-settings>.fzh-back{position:absolute;top:12px;left:clamp(16px,2.4vw,32px);z-index:3}
-.fzm .fzm-settings:has(>.fzh-back) .fzs-head{padding-left:calc(clamp(16px,2.4vw,32px) + 128px)!important}
+.fzm .fzm-settings{position:relative;display:flex;flex-direction:column}
+/* [menus-0112] settings: a header bar above them (RETOUR first and large, the title, Échap); their own title row gives way to it */
+.fzm .fzm-settings>.fzs{flex:1 1 auto;min-height:0;height:auto}
+.fzm .fzm-settings:has(>.fzh-sethead) .fzs-head{display:none!important}
+.fzm .fzh-sethead{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;padding:14px clamp(16px,2.4vw,32px);border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(6,8,6,.7),rgba(6,8,6,.2))}
+.fzm .fzh-sethead .fzm-title{flex:1 1 auto;min-width:0;font-size:clamp(26px,2.2vw,36px);letter-spacing:.12em}
+.fzm .fzh-back.fzh-back--big{min-height:52px;padding:6px 24px 6px 20px;font-size:20px;color:var(--amber)}
+.fzm .fzh-back.fzh-back--big::before{background:var(--amber)}
+.fzm .fzh-back.fzh-back--big:hover:not(:disabled){color:#17140a}
+.fzm .fzh-back.fzh-back--big:hover:not(:disabled)::after{background:var(--amber)}
+.fzm .fzh-esc{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--dim)}
+.fzm .fzh-esc kbd{min-width:44px;padding:3px 8px;font:inherit;font-size:14px;font-weight:800;letter-spacing:.08em;text-align:center;text-transform:uppercase;color:var(--white);border:1px solid var(--line-2);border-bottom-width:3px;background:rgba(255,255,255,.06)}
+@media (pointer:coarse),(max-width:520px){.fzm .fzh-esc{display:none}}
 @media (min-width:1181px) and (max-height:840px){.fzm .fzh-head{margin-bottom:10px}.fzm .fzh-sub{display:none}.fzm .fzh-where .fzm-title{font-size:30px}}
 /* solo: the rc7 columns under the head (the side panel's cap counts the taller head) */
 @media (min-width:1181px){html.fz2ui .fzh-solo .fzm-side>.fzm-panel{max-height:calc(100vh - 80px - clamp(16px,2.2vw,34px) - 104px - 104px)}}
@@ -287,6 +318,7 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
  .fzm .fzh-hub .fzh-hello{order:-1}
  .fzm .fzh-hello h2{font-size:28px}
  .fzm .fzh-hub .fzh-cards{order:1}
+ .fzm .fzh-hub .fzh-frontrow{order:2}
  .fzm .fzh-hub .fzh-row2{order:2}
  .fzm .fzh-hub .fz2-entries{order:3}
  .fzm .fzh-qmodes .fzm-tag{display:none}
@@ -440,7 +472,8 @@ export function create(api, deps = {}) {
     // DOM order = focus order (keyboard Tab, pad): PARTIE RAPIDE first; the title row is drawn above by CSS (order:-1)
     const view = h('div', { class: 'fzm-wrap fzh-view fzh-hub' },
       h('div', { class: 'fzh-cards', role: 'group', 'aria-label': L('hubTitle') }, quick, friends, solo),
-      h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week, front),
+      h('div', { class: 'fzh-frontrow' }, front),       // [menus-0112] the Front vivant: a large row of its own under the three entries (player, 01/12)
+      h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week),
       h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') }), dc ? dc.chip() : null), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
       h('footer', { class: 'fzh-legal' }));       // filled by account-ui.js: Confidentialité · Mentions légales
     coach(quick, gear, front);
@@ -550,10 +583,16 @@ export function create(api, deps = {}) {
   function tab(view, screen) {
     if (!view || !TAB_KEY[screen]) return null;
     const label = st.back === 'loadout' ? `${L('back')} · ${L('gearT')}` : L('back');
-    if (screen === 'settings') { view.append(backBtn(label)); return view; }
+    if (screen === 'settings') {       // [menus-0112] a header bar of its own above the settings: RETOUR first and large, the title, Échap (player, 01/12)
+      const old = view.querySelector(':scope>.fzh-sethead'); if (old) old.remove();
+      const b = backBtn(label); b.classList.add('fzh-back--big');
+      view.prepend(h('div', { class: 'fzh-sethead' }, b, h('h2', { class: 'fzm-title', text: K.T('settings.title') }),
+        h('span', { class: 'fzh-esc', 'aria-hidden': 'true' }, h('kbd', { text: L('escKey') }), h('span', { text: L('escBack') }))));
+      return view;
+    }
     const trail = st.back === 'loadout' ? [K.T('nav.play'), L('gearT')] : [K.T('nav.play')];
     const old = view.querySelector(':scope>.fzh-tabhead'); if (old) old.remove();       // the wardrobe view is kept across renders
-    view.prepend(h('div', { class: 'fzh-tabhead' }, backBtn(label), crumb(trail)));
+    view.prepend(h('div', { class: 'fzh-tabhead' }, backBtn(label), st.back === 'loadout' ? crumb(trail) : null));
     return view;
   }
   /* ---------- lobby ---------- */

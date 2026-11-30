@@ -109,6 +109,18 @@ const LOCAL = {
   'm.hostOnly': ['Seul l’hôte peut changer le mode et la carte.', 'Only the host can change the mode and map.', 'Solo el anfitrión puede cambiar el modo y el mapa.', 'Nur der Host kann Modus und Karte ändern.', 'Só o anfitrião pode alterar o modo e o mapa.', 'Solo l’host può cambiare modalità e mappa.'],
   'm.inProgress': ['Partie en cours', 'Match in progress', 'Partida en curso', 'Match läuft', 'Partida em curso', 'Partita in corso'],
   'm.rejoin': ['Rejoindre la partie', 'Rejoin match', 'Volver a la partida', 'Match wieder beitreten', 'Voltar à partida', 'Rientra in partita'],
+  /* [menus-0112] the lobby's launch bar */
+  'm.youHost': ['Tu es l’hôte', 'You are the host', 'Eres el anfitrión', 'Du bist der Host', 'És o anfitrião', 'Sei l’host'],
+  'm.hostGo': ['C’est toi qui lances la partie', 'You start the match', 'Tú inicias la partida', 'Du startest das Spiel', 'És tu quem inicia a partida', 'Sei tu ad avviare la partita'],
+  'm.hostBots': ['Les bots tiennent les places libres : lance quand tu veux, les joueurs qui arrivent prendront leur place.', 'Bots hold the free seats: start whenever you like, players who arrive will take their place.', 'Los bots ocupan las plazas libres: inicia cuando quieras, los jugadores que lleguen ocuparán su lugar.', 'Bots halten die freien Plätze: Starte, wann du willst, neue Spieler übernehmen ihren Platz.', 'Os bots ocupam os lugares livres: inicia quando quiseres, os jogadores que chegarem ficam com o lugar deles.', 'I bot tengono i posti liberi: avvia quando vuoi, i giocatori che arrivano prenderanno il loro posto.'],
+  'm.hostAll': ['Tout le monde est prêt : lance quand tu veux.', 'Everyone is ready: start whenever you like.', 'Todos están listos: inicia cuando quieras.', 'Alle sind bereit: Starte, wann du willst.', 'Estão todos prontos: inicia quando quiseres.', 'Sono tutti pronti: avvia quando vuoi.'],
+  'm.hostWait': ['Le bouton s’allume dès que c’est possible.', 'The button lights up as soon as it is possible.', 'El botón se activa en cuanto sea posible.', 'Der Knopf wird aktiv, sobald es geht.', 'O botão acende assim que for possível.', 'Il pulsante si accende appena è possibile.'],
+  'm.waitT': ['En attente de l’hôte', 'Waiting for the host', 'Esperando al anfitrión', 'Warten auf den Host', 'À espera do anfitrião', 'In attesa dell’host'],
+  'm.waitName': ['{name} va lancer la partie', '{name} will start the match', '{name} iniciará la partida', '{name} startet das Spiel', '{name} vai iniciar a partida', '{name} avvierà la partita'],
+  'm.waitReady': ['Tu es prêt : reste dans le salon, la partie démarre dès que l’hôte la lance.', 'You are ready: stay in the room, the match starts as soon as the host launches it.', 'Estás listo: quédate en la sala, la partida empieza en cuanto el anfitrión la inicie.', 'Du bist bereit: Bleib im Raum, das Spiel beginnt, sobald der Host es startet.', 'Estás pronto: fica na sala, a partida começa assim que o anfitrião a iniciar.', 'Sei pronto: resta nella stanza, la partita inizia appena l’host la avvia.'],
+  'm.waitNotReady': ['Indique que tu es prêt : l’hôte attend que tout le monde le soit.', 'Say you are ready: the host waits until everyone is.', 'Indica que estás listo: el anfitrión espera a que todos lo estén.', 'Sag, dass du bereit bist: Der Host wartet, bis alle bereit sind.', 'Indica que estás pronto: o anfitrião espera que todos estejam.', 'Indica che sei pronto: l’host aspetta che lo siano tutti.'],
+  'm.inProgressD': ['La partie a commencé : rejoins-la quand tu veux.', 'The match has started: join it whenever you like.', 'La partida ha empezado: únete cuando quieras.', 'Das Spiel läuft: Steig ein, wann du willst.', 'A partida começou: entra quando quiseres.', 'La partita è iniziata: entra quando vuoi.'],
+  'm.who': ['Joueurs : {n} · bots : {b}', 'Players: {n} · bots: {b}', 'Jugadores: {n} · bots: {b}', 'Spieler: {n} · Bots: {b}', 'Jogadores: {n} · bots: {b}', 'Giocatori: {n} · bot: {b}'],
   'm.reconnect': ['Reconnecter', 'Reconnect', 'Reconectar', 'Neu verbinden', 'Religar', 'Riconnetti'],
   'm.retry': ['Réessayer', 'Retry', 'Reintentar', 'Erneut versuchen', 'Tentar de novo', 'Riprova'],
   'm.inRoom': ['Salon {code}', 'Room {code}', 'Sala {code}', 'Raum {code}', 'Sala {code}', 'Stanza {code}'],
@@ -294,6 +306,39 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-ec-plus{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;margin-left:2px;padding:0;border:1px solid var(--amber);background:rgba(240,174,46,.14);color:var(--amber);font:inherit;font-size:24px;font-weight:800;line-height:1;cursor:pointer}.fzm-ec-plus:hover,.fzm-ec-plus:focus-visible{background:rgba(240,174,46,.32);outline:none}.fzm-ec-plus:focus-visible{box-shadow:0 0 0 2px var(--amber)}
 /* room for the Éclats chip between 1121 and 1700 px: tighter tab letters, a narrower rank block, a compact chip */
 @media (min-width:1121px) and (max-width:1700px){html.fz2ui .fzm-top .fzm-rank{flex:0 1 134px;padding:6px 8px 7px 52px}html.fz2ui .fzm-top .fzm-tab{letter-spacing:.04em;padding:0 clamp(6px,.5vw,9px)}html.fz2ui .fzm-top .fzm-cr.fzm-ec{padding:0 6px 0 10px;gap:5px}.fzm-top .fzm-ec b{font-size:22px}.fzm-top .fzm-ec-plus{min-width:30px;height:30px;margin-left:0}html.fz2ui .fzm-top .fzm-id{gap:8px}}
+/* [menus-0112] the top bar stays on screen: the screens drawn by other modules start under it, the modals opened from it stay above them */
+html.fzm-bar :is([data-fid="shop:screen"],[data-fid="pass:screen"],[data-fid="eclats:screen"],[data-fid="att:screen"],#fz-front,#fz-front-pick){top:var(--fzm-top-h,0px)!important}
+html.fzm-bar :is(#fzadm,#fzacc-panel,#fzban){z-index:86!important}
+.fzm .fzm-top .fzm-cr.fzm-ec.is-on{background:linear-gradient(180deg,rgba(64,50,18,.95),rgba(28,23,11,.95));box-shadow:inset 3px 0 0 #f0ae2e,inset 0 -3px 0 #f0ae2e}
+/* [menus-0112] the bar fits: one row from 1121 px with the seven tabs whole (the rank block used to cover PARAMÈTRES up to 1365 px), and on phones
+   the account chip and ADMIN beside the logo (they ran past the right edge). The level stays in the emblem, the XP in its bar. */
+@media (min-width:1121px) and (max-width:1700px){html.fz2ui .fzm-top .fzm-rank-line span{display:none}}
+@media (min-width:1121px) and (max-width:1365px){
+ html.fz2ui .fzm-top .fzm-rank{flex:none;width:58px;height:52px;padding:0}
+ html.fz2ui .fzm-top .fz2-emb{top:3px;margin-top:0}
+ .fzm-top .fzm-rank-line,.fzm-top .fzm-xp-text{display:none}
+ html.fz2ui .fzm-top .fzm-xp{position:absolute;left:8px;right:8px;bottom:2px;height:3px}
+ .fzm-top .fzacc-chip{width:44px;height:44px;padding:0;justify-content:center;gap:0;position:relative}
+ .fzm-top .fzacc-chip>span{display:none!important}
+ .fzm-top .fzacc-chip svg.fzacc-ph{display:block}
+ .fzm-top .fzacc-chip svg{width:22px;height:22px}
+ .fzm-top .fzacc-chip i{position:absolute;right:5px;top:5px}
+}
+@media (min-width:1121px) and (max-width:1260px){
+ .fzm-top .fzm-logo{font-size:23px}
+ html.fz2ui .fzm-top .fzm-logo{gap:9px}
+ html.fz2ui .fzm-top .fzm-logo::before{width:24px;height:24px}
+ html.fz2ui .fzm-top .fzm-tab{padding:0 6px;font-size:15.5px;letter-spacing:.03em}
+ html.fz2ui .fzm-top .fzm-cr{padding:0 9px 0 11px}
+ .fzm-top .fzm-cr b{font-size:22px}
+}
+@media (max-width:520px){
+ .fzm-top .fzm-logo{min-height:44px;display:flex;align-items:center}
+ .fzm-top .fzm-acct{position:absolute;top:10px;right:var(--pad);margin:0}
+ .fzm-top .fzadm-btn.is-top{position:absolute;top:10px;right:calc(var(--pad) + 52px)}
+ .fzm-top #fzin-fs.in-top{position:absolute;top:10px;bottom:auto;left:auto;right:calc(var(--pad) + 52px);margin:0}       /* input-hub.js: the full-screen button (touch screens) */
+ .fzm-top:has(.fzadm-btn.is-top) #fzin-fs.in-top{right:calc(var(--pad) + 104px)}
+}
 
 .fzm-main{position:relative;flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(201,185,143,.3) transparent;scroll-padding-bottom:120px}
 .fzm-main--flush{overflow:hidden}
@@ -455,6 +500,27 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-player.is-ready .fzm-state{color:var(--green)}
 .fzm-empty{padding:12px 14px;font-size:16px;color:var(--dim)}
 .fzm-lobby-actions{display:grid;gap:10px}
+/* [menus-0112] lobby: the launch bar at the top of the room; the room never runs under the top bar (no sticky column, a margin when scrolled to) */
+.fzm-lobby .fzm-side{position:relative;top:auto}
+.fzm-launch{position:relative;isolation:isolate;display:flex;align-items:center;flex-wrap:wrap;gap:12px clamp(16px,2vw,32px);margin-bottom:clamp(14px,1.6vw,24px);padding:clamp(12px,1.2vw,18px) clamp(14px,1.6vw,24px);border:1px solid rgba(240,174,46,.55);border-left:5px solid var(--amber);background:linear-gradient(90deg,rgba(240,174,46,.2),rgba(240,174,46,.05) 55%,rgba(10,12,8,.6));clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.fzm-launch-text{display:grid;gap:3px;flex:1 1 320px;min-width:0}
+.fzm-launch-text small{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--amber)}
+.fzm-launch-text b{font-size:clamp(24px,2.1vw,34px);font-weight:800;letter-spacing:.04em;line-height:1.05;text-transform:uppercase;color:var(--white);overflow-wrap:anywhere}
+.fzm-launch-text>span{font-size:17px;line-height:1.3;color:var(--sand)}
+.fzm-launch-who{display:inline-block;padding:0 7px;font-size:14px;font-weight:700;letter-spacing:.06em;white-space:nowrap;color:var(--white);background:rgba(8,10,7,.6);border:1px solid var(--line-2)}
+.fzm-launch-mark{flex:none;width:12px;height:12px;background:var(--amber);transform:rotate(45deg)}
+.fzm-launch-btn{flex:0 1 auto;min-width:min(100%,340px);min-height:60px;font-size:clamp(20px,1.5vw,24px)}
+.fzm-launch.is-host .fzm-launch-btn{min-width:min(100%,400px);min-height:80px;font-size:clamp(26px,2.3vw,36px)}
+.fzm-launch.is-host.is-blocked{border-color:var(--line-2);border-left-color:#8a7a4e;background:linear-gradient(90deg,rgba(201,185,143,.1),rgba(10,12,8,.6))}
+.fzm-launch.is-wait{border-color:rgba(127,169,214,.5);border-left-color:var(--blue);background:linear-gradient(90deg,rgba(127,169,214,.16),rgba(127,169,214,.04) 55%,rgba(10,12,8,.6))}
+.fzm-launch.is-wait small{color:var(--blue)}
+.fzm-launch.is-wait.is-ready small{color:var(--green)}
+.fzm-launch .fzm-spin{width:15px;height:15px}
+.fzm-launch.is-host:not(.is-blocked)::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(255,198,80,.28),transparent 70%);opacity:0;animation:fzm-call 1.6s ease-in-out 4}
+@keyframes fzm-call{50%{opacity:1}}
+html.fzx-rm .fzm-launch::after{animation:none!important}
+@media (max-width:520px){.fzm-launch .fzm-launch-btn,.fzm-launch.is-host .fzm-launch-btn{flex:1 1 100%;min-width:100%;font-size:23px;letter-spacing:.08em}}
+.fzm-main{scroll-padding-top:16px}
 
 .fzm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .fzm-card{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px;background:var(--panel);border:1px solid var(--line);transition:border-color .12s}
@@ -960,8 +1026,9 @@ export function createMenu(rootEl, deps = {}) {
         main.append(box);
         try { settingsOff = settings && typeof settings.mount === 'function' ? settings.mount(box) : null; } catch (err) { console.error('[menu] settings.mount', err); }
         if (!settingsOff) settingsOff = () => {};
-        if (flow) flowPart('tab', box, 'settings');       // RETOUR over the settings header
       }
+      const sbox = main.querySelector(':scope>.fzm-settings');
+      if (flow && sbox) flowPart('tab', sbox, 'settings');       // [menus-0112] the settings' header bar (RETOUR, title, Échap), redrawn on each render (language)
     } else {
       unmountSettings();
       main.className = 'fzm-main';
@@ -972,6 +1039,7 @@ export function createMenu(rootEl, deps = {}) {
       main.textContent = '';
       main.append(view);
       main.scrollTop = scroll;
+      if (entering && key === 'play:lobby') requestAnimationFrame(() => { if (shownKey === key && visible && main.scrollTop && !pointerDown) main.scrollTop = 0; });       // [menus-0112] the room (after a match too) starts at its top, whatever got the focus meanwhile
     }
     if (i18n && typeof i18n.apply === 'function' && st.screen !== 'settings') i18n.apply(main);
     if (i18n && typeof i18n.apply === 'function' && !isEnd) i18n.apply(top);
@@ -986,6 +1054,7 @@ export function createMenu(rootEl, deps = {}) {
       main.focus({ preventScroll: true });
     }
     if (isEnd) runEndAnimation();
+    syncBar();
   }
 
   function unmountSettings() {
@@ -1020,16 +1089,72 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
+  }
+  /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
+     they start under it (--fzm-top-h), its tab stays lit, and a tab click closes them (each through its own close button) before going on. */
+  const OVERLAYS = [       // [kind, root, its own close control]
+    ['eclats', '[data-fid="eclats:screen"]', '[data-fid="eclats:close"]'],
+    ['att', '[data-fid="att:screen"]', '[data-fid="att:back"]'],
+    ['shop', '[data-fid="shop:screen"]', '[data-fid="shop:close"]'],
+    ['pass', '[data-fid="pass:screen"]', '[data-fid="pass:close"]'],
+    ['front', '#fz-front', '[data-act="close"]'],
+    ['pick', '#fz-front-pick', '[data-fid="front:later"]'],       // the Front's « choose your side » screen
+  ];
+  /** The open overlays, the one on top first. */
+  function overlays() {
+    const list = [];
+    for (const [kind, sel, close] of OVERLAYS) for (const el of document.querySelectorAll(sel)) if (el.isConnected && !el.hidden) list.push({ kind, el, close, z: Number(getComputedStyle(el).zIndex) || 0 });
+    return list.sort((a, b) => (b.z - a.z) || (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1));
+  }
+  /** Closes the overlays above `kind` (all of them when `kind` is not open). True when `kind` is open and now on top. */
+  function closeOverlaysTo(kind) {
+    for (let guard = 0; guard < 8; guard++) {
+      const o = overlays()[0];
+      if (!o) return false;
+      if (o.kind === kind) return true;
+      const b = o.el.querySelector(o.close);
+      if (!b) return false;
+      b.click();
+    }
+    return false;
+  }
+  /** The tab of what is on screen: the shop or the pass when they are open (the Éclats packs belong to the one under them, else to the shop). */
+  function curTab() {
+    const list = overlays();
+    for (const o of list) { if (o.kind === 'shop' || o.kind === 'pass') return o.kind; if (o.kind !== 'eclats') return st.screen; }
+    return list.length ? 'shop' : st.screen;
+  }
+  let mainInertByBar = false;
+  function syncBar() {
+    if (destroyed) return;
+    const on = visible && !top.hidden;
+    document.documentElement.classList.toggle('fzm-bar', on);
+    if (on) document.documentElement.style.setProperty('--fzm-top-h', Math.round(top.getBoundingClientRect().bottom) + 'px');
+    const list = on ? overlays() : [], cur = curTab();
+    for (const b of top.querySelectorAll('.fzm-tab')) { const id = (b.dataset.fid || '').slice(4); if (id === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    const ec = top.querySelector('.fzm-ec'); if (ec) ec.classList.toggle('is-on', list.some(o => o.kind === 'eclats'));
+    const cover = list.length > 0;       // the menu under an overlay leaves the keyboard path
+    if (cover && !main.inert) { main.inert = true; mainInertByBar = true; }
+    else if (!cover && mainInertByBar) { mainInertByBar = false; if (!dialog) main.inert = false; if (document.activeElement === document.body && visible) main.focus({ preventScroll: true }); }
+  }
+  /** A top tab (or the logo): leaves the overlays, then the menu screen. */
+  function navTo(id) {
+    if (id === 'shop') { if (closeOverlaysTo('shop')) return; sfx('ui'); openStore(); return; }
+    if (id === 'pass') { if (closeOverlaysTo('pass')) return; sfx('ui'); openSeasonPass(); return; }
+    closeOverlaysTo(null);
+    if (flow && flowPart('tabClick', id)) return;
+    if (st.screen !== id) { sfx('ui'); go(id); }
   }
   function renderTop() {
     const P = profile.data, level = profile.level, into = P.xp % XP_PER_LEVEL;
     const nav = h('nav', { class: 'fzm-nav', 'aria-label': L('m.navLabel') });
+    const cur = curTab();
     for (const [id, key] of NAV) {
       nav.append(h('button', {
-        type: 'button', class: 'fzm-tab', 'data-fid': `nav:${id}`, 'aria-current': st.screen === id ? 'page' : null,
-        onclick: () => { if (id === 'shop') { sfx('ui'); openStore(); return; } if (id === 'pass') { sfx('ui'); openSeasonPass(); return; } if (flow && flowPart('tabClick', id)) return; if (st.screen !== id) { sfx('ui'); go(id); } },
+        type: 'button', class: 'fzm-tab', 'data-fid': `nav:${id}`, 'aria-current': cur === id ? 'page' : null,
+        onclick: () => navTo(id),
       }, h('span', tx(key)), id === 'play' && st.room ? h('i', { class: 'fzm-tab-dot', title: L('m.inRoom', { code: st.room.code }) }) : null));
     }
     nav.addEventListener('keydown', e => {
@@ -1042,7 +1167,7 @@ export function createMenu(rootEl, deps = {}) {
     });
     top.textContent = '';
     top.append(
-      h('h1', { class: 'fzm-logo' }, h('button', { type: 'button', class: 'fzm-logo-btn', 'data-fid': 'nav:logo', 'aria-label': 'FRONT ZÉRO', onclick: () => { if (flow && flowPart('tabClick', 'play')) return; if (st.screen !== 'play') { sfx('ui'); go('play'); } } }, 'FRONT ', h('b', { text: 'ZÉRO' }))),       // [ui] the logo goes back home, like the JOUER tab (player, 28/11)
+      h('h1', { class: 'fzm-logo' }, h('button', { type: 'button', class: 'fzm-logo-btn', 'data-fid': 'nav:logo', 'aria-label': 'FRONT ZÉRO', onclick: () => navTo('play') }, 'FRONT ', h('b', { text: 'ZÉRO' }))),       // [ui] the logo goes back home, like the JOUER tab (player, 28/11)
       nav,
       h('div', { class: 'fzm-id' },
         h('div', { class: 'fzm-rank' },
@@ -1381,22 +1506,30 @@ export function createMenu(rootEl, deps = {}) {
     const onlineModes = modesFor(true);
     const [, tagText] = modeTag(mode);
 
-    let action;
+    /* [menus-0112] The launch bar, at the top of the room (player, 01/12: the server no longer starts a quick play by itself, the host does).
+       Host: a large LANCER LA PARTIE and what it waits for. Others: who they wait for, with their ready switch. A running match: REJOINDRE. */
+    const hostP = players.find(p => p.id === room.hostId), hostName = (hostP && hostP.name) || T('lobby.host');
+    const nBots = players.filter(p => p.bot).length, who = h('span', { class: 'fzm-launch-who', text: L('m.who', { n: players.length - nBots, b: nBots }) });
+    let launch;
     if (playing) {
-      action = [h('div', { class: 'fzm-status', role: 'status' }, h('i', { class: 'fzm-spin' }), h('span', { text: L('m.inProgress') })),
-        button('fzm-btn--primary fzm-btn--block', 'lobby:rejoin', L('m.rejoin'), () => playOnline(room), { disabled: st.deploying })];
+      launch = h('section', { class: 'fzm-launch is-playing', 'data-fid': 'lobby:launchbar' },
+        h('div', { class: 'fzm-launch-text', role: 'status' }, h('small', null, h('i', { class: 'fzm-spin', 'aria-hidden': 'true' }), h('span', { text: L('m.inProgress') })), h('b', { text: L('m.rejoin') }), h('span', { text: L('m.inProgressD') })),
+        button('fzm-btn--primary fzm-cta fzm-launch-btn', 'lobby:rejoin', h('span', { text: L('m.rejoin') }), () => playOnline(room), { disabled: st.deploying }));
     } else if (isHost) {
       const blocked = needPlayers || notReady;
-      action = [
-        button('fzm-btn--primary fzm-btn--block fzm-cta', 'lobby:start', h('span', tx('lobby.start')), () => { sfx('ui'); net.startMatch(); },
-          { disabled: blocked, style: 'font-size:clamp(22px,1.6vw,27px)', 'aria-describedby': `${uid}-why` }),
-        h('p', { class: 'fzm-hint', id: `${uid}-why`, role: 'status', text: needPlayers ? L('m.needPlayers') : notReady ? L('m.needReady') : L('m.allReady') })];
+      launch = h('section', { class: `fzm-launch is-host${blocked ? ' is-blocked' : ''}`, 'data-fid': 'lobby:launchbar' },
+        h('div', { class: 'fzm-launch-text' }, h('small', null, h('i', { class: 'fzm-launch-mark', 'aria-hidden': 'true' }), h('span', { text: L('m.youHost') })),
+          h('b', { text: needPlayers ? L('m.needPlayers') : notReady ? L('m.needReady') : L('m.hostGo') }),
+          h('span', { id: `${uid}-why`, role: 'status' }, h('span', { text: blocked ? L('m.hostWait') : nBots ? L('m.hostBots') : L('m.hostAll') }), ' ', who)),
+        button('fzm-btn--primary fzm-cta fzm-launch-btn', 'lobby:start', h('span', tx('lobby.start')), () => { sfx('ui'); net.startMatch(); }, { disabled: blocked, 'aria-describedby': `${uid}-why` }));
     } else {
       const ready = !!(self && self.ready);
-      action = [
-        button(`fzm-btn--block fzm-cta ${ready ? '' : 'fzm-btn--primary'}`, 'lobby:ready', ready ? L('m.cancelReady') : L('m.setReady'),
-          () => { sfx('ui'); net.setReady(!ready); }, { 'aria-pressed': ready ? 'true' : 'false', style: 'font-size:clamp(22px,1.6vw,27px)' }),
-        h('p', { class: 'fzm-hint', role: 'status', text: ready ? L('m.waitHost') : T('lobby.waiting') })];
+      launch = h('section', { class: `fzm-launch is-wait${ready ? ' is-ready' : ''}`, 'data-fid': 'lobby:launchbar' },
+        h('div', { class: 'fzm-launch-text', role: 'status' }, h('small', null, h('i', { class: 'fzm-spin', 'aria-hidden': 'true' }), h('span', { text: L('m.waitT') })),
+          h('b', { 'data-fid': 'lobby:waithost', text: L('m.waitName', { name: hostName }) }),
+          h('span', null, h('span', { text: ready ? L('m.waitReady') : L('m.waitNotReady') }), ' ', who)),
+        button(`fzm-launch-btn ${ready ? '' : 'fzm-btn--primary fzm-cta'}`, 'lobby:ready', h('span', { text: ready ? L('m.cancelReady') : L('m.setReady') }),
+          () => { sfx('ui'); net.setReady(!ready); }, { 'aria-pressed': ready ? 'true' : 'false' }));
     }
 
     const address = (() => { try { return location.origin + location.pathname; } catch { return ''; } })();
@@ -1408,6 +1541,7 @@ export function createMenu(rootEl, deps = {}) {
         (flow && flowPart('lobbyAside', room, playing)) || radios('playmode', `${T('mode.solo')} / ${T('mode.multiplayer')}`, st.playMode, [
           { id: 'solo', kids: h('span', tx('mode.solo')) }, { id: 'multi', kids: h('span', tx('mode.multiplayer')) },
         ], id => { st.playMode = id; savePrefs(); render(); }, 'fzm-seg')),
+      launch,
       h('div', { class: 'fzm-lobby-grid' },
         h('section', { class: 'fzm-panel' },
           heading(T('lobby.code')),
@@ -1429,8 +1563,7 @@ export function createMenu(rootEl, deps = {}) {
             select('lobby:mode', T('mode.title'), room.mode, onlineModes.map(m => [m.id, modeName(m)]), v => net.setConfig({ mode: v }))),
           h('div', { class: 'fzm-field' }, h('div', { class: 'fzm-label' }, h('span', tx('lobby.map'))),
             select('lobby:map', T('lobby.map'), room.map, MAPS.map(m => [m.id, mapName(m.id)]), v => net.setConfig({ map: v }))),
-          !isHost ? h('p', { class: 'fzm-hint', text: L('m.hostOnly') }) : null),
-          h('div', { class: 'fzm-cta-wrap fzm-lobby-actions' }, action))));
+          !isHost ? h('p', { class: 'fzm-hint', text: L('m.hostOnly') }) : null))));
   }
 
   /* ---------- arsenal / tenues / classes ---------- */
@@ -1743,16 +1876,29 @@ export function createMenu(rootEl, deps = {}) {
     if (net.room && net.room.code) { st.room = net.room; st.lastCode = net.room.code; }
   }
 
+  /* [menus-0112] an overlay opened or closed by any module (the shop from the pass, the packs from the shop, the war room from the hub): the lit tab,
+     the keyboard path and the room left under the top bar follow. Watched only while the menu is on screen. */
+  const frontWatched = new Set();
+  const barMo = typeof MutationObserver === 'function' ? new MutationObserver(() => { watchFront(); syncBar(); }) : null;
+  const barRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => syncBar()) : null;
+  function watchFront() { for (const id of ['fz-front', 'fz-front-pick']) { const fr = document.getElementById(id); if (barMo && fr && !frontWatched.has(fr)) { frontWatched.add(fr); barMo.observe(fr, { attributes: true, attributeFilter: ['hidden'] }); } } }       // they hide, they are not removed
+  function watchBar(on) {
+    if (barMo) { barMo.disconnect(); frontWatched.clear(); if (on) { barMo.observe(document.body, { childList: true }); watchFront(); } }
+    if (barRo) { barRo.disconnect(); if (on) barRo.observe(top); }
+  }
+  offs.push(() => { watchBar(false); document.documentElement.classList.remove('fzm-bar'); });
+
   /* ---------- API ---------- */
   function reveal() {
     if (rootEl.style.display === 'none') rootEl.style.display = '';
     rootEl.hidden = false;
     rootEl.classList.remove('hide', 'hidden');
     root.hidden = false;
-    if (!visible) shownKey = null;
+    if (!visible) { shownKey = null; watchBar(true); }
     visible = true;
   }
   const api = {
+    refresh() { if (!destroyed) scheduleRender(); },       // [vitesse] redraw the current screen when the MAPS list grew after the first render (late map packs)
     show(screen) {
       if (destroyed) return;
       const asked = String(screen || '').toLowerCase(), target = SCREEN_ALIASES[asked];
@@ -1779,6 +1925,8 @@ export function createMenu(rootEl, deps = {}) {
       shownKey = null;
       root.hidden = true;
       rootEl.style.display = 'none';
+      watchBar(false); syncBar();       // [menus-0112] no room kept under a hidden bar
+      if (mainInertByBar) { mainInertByBar = false; main.inert = false; }
       xpAtHide = profile.data.xp;
       const active = document.activeElement;
       if (active && root.contains(active) && typeof active.blur === 'function') active.blur();

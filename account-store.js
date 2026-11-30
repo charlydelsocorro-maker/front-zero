@@ -242,6 +242,20 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     else delete rec.ban;
     return { rec, saved: persist(rec) };
   }
+  /** Payments (pay-server.js): credits one paid Stripe Checkout Session ONCE. rec.wallet = { ec, bought: [{ sid, pack, ec, cents, test, at }] }.
+      -> { dup: true, entry, wallet } when that session was already credited, { dup: false, entry, wallet, saved } otherwise, null without the account. */
+  function payCredit(id, e) {
+    const rec = get(id); if (!rec || !e || typeof e.sid !== 'string') return null;
+    if (!rec.wallet || typeof rec.wallet !== 'object' || Array.isArray(rec.wallet)) rec.wallet = { ec: 0, bought: [] };
+    const w = rec.wallet; if (!Array.isArray(w.bought)) w.bought = [];
+    const had = w.bought.find(b => b && b.sid === e.sid); if (had) return { dup: true, entry: had, wallet: w };
+    const int = v => Math.max(0, Math.floor(Number(v) || 0));
+    const entry = { sid: e.sid.slice(0, 220), pack: String(e.pack || '').slice(0, 12), ec: int(e.ec), cents: int(e.cents), test: !!e.test, at: Number(e.at) || now() };
+    w.bought.push(entry); w.ec = int(w.ec) + entry.ec;
+    return { dup: false, entry, wallet: w, saved: persist(rec) };
+  }
+  /** The account's payment wallet ({ ec, bought }) or null. */
+  function walletOf(id) { const rec = get(id); if (!rec) return null; const w = rec.wallet; return w && typeof w === 'object' && !Array.isArray(w) ? { ec: Math.max(0, Math.floor(+w.ec || 0)), bought: Array.isArray(w.bought) ? w.bought : [] } : { ec: 0, bought: [] }; }
   /** The account's ban while it runs: { until (ms | null = permanent), reason } or null. Memory only (safe on the game loop). */
   function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason } : null; }
   /** Admin listing: one light entry per account, from memory. */
@@ -262,7 +276,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     dir: root, get size() { return meta.size; }, subHash, checkPseudo,
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
-    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan,
+    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf,
     get pendingWrites() { return pending.size + writing.size; },
   };
 }

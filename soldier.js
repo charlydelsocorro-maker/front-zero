@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js';
+import { standardBody } from './soldier-body.js';
+import { fitView } from './outfit-kit.js';
 
 // ---------------------------------------------------------------- constants
 const PEL = 0, SPI = 1, CHE = 2, NEC = 3, HEA = 4, UAL = 5, FAL = 6, HAL = 7, UAR = 8, FAR = 9, HAR = 10,
@@ -132,7 +134,7 @@ function M(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   return _mm.compose(_mp.set(x, y, z), _mq.setFromEuler(_e.set(rx, ry, rz, 'XYZ')), _ms.set(sx, sy, sz));
 }
 class Builder {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.pal = []; this.bi = []; this.idx = []; this.n = 0; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.pal = []; this.bi = []; this.bw = []; this.idx = []; this.n = 0; }
   add(g, bone, paint, mat) {
     if (mat) g.applyMatrix4(mat);
     const p = g.attributes.position.array, nn = g.attributes.normal.array, cnt = g.attributes.position.count, base = this.n;
@@ -144,12 +146,20 @@ class Builder {
         const k = .62 + .62 * vnoise(x * 14, y * 14, z * 14), k2 = vnoise(x * 5 + 3, y * 5, z * 5);
         r *= k * (1 + .25 * k2); gg *= k * (1.08 - .1 * k2); b *= k * (1 + .18 * k2);
       }
-      this.col.push(r, gg, b); this.pal.push(paint[3], paint[4], paint[5]); this.bi.push(bone);
+      this.col.push(r, gg, b); this.pal.push(paint[3], paint[4], paint[5]); this.bi.push(bone, 0, 0, 0); this.bw.push(1, 0, 0, 0);
     }
     const ix = g.index;
     if (ix) for (let i = 0; i < ix.count; i++) this.idx.push(base + ix.array[i]);
     else for (let i = 0; i < cnt; i++) this.idx.push(base + i);
     this.n += cnt; g.dispose();
+  }
+  /** [humains] a prebuilt skinned body (soldier-body.js): four weights per vertex, dominant bone first. */
+  addBody(b) {
+    const base = this.n;
+    for (let i = 0; i < b.n * 3; i++) { this.pos.push(b.pos[i]); this.nor.push(b.nor[i]); this.col.push(b.col[i]); this.pal.push(b.pal[i]); }
+    for (let i = 0; i < b.n * 4; i++) { this.bi.push(b.si[i]); this.bw.push(b.sw[i]); }
+    for (let i = 0; i < b.idx.length; i++) this.idx.push(base + b.idx[i]);
+    this.n += b.n;
   }
 }
 function mkShapes(bd) {
@@ -497,19 +507,13 @@ function buildZombieBody(S, zt) {
 
 // ---------------------------------------------------------------- assets (shared per variant)
 const assetCache = new Map();
-function getAsset(kind, sub) {
-  const key = kind + ':' + sub;
-  if (assetCache.has(key)) return assetCache.get(key);
-  const bd = new Builder(), S = mkShapes(bd), zk = kind === 'zombie' ? ZTYPE[sub] : null;
-  const sc = zk ? zk.scale : [1, 1, 1];
-  let bodyIdx = 0;      // index count of the body alone: an outfit replaces it and keeps drawing the gun
-  if (zk) buildZombieBody(S, sub); else { buildSoldierBody(S); bodyIdx = bd.idx.length; buildGun(S, sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]); }
+function toGeo(bd, sc) {
   const n = bd.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
     pos[i * 3] = bd.pos[i * 3] * sc[0]; pos[i * 3 + 1] = bd.pos[i * 3 + 1] * sc[1]; pos[i * 3 + 2] = bd.pos[i * 3 + 2] * sc[2];
     let nx = bd.nor[i * 3] / sc[0], ny = bd.nor[i * 3 + 1] / sc[1], nz = bd.nor[i * 3 + 2] / sc[2]; const l = Math.hypot(nx, ny, nz) || 1;
     nor[i * 3] = nx / l; nor[i * 3 + 1] = ny / l; nor[i * 3 + 2] = nz / l;
-    si[i * 4] = bd.bi[i]; sw[i * 4] = 1;
+    for (let k = 0; k < 4; k++) { si[i * 4 + k] = bd.bi[i * 4 + k]; sw[i * 4 + k] = bd.bw[i * 4 + k]; }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -521,12 +525,29 @@ function getAsset(kind, sub) {
   geo.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(bd.idx), 1) : new THREE.BufferAttribute(new Uint16Array(bd.idx), 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 2.6);
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(-1.8, -.3, -1.8), new THREE.Vector3(1.8, 2.3, 1.8));
+  return geo;
+}
+function getAsset(kind, sub) {
+  const key = kind + ':' + sub;
+  if (assetCache.has(key)) return assetCache.get(key);
+  const bd = new Builder(), S = mkShapes(bd), zk = kind === 'zombie' ? ZTYPE[sub] : null;
+  const sc = zk ? zk.scale : [1, 1, 1];
+  let bodyIdx = 0, bdF = null;      // index count of the body alone: an outfit replaces it and keeps drawing the gun; bdF: the far body ([humains])
+  if (zk) buildZombieBody(S, sub);
+  else {
+    // [humains] the sculpted body (soldier-body.js, built once for every variant); the old primitive body stays as a fallback
+    let body = null, far = null; try { body = standardBody(); far = standardBody(true); } catch (e) { body = far = null; console.warn('[soldier] body fallback', e); }
+    if (body) bd.addBody(body); else buildSoldierBody(S);
+    bodyIdx = bd.idx.length; buildGun(S, sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]);
+    if (far) { bdF = new Builder(); bdF.addBody(far); buildGun(mkShapes(bdF), sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]); }
+  }
+  const geo = toGeo(bd, sc), geoFar = bdF ? toGeo(bdF, sc) : null, pos = geo.attributes.position.array, si = geo.attributes.skinIndex.array, n = bd.n;
   const B = BIND0.map(b => new THREE.Vector3(b[0] * sc[0], b[1] * sc[1], b[2] * sc[2]));
   const OFF = B.map((b, i) => PARENT[i] < 0 ? b.clone() : b.clone().sub(B[PARENT[i]]));
   const inv = B.map(b => new THREE.Matrix4().makeTranslation(-b.x, -b.y, -b.z));
   const ball = new THREE.Vector3(BALL0[0] * sc[0], BALL0[1] * sc[1], BALL0[2] * sc[2]);
   const W = zk ? null : WEAP[sub];
-  const A = { key, kind, sub, geo, B, OFF, inv, ball, sc, W, zk, bodyIdx, tris: bd.idx.length / 3,
+  const A = { key, kind, sub, geo, geoFar, B, OFF, inv, ball, sc, W, zk, bodyIdx, tris: bd.idx.length / 3, trisFar: bdF ? bdF.idx.length / 3 : 0,
     lT: B[THL].distanceTo(B[SHL]), lS: B[SHL].distanceTo(B[FOL]), lU: B[UAL].distanceTo(B[FAL]), lF: B[FAL].distanceTo(B[HAL]) };
   // sparse hull of every bone (extreme vertices along 64 directions) for cheap ground-contact checks
   const sup = [], picked = [];
@@ -692,6 +713,14 @@ export function createSoldier(scene, opts = {}) {
   let limK = 1, rAcc = 0, rT = 0, sleeping = false, stillT = 0, rootSig = 0;
   const rootQ = new THREE.Quaternion(), rootInvQ = new THREE.Quaternion(), rootInv = new THREE.Matrix4();
   let fit = null;        // cosmetic outfit instance (outfit-kit.js)
+  // [humains] the standard body's far version beyond about 11 m from the camera (back under 9.5 m); studios (outfitLod 0) keep the full one
+  let farOn = false; const nearOnly = opts.outfitLod === 0;
+  function lodCheck() {
+    const v = fitView(), g = mesh.geometry; if (g !== A.geo && g !== A.geoFar) return;
+    farOn = g === A.geoFar; let want = false;
+    if (v.set && !nearOnly) { const p = root.position, dx = p.x - v.x, dy = p.y - v.y, dz = p.z - v.z, d2 = dx * dx + dy * dy + dz * dz; want = farOn ? d2 > 90.25 : d2 > 121; }
+    if (want !== farOn) { farOn = want; mesh.geometry = want ? A.geoFar : A.geo; }
+  }
   function fitUpdate(dt) { if (!fit) return; try { fit.update(dt); } catch (e) { console.warn('[outfit] update failed', e); try { fit.dispose(); } catch { /* cosmetic */ } fit = null; } }
 
   // --------------------------------------------------------------- helpers
@@ -1371,6 +1400,7 @@ export function createSoldier(scene, opts = {}) {
       st = st || lst;
       const rawDt = fin(dt, 0) > 0 ? dt : 0, cdt = Math.min(rawDt, .05);
       lst.vx = fin(st.vx, 0); lst.vz = fin(st.vz, 0); lst.yaw = fin(st.yaw, yawS); lst.aimPitch = fin(st.aimPitch, 0); lst.grounded = st.grounded !== false; lst.crouch = fin(st.crouch, 0); lst.y = fin(st.y, root.position.y);
+      if (A.geoFar && !fit) lodCheck();
       if (dead) { updateRagdoll(rawDt); fitUpdate(rawDt); return; }
       if (!root.visible) { needSnap = true; return; }
       poseAlive(cdt, rawDt, lst);

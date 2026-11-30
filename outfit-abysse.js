@@ -4,7 +4,7 @@
 // over the shoulders, a pair of fins clipped on the flanks of the bottles, a harness carrying a knife and a pressure gauge, a weight belt, a dive console
 // on the left forearm, a knife on the right calf, taped knee pads. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch } from './outfit-kit.js';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch, ARM_ROWS, armCx, armAnat, armFold, legAnat } from './outfit-kit.js';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.5, 0, 0, .18], cloth2: [.6, 0, 0, .3], plate: [.42, .1, 0, 0], plate2: [.5, .08, 0, 0], rubber: [.55, 0, 0, .1], visor: [.05, .55, .02, 0] };
@@ -28,14 +28,14 @@ const armW = (s, R) => (u, v, h) => { const r = (typeof R === 'function' ? R(u, 
 
 // ---------------------------------------------------------------- the suit's own surface (same formulas as the kit's buildSuit), so tapes and panels sit on it
 const FOLDS = .7;
-const ARM_R = [[1.505, .026], [1.49, .056], [1.46, .074], [1.41, .075], [1.34, .068], [1.26, .061], [1.2, .057], [1.16, .056], [1.12, .056], [1.05, .054], [.98, .049], [.92, .045], [.875, .043]];
+const ARM_R = ARM_ROWS;      // [humains] the kit's sleeve (deltoid, biceps, elbow, forearm relief): the tapes follow it
 const LEG_R = [[.985, .082], [.93, .096], [.85, .1], [.75, .094], [.65, .083], [.57, .074], [.52, .071], [.47, .07], [.4, .07], [.32, .066], [.24, .06], [.18, .056], [.13, .052]];
 const rAt = (R, y) => { if (y >= R[0][0]) return R[0][1]; for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1]; if (y >= b[0]) return lerp(a[1], b[1], (a[0] - y) / (a[0] - b[0])); } return R[R.length - 1][1]; };
 const sp = (v, p) => Math.sign(v) * Math.abs(v) ** p;
 /** Sleeve surface of arm s at angle a (0 front, +pi/2 toward +x), height y, offset h. */
-const armS = s => (a, y, h = 0) => { const r = rAt(ARM_R, y), d = 1 + FOLDS * (.04 * Math.sin(a * 2 + y * 14 + s * 2) * Math.exp(-(((y - 1.16) / .12) ** 2)) + .018 * Math.sin(a * 2 - y * 10) * sstep(1.45, 1.3, y)), p = 2 / 2.05; return [s * .2 + (r * d + h) * sp(Math.sin(a), p), y, -(r * 1.03 * d + h) * sp(Math.cos(a), p)]; };
+const armS = s => { const fA = armFold(s); return (a, y, h = 0) => { const r = rAt(ARM_R, y), d = 1 + FOLDS * fA(a, y) + armAnat(s, a, y), p = 2 / 2.05; return [armCx(s, y) + (r * d + h) * sp(Math.sin(a), p), y, -(r * 1.03 * d + h) * sp(Math.cos(a), p)]; }; };
 /** Trouser surface of leg s. */
-const legS = s => (a, y, h = 0) => { const r = rAt(LEG_R, y), d = 1 + FOLDS * (.034 * Math.sin(a * 2 + y * 11 + s) * sstep(.14, .32, y) * (1 - sstep(.72, .95, y)) + .022 * Math.sin(a * 3 - y * 13) * Math.exp(-(((y - .52) / .13) ** 2)) + .026 * Math.sin(a * 3 + y * 14) * (1 - sstep(.17, .3, y))), p = 2 / 2.1, cz = y > .6 ? .004 : 0; return [s * .1 + (r * d + h) * sp(Math.sin(a), p), y, cz - (r * 1.04 * d + h) * sp(Math.cos(a), p)]; };
+const legS = s => (a, y, h = 0) => { const r = rAt(LEG_R, y), d = 1 + FOLDS * (.034 * Math.sin(a * 2 + y * 11 + s) * sstep(.14, .32, y) * (1 - sstep(.72, .95, y)) + .022 * Math.sin(a * 3 - y * 13) * Math.exp(-(((y - .52) / .13) ** 2)) + .026 * Math.sin(a * 3 + y * 14) * (1 - sstep(.17, .3, y))) + legAnat(s, a, y), p = 2 / 2.1, cz = y > .6 ? .004 : 0; return [s * .1 + (r * d + h) * sp(Math.sin(a), p), y, cz - (r * 1.04 * d + h) * sp(Math.cos(a), p)]; };
 const armSk = s => (x, y) => (y > 1.17 ? [s < 0 ? B.UAL : B.UAR, 1] : [s < 0 ? B.FAL : B.FAR, 1]);
 
 // ---------------------------------------------------------------- suit details: taped seams, taped panels, wrist and neck seals

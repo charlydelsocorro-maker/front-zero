@@ -474,12 +474,17 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.fzs *{transition:none!important}}
 `;
 
+/* [menus-0112] Every rule is kept to the settings' own root (a .fzs without data-fid), with no added weight (:where): the shop (shop-ui.js) uses the
+   same .fzs-* names, and whichever sheet came last bent the other screen (after the shop, this screen became a fixed layer over the top bar). */
+const splitSel = s => { const out = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d--; if (ch === ',' && !d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+const scopeCss = (css, rootTail, under) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[{}])(\s*)([^{}@]+)\{/g, (m, b, ws, sel) => b + ws + splitSel(sel).map(x => { x = x.trim(); if (!x || /^(from|to|[\d.]+%)$/.test(x)) return x; return /^\.fzs(?![\w-])/.test(x) ? '.fzs' + rootTail + x.slice(4) : under + ' ' + x; }).join(',') + '{');
+
 function injectCss() {
   try {
     if (document.getElementById('fzs-style')) return;
     const style = document.createElement('style');
     style.id = 'fzs-style';
-    style.textContent = CSS;
+    style.textContent = scopeCss(CSS, ':where(:not([data-fid]))', ':where(.fzs:not([data-fid]))');
     document.head.appendChild(style);
   } catch { /* sans document */ }
 }

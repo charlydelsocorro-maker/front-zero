@@ -94,8 +94,67 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 @media (max-width:820px){.fzs{overflow-y:auto;-webkit-overflow-scrolling:touch}.fzs-top{padding:8px 16px;gap:6px 10px}.fzs-top h2{font-size:23px}.fzs-tabs{order:5;flex:1 0 100%}.fzs-cr b{font-size:20px}.fzs-back{min-height:44px;padding:0 12px}.fzs-test{padding:4px 16px;font-size:14px}
 .fzs-body{display:flex;flex-direction:column;flex:none;min-height:auto}.fzs-detail{order:-1;overflow:visible;padding:10px 16px;border-left:0;border-bottom:1px solid var(--line)}.fzs-view{max-height:40vh}.fzs-list{overflow:visible;padding:12px 16px 26px}.fzs-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.fzs-dhead h3{font-size:24px}.fzs-dprice{font-size:22px}.fzs-chip{min-height:40px}.fzs-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.fzs-sep{flex:none}}
 `;
+/* [menus-0112] clearer shop: the week's band with a live countdown, sections, what each item is, the currency spelled out, pass items apart, a fuller confirmation */
+const CSS2 = `
+.fzs-wband{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 28px;padding:12px 22px 12px 18px;border-bottom:1px solid var(--line);border-left:4px solid var(--amber);background:linear-gradient(90deg,rgba(232,166,40,.18),rgba(232,166,40,.05) 60%,rgba(0,0,0,0))}
+.fzs-wband[hidden]{display:none}
+.fzs-wl{display:grid;gap:3px;min-width:0;flex:1 1 380px}
+.fzs-wl small{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+.fzs-wmark{flex:none;width:10px;height:10px;background:var(--amber);transform:rotate(45deg)}
+.fzs-wl h3{margin:0;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:.03em;color:var(--white)}
+.fzs-wl>p{margin:0;font-size:15px;color:var(--sand)}
+.fzs-wr{display:grid;justify-items:end;gap:5px}
+.fzs-wr>small{font-size:13px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.fzs-clock{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px;font-variant-numeric:tabular-nums}
+.fzs-clock b{min-width:1.5em;padding:3px 6px;text-align:center;font-size:30px;font-weight:800;line-height:1;color:#17140a;background:linear-gradient(180deg,#ffc650,#e5a024);clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.fzs-clock i{margin:0 9px 0 3px;font-style:normal;font-size:15px;font-weight:700;color:var(--amber)}
+.fzs-clock i:last-child{margin-right:0}
+.fzs-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 0;font-size:13.5px;color:var(--dim)}
+.fzs-legend span{display:inline-flex;align-items:center;gap:5px}
+.fzs-legend .fz-ec{font-size:15px}
+.fzs-lg-cr{font-size:16px;color:var(--amber)}
+.fzs-lg-pass{padding:0 5px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9fc0e8;border:1px solid #9fc0e8}
+.fzs-intro{display:grid;gap:5px;margin:0 0 12px;padding:9px 12px;border-left:3px solid var(--line2);background:rgba(255,255,255,.03)}
+.fzs-intro>p{margin:0;font-size:15.5px;line-height:1.3;color:var(--sand)}
+.fzs-sec{margin:0 0 16px}
+.fzs-sech{display:flex;align-items:baseline;gap:10px;margin:2px 0 8px;font-size:14px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.fzs-sech::before{content:"";align-self:center;width:8px;height:8px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%)}
+.fzs-sech small{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:none;color:var(--dim)}
+.fzs-sec.is-pass .fzs-sech{color:#9fc0e8}
+.fzs-passmark{position:absolute;right:6px;top:6px;z-index:2;padding:0 6px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0f1a26;background:#9fc0e8}
+.fzs-ownmark{position:absolute;right:6px;top:6px;z-index:2;display:grid;place-items:center;width:22px;height:22px;font-size:14px;font-weight:800;line-height:1;color:#10190a;background:var(--green);border-radius:50%}
+.fzs-card.is-pass{border-left-color:#9fc0e8}
+.fzs-kind{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.fzs-kind>b{font-size:13.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--sand)}
+.fzs-mine{font-size:20px;color:var(--green)}
+.fzs-dprice .fzs-curw{color:var(--amber);font-size:13.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.fzs-what{margin:0;font-size:15.5px;line-height:1.35;color:var(--sand)}
+.fzs-inweek{display:flex;align-items:center;gap:8px;margin:0;font-size:14.5px;font-weight:600;color:var(--amber)}
+.fzs-inweek i{flex:none;width:8px;height:8px;background:var(--amber);transform:rotate(45deg)}
+.fzs-detail .fzs-acts{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:12px 0 4px;background:linear-gradient(180deg,rgba(14,16,12,0),#0f110d 14px)}
+.fzs-btn.fzs-buy{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1 1 240px;min-height:56px;font-size:20px!important}
+.fzs-buy .fz-ecp{display:inline-flex;align-items:center;gap:4px}
+.fzs-seepass{border-color:#9fc0e8!important;color:#cfe0f5!important}
+.fzs-dwhat{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;align-items:center;margin:4px 0 12px}
+.fzs-dwhat .fzs-pic{border:1px solid var(--line2)}
+.fzs-dwhat>div>b{display:block;margin-bottom:4px;font-size:21px;line-height:1.1;color:var(--white)}
+.fzs-sum b .fz-ecp,.fzs-dbox .fzs-buyp .fz-ecp{display:inline-flex;align-items:center;gap:4px}
+.fzs-btn[data-fid="shop:confirm"]{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+html.fzm-bar .fzs-top{padding-top:8px;padding-bottom:8px}
+@media (max-width:1500px){html.fzm-bar .fzs-top h2,html.fzm-bar .fzs-lvl{display:none}}
+.fzs-sum .fzs-curw{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
+.fzs-dnote{margin:0 0 12px;font-size:14.5px;line-height:1.3;color:var(--dim)}
+.fzs-dbox{width:min(500px,100%)}
+@media (min-width:821px) and (max-height:820px){.fzs-view{max-height:30vh}.fzs-wband{padding-top:8px;padding-bottom:8px}.fzs-wl h3{font-size:21px}.fzs-clock b{font-size:25px}.fzs-wl>p:not(.fzs-legend){display:none}}
+@media (max-width:820px){.fzs-wband{padding:10px 16px}.fzs-wr{justify-items:start}.fzs-clock b{font-size:24px}.fzs-wl h3{font-size:19px}.fzs-dwhat{grid-template-columns:96px minmax(0,1fr)}.fzs-btn.fzs-buy{flex-basis:100%}}
+`;
 let cssDone = false;
-const injectCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); };
+/* [menus-0112] Every rule is kept to the shop's own root, with no added weight (:where): settings.js uses the same .fzs-* names (tabs, body, head...)
+   and the two sheets bent each other (the shop opened after the settings had its tabs in a column; the settings opened after the shop covered the top bar). */
+const splitSel = s => { const out = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d--; if (ch === ',' && !d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+const scopeOne = (x, rootTail, under) => { const m = /^(html\S*)\s+(.+)$/.exec(x); if (m) return m[1] + ' ' + scopeOne(m[2], rootTail, under); return /^\.fzs(?![\w-])/.test(x) ? '.fzs' + rootTail + x.slice(4) : under + ' ' + x; };       // html.x .fzs-y: the page state first, then the shop
+export const scopeCss = (css, rootTail, under) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[{}])(\s*)([^{}@]+)\{/g, (m, b, ws, sel) => b + ws + splitSel(sel).map(x => { x = x.trim(); if (!x || /^(from|to|[\d.]+%)$/.test(x)) return x; return scopeOne(x, rootTail, under); }).join(',') + '{');
+const injectCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.id = 'fzs-shop-style'; s.textContent = scopeCss(CSS + CSS2, ':where([data-fid="shop:screen"])', ':where(.fzs[data-fid="shop:screen"])'); document.head.append(s); };
 function el(tag, props, ...kids) {
   const n = document.createElement(tag);
   if (props) for (const k of Object.keys(props)) { const v = props[k]; if (v === null || v === undefined || v === false) continue; if (k === 'text') n.textContent = v; else if (k === 'style') n.style.cssText = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); }
@@ -467,11 +526,20 @@ export async function openShop(deps) {
     const stateEl = on ? el('span', { class: 'fzs-state on', text: T('store.equipped') }) : mine(q) ? el('span', { class: 'fzs-state own', text: T('store.owned') }) : !q.levelOk ? el('span', { class: 'fzs-state lock', text: T('store.lvlShort', { n: q.level }) }) : q.level > 1 ? el('span', { class: 'fzs-state', text: T('store.lvlShort', { n: q.level }) }) : null;
     const pic = picture(it); if (st.tab === 'weekly' && fresh.has(key)) pic.append(el('span', { class: 'fzs-new', text: T('store.new') }));
     if (st.tab === 'weekly' && premium(q) && !mine(q)) pic.append(el('span', { class: 'fzs-lim', 'data-fid': 'shop:limited', text: limitedText() }));       // [eclats] limited time: the countdown of the week
-    return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
+    if (q.notSold) pic.append(el('span', { class: 'fzs-passmark', text: T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
+    else if (mine(q)) pic.append(el('span', { class: 'fzs-ownmark', 'aria-hidden': 'true', text: '✓' }));
+    const sub = st.tab === 'weekly' ? `${kindName(it)} · ${it.sub}` : it.sub;       // [menus-0112] the week mixes kinds: say what each one is
+    return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}${q.notSold ? ' is-pass' : premium(q) ? ' is-ec' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
       feat ? el('span', { class: 'fzs-flag', text: T('store.featured') }) : null, q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('span', { class: 'fzs-mark', text: T('store.testMark') }) : null, pic,
-      el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: it.name }), el('span', { class: 'fzs-sub', text: it.sub }),
+      el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: it.name }), el('span', { class: 'fzs-sub', text: sub }),
         el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}` }, q.notSold ? priceText(q) : mine(q) ? '' : priceNode(q)), stateEl)));
   }
+  /* [menus-0112] what an item is, its currency in words, the week's end as a date */
+  const kindName = it => T('store.kind.' + it.kind);
+  const curWord = q => (q.cur === 'eclats' ? EC.tx('name', lang()) : T('store.cur.credits'));
+  const weekDate = () => { try { return new Intl.DateTimeFormat(lang(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(week.end - 60000)); } catch { return new Date(week.end - 60000).toLocaleString(); } };
+  const legend = () => el('p', { class: 'fzs-legend', 'data-fid': 'shop:legend' },
+    el('span', null, el('b', { class: 'fzs-lg-cr', text: '₡' }), ' ', T('store.legendCr')), el('span', null, EC.iconEl(), ' ', T('store.legendEc')), el('span', null, el('b', { class: 'fzs-lg-pass', text: T('store.passMark') }), ' ', T('store.legendPass')));
   function drawTabs() {
     tabsEl.replaceChildren(...TABS.map(([id, key]) => el('button', { type: 'button', class: 'fzs-tab', role: 'tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': `shop:tab:${id}`, onclick: () => { if (st.tab !== id) { st.tab = id; st.filter = 'all'; st.status = 'all'; sfx('ui'); draw(); syncPreview(); } } }, T(key))));
     tabsEl.onkeydown = e => { const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return; e.preventDefault(); const i = TABS.findIndex(t => t[0] === st.tab), nx = TABS[(i + step + TABS.length) % TABS.length][0]; st.tab = nx; st.filter = 'all'; st.status = 'all'; draw(); syncPreview(); tabsEl.querySelector(`[data-fid="shop:tab:${nx}"]`)?.focus(); };
@@ -494,9 +562,21 @@ export async function openShop(deps) {
           el('span', { class: 'fzs-count', 'data-fid': 'shop:count', 'aria-live': 'polite', text: !items.length ? '' : items.length === 1 ? T('store.count1') : T('store.count', { n: items.length }) }))));
     const empty = () => el('div', { class: 'fzs-empty', 'data-fid': 'shop:empty' }, el('p', { text: emptyWhy() }),
       st.filter !== 'all' || st.status !== 'all' ? el('button', { type: 'button', class: 'fzs-reset', 'data-fid': 'shop:showall', onclick: reset }, T('store.showAll')) : null);
+    // [menus-0112] clear sections: the week = À la une, then one section per kind; finishes, outfits and sets = on sale, then the season pass's (not for sale)
+    const section = (title, list, fid, extra) => el('section', { class: `fzs-sec${extra ? ' ' + extra : ''}`, 'data-fid': fid }, el('h4', { class: 'fzs-sech' }, el('span', { text: title }), el('small', { text: list.length === 1 ? T('store.count1') : T('store.count', { n: list.length }) })), el('div', { class: 'fzs-grid' }, list.map(card)));
+    let body;
+    if (!items.length) body = [empty()];
+    else if (st.tab === 'weekly') {
+      const feat = items.filter(it => it.key === week.featured), rest = items.filter(it => it.key !== week.featured);
+      body = [feat.length ? section(T('store.featured'), feat, 'shop:sec:featured', 'is-feat') : null,
+        ...['outfit', 'finish', 'set'].map(k => { const l = rest.filter(it => it.kind === k); return l.length ? section(T('store.tab.' + (k === 'finish' ? 'finishes' : k + 's')), l, 'shop:sec:' + k) : null; })].filter(Boolean);
+    } else {
+      const sale = items.filter(it => !it.q.notSold), pass = items.filter(it => it.q.notSold);
+      body = pass.length ? [sale.length ? section(T('store.secSale'), sale, 'shop:sec:sale') : null, section(T('store.secPass'), pass, 'shop:sec:pass', 'is-pass')].filter(Boolean) : [el('div', { class: 'fzs-grid' }, items.map(card))];
+    }
     listEl.replaceChildren(
-      ...(st.tab === 'weekly' ? [el('div', { class: 'fzs-week', 'data-fid': 'shop:week' }, el('div', null, el('h3', { text: T('store.weekTitle') }), el('p', { text: T('store.weekNote') })), el('span', { class: 'fzs-cd', 'data-fid': 'shop:countdown', text: countdown() }))] : []),       // replaceChildren would print a null
-      bar, items.length ? el('div', { class: 'fzs-grid' }, items.map(card)) : empty());
+      ...(st.tab !== 'weekly' ? [el('div', { class: 'fzs-intro' }, el('p', { 'data-fid': 'shop:intro', text: T('store.intro.' + st.tab) }), legend())] : []),       // replaceChildren would print a null
+      bar, ...body);
     listEl.scrollTop = top; if (sx) { const sc = bar.querySelector('.is-cat .fzs-chips'); if (sc) sc.scrollLeft = sx; }       // phone: the category strip stays where it was
   }
   function action(it) {
@@ -511,19 +591,31 @@ export async function openShop(deps) {
         if (profile.data.cos.w[st.target]) out.push(el('button', { type: 'button', class: 'fzs-btn', 'data-fid': 'shop:remove', onclick: () => { if (profile.equipFin(st.target, null)) { sfx('ui'); changed(); } } }, T('store.remove')));
       } else if (it.kind === 'outfit') out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.wear'), () => profile.wearOutfit(it.id)));
       else out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equipSet'), () => { const ok = profile.wearOutfit(it.set.outfit); profile.equipFin(profile.data.primary, it.set.finishes[0]); const sec = it.set.finishes[1] || it.set.finishes[0]; profile.equipFin(profile.data.secondary, sec); return ok; }));
-    } else if (q.notSold) out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
+    } else if (q.notSold) {       // [menus-0112] a pass item: where it comes from, and the way to the pass
+      out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
+      const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass')));
+    }
     else if (!q.levelOk) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.levelReq', { n: q.level })));
-    else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.buy'))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
-    else out.push(el('button', { type: 'button', class: 'fzs-btn pri', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, T('store.buy')));
+    else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, q.cur === 'eclats' ? EC.tx('missingShort', lang(), { n: num(q.missing) }) : T('store.missing', { n: num(q.missing) }))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
+    else out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-buy', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, el('span', { text: T('store.buy') }), el('span', { class: 'fzs-buyp' }, ' · ', priceNode(q))));       // [menus-0112] the price on the button: ACHETER · 3 000 ₡
+    if (owned && q.notSold && !mine(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
     return out;
   }
+  /** [menus-0112] « Voir le passe »: the menu's pass tab (deps.openPass), or back to the pass this shop was opened from. */
+  const seePass = () => (typeof deps.openPass === 'function' ? deps.openPass : document.querySelector('[data-fid="pass:screen"]') ? close : null);
   function drawDetail() {
     const it = selected();
     if (!it) { detailEl.replaceChildren(view); return; }
     const q = it.q, r = it.rarity ? rarityOf(it.rarity) : null, kids = [view];
+    // [menus-0112] what it is (kind · rarity), the price with its currency in words, or « Tu le possèdes », or where the pass gives it
     kids.push(el('div', { class: 'fzs-dhead' },
-      el('div', null, r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : el('span', { class: 'fzs-sub', text: it.sub }), el('h3', { text: it.name })),
-      el('div', { class: 'fzs-dprice', 'data-fid': 'shop:price' }, q.set && q.set.saved > 0 ? el('s', null, EC.amountEl(q.cur, q.set.left, lang())) : null, q.notSold ? el('span', { class: 'fzs-pass', text: priceText(q) }) : mine(q) ? el('small', { text: T('store.owned') }) : priceNode(q), q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
+      el('div', null, el('span', { class: 'fzs-kind', 'data-fid': 'shop:kind' }, el('b', { text: kindName(it) }), r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : null), el('h3', { text: it.name })),
+      el('div', { class: 'fzs-dprice', 'data-fid': 'shop:price' }, q.set && q.set.saved > 0 ? el('s', null, EC.amountEl(q.cur, q.set.left, lang())) : null,
+        q.notSold ? el('span', { class: 'fzs-pass', text: priceText(q) }) : mine(q) ? el('span', { class: 'fzs-mine', text: '✓ ' + T('store.youOwn') }) : priceNode(q),
+        !q.notSold && !mine(q) && q.cost > 0 ? el('small', { class: 'fzs-curw', text: curWord(q) }) : null,
+        q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
+    kids.push(el('p', { class: 'fzs-what', 'data-fid': 'shop:what', text: q.notSold && Number.isInteger(q.passTier) ? `${T('store.what.' + it.kind)} ${T('store.passWhere', { n: q.passTier })}` : T('store.what.' + it.kind) }));
+    if (st.tab === 'weekly') kids.push(el('p', { class: 'fzs-inweek', 'data-fid': 'shop:inweek' }, el('i', { 'aria-hidden': 'true' }), T('store.inWeek', { date: weekDate() })));
     if (it.kind === 'weapon') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })}` }));
     if (it.kind === 'gear') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })} · ${GX.t('carry', lang())} ${it.g.carry}` }));
     if (it.kind === 'finish') {
@@ -541,9 +633,35 @@ export async function openShop(deps) {
     kids.push(el('div', { class: 'fzs-acts' }, action(it)));
     detailEl.replaceChildren(...kids);
   }
-  function draw() { drawTabs(); drawBalance(); drawList(); drawDetail(); }
+  /* [menus-0112] the week's band (« Cette semaine » only), above the list and the detail: what is on sale, until when (a date), a live countdown
+     (days, hours, minutes, seconds, read from the clock), how many items, and what the currencies are */
+  const weekEl = el('section', { class: 'fzs-wband', 'data-fid': 'shop:week', 'aria-labelledby': 'fzs-wb-t' });
+  const clockParts = {};
+  function drawWeek() {
+    weekEl.hidden = st.tab !== 'weekly';
+    if (weekEl.hidden) return;
+    const unit = (k, u) => [clockParts[k] = el('b', { text: '00' }), el('i', { text: T('store.unit' + u) })];
+    weekEl.replaceChildren(
+      el('div', { class: 'fzs-wl' }, el('small', null, el('i', { class: 'fzs-wmark', 'aria-hidden': 'true' }), T('store.weekBand')),
+        el('h3', { id: 'fzs-wb-t', text: T('store.weekUntil', { date: weekDate() }) }),
+        el('p', { text: T('store.weekHow', { n: week.keys.length }) }), legend()),
+      el('div', { class: 'fzs-wr', role: 'timer', 'aria-live': 'off' }, el('small', { text: T('store.weekEnds') }),
+        el('div', { class: 'fzs-clock', 'data-fid': 'shop:countdown', 'aria-label': countdown() }, unit('d', 'D'), unit('h', 'H'), unit('m', 'M'), unit('s', 'S'))));
+    tickClock();
+  }
+  function tickClock() {
+    if (!clockParts.s || !clockParts.s.isConnected) return;
+    const ms = Math.max(0, week.end - Date.now()), s = Math.floor(ms / 1000), pad = n => String(n).padStart(2, '0');
+    const v = { d: String(Math.floor(s / 86400)), h: pad(Math.floor(s / 3600) % 24), m: pad(Math.floor(s / 60) % 60), s: pad(s % 60) };
+    for (const k of ['d', 'h', 'm', 's']) if (clockParts[k].textContent !== v[k]) clockParts[k].textContent = v[k];
+    const c = clockParts.s.parentElement; if (c && s % 60 === 0) c.setAttribute('aria-label', countdown());
+  }
+  function draw() { drawTabs(); drawBalance(); drawWeek(); drawList(); drawDetail(); }
   function changed() { draw(); syncPreview(true); if (onChange) { try { onChange(); } catch (e) { console.warn('[shop] change', e); } } }
-  function pick(id) { if (st.sel[st.tab] === id) return; st.sel[st.tab] = id; sfx('ui'); drawList(); drawDetail(); syncPreview(); const b = listEl.querySelector(`[data-fid$=":${CSS_ESC(id)}"]`); if (b) b.focus({ preventScroll: true }); }
+  function pick(id) {
+    if (st.sel[st.tab] === id) return; st.sel[st.tab] = id; sfx('ui'); drawList(); drawDetail(); syncPreview(); const b = listEl.querySelector(`[data-fid$=":${CSS_ESC(id)}"]`); if (b) b.focus({ preventScroll: true });
+    try { if (matchMedia('(max-width:820px)').matches) detailEl.scrollIntoView({ block: 'start', behavior: stillFx() ? 'auto' : 'smooth' }); } catch { /* old browser */ }       // [menus-0112] phone: the detail (and its buy button) sits above the list, bring it into view
+  }
   const CSS_ESC = s => String(s).replace(/["\\]/g, '');
   function toast(text, bad) { root.querySelector('.fzs-toast')?.remove(); clearTimeout(toastT); const n = el('div', { class: `fzs-toast${bad ? ' bad' : ''}`, role: 'status', 'data-fid': 'shop:toast', text }); root.append(n); toastT = setTimeout(() => n.remove(), 3200); }
 
@@ -564,11 +682,18 @@ export async function openShop(deps) {
       else if (r.reason === 'owned') toast(T('store.owned'));
       else if (r.reason !== 'busy') toast(T('store.failed'), true);
       changed();
-    } }, T('store.confirm'));
+      if (r.ok) root.querySelector('[data-fid="shop:equip"]:not([disabled])')?.focus({ preventScroll: true });       // [menus-0112] bought: the next step is to equip it
+    } }, T('store.confirmFor', { price: EC.amountText(q.cur, q.cost, lang()) }));
     const no = el('button', { type: 'button', class: 'fzs-btn', 'data-fid': 'shop:cancel', onclick: closeDlg }, T('store.cancel'));
+    // [menus-0112] the confirmation says what you buy (picture, kind, rarity), its price and currency in words, your balance before and after
+    const bal = q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr, r = it.rarity ? rarityOf(it.rarity) : null, cw = curWord(q);
     const node = el('div', { class: 'fzs-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': T('store.confirmTitle'), 'data-fid': 'shop:dialog', onclick: e => { if (e.target === node) closeDlg(); } },
-      el('div', { class: 'fzs-dbox' }, el('h3', { text: T('store.confirmTitle') }), el('p', { class: 'fzs-desc', text: it.name }),
-        el('div', { class: 'fzs-sum' }, el('span', { text: T('store.balance') }), el('b', { text: EC.amountText(q.cur, q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr, lang()) }), el('span', { text: T('store.cost') }), el('b', { class: 'tot', text: `− ${EC.amountText(q.cur, q.cost, lang())}` }), el('span', { text: T('store.after') }), el('b', { text: EC.amountText(q.cur, (q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr) - q.cost, lang()) })),
+      el('div', { class: 'fzs-dbox' }, el('h3', { text: T('store.confirmTitle') }),
+        el('div', { class: 'fzs-dwhat' }, picture(it), el('div', null, el('b', { text: it.name }), el('span', { class: 'fzs-kind' }, el('b', { text: kindName(it) }), r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : null))),
+        el('div', { class: 'fzs-sum' }, el('span', null, T('store.cost'), ' · ', el('small', { class: 'fzs-curw', text: cw })), el('b', { class: 'tot', text: EC.amountText(q.cur, q.cost, lang()) }),
+          el('span', { text: T('store.yourBal') }), el('b', { text: EC.amountText(q.cur, bal, lang()) }),
+          el('span', { text: T('store.after') }), el('b', { text: EC.amountText(q.cur, bal - q.cost, lang()) })),
+        el('p', { class: 'fzs-dnote', text: T('store.buyNote') }),
         el('div', { class: 'fzs-acts' }, yes, no)));
     dlg = { node }; root.append(node); yes.focus({ preventScroll: true });
   }
@@ -580,14 +705,14 @@ export async function openShop(deps) {
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
   const offProfile = profile.on(() => { if (!closed && !dlg) { drawBalance(); } });
   root.append(el('div', { class: 'fzs-top' }, el('button', { type: 'button', class: 'fzs-back', 'data-fid': 'shop:close', onclick: close }, T('store.back')), el('h2', { text: T('store.title') }), tabsEl, balEl));       /* [ui] RETOUR on the left (player, 28/11) */ if (TEST_UNLOCK_ALL) root.append(el('p', { class: 'fzs-test', style: 'margin:0', 'data-fid': 'shop:testnote' }, el('b', { text: T('store.testMark') }), ' · ', T('store.testNote')));
-  root.append(el('div', { class: 'fzs-body' }, listEl, detailEl));
-  /* countdown to Monday 00:00 (local), refreshed twice a minute; a new week while the shop is open redraws it */
+  root.append(weekEl, el('div', { class: 'fzs-body' }, listEl, detailEl));
+  /* countdown to Monday 00:00 (local), read from the clock every second while the week's band is on screen; a new week while the shop is open redraws it */
   function countdown() { const ms = Math.max(0, week.end - Date.now()), m = Math.floor(ms / 6e4); return T('store.renew', { d: Math.floor(m / 1440), h: Math.floor(m / 60) % 24, m: m % 60 }); }
   const cdTimer = setInterval(() => {
     if (closed) return;
-    if (Date.now() >= week.end) { refreshWeek(); if (st.tab === 'weekly') { st.sel.weekly = week.featured; drawList(); drawDetail(); syncPreview(); } return; }
-    const n = listEl.querySelector('[data-fid="shop:countdown"]'), t = countdown(); if (n && n.textContent !== t) n.textContent = t;
-  }, 30000);
+    if (Date.now() >= week.end) { refreshWeek(); drawWeek(); if (st.tab === 'weekly') { st.sel.weekly = week.featured; drawList(); drawDetail(); syncPreview(); } return; }
+    if (st.tab === 'weekly' && !document.hidden) tickClock();
+  }, 1000);
   const KIND = { finishes: 'finish', outfits: 'outfit', sets: 'set', gear: 'gear', weapons: 'weapon', weekly: 'weekly' };
   /** Opens a tab on one item (the season pass uses it to show its rewards in the 3D preview). Returns false for an unknown tab or item. */
   function focusOn(fo) {

@@ -130,5 +130,8 @@ export function install(deps = {}) {
   // the account module reads /api/me 1.5 s after start; if this page saw no answer by 6 s (another sync schedule), ask once
   setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
 
+  // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
+  if (signedIn() && acc) import('./eclats-pay.js').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
+
   return { showBan, showKick, banText, hide, get admin() { return adminMod; }, get banned() { return lastBan; } };
 }
