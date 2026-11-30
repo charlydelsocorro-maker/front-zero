@@ -14,7 +14,7 @@ export const PACKS = Object.freeze([
   Object.freeze({ id: 'p500', eclats: 500, cents: 499, bonus: 0, tag: null }),
   Object.freeze({ id: 'p1100', eclats: 1100, cents: 999, bonus: 10, tag: null }),
   Object.freeze({ id: 'p2800', eclats: 2800, cents: 2499, bonus: 12, tag: 'popular' }),
-  Object.freeze({ id: 'p6000', eclats: 6000, cents: 4999, bonus: 20, tag: 'best' }),
+  Object.freeze({ id: 'p6000', eclats: 6000, cents: 4999, bonus: 20, tag: null }),       // « Meilleure offre » is computed (eclats-offers.js bestId), not typed
 ]);
 /** Éclats given by the game itself, at low amounts (the rest of the pass rewards is in pass-season.js). */
 export const GIFT = Object.freeze({ STREAK_DAY7: 50 });
@@ -44,6 +44,39 @@ const TX = {
   included: ['Inclus', 'Included', 'Incluido', 'Inklusive', 'Incluído', 'Incluso'],
   premium: ['Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats'],
   gift: ['+{n} Éclats', '+{n} Éclats', '+{n} Éclats', '+{n} Éclats', '+{n} Éclats', '+{n} Éclats'],
+  /* ---- offers: eclats-offers.js computes every number, these are only the words ---- */
+  ribbon: ['+{n} % offerts', '+{n} % free', '+{n} % gratis', '+{n} % geschenkt', '+{n} % grátis', '+{n} % in regalo'],
+  split: ['{base} achetés + {gift} offerts', '{base} bought + {gift} free', '{base} comprados + {gift} gratis', '{base} gekauft + {gift} geschenkt', '{base} comprados + {gift} grátis', '{base} acquistati + {gift} in regalo'],
+  splitNone: ['{base} achetés, sans bonus', '{base} bought, no bonus', '{base} comprados, sin bonus', '{base} gekauft, ohne Bonus', '{base} comprados, sem bónus', '{base} acquistati, nessun bonus'],
+  was: ['au lieu de {n}', 'instead of {n}', 'en vez de {n}', 'statt {n}', 'em vez de {n}', 'invece di {n}'],
+  perEuro: ['{n} É par €', '{n} É per €', '{n} É por €', '{n} É pro €', '{n} É por €', '{n} É per €'],
+  rate: ['Base : 100 É par euro. Le reste est offert.', 'Base: 100 É per euro. The rest is free.', 'Base: 100 É por euro. El resto es gratis.', 'Basis: 100 É pro Euro. Der Rest ist geschenkt.', 'Base: 100 É por euro. O resto é grátis.', 'Base: 100 É per euro. Il resto è in regalo.'],
+  firstTitle: ['Première recharge : Éclats offerts doublés', 'First top-up: free Éclats doubled', 'Primera recarga: Éclats gratis duplicados', 'Erste Aufladung: Geschenk-Éclats verdoppelt', 'Primeiro carregamento: Éclats grátis a dobrar', 'Prima ricarica: Éclats in regalo raddoppiati'],
+  firstSub: ['Sur ton premier achat, la part offerte compte double. Une seule fois.', 'On your first purchase, the free part counts double. Once only.', 'En tu primera compra, la parte gratis cuenta doble. Solo una vez.', 'Beim ersten Kauf zählt der Geschenkanteil doppelt. Nur einmal.', 'Na tua primeira compra, a parte grátis conta a dobrar. Só uma vez.', 'Al primo acquisto la parte in regalo vale doppio. Una volta sola.'],
+  firstTag: ['Offerts ×2', 'Free ×2', 'Gratis ×2', 'Geschenk ×2', 'Grátis ×2', 'Regalo ×2'],
+  wkTitle: ['Bonus du week-end', 'Weekend bonus', 'Bonus de fin de semana', 'Wochenend-Bonus', 'Bónus de fim de semana', 'Bonus del weekend'],
+  wkOn: ['+{n} points offerts sur chaque pack', '+{n} free points on every pack', '+{n} puntos gratis en cada pack', '+{n} Bonuspunkte auf jedes Paket', '+{n} pontos grátis em cada pack', '+{n} punti in regalo su ogni pack'],
+  wkEnds: ['Fin dans {t}', 'Ends in {t}', 'Termina en {t}', 'Endet in {t}', 'Termina em {t}', 'Finisce tra {t}'],
+  wkRule: ['Du vendredi 18 h au dimanche 23 h 59, heure locale.', 'Friday 6 pm to Sunday 11:59 pm, local time.', 'Del viernes 18 h al domingo 23:59, hora local.', 'Freitag 18 Uhr bis Sonntag 23:59 Uhr, Ortszeit.', 'De sexta 18 h a domingo 23:59, hora local.', 'Da venerdì alle 18 a domenica alle 23:59, ora locale.'],
+  wkNext: ['Prochain bonus : vendredi 18 h', 'Next bonus: Friday 6 pm', 'Próximo bonus: viernes 18 h', 'Nächster Bonus: Freitag 18 Uhr', 'Próximo bónus: sexta-feira 18 h', 'Prossimo bonus: venerdì ore 18'],
+  wkIn: ['dans {t}', 'in {t}', 'en {t}', 'in {t}', 'em {t}', 'tra {t}'],
+  wkTag: ['Week-end +{n}', 'Weekend +{n}', 'Finde +{n}', 'Wochenende +{n}', 'Fim de semana +{n}', 'Weekend +{n}'],
+  dayU: ['j', 'd', 'd', 'T', 'd', 'g'],
+  plusKind: ['Abonnement mensuel', 'Monthly subscription', 'Suscripción mensual', 'Monatsabo', 'Subscrição mensal', 'Abbonamento mensile'],
+  plusNow: ['{n} Éclats d’un coup', '{n} Éclats at once', '{n} Éclats de golpe', '{n} Éclats sofort', '{n} Éclats de uma vez', '{n} Éclats subito'],
+  plusDaily: ['+{n} Éclats à récupérer chaque jour de connexion, pendant {d} jours (jusqu’à {max})', '+{n} Éclats to claim every day you log in, for {d} days (up to {max})', '+{n} Éclats por cada día que te conectes, durante {d} días (hasta {max})', '+{n} Éclats für jeden Login-Tag, {d} Tage lang (bis zu {max})', '+{n} Éclats por cada dia em que entras, durante {d} dias (até {max})', '+{n} Éclats per ogni giorno di accesso, per {d} giorni (fino a {max})'],
+  plusTotal: ['Total jusqu’à {n} Éclats par mois', 'Total up to {n} Éclats per month', 'Total hasta {n} Éclats al mes', 'Insgesamt bis zu {n} Éclats pro Monat', 'Total até {n} Éclats por mês', 'Totale fino a {n} Éclats al mese'],
+  plusPrice: ['{price} / mois', '{price} / month', '{price} / mes', '{price} / Monat', '{price} / mês', '{price} / mese'],
+  plusRenew: ['Renouvellement mensuel, résiliable à tout moment', 'Renews monthly, cancel any time', 'Renovación mensual, cancelable en cualquier momento', 'Monatliche Verlängerung, jederzeit kündbar', 'Renovação mensal, cancelável a qualquer momento', 'Rinnovo mensile, disdicibile in qualsiasi momento'],
+  plusVs: ['{n}× plus d’Éclats que le pack à {price}', '{n}× more Éclats than the {price} pack', '{n}× más Éclats que el pack de {price}', '{n}× mehr Éclats als das Paket für {price}', '{n}× mais Éclats do que o pack de {price}', '{n}× più Éclats del pack da {price}'],
+  plusOn: ['FRONT+ actif', 'FRONT+ active', 'FRONT+ activo', 'FRONT+ aktiv', 'FRONT+ ativo', 'FRONT+ attivo'],
+  plusDay: ['Jour {d} sur {n} · {got} Éclats reçus', 'Day {d} of {n} · {got} Éclats received', 'Día {d} de {n} · {got} Éclats recibidos', 'Tag {d} von {n} · {got} Éclats erhalten', 'Dia {d} de {n} · {got} Éclats recebidos', 'Giorno {d} di {n} · {got} Éclats ricevuti'],
+  plusClaim: ['Récupérer +{n} Éclats', 'Claim +{n} Éclats', 'Recoger +{n} Éclats', '+{n} Éclats abholen', 'Receber +{n} Éclats', 'Ritira +{n} Éclats'],
+  plusClaimed: ['Récupéré aujourd’hui. Reviens demain.', 'Claimed today. Come back tomorrow.', 'Recogido hoy. Vuelve mañana.', 'Heute abgeholt. Komm morgen wieder.', 'Recebido hoje. Volta amanhã.', 'Ritirato oggi. Torna domani.'],
+  plusEnded: ['Mois terminé : les {n} jours sont écoulés.', 'Month over: all {n} days are used.', 'Mes terminado: los {n} días han pasado.', 'Monat vorbei: alle {n} Tage sind um.', 'Mês terminado: os {n} dias passaram.', 'Mese finito: i {n} giorni sono passati.'],
+  plusGot: ['+{n} Éclats FRONT+', '+{n} Éclats FRONT+', '+{n} Éclats FRONT+', '+{n} Éclats FRONT+', '+{n} Éclats FRONT+', '+{n} Éclats FRONT+'],
+  plusDaily1: ['FRONT+ : +{n} Éclats du jour', 'FRONT+: today’s +{n} Éclats', 'FRONT+: +{n} Éclats de hoy', 'FRONT+: heute +{n} Éclats', 'FRONT+: +{n} Éclats de hoje', 'FRONT+: +{n} Éclats di oggi'],
+  fixed: ['Montants fixes et garantis, aucun tirage au sort.', 'Fixed, guaranteed amounts. No random draw.', 'Cantidades fijas y garantizadas, sin sorteos.', 'Feste, garantierte Mengen. Keine Zufallsziehung.', 'Quantidades fixas e garantidas, sem sorteios.', 'Quantità fisse e garantite, nessuna estrazione a sorte.'],
   devNote: ['Solde de test (?dev=1)', 'Test balance (?dev=1)', 'Saldo de prueba (?dev=1)', 'Testguthaben (?dev=1)', 'Saldo de teste (?dev=1)', 'Saldo di prova (?dev=1)'],
 };
 const fill = (s, p) => (p ? String(s).replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)) : String(s));

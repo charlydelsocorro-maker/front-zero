@@ -1015,7 +1015,7 @@ export function createMenu(rootEl, deps = {}) {
   let ecBusy = false;
   async function openEclats() {       // [eclats] « Obtenir des Éclats » (eclats-ui.js, loaded on the first click): packs only, the buy button is disabled
     if (ecBusy) return; ecBusy = true;
-    try { await EC.openPacks({ profile, i18n, engine, sfx, onClose: () => { ecBusy = false; scheduleRender(); } }); } finally { setTimeout(() => { ecBusy = false; }, 600); }
+    try { await EC.openPacks({ profile, i18n, engine, settings, sfx, onClose: () => { ecBusy = false; scheduleRender(); } }); } finally { setTimeout(() => { ecBusy = false; }, 600); }
   }
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;

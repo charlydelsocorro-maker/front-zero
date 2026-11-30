@@ -441,7 +441,7 @@ export async function openShop(deps) {
   const priceNode = q => (q.notSold || q.cost === 0 ? priceText(q) : EC.amountEl(q.cur, q.cost, lang()));       // [eclats] Éclats: number + shard icon, credits: number + ₡
   const premium = q => q.cur === 'eclats' && !q.notSold;
   const limitedText = () => { const ms = Math.max(0, week.end - Date.now()), h = Math.floor(ms / 36e5); return h >= 24 ? EC.tx('limited', lang(), { d: Math.floor(h / 24) }) : EC.tx('limitedH', lang(), { h: Math.max(1, h) }); };       // « Part dans 3 j »
-  const getEclats = () => { sfx('ui'); EC.openPacks({ profile, i18n, engine, sfx, onClose: () => { if (!closed) { draw(); } } }); };
+  const getEclats = () => { sfx('ui'); EC.openPacks({ profile, i18n, engine, settings: deps.settings, sfx, onClose: () => { if (!closed) { draw(); } } }); };
   /** The finish's picture; if the file is missing, its generated pattern takes the same place. */
   function finishPic(box, fid, place) {
     const swatch = () => { const c = el('canvas', { width: 128, height: 128, 'aria-hidden': 'true', style: `background:${hex(finishById(fid).c[1])};${place}` }); box.append(c); swatchJobs.push({ c, id: fid }); pumpSwatches(); };

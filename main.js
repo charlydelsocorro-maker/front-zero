@@ -60,6 +60,9 @@ engine.on('matchStart', () => { try { menu.hide(); } catch { /* the menu hides i
 if (dev) window.__fz = { engine, menu, settings, profile, net, i18n, audio, MAPS, MODES };
 // [eclats] dev only (?dev=1): __fz.grantEclats(1500) adds test Éclats to the LOCAL balance. The real wallet will be server-side; there is no such call in a normal session.
 if (dev) window.__fz.grantEclats = n => profile.awardEclats(n, 'dev');
+// [eclats] dev only (?dev=1): __fz.devFrontPlus() starts a FRONT+ month on the LOCAL profile (500 Éclats at once, then 40 per day to claim on the packs screen), since buying is disabled.
+// __fz.devBuyPack('p1100') simulates a pack purchase (credits the quoted total, records the history so the first-top-up doubling ends). Neither exists in a normal session.
+if (dev) import('./eclats-offers.js').then(o => { window.__fz.devFrontPlus = () => o.activatePlus(profile); window.__fz.devBuyPack = id => o.applyPurchase(profile, id); window.__fz.eclatsOffers = o; }).catch(e => console.warn('[eclats] offers', e));
 // motion layers (menus, HUD, world life): purely visual, loaded after the menu so they never delay it; a failure leaves the game as it was
 // ON by default since 24/11 (exclusive GPU: load +0.2 %, CPU x4 +1.4 %, no task over 250 ms from these layers; see the dev notes). ?motion=0 turns them off.
 if (params.get('motion') !== '0') for (const f of ['./ui-motion.js', './hud-motion.js', './engine-ambient.js']) import(f).then(m => m.install({ engine, settings, i18n, profile, menuRoot, hudRoot })).catch(e => console.warn('[motion]', f, e));

@@ -13,4 +13,4 @@ services:
       - key: FZ_TRUST_PROXY
         value: "1"
       - key: FZ_ORIGINS
-        value: "https://charlydelsocorro-maker.github.io"
+        value: "https://frontzero.io"

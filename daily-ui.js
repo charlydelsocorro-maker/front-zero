@@ -3,6 +3,7 @@
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
 import { loginStatus, claimLogin, markShown, ECO } from './economy.js';
 import * as EC from './eclats.js';       // [eclats] day 7 also gives Éclats
+import * as OF from './eclats-offers.js';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -72,6 +73,8 @@ export function createDaily({ profile, root, i18n, sfx, toast, visible, now = ()
         el('small', { text: L('day', { n }) }), el('b', { text: nf(cr) }), ECO.LOGIN_EC[i] ? el('em', { 'aria-label': EC.amountText('eclats', ECO.LOGIN_EC[i], lang()) }, `+${ECO.LOGIN_EC[i]}`, EC.iconEl()) : null));
     });
     card.append(days);
+    // [eclats] FRONT+ (dev activation only while buying is disabled): the 40 Éclats of the day can be claimed from here too, once per calendar day
+    try { const pl = OF.plusStatus(profile, now()); if (pl.canClaim) card.append(el('button', { type: 'button', class: 'fzd-go fzd-plus', 'data-fid': 'daily:plus', text: EC.tx('plusDaily1', lang(), { n: OF.OFFERS.PLUS.daily }), onclick: () => { const r = OF.claimPlus(profile, now()); if (r.ok) { play('buy'); try { toast && toast(EC.tx('plusGot', lang(), { n: r.eclats })); } catch { /* optional */ } } draw(); } })); } catch { /* optional */ }
     if (s.claimed) {
       card.append(el('p', { class: 'fzd-note', role: 'status', text: gotNow ? `${L('got', { n: nf(gotNow) })}${gotEc ? ' · ' + EC.tx('gift', lang(), { n: nf(gotEc) }) : ''} · ${L('back', { n: nf(s.tomorrowReward) })}` : L('back', { n: nf(s.tomorrowReward) }) }));
     } else {
