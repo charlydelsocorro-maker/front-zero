@@ -1472,7 +1472,7 @@ try { Front = require('../front-war.js')({ rooms, T, ORIGINS, TRUST_PROXY, LIMIT
 catch (e) { Front = null; console.warn('living front unavailable:', e.message); }
 /* ---------- player accounts (account-server.js, auth-google.js, account-store.js at the root): Google sign-in, profile sync. Without them: guests only. ---------- */
 let Accounts = null;
-try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY }); }
+try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY, rooms, send, take, leave: leaveRoom, sockets: () => wss.clients }); }       // rooms, sockets, leave: admin tools (admin-server.js: online view, kick, ban)
 catch (e) { Accounts = null; console.warn('player accounts unavailable:', e.message); }
 
 /* ---------- connection lifecycle ---------- */
@@ -1549,7 +1549,7 @@ function onConnection(ws, ip) {
     let m;
     try { m = JSON.parse(data.toString('utf8')); } catch { return strike(p, 'bad_json'); }
     if (!isObj(m) || typeof m.t !== 'string' || !Object.hasOwn(HANDLERS, m.t)) return strike(p, 'bad_message');
-    if (Accounts && (m.t === 'create' || m.t === 'join' || m.t === 'quick')) { try { Accounts.onJoinMsg(p, m); } catch (e) { console.error('accounts join', e); } }       // account pseudo as the name (m.acct)
+    if (Accounts && (m.t === 'create' || m.t === 'join' || m.t === 'quick')) { let go = true; try { go = Accounts.onJoinMsg(p, m) !== false; } catch (e) { console.error('accounts join', e); } if (!go) return; }       // account pseudo as the name (m.acct); false: suspended account, already answered 'banned'
     const [bucket, fn] = HANDLERS[m.t];
     if (!take(p, bucket)) return m.t === 'state' ? undefined : strike(p, 'rate_limited');       // a burst of old positions after a Wi-Fi stall is not abuse
     if (Relay && p.dq && Relay.hold(p, m)) return;

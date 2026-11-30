@@ -1,0 +1,134 @@
+// FRONT ZÉRO — account status, client (loaded by main.js right after account-ui.js; small; a guest makes no request because of it).
+// 1. Suspended account. The server refuses a suspended account everywhere (account-server.js): HTTP 403 {err:'banned', until, reason}
+//    (sign-in, sync, export...), and on the game socket {t:'error', code:'banned', until, reason} for create / join / quick; a live socket is
+//    closed at the moment of the ban (close code 4003). This module shows it: « Ton compte est suspendu jusqu’au … — motif : … »
+//    (or « définitivement »). Background sync refusals show it once; online play and sign-in attempts show it each time.
+// 2. Kicked by an admin ({t:'error', code:'kicked'}, close code 4001): a short message.
+// 3. Admin. Only the server decides (env FZ_ADMINS); GET /api/me then carries admin:true. When an /api/me answer says so, admin-ui.js is
+//    loaded and adds its ADMIN button. Nothing here grants anything: every admin route checks the session on the server.
+// How: the answers of the existing account calls are read as they pass (one wrapper around fetch, only for /api/ addresses: a 403 or a
+// GET /api/me), so no request is added; one GET /api/me is made only if none was seen 6 s after start for a signed-in player.
+const KEY = 'frontzero.account';
+const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
+const LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];
+const TX = {
+  title: ['Compte suspendu', 'Account suspended', 'Cuenta suspendida', 'Konto gesperrt', 'Conta suspensa', 'Account sospeso'],
+  until: ['Ton compte est suspendu jusqu’au {d}', 'Your account is suspended until {d}', 'Tu cuenta está suspendida hasta el {d}', 'Dein Konto ist gesperrt bis {d}', 'A tua conta está suspensa até {d}', 'Il tuo account è sospeso fino al {d}'],
+  perm: ['Ton compte est suspendu définitivement', 'Your account is suspended permanently', 'Tu cuenta está suspendida de forma definitiva', 'Dein Konto ist dauerhaft gesperrt', 'A tua conta está suspensa definitivamente', 'Il tuo account è sospeso definitivamente'],
+  reason: [' — motif : {r}', ' — reason: {r}', ' — motivo: {r}', ' — Grund: {r}', ' — motivo: {r}', ' — motivo: {r}'],
+  note: ['Pendant la suspension, le jeu en ligne et la sauvegarde de ce compte sont bloqués.', 'While it lasts, online play and this account’s saves are blocked.', 'Mientras dure, el juego en línea y el guardado de esta cuenta están bloqueados.', 'Solange sie gilt, sind Online-Spiel und Speichern dieses Kontos gesperrt.', 'Enquanto durar, o jogo online e a gravação desta conta estão bloqueados.', 'Finché dura, il gioco online e il salvataggio di questo account sono bloccati.'],
+  kickedT: ['Retiré de la partie', 'Removed from the match', 'Expulsado de la partida', 'Aus dem Spiel entfernt', 'Removido da partida', 'Rimosso dalla partita'],
+  kicked: ['Un administrateur t’a retiré du salon.', 'An administrator removed you from the room.', 'Un administrador te ha sacado de la sala.', 'Ein Administrator hat dich aus dem Raum entfernt.', 'Um administrador retirou-te da sala.', 'Un amministratore ti ha rimosso dalla stanza.'],
+  close: ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Fechar', 'Chiudi'],
+};
+const CSS = `
+#fzban{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,9,6,.82);font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#d8c9a3}
+#fzban .fzban-box{width:100%;max-width:600px;display:grid;gap:14px;padding:22px 24px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #e0492f;background:linear-gradient(180deg,#191c14,#12140e);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+#fzban.is-kick .fzban-box{border-left-color:#f0ae2e}
+#fzban h2{display:flex;align-items:center;gap:12px;margin:0;font-size:30px;font-weight:800;letter-spacing:.06em;line-height:1.05;text-transform:uppercase;color:#f4ecd8}
+#fzban h2 svg{flex:none;width:30px;height:30px;color:#e0492f}
+#fzban.is-kick h2 svg{color:#f0ae2e}
+#fzban p{margin:0;font-size:21px;line-height:1.3;overflow-wrap:anywhere}
+#fzban p.fzban-note{font-size:17px;color:#a5a18a}
+#fzban button{justify-self:start;min-height:44px;padding:8px 26px;font:inherit;font-size:19px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#181407;border:1px solid #f0ae2e;background:#f0ae2e;cursor:pointer}
+#fzban button:hover,#fzban button:focus-visible{background:#ffc24a;outline:2px solid #f4ecd8;outline-offset:2px}
+@media (max-width:760px){#fzban .fzban-box{padding:18px 16px}#fzban h2{font-size:25px}#fzban p{font-size:19px}#fzban button{justify-self:stretch}}
+`;
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const signedIn = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!(isObj(o) && o.tok); } catch { return false; } };
+
+export function install(deps = {}) {
+  const { acc, net, i18n } = deps;
+  const li = () => { const i = LANGS.indexOf(i18n && i18n.lang); return i < 0 ? 0 : i; };
+  const L = (k, v) => String((TX[k] || [k])[li()] || TX[k][0]).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] !== undefined ? v[n] : ''));
+  try { if (!document.getElementById('fzban-css')) { const s = document.createElement('style'); s.id = 'fzban-css'; s.textContent = CSS; document.head.append(s); } } catch { /* cosmetic */ }
+
+  /* ---------- the notice ---------- */
+  let layer = null, dismissed = false, lastBan = null, shownAt = 0;
+  const fmtDate = t => { try { return new Date(t).toLocaleString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return new Date(t).toISOString(); } };
+  /** The sentence the player reads (exported for tests through the returned api). */
+  function banText(b) {
+    const head = b && Number.isFinite(b.until) ? L('until', { d: fmtDate(b.until) }) : L('perm');
+    const r = b && typeof b.reason === 'string' && b.reason.trim() ? L('reason', { r: b.reason.trim() }) : '';
+    return head + r + '.';
+  }
+  function hide() { if (layer) { layer.remove(); layer = null; } }
+  function card(kind, title, text, note) {
+    hide();
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+    layer = mk('div', kind === 'kick' ? 'is-kick' : ''); layer.id = 'fzban';
+    layer.setAttribute('role', 'alertdialog'); layer.setAttribute('aria-modal', 'true'); layer.setAttribute('aria-labelledby', 'fzban-t'); layer.setAttribute('aria-describedby', 'fzban-p');
+    layer.dataset.fid = kind === 'kick' ? 'account:kicked' : 'account:banned';
+    const box = mk('div', 'fzban-box'), h = mk('h2'); h.id = 'fzban-t';
+    const ic = mk('span'); ic.innerHTML = ICON; h.append(ic.firstChild, title);
+    const p = mk('p', null, text); p.id = 'fzban-p';
+    const ok = mk('button', null, L('close')); ok.type = 'button'; ok.dataset.fid = 'account:notice-close';
+    const close = () => { hide(); if (kind === 'ban') dismissed = true; };
+    ok.addEventListener('click', close);
+    layer.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') close(); else ok.focus(); } });
+    box.append(h, p); if (note) box.append(mk('p', 'fzban-note', note)); box.append(ok); layer.append(box);
+    document.body.append(layer);
+    try { if (document.pointerLockElement) document.exitPointerLock(); ok.focus(); } catch { /* focus is a nicety */ }
+  }
+  /** force: the player just tried something (online play, sign-in); otherwise shown once until closed. */
+  function showBan(b, force) {
+    lastBan = { until: b && Number.isFinite(b.until) ? b.until : null, reason: b && typeof b.reason === 'string' ? b.reason.slice(0, 200) : '' };
+    if (lastBan.until !== null && lastBan.until <= Date.now()) return;       // already over
+    if (!force && (dismissed || layer)) return;
+    shownAt = Date.now();
+    card('ban', L('title'), banText(lastBan), L('note'));
+  }
+  function showKick() { card('kick', L('kickedT'), L('kicked'), ''); }
+
+  /* ---------- reading the account answers as they pass ---------- */
+  let meSeen = false, adminMod = null, adminLoad = null;
+  function setAdmin(on) {
+    if (on) {
+      if (!adminLoad) adminLoad = import('./admin-ui.js').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
+    } else if (adminLoad) {
+      const p = adminLoad; adminLoad = null;
+      p.then(m => { try { if (m) m.destroy(); } catch { /* gone */ } }); adminMod = null;
+    }
+  }
+  const pathOf = u => { try { return new URL(String(u), location.href).pathname; } catch { return ''; } };
+  function watch(input, init, r) {
+    const url = typeof input === 'string' ? input : input && input.url, path = pathOf(url);
+    if (!path.startsWith('/api/')) return;
+    const method = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+    if (r.status === 403) {
+      r.clone().json().then(j => { if (isObj(j) && j.err === 'banned') { showBan(j, path === '/api/auth/google' || path === '/api/auth/pseudo'); if (path === '/api/me') { meSeen = true; setAdmin(false); } } }).catch(() => {});
+    } else if (r.status === 200 && method === 'GET' && path === '/api/me') {
+      meSeen = true;
+      r.clone().json().then(j => { if (isObj(j) && typeof j.pseudo === 'string') { setAdmin(j.admin === true); if (layer && !layer.classList.contains('is-kick')) hide(); } }).catch(() => {});
+    } else if (r.status === 401 && path === '/api/me') setAdmin(false);
+  }
+  const orig = window.fetch;
+  if (typeof orig === 'function' && !orig.__fzStatus) {
+    const wrapped = function (input, init) {
+      const p = orig.apply(window, arguments);
+      try { return p.then(r => { try { watch(input, init, r); } catch { /* watching never breaks a call */ } return r; }); } catch { return p; }
+    };
+    wrapped.__fzStatus = true;
+    window.fetch = wrapped;
+  }
+
+  /* ---------- the game socket ---------- */
+  if (net && typeof net.on === 'function') {
+    try {
+      net.on('error', e => { const c = e && e.code; if (c === 'banned') showBan(e, true); else if (c === 'kicked') showKick(); });
+      net.on('close', e => {       // the message comes first; the close code is the fallback when it was lost
+        if (!e || Date.now() - shownAt < 3000 || layer) return;
+        if (e.code === 4003) showBan(lastBan || {}, true); else if (e.code === 4001) showKick();
+      });
+    } catch { /* optional */ }
+  }
+
+  /* ---------- sign-in, sign-out ---------- */
+  let wasIn = signedIn();
+  try { if (acc && typeof acc.on === 'function') acc.on(st => { const now = !!(st && st.signedIn); if (now === wasIn) return; wasIn = now; if (!now) { setAdmin(false); hide(); dismissed = false; } }); } catch { /* optional */ }
+  // the account module reads /api/me 1.5 s after start; if this page saw no answer by 6 s (another sync schedule), ask once
+  setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
+
+  return { showBan, showKick, banText, hide, get admin() { return adminMod; }, get banned() { return lastBan; } };
+}

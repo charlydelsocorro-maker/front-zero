@@ -9,7 +9,8 @@
    a damaged file costs one account, deleting an account deletes its file. Each write: temp file, fsync, rename over (atomic on the same
    disk), then fsync of the folder where the system allows it. Writes are async (libuv thread pool) so the game loop never waits on the disk;
    writes of one account are serialised and coalesced (the latest version wins); a last synchronous flush runs at process exit.
-   Record: { v:1, id, sub (salted hash), pseudo, created, updated, seen, rev, profile, sessions:[{h, c, u, e, r?}] }.
+   Record: { v:1, id, sub (salted hash), pseudo, created, updated, seen, rev, profile, sessions:[{h, c, u, e, r?}], ban? }.
+   ban (admin-server.js): { until: ms | null (permanent), reason, by: admin account id, at: ms }; past `until` it no longer counts (kept as history).
    Never stored: email, name, picture, the raw Google id, raw session tokens (only their SHA-256).
    Sessions: 32 random bytes (base64url) given to the client once; 90 days; a session used more than 7 days after it was made is
    replaced by a new one (the old one keeps working 60 s for requests already on their way); at most 8 per account.
@@ -79,6 +80,9 @@ async function writeAtomic(file, text) {
 
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** A record's ban as kept in memory: { until (ms | null = permanent), reason } or null (none, or a damaged field). */
+const banShape = b => (isObj(b) && (b.until === null || Number.isFinite(b.until)) ? { until: b.until, reason: typeof b.reason === 'string' ? b.reason.slice(0, 200) : '' } : null);
+const banLive = (b, t) => !!b && (b.until === null || b.until > t);
 
 /* ---------- the store ---------- */
 const EXITS = new Set(); let exitHooked = false;
@@ -102,12 +106,12 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   const subHash = sub => { if (!salt) ensure(); return crypto.createHmac('sha256', Buffer.from(salt, 'hex')).update('google:' + String(sub)).digest('hex'); };
 
   // Indexes, rebuilt from the files at start.
-  const meta = new Map();       // id -> { sub, pk, seen, ses: [{h, e}] }
+  const meta = new Map();       // id -> { sub, pk, pseudo, created, seen, ban, ses: [{h, e}] }   (ban: banShape, so a ban is checked without reading the disk)
   const bySub = new Map(), byPseudo = new Map(), bySession = new Map();
   const cache = new Map();      // id -> record (LRU)
   const pending = new Map(), writing = new Map(), gone = new Set();
   const index = rec => {
-    const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, seen: rec.seen || rec.updated || rec.created, ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })) };
+    const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, created: rec.created, seen: rec.seen || rec.updated || rec.created, ban: banShape(rec.ban), ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })) };
     const old = meta.get(rec.id); if (old) for (const s of old.ses) if (bySession.get(s.h) === rec.id) bySession.delete(s.h);
     meta.set(rec.id, m); bySub.set(m.sub, rec.id); byPseudo.set(m.pk, rec.id); for (const s of m.ses) bySession.set(s.h, rec.id);
   };
@@ -231,11 +235,22 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     fsyncDirSync(accDir);
     return true;
   }
-  /** Daily upkeep: expired sessions out, accounts unused for 3 years deleted. */
+  /** Admin (admin-server.js): sets or clears (null) the account's ban. -> { rec, saved } or null (no such account). */
+  function setBan(id, ban) {
+    const rec = get(id); if (!rec) return null;
+    if (ban) rec.ban = { until: ban.until === null ? null : Number(ban.until), reason: String(ban.reason || '').slice(0, 200), by: String(ban.by || ''), at: Number(ban.at) || now() };
+    else delete rec.ban;
+    return { rec, saved: persist(rec) };
+  }
+  /** The account's ban while it runs: { until (ms | null = permanent), reason } or null. Memory only (safe on the game loop). */
+  function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason } : null; }
+  /** Admin listing: one light entry per account, from memory. */
+  function scan() { const out = []; for (const [id, m] of meta) if (!gone.has(id)) out.push({ id, pseudo: m.pseudo, created: m.created, seen: m.seen, ban: m.ban }); return out; }
+  /** Daily upkeep: expired sessions out, accounts unused for 3 years deleted (not while a ban runs: deleting would lift it). */
   async function purge() {
     const t = now(); let sessions = 0, accounts = 0;
     for (const [id, m] of [...meta]) {
-      if (t - (m.seen || 0) > TT.inactive) { await remove(id); accounts++; continue; }
+      if (t - (m.seen || 0) > TT.inactive && !banLive(m.ban, t)) { await remove(id); accounts++; continue; }
       if (m.ses.some(s => s.e <= t)) { const rec = get(id); if (!rec) continue; const before = rec.sessions.length; rec.sessions = rec.sessions.filter(s => s.e > t && !(s.r && s.r <= t)); sessions += before - rec.sessions.length; persist(rec); }
     }
     if (sessions || accounts) console.log(`[accounts] upkeep: ${sessions} expired session(s), ${accounts} inactive account(s) removed`);
@@ -247,7 +262,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     dir: root, get size() { return meta.size; }, subHash, checkPseudo,
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
-    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close,
+    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan,
     get pendingWrites() { return pending.size + writing.size; },
   };
 }

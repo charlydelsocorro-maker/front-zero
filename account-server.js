@@ -20,7 +20,11 @@
    FZ_ACCOUNTS_PER_IP (tests only: new accounts per address per day, default 10).
    WebSocket: onJoinMsg(p, m) reads an optional m.acct (session token) on create / join / quick: valid -> the room shows the account
    pseudo instead of the free name; the token is removed from the message at once. A guest whose free name is a registered pseudo is shown
-   as "~name". Older clients send no acct and play exactly as before. */
+   as "~name". Older clients send no acct and play exactly as before.
+   Admin (admin-server.js, env FZ_ADMINS = account ids): /api/admin/* routes, GET /api/me adds admin:true for those accounts only.
+   Suspended account (record field ban, set by an admin; ends by itself at ban.until, null = permanent): Google sign-in, pseudo creation and
+   every call with its session -> 403 {err:'banned', until, reason}; the session is kept, not rotated, usable again once the ban is over.
+   On the game socket, onJoinMsg answers {t:'error', code:'banned', until, reason} itself and returns false: server.js drops the message. */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
@@ -143,11 +147,11 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact')) return false;
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
     if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/account', '/api/account/export', '/api/contact'].includes(route)) {
-      if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account')) return false;       // e.g. /api/members or /api/contacts: not ours
+      if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', Vary: 'Origin' };
@@ -162,6 +166,7 @@ function createAccounts(api = {}) {
       'POST /api/auth/google': ['auth', authGoogle], 'POST /api/auth/pseudo': ['auth', createAccount], 'GET /api/auth/pseudo': ['read', pseudoFree],
       'POST /api/auth/logout': ['write', logout], 'GET /api/me': ['read', getMe], 'PUT /api/me': ['write', putMe],
       'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact],
+      ...(Admin ? Admin.routes : null),       // /api/admin/* (admin-server.js)
     };
     const r = routes[req.method + ' ' + route];
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
@@ -172,6 +177,8 @@ function createAccounts(api = {}) {
   }
   const withSession = (ctx, fn, rotate = true) => {       // rotate: false where the answer cannot carry a new token (export file, deletion)
     const tok = bearer(ctx.req); if (!tok) { ctx.req.resume(); return ctx.end(401, { err: 'auth' }); }
+    const pk = store.peekSession(tok), ban = pk ? store.banOf(pk.id) : null;       // suspended: refused before the session is touched (kept, not rotated)
+    if (ban) { ctx.req.resume(); return ctx.end(403, banned(ban)); }
     const s = store.useSession(tok, { rotate }); if (!s) { ctx.req.resume(); return ctx.end(401, { err: 'auth' }); }
     return fn(s, s.rotated ? { session: s.rotated } : null, tok);
   };
@@ -180,6 +187,12 @@ function createAccounts(api = {}) {
     if (b.code) { ctx.end(b.code, { err: b.err || ({ 400: 'bad_body', 408: 'timeout', 413: 'too_large', 415: 'json_only' })[b.code] }, b.code === 413 ? { Connection: 'close' } : null); return null; }
     return b.body;
   }
+  const banned = ban => ({ v: 1, err: 'banned', until: ban.until, reason: ban.reason });       // what a suspended player is told (never who banned)
+  const banOfSub = sh => { const id = store.findBySub(sh); return id ? store.banOf(id) : null; };
+
+  /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
+  let Admin = null;
+  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
 
   /* ---------- routes ---------- */
   async function authGoogle(ctx) {
@@ -188,6 +201,7 @@ function createAccounts(api = {}) {
     let claims; try { claims = await auth.verifier.verify(b.credential); } catch (e) { return ctx.end(401, { err: 'bad_token', why: e && e.code ? e.code : 'error' }); }
     if (claims.jti) { if (jtis.has(claims.jti)) return ctx.end(401, { err: 'bad_token', why: 'replay' }); if (jtis.size < 100000) jtis.set(claims.jti, claims.exp * 1000 + 120e3); }
     const sh = store.subHash(claims.sub);
+    { const ban = banOfSub(sh); if (ban) return ctx.end(403, banned(ban)); }       // suspended account: no new session
     const s = store.signIn(sh);
     if (s) { await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
     const ticket = crypto.randomBytes(32).toString('base64url'), exp = now() + 10 * 60e3;
@@ -204,6 +218,7 @@ function createAccounts(api = {}) {
     const bad = shape(b, ['ticket', 'pseudo'], ['profile']); if (bad) return ctx.end(400, { err: 'schema', path: bad });
     const tk = typeof b.ticket === 'string' && /^[A-Za-z0-9_-]{43}$/.test(b.ticket) ? tickets.get(sha256(b.ticket)) : null;
     if (!tk || tk.exp <= now()) return ctx.end(401, { err: 'ticket' });
+    { const ban = banOfSub(tk.sh); if (ban) { tickets.delete(sha256(b.ticket)); return ctx.end(403, banned(ban)); } }       // an account made meanwhile (another tab) and suspended since
     const why = checkPseudo(b.pseudo); if (why) return ctx.end(400, { err: 'pseudo', why });
     if (store.pseudoTaken(b.pseudo)) return ctx.end(409, { err: 'pseudo', why: 'taken' });
     let profile = null;
@@ -224,7 +239,7 @@ function createAccounts(api = {}) {
     ctx.end(200, { v: 1, ok: 1 });
   }
   function getMe(ctx) {
-    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, profile: s.rec.profile, ...extra }); });
+    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, profile: s.rec.profile, ...(Admin && Admin.isAdmin(s.id) ? { admin: true } : null), ...extra }); });       // admin: only for FZ_ADMINS accounts, absent for everyone else
   }
   function putMe(ctx) {
     return withSession(ctx, async (s, extra) => {
@@ -284,17 +299,23 @@ function createAccounts(api = {}) {
   { const p = () => purgeContact(); setTimeout(p, 90e3).unref(); setInterval(p, 864e5).unref(); }
 
   /* ---------- WebSocket: the account pseudo as the display name ---------- */
+  /** -> false when the message must go no further: a suspended account (the 'banned' error is sent here, rate limited like any error). */
   function onJoinMsg(p, m) {
-    if (!store || !m || typeof m !== 'object') return;
+    if (!store || !m || typeof m !== 'object') return true;
     const tok = m.acct; if (own(m, 'acct')) delete m.acct;       // never kept, never sent to anyone
     const s = typeof tok === 'string' ? store.peekSession(tok) : null;
-    if (s) { p.acct = s.id; m.name = s.pseudo; return; }
+    if (s) {
+      const ban = store.banOf(s.id);
+      if (ban) { p.acct = null; if (api.send && (!api.take || api.take(p, 'err'))) api.send(p, { t: 'error', code: 'banned', until: ban.until, reason: ban.reason }); return false; }
+      p.acct = s.id; m.name = s.pseudo; return true;
+    }
     p.acct = null;
     const n = typeof m.name === 'string' ? m.name.trim() : '';
     if (n && store.pseudoTaken(n)) m.name = '~' + n.slice(0, 15);       // a guest cannot pass for a registered player
+    return true;
   }
 
-  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, close: async () => { clearInterval(sweep); if (store) await store.close(); } };
+  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, close: async () => { clearInterval(sweep); if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;

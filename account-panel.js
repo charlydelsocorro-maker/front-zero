@@ -6,7 +6,6 @@ const GIS_URL = 'https://accounts.google.com/gsi/client';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {
   title: ['Compte FRONT ZÉRO', 'FRONT ZÉRO account', 'Cuenta FRONT ZÉRO', 'FRONT ZÉRO-Konto', 'Conta FRONT ZÉRO', 'Account FRONT ZÉRO'],
-  pitch: ['Garde ta progression (crédits, niveau, armes, tenues) sur tous tes appareils.', 'Keep your progress (credits, level, weapons, outfits) on all your devices.', 'Guarda tu progreso (créditos, nivel, armas, atuendos) en todos tus dispositivos.', 'Behalte deinen Fortschritt (Credits, Level, Waffen, Outfits) auf all deinen Geräten.', 'Guarda o teu progresso (créditos, nível, armas, fardas) em todos os teus aparelhos.', 'Conserva i tuoi progressi (crediti, livello, armi, tenute) su tutti i tuoi dispositivi.'],
   keep: ['On garde seulement un pseudo et ta progression de jeu. Jamais ton e-mail, ton nom ni ta photo.', 'We only keep a nickname and your game progress. Never your email, your name or your picture.', 'Solo guardamos un apodo y tu progreso de juego. Nunca tu correo, tu nombre ni tu foto.', 'Wir speichern nur einen Spielernamen und deinen Spielfortschritt. Nie deine E-Mail, deinen Namen oder dein Foto.', 'Guardamos apenas um nome de jogador e o teu progresso. Nunca o teu e-mail, o teu nome nem a tua foto.', 'Conserviamo solo un nickname e i tuoi progressi di gioco. Mai la tua email, il tuo nome o la tua foto.'],
   carry: ['Ta progression actuelle (niveau {l}, {c} ₡) sera rattachée à ton compte.', 'Your current progress (level {l}, {c} ₡) will be added to your account.', 'Tu progreso actual (nivel {l}, {c} ₡) se añadirá a tu cuenta.', 'Dein aktueller Fortschritt (Level {l}, {c} ₡) wird deinem Konto hinzugefügt.', 'O teu progresso atual (nível {l}, {c} ₡) será juntado à tua conta.', 'I tuoi progressi attuali (livello {l}, {c} ₡) saranno aggiunti al tuo account.'],
   minors: ['Moins de 15 ans ? Demande l’accord d’un parent avant de créer un compte.', 'Under 15? Ask a parent for permission before creating an account.', '¿Menos de 15 años? Pide permiso a un padre o madre antes de crear una cuenta.', 'Unter 15? Frag vorher einen Elternteil um Erlaubnis.', 'Menos de 15 anos? Pede autorização a um dos pais antes de criar uma conta.', 'Meno di 15 anni? Chiedi il permesso a un genitore prima di creare un account.'],
@@ -25,15 +24,19 @@ const TX = {
   'why.taken': ['Ce pseudo est déjà pris.', 'This nickname is taken.', 'Ese apodo ya está ocupado.', 'Dieser Name ist schon vergeben.', 'Esse nome já está ocupado.', 'Questo nickname è già preso.'],
   'why.blocked': ['Ce pseudo n’est pas accepté. Choisis-en un autre.', 'This nickname is not allowed. Pick another one.', 'Ese apodo no está permitido. Elige otro.', 'Dieser Name ist nicht erlaubt. Wähle einen anderen.', 'Esse nome não é permitido. Escolhe outro.', 'Questo nickname non è consentito. Scegline un altro.'],
   'why.reserved': ['Ce pseudo est réservé.', 'This nickname is reserved.', 'Ese apodo está reservado.', 'Dieser Name ist reserviert.', 'Esse nome está reservado.', 'Questo nickname è riservato.'],
-  signedAs: ['Connecté', 'Signed in', 'Conectado', 'Angemeldet', 'Sessão iniciada', 'Connesso'],
-  syncedAt: ['Synchronisé {t}', 'Synced {t}', 'Sincronizado {t}', 'Synchronisiert {t}', 'Sincronizado {t}', 'Sincronizzato {t}'],
-  never: ['Pas encore synchronisé', 'Not synced yet', 'Aún sin sincronizar', 'Noch nicht synchronisiert', 'Ainda não sincronizado', 'Non ancora sincronizzato'],
-  syncPending: ['Modifications en attente d’envoi', 'Changes waiting to be sent', 'Cambios pendientes de envío', 'Änderungen warten auf Übertragung', 'Alterações à espera de envio', 'Modifiche in attesa di invio'],
-  syncNow: ['Synchroniser', 'Sync now', 'Sincronizar', 'Jetzt synchronisieren', 'Sincronizar', 'Sincronizza'],
-  export: ['Télécharger mes données', 'Download my data', 'Descargar mis datos', 'Meine Daten herunterladen', 'Descarregar os meus dados', 'Scarica i miei dati'],
-  signOut: ['Se déconnecter', 'Sign out', 'Cerrar sesión', 'Abmelden', 'Terminar sessão', 'Esci'],
+  "heroT": ["Garde ta progression partout","Keep your progress everywhere","Guarda tu progreso en todas partes","Behalte deinen Fortschritt überall","Guarda o teu progresso em todo o lado","Conserva i progressi ovunque"],
+  "b1": ["Ta progression suit ton compte sur tous tes appareils","Your progress follows your account on every device","Tu progreso te sigue en todos tus dispositivos","Dein Fortschritt folgt dir auf jedem Gerät","O teu progresso acompanha-te em todos os aparelhos","I tuoi progressi ti seguono su ogni dispositivo"],
+  "b2": ["Ton pseudo est réservé : personne d’autre ne peut le prendre","Your nickname is reserved: nobody else can take it","Tu apodo queda reservado: nadie más puede usarlo","Dein Name ist reserviert: niemand sonst kann ihn nehmen","O teu nome fica reservado: mais ninguém o pode usar","Il tuo nickname è riservato: nessun altro può prenderlo"],
+  "b3": ["Rien à installer, c’est gratuit","Nothing to install, it’s free","Nada que instalar, es gratis","Nichts zu installieren, kostenlos","Nada para instalar, é grátis","Niente da installare, è gratis"],
+  "gchip": ["Compte Google","Google account","Cuenta de Google","Google-Konto","Conta Google","Account Google"],
+  "saved": ["Progression sauvegardée automatiquement · {t}","Progress saved automatically · {t}","Progreso guardado automáticamente · {t}","Fortschritt automatisch gespeichert · {t}","Progresso guardado automaticamente · {t}","Progressi salvati automaticamente · {t}"],
+  "savedNow": ["Progression sauvegardée automatiquement","Progress saved automatically","Progreso guardado automáticamente","Fortschritt automatisch gespeichert","Progresso guardado automaticamente","Progressi salvati automaticamente"],
+  "saving": ["Sauvegarde en cours…","Saving…","Guardando…","Speichern läuft…","A guardar…","Salvataggio in corso…"],
+  "lvl": ["Niveau {n}","Level {n}","Nivel {n}","Level {n}","Nível {n}","Livello {n}"],
+  export: ['Télécharger mes données (fichier)','Download my data (file)','Descargar mis datos (archivo)','Meine Daten herunterladen (Datei)','Descarregar os meus dados (ficheiro)','Scarica i miei dati (file)'],
+  signOut: ['Se déconnecter de cet appareil','Sign out of this device','Cerrar sesión en este dispositivo','Von diesem Gerät abmelden','Terminar sessão neste aparelho','Esci da questo dispositivo'],
   signOutNote: ['En te déconnectant, cet appareil repart d’une progression d’invité. La tienne reste sur ton compte.', 'Signing out puts this device back to a guest progress. Yours stays on your account.', 'Al cerrar sesión, este dispositivo vuelve a un progreso de invitado. El tuyo queda en tu cuenta.', 'Nach dem Abmelden startet dieses Gerät mit einem Gastfortschritt. Deiner bleibt im Konto.', 'Ao terminar a sessão, este aparelho volta a um progresso de convidado. O teu fica na conta.', 'Uscendo, questo dispositivo torna a un progresso da ospite. Il tuo resta nell’account.'],
-  delete: ['Supprimer mon compte', 'Delete my account', 'Eliminar mi cuenta', 'Mein Konto löschen', 'Eliminar a minha conta', 'Elimina il mio account'],
+  delete: ['Supprimer mon compte','Delete my account','Eliminar mi cuenta','Mein Konto löschen','Eliminar a minha conta','Elimina il mio account'],
   delT: ['Supprimer ton compte ?', 'Delete your account?', '¿Eliminar tu cuenta?', 'Konto löschen?', 'Eliminar a tua conta?', 'Eliminare il tuo account?'],
   delB: ['Ton compte « {p} », ta progression enregistrée et toutes tes sessions seront effacés du serveur. C’est définitif. Sur cet appareil, la progression repartira de zéro.', 'Your account “{p}”, your saved progress and all your sessions will be erased from the server. This cannot be undone. On this device, progress will start from zero.', 'Tu cuenta «{p}», tu progreso guardado y todas tus sesiones se borrarán del servidor. Es definitivo. En este dispositivo el progreso empezará de cero.', 'Dein Konto „{p}“, dein gespeicherter Fortschritt und alle Sitzungen werden vom Server gelöscht. Das ist endgültig. Auf diesem Gerät beginnt der Fortschritt bei null.', 'A tua conta «{p}», o progresso guardado e todas as sessões serão apagados do servidor. É definitivo. Neste aparelho o progresso recomeça do zero.', 'Il tuo account «{p}», i progressi salvati e tutte le sessioni saranno cancellati dal server. È definitivo. Su questo dispositivo i progressi ripartiranno da zero.'],
   delFirst: ['Télécharger mes données d’abord', 'Download my data first', 'Descargar mis datos antes', 'Zuerst meine Daten herunterladen', 'Descarregar os meus dados primeiro', 'Scarica prima i miei dati'],
@@ -76,9 +79,6 @@ const CSS = `
 .fzacc-field input:focus{border-color:#e8a628}
 .fzacc-st{min-height:22px;font-size:17px}
 .fzacc-st.is-ok{color:#9cc264}.fzacc-st.is-bad{color:#ff8a72}
-.fzacc-who{display:grid;gap:2px;padding:12px 14px;border:1px solid rgba(201,185,143,.2);background:rgba(0,0,0,.25)}
-.fzacc-who small{font-size:14px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#a5a18a}
-.fzacc-who b{font-size:32px;font-weight:800;letter-spacing:.04em;color:#e8a628;overflow-wrap:anywhere}
 .fzacc-msg{padding:8px 12px;font-size:18px;border-left:3px solid #9cc264;background:rgba(156,194,100,.1)}
 .fzacc-msg.is-bad{border-left-color:#e0492f;background:rgba(224,73,47,.12)}
 .fzacc-links{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}
@@ -87,6 +87,44 @@ const CSS = `
 .fzacc-links a:hover,.fzacc-links a:focus-visible{color:#f4ecd8;outline:0}
 .fzacc-sep{height:1px;background:rgba(201,185,143,.16)}
 @media (max-width:560px){.fzacc-box{padding:20px 16px 16px}.fzacc-box h2{font-size:25px}.fzacc-btn{flex:1 1 auto}}
+#fzacc-panel{transition:opacity .18s ease}#fzacc-panel.is-out{opacity:0}
+.fzacc-box{animation:fzacc-in .24s cubic-bezier(.2,.8,.2,1) both}#fzacc-panel.is-out .fzacc-box{transform:translateY(8px) scale(.985);transition:transform .18s ease}
+@keyframes fzacc-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.fzacc-ico{flex:none;width:22px;height:22px}
+.fzacc-id{display:flex;align-items:center;gap:14px;min-width:0;padding-right:44px}
+.fzacc-av{flex:none;display:flex;align-items:center;justify-content:center;width:64px;height:64px;font-size:34px;font-weight:800;line-height:1;color:#17140a;background:linear-gradient(160deg,#ffd27a,#d98f1c);box-shadow:0 0 0 3px rgba(240,174,46,.18);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.fzacc-idt{min-width:0;display:grid;gap:5px;justify-items:start}
+.fzacc-idt b{max-width:100%;font-size:34px;font-weight:800;letter-spacing:.04em;line-height:1;color:#f0ae2e;overflow-wrap:anywhere}
+.fzacc-chip2{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a5a18a;border:1px solid rgba(201,185,143,.28);border-radius:20px}
+.fzacc-chip2 svg{width:14px;height:14px}
+.fzacc-stats{display:flex;flex-wrap:wrap;gap:8px}
+.fzacc-stat{display:inline-flex;align-items:baseline;gap:6px;padding:6px 12px;font-size:19px;font-weight:700;letter-spacing:.04em;color:#f4ecd8;background:rgba(0,0,0,.3);border:1px solid rgba(201,185,143,.18)}
+.fzacc-stat em{font-style:normal;font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a5a18a}
+.fzacc-save{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:18px;line-height:1.25;color:#cfe2a8;background:rgba(156,194,100,.09);border:1px solid rgba(156,194,100,.28)}
+.fzacc-save svg{flex:none;width:22px;height:22px;color:#9cc264}
+.fzacc-save.is-busy{color:#f0d9a0;background:rgba(240,174,46,.08);border-color:rgba(240,174,46,.3)}
+.fzacc-spin{flex:none;width:18px;height:18px;margin:2px;border:2px solid rgba(240,174,46,.3);border-top-color:#f0ae2e;border-radius:50%;animation:fzacc-rot .8s linear infinite}
+@keyframes fzacc-rot{to{transform:rotate(360deg)}}
+.fzacc-acts{display:grid;gap:8px}
+.fzacc-act{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:8px 14px;font:inherit;font-size:20px;font-weight:700;letter-spacing:.04em;text-align:left;color:#e6dcc0;background:rgba(255,255,255,.03);border:1px solid rgba(201,185,143,.22);cursor:pointer;transition:border-color .14s,background .14s,transform .14s,color .14s}
+.fzacc-act svg{color:#f0ae2e;transition:transform .14s}
+.fzacc-act:hover,.fzacc-act:focus-visible{border-color:#f0ae2e;background:rgba(240,174,46,.09);color:#fff6e0;outline:0}
+.fzacc-act:hover svg,.fzacc-act:focus-visible svg{transform:translateX(2px)}
+.fzacc-act:focus-visible,.fzacc-dz>button:focus-visible,.fzacc-x:focus-visible,.fzacc-btn:focus-visible{outline:2px solid #f0ae2e;outline-offset:2px}
+.fzacc-act[disabled]{opacity:.5;cursor:default}
+.fzacc-note{margin:-2px 0 0 4px;padding-left:12px;border-left:2px solid rgba(201,185,143,.22);font-size:16px;line-height:1.3;color:#a5a18a}
+.fzacc-dz>button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font:inherit;font-size:17px;letter-spacing:.04em;color:#8d8a76;background:none;border:0;cursor:pointer;transition:color .14s}
+.fzacc-dz>button:hover,.fzacc-dz>button:focus-visible{color:#ff9a86}
+.fzacc-dz>button svg{width:16px;height:16px;transition:transform .2s}.fzacc-dz.is-open>button svg{transform:rotate(90deg)}
+.fzacc-dzb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease,opacity .2s;opacity:0}.fzacc-dz.is-open .fzacc-dzb{grid-template-rows:1fr;opacity:1}
+.fzacc-dzb>div{overflow:hidden;min-height:0;padding:3px}.fzacc-dzb .fzacc-btn{margin-top:4px}
+.fzacc-hero{display:grid;gap:6px;padding-right:44px}.fzacc-hero h3{margin:0;font-size:26px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#f0ae2e}
+.fzacc-ben{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.fzacc-ben li{display:flex;align-items:center;gap:12px;font-size:19px;line-height:1.25;color:#e6dcc0}
+.fzacc-ben li svg{flex:none;width:34px;height:34px;padding:7px;color:#f0ae2e;background:rgba(240,174,46,.1);border:1px solid rgba(240,174,46,.3)}
+.fzacc-gis{min-height:64px;padding:12px;background:rgba(240,174,46,.07);border:1px solid rgba(240,174,46,.4);box-shadow:0 0 22px rgba(240,174,46,.12)}
+@media (max-width:560px){.fzacc-av{width:54px;height:54px;font-size:28px}.fzacc-idt b{font-size:28px}.fzacc-act{font-size:18px}.fzacc-hero h3{font-size:23px}}
+@media (prefers-reduced-motion:reduce){.fzacc-box,.fzacc-spin{animation:none}#fzacc-panel,#fzacc-panel.is-out .fzacc-box,.fzacc-act,.fzacc-act svg,.fzacc-dzb,.fzacc-dz>button svg{transition:none}}
 `;
 
 let gisLoad = null, gisInit = '', current = null, prompted = false, onCred = null;       // GIS is initialised once per page: its callback goes to the panel open now
@@ -112,6 +150,8 @@ export function open(ctx) {
   const L = (k, v) => { let s = (TX[k] && (TX[k][li()] || TX[k][0])) || k; for (const n in v || {}) s = s.split('{' + n + '}').join(String(v[n])); return s; };
   if (!document.getElementById('fzacc-pcss')) { const st = document.createElement('style'); st.id = 'fzacc-pcss'; st.textContent = CSS; document.head.append(st); }
   const opener = document.activeElement;
+  const SV = { check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', dl: '<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/>', out: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', go: '<path d="M9 5l7 7-7 7"/>', dev: '<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 17v4"/>', tag: '<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/>', free: '<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/>', g: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>' };
+  const ico = (n, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('fill', 'none'); e.setAttribute('stroke', 'currentColor'); e.setAttribute('stroke-width', '2.2'); e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round'); e.setAttribute('aria-hidden', 'true'); e.setAttribute('class', cls || 'fzacc-ico'); e.innerHTML = SV[n]; return e; };
   const mk = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
   const btn = (label, cls, fid, fn) => { const b = mk('button', 'fzacc-btn' + (cls ? ' ' + cls : ''), label, { type: 'button', 'data-fid': fid }); b.addEventListener('click', fn); return b; };
   const wrap = mk('div', null, null, { id: 'fzacc-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fzacc-h' });
@@ -129,7 +169,8 @@ export function open(ctx) {
     if (closed) return; closed = true; current = null;
     window.removeEventListener('keydown', onKey, true);
     try { if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.cancel(); } catch { /* one tap already gone */ }
-    wrap.remove();
+    wrap.classList.add('is-out'); let calm = false; try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { calm = false; }
+    if (calm) wrap.remove(); else setTimeout(() => wrap.remove(), 190);
     try { if (opener && opener.isConnected) opener.focus(); } catch { /* focus is a nicety */ }
   }
   const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); return d; };
@@ -141,7 +182,9 @@ export function open(ctx) {
   function guest() {
     view = 'guest'; frame(L('title'));
     const P = profile && profile.data ? profile.data : { cr: 0 };
-    box.append(mk('p', null, L('pitch')), mk('p', 'fzacc-small', L('keep')));
+    const hero = mk('div', 'fzacc-hero'); hero.append(mk('h3', null, L('heroT'))); const ben = mk('ul', 'fzacc-ben');
+    for (const [ic, k] of [['dev', 'b1'], ['tag', 'b2'], ['free', 'b3']]) { const li2 = mk('li'); li2.append(ico(ic), mk('span', null, L(k))); ben.append(li2); }
+    box.append(hero, ben, mk('p', 'fzacc-small', L('keep')));
     const slot = mk('div', 'fzacc-gis', null, { 'data-fid': 'acct:gis' }); slot.append(mk('span', 'fzacc-wait', L('loading'))); box.append(slot);
     let local = false; try { local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)|\.local$/i.test(location.hostname); } catch { local = false; }
     if (local) box.append(mk('p', 'fzacc-small', L('localNote')));
@@ -152,7 +195,7 @@ export function open(ctx) {
       if (closed || view !== 'guest') return;
       if (gisInit !== cid) { id.initialize({ client_id: cid, callback: r => { if (onCred) onCred(r); }, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, context: 'signin', itp_support: true, use_fedcm_for_prompt: true }); gisInit = cid; }
       slot.textContent = '';
-      const w = Math.min(320, Math.max(220, slot.clientWidth || 300));
+      const w = Math.min(320, Math.max(200, (slot.clientWidth || 326) - 28));
       id.renderButton(slot, { type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: w, locale: LANGS[li()] });
       if (!prompted) { prompted = true; try { id.prompt(); } catch { /* One Tap is optional: the button is there */ } }
     }, () => { if (closed) return; slot.textContent = ''; slot.append(mk('span', 'fzacc-wait', L('gisFail'))); });
@@ -210,21 +253,41 @@ export function open(ctx) {
 
   /* ---------- signed in ---------- */
   function ago(t) {
-    if (!t) return L('never');
+    if (!t) return L('savedNow');
     const s = Math.round((Date.now() - t) / 1000);
-    try { const rt = new Intl.RelativeTimeFormat(LANGS[li()], { numeric: 'auto' }); return L('syncedAt', { t: s < 60 ? rt.format(-s, 'second') : s < 3600 ? rt.format(-Math.round(s / 60), 'minute') : s < 86400 ? rt.format(-Math.round(s / 3600), 'hour') : rt.format(-Math.round(s / 86400), 'day') }); }
-    catch { return L('syncedAt', { t: '' }); }
+    try { const rt = new Intl.RelativeTimeFormat(LANGS[li()], { numeric: 'auto' }); return L('saved', { t: s < 60 ? rt.format(-s, 'second') : s < 3600 ? rt.format(-Math.round(s / 60), 'minute') : s < 86400 ? rt.format(-Math.round(s / 3600), 'hour') : rt.format(-Math.round(s / 86400), 'day') }); }
+    catch { return L('savedNow'); }
   }
   function signedIn() {
     view = 'in'; const a = readAccount(); frame(L('title'));
-    const who = mk('div', 'fzacc-who'); who.append(mk('small', null, L('signedAs')), mk('b', null, a.pseudo || '', { 'data-fid': 'acct:name' })); box.append(who);
-    const state = mk('p', 'fzacc-small', sync.dirty() ? L('syncPending') : ago(a.at), { 'data-fid': 'acct:state' }); box.append(state);
-    const doSync = btn(L('syncNow'), '', 'acct:sync', async () => { doSync.disabled = true; const r = await sync.syncNow('manual'); doSync.disabled = false; if (closed) return; if (r && r.err) { if (r.err === 'auth') { say(L('err.auth'), true); return guest(); } say(errText(r), true); } else say(''); state.textContent = sync.dirty() ? L('syncPending') : ago(readAccount().at); });
-    const exp = btn(L('export'), '', 'acct:export', () => download(exp));
-    const out = btn(L('signOut'), '', 'acct:signout', async () => { out.disabled = true; await sync.signOut(); say(L('signedOut')); setTimeout(() => sync.restart(), 900); });
-    const r1 = mk('div', 'fzacc-row'); r1.append(doSync, exp, out); box.append(r1, mk('p', 'fzacc-small', L('signOutNote')));
-    box.append(mk('div', 'fzacc-sep'));
-    const del = btn(L('delete'), 'is-danger', 'acct:delete', confirmDelete); const r2 = mk('div', 'fzacc-row'); r2.append(del); box.append(r2, links());
+    const nm = a.pseudo || '';
+    const id = mk('div', 'fzacc-id'), av = mk('div', 'fzacc-av', (Array.from(nm)[0] || '?').toUpperCase(), { 'aria-hidden': 'true' }), idt = mk('div', 'fzacc-idt'), chip2 = mk('span', 'fzacc-chip2'); chip2.append(ico('g', 'fzacc-ico'), document.createTextNode(L('gchip')));
+    idt.append(mk('b', null, nm, { 'data-fid': 'acct:name' }), chip2); id.append(av, idt); box.append(id);
+    const P = profile && profile.data ? profile.data : null, lg = i18n && i18n.lang || 'fr', stats = mk('div', 'fzacc-stats');
+    const stat = (n, u) => { const s2 = mk('span', 'fzacc-stat'); s2.append(document.createTextNode(n)); if (u) s2.append(mk('em', null, u)); return s2; };
+    if (P && Number.isFinite(+profile.level)) stats.append(stat(L('lvl', { n: profile.level })));
+    if (P && Number.isFinite(+P.cr)) stats.append(stat(Number(P.cr).toLocaleString(lg), '₡'));
+    if (P && Number(P.ec) > 0) stats.append(stat(Math.floor(P.ec).toLocaleString(lg), 'Éclats'));
+    if (stats.childElementCount) box.append(stats);
+    const state = mk('div', 'fzacc-save', null, { 'data-fid': 'acct:state', role: 'status', 'aria-live': 'polite' }); box.append(state);
+    /* [sync-auto] no SYNCHRONISER button (player, 30/11): the game already syncs after each match, every minute when something changed and when the
+       tab is left; opening this panel syncs pending changes silently and the "synced N min ago" line keeps itself up to date while it is open */
+    const refresh = () => {
+      if (closed) return; state.textContent = ''; const wip = sync.dirty(); state.className = 'fzacc-save' + (wip ? ' is-busy' : '');
+      if (wip) state.append(mk('span', 'fzacc-spin'), mk('span', null, L('saving'))); else state.append(ico('check'), mk('span', null, ago(readAccount().at)));
+    };
+    refresh();
+    if (sync.dirty()) sync.syncNow('panel').then(r => { if (closed) return; if (r && r.err === 'auth') { say(L('err.auth'), true); return guest(); } refresh(); }, () => {});
+    const tick = setInterval(() => { if (closed || view !== 'in') { clearInterval(tick); return; } refresh(); }, 15000);
+    const row = (ic, label, fid, fn) => { const b = mk('button', 'fzacc-act', null, { type: 'button', 'data-fid': fid }); b.append(ico(ic), mk('span', null, label)); b.addEventListener('click', fn); return b; };
+    const exp = row('dl', L('export'), 'acct:export', () => download(exp));
+    const out = row('out', L('signOut'), 'acct:signout', async () => { out.disabled = true; await sync.signOut(); say(L('signedOut')); setTimeout(() => sync.restart(), 900); });
+    const acts = mk('div', 'fzacc-acts'); acts.append(exp, out, mk('p', 'fzacc-note', L('signOutNote'))); box.append(acts);
+    const dz = mk('div', 'fzacc-dz'), dzb = mk('div', 'fzacc-dzb', null, { id: 'fzacc-dzb', inert: '' }), dzi = mk('div'); dzb.append(dzi);
+    const tg = mk('button', null, null, { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'fzacc-dzb', 'data-fid': 'acct:dz' }); tg.append(ico('go'), mk('span', null, L('delete')));
+    tg.addEventListener('click', () => { const o = !dz.classList.contains('is-open'); dz.classList.toggle('is-open', o); tg.setAttribute('aria-expanded', String(o)); if (o) dzb.removeAttribute('inert'); else dzb.setAttribute('inert', ''); });
+    const del = btn(L('delete'), 'is-danger', 'acct:delete', confirmDelete); dzi.append(del); dz.append(tg, dzb);
+    box.append(mk('div', 'fzacc-sep'), dz, links());
   }
   async function download(b) {
     if (b) b.disabled = true;

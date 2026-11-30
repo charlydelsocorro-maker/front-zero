@@ -104,7 +104,7 @@ module.exports = function createRoomList(api) {
     room.pub = m.pub === 1; room.pubIp = p.ip;
     room.botsOn = !!Bots && (m.bots === 1 || (room.pub && m.bots !== 0));
     if (Number.isInteger(m.bz) && m.bz >= 2 && m.bz <= MAX_PLAYERS) room.botSize = m.bz;
-    if (m.quick === 1) room.autoAt = Date.now() + QUICK_START_MS;
+    void QUICK_START_MS;       // [no-auto] quick play never starts a match by itself any more (player, 1/12): the host launches it; joiners arrive ready
   }
   /** onCreate, once the creator is in its room: the bots fill it. */
   function created(room) {

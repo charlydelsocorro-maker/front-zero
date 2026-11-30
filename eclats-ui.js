@@ -141,7 +141,7 @@ export async function openPacks(deps) {
     else split.textContent = tx('splitNone', lg, { base: fmtNum(q.base, lg) });
     return el('article', { class: `fz-ecs-pack t${k}${flagKey ? ' is-hot has-flag' : ''}`, tabindex: '0', 'data-fid': `eclats:pack:${p.id}`, 'aria-label': label },
       flagKey ? el('span', { class: `fz-ecs-flag${flagKey === 'best' ? ' is-best' : ''}`, 'data-fid': `eclats:flag:${p.id}`, text: tx(flagKey, lg) }) : null,
-      el('div', { class: 'fz-ecs-art', 'aria-hidden': 'true', html: art(k) }, q.pct > 0 ? el('span', { class: 'fz-ecs-rib', 'data-fid': `eclats:ribbon:${p.id}`, text: tx('ribbon', lg, { n: q.pct }) }) : null),
+      el('div', { class: 'fz-ecs-art', 'aria-hidden': 'true', style: 'position:relative;overflow:hidden;contain:paint;max-height:380px', html: art(k) }, q.pct > 0 ? el('span', { class: 'fz-ecs-rib', 'data-fid': `eclats:ribbon:${p.id}`, text: tx('ribbon', lg, { n: q.pct }) }) : null),
       el('div', { class: 'fz-ecs-info' },
         el('div', { class: 'fz-ecs-amt', 'data-fid': `eclats:total:${p.id}` }, fmtNum(q.total, lg), iconEl()),
         el('div', { class: `fz-ecs-was${q.total !== q.std ? '' : ' is-none'}` }, q.total !== q.std ? tx('was', lg, { n: fmtNum(q.std, lg) }) : ' '),
@@ -176,7 +176,7 @@ export async function openPacks(deps) {
         : el('button', { type: 'button', class: 'fz-ecs-claim', disabled: true, 'data-fid': 'eclats:plus-claim', text: tx('plusClaimed', lg) })) : null;
     return el('article', { class: 'fz-ecs-plus', tabindex: '0', 'data-fid': 'eclats:plus', 'aria-label': `FRONT+ · ${tx('plusPrice', lg, { price })}` },
       el('span', { class: 'fz-ecs-badge', 'data-fid': 'eclats:plus-badge' }, 'FRONT+'),
-      el('div', { class: 'fz-ecs-art', 'aria-hidden': 'true', html: art(4) }),
+      el('div', { class: 'fz-ecs-art', 'aria-hidden': 'true', style: 'position:relative;overflow:hidden;contain:paint;max-height:380px', html: art(4) }),
       el('div', { class: 'fz-ecs-pbody' },
         el('h3', null, 'FRONT+', el('small', { text: tx('plusKind', lg) })),
         el('ul', { class: 'fz-ecs-list' },
