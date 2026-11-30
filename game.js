@@ -79,6 +79,7 @@ export function createEngine(opts) {
   let vw = 1280, vh = 720;   // cached viewport: reading layout sizes every frame forces a reflow whenever the HUD changed
   let locked = false, noLock = false, tipUntil = 0, mouseIn = false, mx0 = 0, my0 = 0, muted = false, focused = true;
   let specTarget = null, specDist = 3.4;
+  const specS = { on: false, x: 0, y: 0, z: 0, d: 3.4, of: null, sw: 0 };       // [spectateur] smoothed follow point and distance of the spectator camera
 
   function makeActor(o) {
     const pos = new THREE.Vector3();
@@ -224,7 +225,7 @@ export function createEngine(opts) {
     a.kx = a.kz = 0; a.hp = a.maxHp; a.armor = a.maxArmor; a.alive = true; a.respawnT = -1; a.respawnAt = null; a.crouch = a.crouchT = 0; a.regenT = 0;
     if (a.ai) { const ai = a.ai; ai.path = null; ai.target = null; ai.visible = false; ai.repath = 0; ai.stuck = 0; ai.arrived = false; if (!ai.zombie) { ai.ammo = a.wdef.mag; ai.reloadT = 0; ai.coverOn = false; ai.lostT = 9; ai.huntT = 0; ai.refill = true; } else { ai.wind = 0; } }
     if (a.sol) { a.sol.root.position.copy(a.pos); solSt.vx = solSt.vz = 0; solSt.yaw = a.yaw; solSt.aimPitch = 0; solSt.grounded = true; solSt.crouch = 0; a.sol.setVisible(true); showGun(a.sol, true); a.sol.update(0, solSt); a.sol.respawn(); }
-    if (a.isPlayer) { P.v.set(0, 0, 0); P.slide = 0; P.reload = 0; P.ads = 0; P.rc = 0; P.kick = 0; P.sprint = false; P.eye = 1.62; a.body.h = H_STAND; P.hintS = -1; hud.hint(null); hud.spectate(null); specTarget = null; vm.cancelReload(); for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) { P.gear.n = P.gear.def.mag + (P.gear.def.reserve || 0); P.gear.next = 0; } P.burstN = 0; P.spin = 0; P.shake = 0; P.next = Math.min(P.next, E.time + 0.2); P.yawPrev = a.yaw; P.pitchPrev = 0; }      // P.next: E.time restarts at 0 with each match, a stale value would block the trigger
+    if (a.isPlayer) { P.v.set(0, 0, 0); P.slide = 0; P.reload = 0; P.ads = 0; P.rc = 0; P.kick = 0; P.sprint = false; P.eye = 1.62; a.body.h = H_STAND; P.hintS = -1; hud.hint(null); hud.spectate(null); specTarget = null; specS.on = false; vm.cancelReload(); for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) { P.gear.n = P.gear.def.mag + (P.gear.def.reserve || 0); P.gear.next = 0; } P.burstN = 0; P.spin = 0; P.shake = 0; P.next = Math.min(P.next, E.time + 0.2); P.yawPrev = a.yaw; P.pitchPrev = 0; }      // P.next: E.time restarts at 0 with each match, a stale value would block the trigger
     emit('spawn', { actor: a });
   }
   function heal(a, amount) { if (a && a.alive && amount > 0) a.hp = Math.min(a.maxHp, a.hp + amount); }
@@ -661,9 +662,21 @@ export function createEngine(opts) {
     vm.group.visible = false; hud.scope(false);
     const s = specTarget, a = player;
     const tx = s ? s.pos.x : a.pos.x, ty = (s ? s.pos.y : a.pos.y) + 1.55, tz = s ? s.pos.z : a.pos.z;
+    // [spectateur] the camera follows a smoothed point instead of the body itself: a bot's sharp turns, strafes, steps and jumps no longer
+    // jerk the view (player, 30/11). Snaps on the first frame and after a jump of more than 8 m (respawn, teleport); glides to a new target.
+    const S = specS;
+    if (!S.on || Math.hypot(tx - S.x, ty - S.y, tz - S.z) > 8) { S.on = true; S.x = tx; S.y = ty; S.z = tz; S.d = specDist; S.of = s; S.sw = 0; }
+    else {
+      if (S.of !== s) { S.of = s; S.sw = 0.5; }
+      S.sw = Math.max(0, S.sw - dt);
+      const kh = 1 - Math.exp(-(S.sw > 0 ? 4 : 8) * dt), kv = 1 - Math.exp(-5 * dt);       // about 0.12 s behind on the ground, 0.2 s in height (stairs, landings)
+      S.x += (tx - S.x) * kh; S.z += (tz - S.z) * kh; S.y += (ty - S.y) * kv;
+    }
     const cp = Math.cos(a.pitch), dx = Math.sin(a.yaw) * cp, dy = -Math.sin(a.pitch) + 0.25, dz = Math.cos(a.yaw) * cp, l = Math.hypot(dx, dy, dz);
-    const d = Math.min(specDist, Math.max(0.5, grid.ray(tx, ty, tz, dx / l, dy / l, dz / l, specDist) - 0.25));
-    camera.position.set(tx + dx / l * d, ty + dy / l * d, tz + dz / l * d); camera.lookAt(tx, ty, tz);
+    const want = Math.min(specDist, Math.max(0.5, grid.ray(S.x, S.y, S.z, dx / l, dy / l, dz / l, specDist) - 0.25));
+    S.d = want < S.d ? want : S.d + (want - S.d) * (1 - Math.exp(-3 * dt));       // a wall pulls the camera in at once (never through it), it eases back out
+    const d = S.d;
+    camera.position.set(S.x + dx / l * d, S.y + dy / l * d, S.z + dz / l * d); camera.lookAt(S.x, S.y, S.z);
     const fit = fitFov(baseFov - 10); if (Math.abs(camera.fov - fit) > 0.05) { camera.fov = fit; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
   }

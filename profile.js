@@ -4,10 +4,10 @@
 import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js';
 import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS} from './attachments.js';
 import './gear-data.js';
-import {cleanCos} from './cosmetics.js';
+import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js';
 import {attachLedger} from './shop-ledger.js';
 const GX=globalThis.FZGearData;
-const KEY='frontzero',DEF={cr:500,xp:0,weapons:['ar','p9','frag'],outfits:['desert'],primary:'ar',secondary:'p9',gear:'frag',outfit:'desert',cls:'assaut',name:''};
+const KEY='frontzero',DEF={cr:500,xp:0,ec:0,weapons:['ar','p9','frag'],outfits:['desert'],primary:'ar',secondary:'p9',gear:'frag',outfit:'desert',cls:'assaut',name:''};
 const LISTS={weapon:WEAPONS,outfit:OUTFITS,class:CLASSES};
 const SLOT_KEY=['primary','secondary','gear'],SLOT_DEF=['ar','p9','frag'];
 const isMap=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
@@ -16,6 +16,7 @@ export function createProfile(){
  try{const raw=JSON.parse(localStorage.getItem(KEY)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))d={...DEF,...raw}}catch{}
  const has=(list,id)=>list.some(x=>x.id===id),arr=a=>Array.isArray(a)?a:[];
  d.cr=Math.max(0,Math.floor(+d.cr||0));d.xp=Math.max(0,Math.floor(+d.xp||0));
+ d.ec=Math.max(0,Math.min(1e9,Math.floor(+d.ec||0)));       // [eclats] premium currency: LOCAL balance, never part of the account sync (see eclats.js)
  d.weapons=[...new Set([...arr(d.weapons).filter(i=>has(WEAPONS,i)),...WEAPONS.filter(w=>w.price===0).map(w=>w.id)])];
  d.outfits=[...new Set([...arr(d.outfits).filter(i=>has(OUTFITS,i)),...OUTFITS.filter(o=>o.price===0).map(o=>o.id)])];
  // Saves older than the attachments have none of these fields; everything else in the save is left as it is.
@@ -45,13 +46,13 @@ export function createProfile(){
   /** Level needed to buy a weapon. */
   weaponLevel(id){return WEAPON_LEVELS[id]||1},
   levelOk(type,id){return type!=='weapon'||TEST_UNLOCK_ALL||lvl()>=(WEAPON_LEVELS[id]||1)},
-  canBuy(type,id){const it=LISTS[type]?.find(x=>x.id===id);return !!it&&type!=='class'&&!p.owns(type,id)&&d.cr>=it.price&&p.levelOk(type,id)},
+  canBuy(type,id){const it=LISTS[type]?.find(x=>x.id===id);return !!it&&type!=='class'&&!p.owns(type,id)&&!(type==='outfit'&&it.price>0&&currencyOf(outfitPrice(it))==='eclats')&&d.cr>=it.price&&p.levelOk(type,id)},       // [eclats] an epic or legendary outfit is bought in the shop with Éclats, never with credits here
   buy(type,id){p.sync();if(!p.canBuy(type,id))return false;d.cr-=LISTS[type].find(x=>x.id===id).price;owned(type).push(id);if(TEST_UNLOCK_ALL&&real[type+'s']&&!real[type+'s'].includes(id))real[type+'s'].push(id);save();return true},
   /** Equipping a weapon puts it in the slot it belongs to (primary, secondary or gear). */
   equip(type,id){if(!p.owns(type,id))return false;if(type==='weapon'){const w=WEAPONS.find(x=>x.id===id);if(!w||!SLOT_KEY[w.slot])return false;d[SLOT_KEY[w.slot]]=id}else if(type==='outfit'){d.outfit=id;d.cos.outfit=null}else d.cls=id;save();return true},
   /** true when the item is the one currently equipped in its slot */
   equipped(type,id){if(type==='weapon')return d.primary===id||d.secondary===id||d.gear===id;return type==='outfit'?d.outfit===id:d.cls===id},
-  award(cr,xp){p.sync();d.cr+=Math.max(0,Math.floor(cr||0));d.xp+=Math.max(0,Math.floor(xp||0));save()},
+  award(cr,xp,ec){p.sync();d.cr+=Math.max(0,Math.floor(cr||0));d.xp+=Math.max(0,Math.floor(xp||0));if(ec)d.ec=Math.min(1e9,d.ec+Math.max(0,Math.floor(ec)));save()},
   setName(n){d.name=clean(n);save()},
   /* ---------- equipment slots (gear-data.js) ---------- */
   gxOwns(id){const it=GX.ITEMS[id];return !!it&&GX.isLive(id)&&(TEST_UNLOCK_ALL||it.price===0||d.gxOwned.includes(id))},

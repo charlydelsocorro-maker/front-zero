@@ -24,6 +24,7 @@ export const ECO = Object.freeze({
   END_K: 1,                         // end bonuses (win / draw / loss) as written in each mode
   FIRST_WIN: 200,                   // first won match of the local day
   LOGIN: Object.freeze([100, 150, 200, 250, 300, 400, 800]),       // day 1..7, then the cycle restarts
+  LOGIN_EC: Object.freeze([0, 0, 0, 0, 0, 0, 50]),                 // [eclats] day 7 also gives a few Éclats (low amount, local balance, see eclats.js)
 });
 /** Credits of an in-match reward (kill, headshot, streak, objective, score gain). */
 export const matchPay = n => Math.round((+n || 0) * ECO.KILL_K);
@@ -62,12 +63,12 @@ export function loginStatus(profile, now = Date.now()) {
   return { today, claimed, day: claimed ? e.day : next, done, reward: ECO.LOGIN[(claimed ? tomorrow : next) - 1], todayReward: ECO.LOGIN[(claimed ? e.day : next) - 1] || 0,
     tomorrow, tomorrowReward: ECO.LOGIN[tomorrow - 1], list: ECO.LOGIN, shownToday: e.shown >= today, streak: claimed ? e.day : done };
 }
-/** Takes today's login reward. Returns { ok, day, credits } or { ok: false }. */
+/** Takes today's login reward. Returns { ok, day, credits, eclats } or { ok: false }. */
 export function claimLogin(profile, now = Date.now()) {
   const s = loginStatus(profile, now); if (s.claimed) return { ok: false, reason: 'claimed' };
   const e = state(profile); e.last = s.today; e.day = s.day; e.shown = Math.max(e.shown, s.today);
-  profile.award(ECO.LOGIN[s.day - 1], 0);       // award() saves the profile, eco included
-  return { ok: true, day: s.day, credits: ECO.LOGIN[s.day - 1] };
+  profile.award(ECO.LOGIN[s.day - 1], 0, ECO.LOGIN_EC[s.day - 1]);       // award() saves the profile, eco included; the claim is once a day (e.last), so the Éclats are too
+  return { ok: true, day: s.day, credits: ECO.LOGIN[s.day - 1], eclats: ECO.LOGIN_EC[s.day - 1] };
 }
 /** The card opened by itself today: do not do it again. */
 export function markShown(profile, now = Date.now()) { const e = state(profile), t = dayNumber(now); if (e.shown < t) { e.shown = t; profile.save(); } }

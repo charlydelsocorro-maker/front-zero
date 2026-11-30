@@ -142,10 +142,22 @@ export function createSquads(c, H, core, o) {
   }
 
   /* ---------- the look of a downed soldier: on its knees, leaning forward; a red cross for its squadmates ---------- */
-  function tilt(a) {
-    const r = a.sol && a.sol.root; if (!r) return;
+  function tilt(a, dt) {
+    const s = a.sol, r = s && s.root; if (!r) return;
     if (r.rotation.order !== 'YXZ') r.rotation.order = 'YXZ';
     r.rotation.x = -0.95; r.position.y -= 0.12;
+    // [a-terre] the tip forward turns around the feet: shins and feet went about 20 cm into the ground (player, 30/11). Lift the body so every
+    // low joint stays a limb's thickness (7 cm) above the floor under it (slopes, steps). Up at once, down slowly: the crawl does not bob.
+    const bones = s.skeleton && s.skeleton.bones, d = a.data && a.data.down; if (!bones || !bones.length || !d) return;
+    r.updateMatrixWorld(true);
+    let need = 0;
+    for (let i = 0; i < bones.length; i++) {
+      const e = bones[i].matrixWorld.elements, y = e[13]; if (y > a.pos.y + 0.35) continue;
+      let g = grid.floorAt(e[12], a.pos.y + 0.5, e[14], 0.1); if (!isFinite(g) || g < a.pos.y - 0.6) g = a.pos.y;
+      if (g + 0.07 - y > need) need = g + 0.07 - y;
+    }
+    d.lift = d.lift === undefined || need > d.lift ? need : d.lift + (need - d.lift) * Math.min(1, 6 * (dt || 0));
+    if (d.lift > 0) { r.position.y += d.lift; r.updateMatrixWorld(true); }
   }
   function unTilt(a) { const r = a.sol && a.sol.root; if (r && r.rotation.x !== 0) { r.rotation.x = 0; r.rotation.order = 'XYZ'; } }
   const marks = new Map();
@@ -350,7 +362,7 @@ export function createSquads(c, H, core, o) {
     for (let i = 0; i < E.actors.length; i++) {
       const a = E.actors[i], d = a.data; if (!d || !a.alive) continue;
       if (d.down) {
-        if (a !== P) tilt(a);
+        if (a !== P) tilt(a, dt);
         const mk = d.down.mk; if (mk) { mk.x = a.pos.x; mk.y = a.pos.y; mk.z = a.pos.z; }
         if (!online) { a.hp -= dt * SR.DOWN_HP / SR.BLEED; if (a.hp <= 0) { a.hp = 0; E.kill(a, { by: d.down.by && d.down.by.alive !== undefined ? d.down.by : null, weaponId: 'bleed' }); continue; } }
         if (a.ai && sim && !E.rules.frozen) crawl(a, dt);

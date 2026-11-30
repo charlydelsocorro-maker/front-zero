@@ -2,6 +2,7 @@
 // stays usable behind it), opened by itself once a day, and a chip on the hub to open it again while today's reward is not taken.
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
 import { loginStatus, claimLogin, markShown, ECO } from './economy.js';
+import * as EC from './eclats.js';       // [eclats] day 7 also gives Éclats
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -28,6 +29,7 @@ const CSS = `
 .fzd-day{display:grid;gap:2px;justify-items:center;padding:7px 2px 6px;background:rgba(14,15,12,.75);border:1px solid var(--line,rgba(201,185,143,.18));text-align:center;font-variant-numeric:tabular-nums}
 .fzd-day small{font-size:11.5px;font-weight:600;color:var(--dim,#a5a18a);text-transform:uppercase}
 .fzd-day b{font-size:15px;color:var(--sand,#d8c9a3)}
+.fzd-day em{display:inline-flex;align-items:center;gap:2px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--amber,#f0ae2e)}
 .fzd-day.is-done{border-color:rgba(156,194,100,.5)}.fzd-day.is-done b{color:var(--green,#9cc264)}
 .fzd-day.is-done b::after{content:" ✓";font-size:11px}
 .fzd-day.is-today{border-color:var(--amber,#e8a628);background:rgba(232,166,40,.16);box-shadow:inset 0 0 0 1px var(--amber,#e8a628)}.fzd-day.is-today b{color:var(--amber-2,#ffc041)}
@@ -50,7 +52,7 @@ export function createDaily({ profile, root, i18n, sfx, toast, visible, now = ()
   if (!document.getElementById('fzd-style')) { const s = document.createElement('style'); s.id = 'fzd-style'; s.textContent = CSS; document.head.append(s); }
   const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === 'text') e.textContent = attrs[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]); } for (const c of kids) if (c) e.append(c); return e; };
   const play = k => { try { sfx && sfx(k); } catch { /* optional */ } };
-  let card = null, opener = null, gotNow = 0, watch = 0;
+  let card = null, opener = null, gotNow = 0, gotEc = 0, watch = 0;
 
   function close(refocus, quiet) {
     if (!card) return; card.remove(); card = null; clearInterval(watch); if (!quiet) play('ui');
@@ -62,31 +64,31 @@ export function createDaily({ profile, root, i18n, sfx, toast, visible, now = ()
     const s = loginStatus(profile, now()), shown = s.claimed ? s.day : s.day;
     card.textContent = '';
     const x = el('button', { type: 'button', class: 'fzd-x', 'data-fid': 'daily:close', 'aria-label': L('close'), title: L('close'), onclick: () => close(true), text: '×' });
-    card.append(el('div', { class: 'fzd-head' }, el('div', null, el('b', { id: 'fzd-t', text: L('title') }), el('small', { text: L('sub', { n: shown }) })), x));
+    card.append(el('div', { class: 'fzd-head' }, el('div', null, el('b', { id: 'fzd-t', text: L('title') }), el('small', { text: `${L('sub', { n: shown })} ${EC.tx('streak7', lang(), { n: ECO.LOGIN_EC[6] })}` })), x));
     const days = el('ol', { class: 'fzd-days', 'aria-label': L('title') });
     ECO.LOGIN.forEach((cr, i) => {
       const n = i + 1, done = n <= s.done || (s.claimed && n <= s.day), today = !s.claimed && n === s.day;
       days.append(el('li', { class: `fzd-day${done ? ' is-done' : ''}${today ? ' is-today' : ''}`, 'aria-current': today ? 'date' : null, 'aria-label': `${L('day', { n })} : ${cr} ₡${done ? ' · ' + L('taken') : today ? ' · ' + L('today') : ''}` },
-        el('small', { text: L('day', { n }) }), el('b', { text: nf(cr) })));
+        el('small', { text: L('day', { n }) }), el('b', { text: nf(cr) }), ECO.LOGIN_EC[i] ? el('em', { 'aria-label': EC.amountText('eclats', ECO.LOGIN_EC[i], lang()) }, `+${ECO.LOGIN_EC[i]}`, EC.iconEl()) : null));
     });
     card.append(days);
     if (s.claimed) {
-      card.append(el('p', { class: 'fzd-note', role: 'status', text: gotNow ? `${L('got', { n: nf(gotNow) })} · ${L('back', { n: nf(s.tomorrowReward) })}` : L('back', { n: nf(s.tomorrowReward) }) }));
+      card.append(el('p', { class: 'fzd-note', role: 'status', text: gotNow ? `${L('got', { n: nf(gotNow) })}${gotEc ? ' · ' + EC.tx('gift', lang(), { n: nf(gotEc) }) : ''} · ${L('back', { n: nf(s.tomorrowReward) })}` : L('back', { n: nf(s.tomorrowReward) }) }));
     } else {
-      const go = el('button', { type: 'button', class: 'fzd-go', 'data-fid': 'daily:claim', onclick: claim, text: L('claim', { n: nf(s.todayReward) }) });
+      const go = el('button', { type: 'button', class: 'fzd-go', 'data-fid': 'daily:claim', onclick: claim, text: L('claim', { n: nf(s.todayReward) }) + (ECO.LOGIN_EC[s.day - 1] ? ` · ${EC.amountText('eclats', ECO.LOGIN_EC[s.day - 1], lang())}` : '') });
       card.append(go);
     }
   }
   function claim() {
     const r = claimLogin(profile, now()); if (!r.ok) { draw(); return; }
-    gotNow = r.credits; play('buy'); draw();
+    gotNow = r.credits; gotEc = r.eclats || 0; play('buy'); draw();
     try { toast && toast(L('got', { n: nf(r.credits) })); } catch { /* optional */ }
     const x = card && card.querySelector('[data-fid="daily:close"]'); if (x) x.focus();
     document.dispatchEvent(new CustomEvent('fz-daily', { detail: 'claimed' }));
   }
   function open(from, auto) {
     if (card) return card;
-    opener = from || null; gotNow = 0;
+    opener = from || null; gotNow = 0; gotEc = 0;
     card = el('section', { class: 'fzd-card is-new', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'fzd-t', 'data-fid': 'daily:card',
       onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(true); } } });
     root.append(card); draw();

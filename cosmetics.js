@@ -20,13 +20,24 @@ export const RARITIES = [
   { id: 'legendary', color: '#e8a628', rank: 4, n: ['Légendaire', 'Legendary', 'Legendario', 'Legendär', 'Lendário', 'Leggendario'] },
 ];
 export const rarityOf = id => RARITIES.find(r => r.id === id) || RARITIES[0];
-export const FINISH_PRICE = { common: 800, uncommon: 1500, rare: 3000, epic: 9000, legendary: 24000 };       // [eco] epic x1,5 and legendary x2 (29/11): with the slower match pay and the daily rewards, about 1 week for an epic and 2 to 3 weeks for a legendary
-export const OUTFIT_PRICE = { common: 1000, uncommon: 2000, rare: 3500, epic: 10500, legendary: 28000 };       // [eco] same steps as the finishes
+export const FINISH_PRICE = { common: 800, uncommon: 1500, rare: 3000 };       // credits. [eclats] epic and legendary are no longer sold for credits: see FINISH_ECLATS
+export const OUTFIT_PRICE = { common: 1000, uncommon: 2000, rare: 3500 };
+/* [eclats] EPIC and LEGENDARY cosmetics (finishes, outfits, sets) are sold for Éclats, the premium currency (eclats.js). Common, uncommon and rare stay in credits.
+   Prices sit just above a pack size on purpose (packs: 500 / 1 100 / 2 800 / 6 000): an epic finish (600) needs the 1 100 pack, a legendary finish (1 200)
+   or an epic outfit (1 200) too, a legendary outfit (2 000) leaves the 2 800 pack with change; a set is its Éclats parts less SET_DISCOUNT, rounded down to 50.
+   Whatever a player already owns stays owned: ownership never depends on the price. */
+export const FINISH_ECLATS = { epic: 600, legendary: 1200 };
+export const OUTFIT_ECLATS = { epic: 1200, legendary: 2000 };
 /** Set price: the sum of its parts, less this share, rounded down to 50 credits. */
 export const SET_DISCOUNT = 0.15;
 export const setPrice = sum => Math.floor(sum * (1 - SET_DISCOUNT) / 50) * 50;
 /** The amount of one currency in a price structure. */
 export const creditsOf = price => (price && Number.isFinite(price.credits) ? Math.max(0, Math.floor(price.credits)) : 0);
+/** [eclats] The Éclats of a price structure ({ eclats: 1200 }). A price holds one currency: credits, or Éclats with credits at 0. */
+export const eclatsOf = price => (price && Number.isFinite(price.eclats) ? Math.max(0, Math.floor(price.eclats)) : 0);
+export const currencyOf = price => (eclatsOf(price) > 0 ? 'eclats' : 'credits');
+/** The amount of a price in its own currency. */
+export const amountOf = price => (eclatsOf(price) > 0 ? eclatsOf(price) : creditsOf(price));
 /* Optional second price, STORED ONLY: { credits: 12000, real: { eur: 4.99 } }. Nothing displays it, nothing sells it, the ledger only ever reads
    `credits`. Selling for real money needs server accounts, verified purchases and a payment provider the player sets up himself: none exists here.
    Agreed rule: only cosmetics (finish, outfit, set) may carry one; weapons and equipment stay earnable by playing; no paid random boxes. cleanPrice enforces it. */
@@ -34,6 +45,7 @@ export const REAL_CURRENCIES = ['eur'];
 export const REAL_KINDS = ['finish', 'outfit', 'set'];
 export function cleanPrice(price, kind) {
   const out = { credits: creditsOf(price) }, r = price && price.real;
+  if (eclatsOf(price) > 0) { out.credits = 0; out.eclats = eclatsOf(price); }
   if (r && typeof r === 'object' && REAL_KINDS.includes(kind)) {
     const k = {}; for (const c of REAL_CURRENCIES) if (Number.isFinite(r[c]) && r[c] > 0 && r[c] < 1000) k[c] = Math.round(r[c] * 100) / 100;
     if (Object.keys(k).length) out.real = k;
@@ -45,7 +57,7 @@ export const realPriceOf = item => (item && item.price && item.price.real ? { ..
 
 /* ---------- weapon finishes ----------
    pattern: which generator of weapon-skins.js draws it. c: its colours, darkest first. accent: colour of the accent role. */
-const F = (id, pattern, rarity, c, accent, n, extra) => { const o = { id, pattern, rarity, c, accent, n, level: 1, ...extra }; o.price = cleanPrice({ credits: FINISH_PRICE[rarity], ...(extra && extra.price) }, 'finish'); return o; };
+const F = (id, pattern, rarity, c, accent, n, extra) => { const o = { id, pattern, rarity, c, accent, n, level: 1, ...extra }; o.price = cleanPrice({ ...(FINISH_ECLATS[rarity] ? { eclats: FINISH_ECLATS[rarity] } : { credits: FINISH_PRICE[rarity] }), ...(extra && extra.price) }, 'finish'); return o; };
 const MAPF = (id, map, mapName, pattern, rarity, c, accent, words, level) => F(id, pattern, rarity, c, accent, words.map(w => `${mapName} · ${w}`), { family: 'map', map, mapName, level });
 const ECL = (id, colorway, accent, rarity, n, extra) => F(id, 'eclipse', rarity, [0x0d0f13, 0x15181d, 0x262a31], accent, n, { family: 'eclipse', colorway, ...extra });
 
@@ -67,7 +79,7 @@ export const FINISHES = [
   F('sylve', 'woodland', 'uncommon', [0x1b1f15, 0x3a4628, 0x5d5a38, 0x7c7650], 0x2b3020, ['Sylve', 'Sylvan', 'Silva', 'Forsthain', 'Silvestre', 'Silvano']),
   F('givre', 'woodland', 'rare', [0x8b989f, 0xb3bfc4, 0xd8e0e2, 0xf1f4f4], 0x56636a, ['Givre', 'Hoarfrost', 'Escarcha', 'Raureif', 'Geada', 'Brina']),
   F('fauve', 'tiger', 'rare', [0x15120d, 0x47331a, 0x8a6a33, 0xb4935a], 0x241a0c, ['Fauve', 'Wildcat', 'Fiera', 'Raubkatze', 'Fera', 'Belva']),
-  F('eclats', 'splinter', 'rare', [0x23282e, 0x3d4650, 0x626e7a, 0x98a3ad], 0x1b1f24, ['Éclats', 'Shards', 'Esquirlas', 'Splitter', 'Estilhaços', 'Schegge']),
+  F('eclats', 'splinter', 'rare', [0x23282e, 0x3d4650, 0x626e7a, 0x98a3ad], 0x1b1f24, ['Esquilles', 'Splinters', 'Astillas', 'Splitter', 'Lascas', 'Schegge']),       // [eclats] renamed on screen (id unchanged, owners keep it): « Éclats » is now the premium currency
   /* materials */
   F('carbone', 'carbon', 'rare', [0x0c0d0f, 0x1b1d21, 0x2e3137], 0x3a3e45, ['Carbone Tressé', 'Woven Carbon', 'Carbono Trenzado', 'Karbongewebe', 'Carbono Trançado', 'Carbonio Intrecciato']),
   F('acier', 'brushed', 'uncommon', [0x6e7276, 0x93979b, 0xb9bdc0], 0x3b3e42, ['Acier Brossé', 'Brushed Steel', 'Acero Cepillado', 'Gebürsteter Stahl', 'Aço Escovado', 'Acciaio Spazzolato']),
@@ -124,11 +136,13 @@ export function finishForColorway(colorway) {
   const k = norm(colorway);
   return FINISHES.find(f => f.family === 'eclipse' && (f.colorway === k || k.includes(f.colorway))) || null;
 }
-/** Price structure of an outfit: its own, or the one of its rarity. */
+/** Price structure of an outfit: its own, or the one of its rarity. [eclats] An epic or legendary outfit is sold for Éclats whatever price its data carries
+    (a free outfit, price 0, and a pass colourway, price null, are left alone). */
 export function outfitPrice(o) {
-  if (o && o.price && typeof o.price === 'object') return cleanPrice(o.price, 'outfit');
-  if (o && Number.isFinite(o.price)) return { credits: o.price };
-  return { credits: OUTFIT_PRICE[outfitRarity(o)] };
+  const ec = OUTFIT_ECLATS[outfitRarity(o)];
+  if (o && o.price && typeof o.price === 'object') return ec && (creditsOf(o.price) > 0 || eclatsOf(o.price) > 0) ? cleanPrice({ eclats: ec, real: o.price.real }, 'outfit') : cleanPrice(o.price, 'outfit');
+  if (o && Number.isFinite(o.price)) return ec && o.price > 0 ? { credits: 0, eclats: ec } : { credits: o.price };
+  return ec ? { credits: 0, eclats: ec } : { credits: OUTFIT_PRICE[outfitRarity(o)] };
 }
 
 /* ---------- sets: an outfit plus its finishes, a small discount, each piece still sold alone ---------- */
@@ -152,14 +166,18 @@ export function buildSets(outfits, outfitSets) {
   }
   return out;
 }
-/** Parts of a set that still have to be paid, and what that costs now (already owned parts are not charged twice). */
+/** Parts of a set that still have to be paid, and what that costs now (already owned parts are not charged twice).
+    [eclats] A set is sold for Éclats as soon as one of its parts is: it costs the Éclats parts (less the set discount when nothing is owned yet) and
+    the parts priced in credits come with it. A set of credit parts only is priced in credits as before. cur: 'credits' | 'eclats'. */
 export function setQuote(set, ownsOutfit, ownsFinish, outfitOf) {
   const missing = { outfit: ownsOutfit(set.outfit) ? null : set.outfit, finishes: set.finishes.filter(id => !ownsFinish(id)) };
-  const full = creditsOf(outfitPrice(outfitOf(set.outfit))) + set.finishes.reduce((n, id) => n + creditsOf(finishById(id)?.price), 0);
-  const left = (missing.outfit ? creditsOf(outfitPrice(outfitOf(set.outfit))) : 0) + missing.finishes.reduce((n, id) => n + creditsOf(finishById(id)?.price), 0);
+  const oPrice = outfitPrice(outfitOf(set.outfit)), fPrice = id => finishById(id)?.price;
+  const cur = [oPrice, ...set.finishes.map(fPrice)].some(p => currencyOf(p) === 'eclats') ? 'eclats' : 'credits', own = p => (cur === 'eclats' ? eclatsOf(p) : creditsOf(p));
+  const full = own(oPrice) + set.finishes.reduce((n, id) => n + own(fPrice(id)), 0);
+  const left = (missing.outfit ? own(oPrice) : 0) + missing.finishes.reduce((n, id) => n + own(fPrice(id)), 0);
   const parts = (missing.outfit ? 1 : 0) + missing.finishes.length, whole = 1 + set.finishes.length;
   const pay = parts === whole ? setPrice(full) : parts > 1 ? setPrice(left) : left;       // one single missing piece has no discount left to give
-  return { full, left, pay, missing, complete: parts === 0, saved: Math.max(0, left - pay) };
+  return { full, left, pay, cur, missing, complete: parts === 0, saved: Math.max(0, left - pay) };
 }
 
 /* ---------- save data ---------- */
@@ -220,5 +238,13 @@ export function weeklyRotation(pool, date = new Date()) {
   for (const x of list) { if (out.length >= count) break; if (x === featured || (fam[x.family] || 0) >= capOf(x.family)) continue; out.push(x); fam[x.family] = (fam[x.family] || 0) + 1; }
   for (const x of list) { if (out.length >= count) break; if (!out.includes(x)) out.push(x); }        // small pools: fill without the family caps
   if (!out.some(x => x.kind === 'outfit')) { const o = list.find(x => x.kind === 'outfit'); if (o && out.length > 1) out[out.length - 1] = o; }       // at least one outfit when there is one
+  // [eclats] the premium items (epic, legendary: sold for Éclats) are the point of the week: at least 4 of the selection when the pool has them, replacing the last cheap ones
+  const prem = x => rarityOf(x.rarity).rank >= 3, MINP = Math.min(4, count);
+  for (const x of list) {
+    if (out.filter(prem).length >= MINP) break;
+    if (!prem(x) || out.includes(x)) continue;
+    let i = out.length - 1; while (i > 0 && (prem(out[i]) || out[i].kind === 'outfit' && out.filter(y => y.kind === 'outfit').length < 2)) i--;
+    if (i > 0) out[i] = x;
+  }
   return { week, start, end, featured: featured.key, keys: out.map(x => x.key) };
 }

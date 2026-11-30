@@ -3,7 +3,8 @@
 // No payment code, provider, link or real-money button exists here. No random boxes.
 import * as THREE from 'three';
 import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js';
+import * as EC from './eclats.js';       // [eclats] premium currency: icon, texts, packs screen
 import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js';
 import { createWeaponPreview } from './guns.js';
 import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback } from './preview-shots.js';
@@ -53,6 +54,11 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 .fzs-cd{font-size:17px;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fzs-card.feat{grid-column:span 2}.fzs-card.feat .fzs-name{font-size:22px}
 .fzs-flag{position:absolute;left:0;top:0;z-index:2;padding:2px 9px;background:var(--amber);color:#17140a;font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.fzs-lim{position:absolute;right:6px;bottom:8px;z-index:2;padding:0 6px;background:rgba(10,12,8,.85);border:1px solid var(--amber);color:var(--amber);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.fzs-ec{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}.fzs-ec small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.fzs-ec b{display:flex;align-items:center;gap:6px;font-size:24px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
+.fzs-ecplus{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0;border:1px solid var(--amber);background:rgba(240,174,46,.14);color:var(--amber);font-size:22px;font-weight:800;line-height:1;cursor:pointer}.fzs-ecplus:hover{background:rgba(240,174,46,.3)}
+.fzs-getec{margin-top:2px}
+@media (max-width:1500px){.fzs-bal{gap:9px}.fzs-cr b,.fzs-ec b{font-size:21px}.fzs-tab{padding:0 11px}}
 .fzs-new{position:absolute;left:6px;bottom:8px;z-index:2;padding:0 6px;background:rgba(10,12,8,.85);border:1px solid var(--green);color:var(--green);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .fzs-price.fzs-pass,.fzs-pass{color:#9fc0e8}
 .fzs-acc{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:1}
@@ -265,7 +271,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 
 /** The weekly pool: everything sold for credits (the shop and the home tile draw the same selection from it). */
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
-  ...outfits.filter(o => !notSold(o) && creditsOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
+  ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
 const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
@@ -421,7 +427,9 @@ export async function openShop(deps) {
     if (!left.length) return items.every(it => mine(it.q)) ? T('store.emptyAllOwned') : T('store.emptyPassOnly');
     const cheapOk = left.filter(it => it.q.missing === 0);
     if (cheapOk.length) return T('store.emptyBuyLvl', { n: Math.min(...cheapOk.map(it => it.q.level || 1)) });
-    return T('store.emptyBuy', { cr: num(profile.data.cr), n: num(Math.min(...left.map(it => it.q.missing))) });
+    const near = left.reduce((a, b) => (b.q.missing < a.q.missing ? b : a));       // [eclats] the closest item decides the currency of the message
+    if (near.q.cur === 'eclats') return EC.tx('missing', lang(), { n: num(near.q.missing) });
+    return T('store.emptyBuy', { cr: num(profile.data.cr), n: num(Math.min(...left.filter(it => it.q.cur !== 'eclats').map(it => it.q.missing))) });
   }
 
   /* ---------- drawing ---------- */
@@ -429,7 +437,11 @@ export async function openShop(deps) {
   const swatchJobs = [];
   let swatchRun = false;
   const pumpSwatches = () => { if (swatchRun) return; swatchRun = true; const step = () => { if (closed || !swatchJobs.length) { swatchRun = false; return; } const j = swatchJobs.shift(); if (j.c.isConnected) { try { drawSwatch(j.c, j.id); } catch { /* the card keeps its colour */ } } setTimeout(step, 0); }; setTimeout(step, 0); };
-  const priceText = q => (q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : `${num(q.cost)} ₡`);
+  const priceText = q => (q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
+  const priceNode = q => (q.notSold || q.cost === 0 ? priceText(q) : EC.amountEl(q.cur, q.cost, lang()));       // [eclats] Éclats: number + shard icon, credits: number + ₡
+  const premium = q => q.cur === 'eclats' && !q.notSold;
+  const limitedText = () => { const ms = Math.max(0, week.end - Date.now()), h = Math.floor(ms / 36e5); return h >= 24 ? EC.tx('limited', lang(), { d: Math.floor(h / 24) }) : EC.tx('limitedH', lang(), { h: Math.max(1, h) }); };       // « Part dans 3 j »
+  const getEclats = () => { sfx('ui'); EC.openPacks({ profile, i18n, engine, sfx, onClose: () => { if (!closed) { draw(); } } }); };
   /** The finish's picture; if the file is missing, its generated pattern takes the same place. */
   function finishPic(box, fid, place) {
     const swatch = () => { const c = el('canvas', { width: 128, height: 128, 'aria-hidden': 'true', style: `background:${hex(finishById(fid).c[1])};${place}` }); box.append(c); swatchJobs.push({ c, id: fid }); pumpSwatches(); };
@@ -454,17 +466,19 @@ export async function openShop(deps) {
     const q = it.q, on = isOn(it), key = st.tab === 'weekly' ? it.key : it.id, selectedNow = st.sel[st.tab] === key, r = it.rarity ? rarityOf(it.rarity).color : null, feat = st.tab === 'weekly' && key === week.featured;
     const stateEl = on ? el('span', { class: 'fzs-state on', text: T('store.equipped') }) : mine(q) ? el('span', { class: 'fzs-state own', text: T('store.owned') }) : !q.levelOk ? el('span', { class: 'fzs-state lock', text: T('store.lvlShort', { n: q.level }) }) : q.level > 1 ? el('span', { class: 'fzs-state', text: T('store.lvlShort', { n: q.level }) }) : null;
     const pic = picture(it); if (st.tab === 'weekly' && fresh.has(key)) pic.append(el('span', { class: 'fzs-new', text: T('store.new') }));
+    if (st.tab === 'weekly' && premium(q) && !mine(q)) pic.append(el('span', { class: 'fzs-lim', 'data-fid': 'shop:limited', text: limitedText() }));       // [eclats] limited time: the countdown of the week
     return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
       feat ? el('span', { class: 'fzs-flag', text: T('store.featured') }) : null, q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('span', { class: 'fzs-mark', text: T('store.testMark') }) : null, pic,
       el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: it.name }), el('span', { class: 'fzs-sub', text: it.sub }),
-        el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}`, text: q.notSold ? priceText(q) : mine(q) ? '' : priceText(q) }), stateEl)));
+        el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}` }, q.notSold ? priceText(q) : mine(q) ? '' : priceNode(q)), stateEl)));
   }
   function drawTabs() {
     tabsEl.replaceChildren(...TABS.map(([id, key]) => el('button', { type: 'button', class: 'fzs-tab', role: 'tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': `shop:tab:${id}`, onclick: () => { if (st.tab !== id) { st.tab = id; st.filter = 'all'; st.status = 'all'; sfx('ui'); draw(); syncPreview(); } } }, T(key))));
     tabsEl.onkeydown = e => { const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return; e.preventDefault(); const i = TABS.findIndex(t => t[0] === st.tab), nx = TABS[(i + step + TABS.length) % TABS.length][0]; st.tab = nx; st.filter = 'all'; st.status = 'all'; draw(); syncPreview(); tabsEl.querySelector(`[data-fid="shop:tab:${nx}"]`)?.focus(); };
   }
   function drawBalance() {
-    balEl.replaceChildren(el('span', { class: 'fzs-lvl', text: T('store.level', { n: profile.level }) }), el('span', { class: 'fzs-cr', 'data-fid': 'shop:credits' }, el('small', { text: T('store.balance') }), el('b', { text: `${num(profile.data.cr)} ₡` })));
+    balEl.replaceChildren(el('span', { class: 'fzs-lvl', text: T('store.level', { n: profile.level }) }), el('span', { class: 'fzs-cr', 'data-fid': 'shop:credits' }, el('small', { text: T('store.balance') }), el('b', { text: `${num(profile.data.cr)} ₡` })),
+      el('span', { class: 'fzs-ec', 'data-fid': 'shop:eclats', 'aria-label': EC.tx('balAria', lang(), { n: num(EC.balanceOf(profile)) }) }, el('small', { text: EC.tx('name', lang()) }), el('b', null, EC.amountEl('eclats', EC.balanceOf(profile), lang()), el('button', { type: 'button', class: 'fzs-ecplus', 'data-fid': 'shop:eclats-plus', 'aria-label': EC.tx('get', lang()), title: EC.tx('get', lang()), onclick: getEclats }, '+'))));
   }
   function drawList() {
     // rc8: two labelled controls (Catégorie: chips | Afficher: a segmented switch with the count) and an empty state that says why, with Tout afficher
@@ -499,7 +513,7 @@ export async function openShop(deps) {
       else out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equipSet'), () => { const ok = profile.wearOutfit(it.set.outfit); profile.equipFin(profile.data.primary, it.set.finishes[0]); const sec = it.set.finishes[1] || it.set.finishes[0]; profile.equipFin(profile.data.secondary, sec); return ok; }));
     } else if (q.notSold) out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
     else if (!q.levelOk) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.levelReq', { n: q.level })));
-    else if (q.missing > 0) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.buy')));
+    else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.buy'))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
     else out.push(el('button', { type: 'button', class: 'fzs-btn pri', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, T('store.buy')));
     return out;
   }
@@ -509,7 +523,7 @@ export async function openShop(deps) {
     const q = it.q, r = it.rarity ? rarityOf(it.rarity) : null, kids = [view];
     kids.push(el('div', { class: 'fzs-dhead' },
       el('div', null, r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : el('span', { class: 'fzs-sub', text: it.sub }), el('h3', { text: it.name })),
-      el('div', { class: 'fzs-dprice', 'data-fid': 'shop:price' }, q.set && q.set.saved > 0 ? el('s', { text: `${num(q.set.left)} ₡` }) : null, q.notSold ? el('span', { class: 'fzs-pass', text: priceText(q) }) : mine(q) ? el('small', { text: T('store.owned') }) : priceText(q), q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
+      el('div', { class: 'fzs-dprice', 'data-fid': 'shop:price' }, q.set && q.set.saved > 0 ? el('s', null, EC.amountEl(q.cur, q.set.left, lang())) : null, q.notSold ? el('span', { class: 'fzs-pass', text: priceText(q) }) : mine(q) ? el('small', { text: T('store.owned') }) : priceNode(q), q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
     if (it.kind === 'weapon') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })}` }));
     if (it.kind === 'gear') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })} · ${GX.t('carry', lang())} ${it.g.carry}` }));
     if (it.kind === 'finish') {
@@ -517,13 +531,13 @@ export async function openShop(deps) {
         WEAPONS.filter(w => w.slot < 2).map(w => el('option', { value: w.id, selected: w.id === st.target, text: w.name })))));
     }
     if (it.kind === 'set') {
-      const part = (name, owned, cost) => el('li', null, el('span', { text: name }), el('span', { class: owned ? 'own' : '', text: owned ? T('store.owned') : `${num(cost)} ₡` }));
-      kids.push(el('ul', { class: 'fzs-parts' }, part(outLabel(it.o), profile.ownsOutfit(it.set.outfit) && !q.test, creditsOf(outfitPrice(it.o))), it.set.finishes.map(f => part(finishName(finishById(f), lang()), profile.ownsFin(f) && !q.test, creditsOf(finishById(f).price)))));
+      const part = (name, owned, price) => el('li', null, el('span', { text: name }), el('span', { class: owned ? 'own' : '' }, owned ? T('store.owned') : q.cur === 'eclats' && currencyOf(price) !== 'eclats' ? EC.tx('included', lang()) : EC.amountEl(currencyOf(price), amountOf(price), lang())));       // [eclats] a credit part of an Éclats set comes with it
+      kids.push(el('ul', { class: 'fzs-parts' }, part(outLabel(it.o), profile.ownsOutfit(it.set.outfit) && !q.test, outfitPrice(it.o)), it.set.finishes.map(f => part(finishName(finishById(f), lang()), profile.ownsFin(f) && !q.test, finishById(f).price))));
       if (q.set.saved > 0) kids.push(el('p', { class: 'fzs-desc', text: T('store.setSaving', { n: num(q.set.saved) }) }));
     }
     if (q.notSold) { /* a pass item: no price, nothing missing */ }
     else if (!q.owned && !q.levelOk) kids.push(el('p', { class: 'fzs-why', 'data-fid': 'shop:why', text: T('store.levelReq', { n: q.level }) }));
-    else if (!q.owned && q.missing > 0) kids.push(el('p', { class: 'fzs-why', 'data-fid': 'shop:why', text: T('store.missing', { n: num(q.missing) }) }));
+    else if (!q.owned && q.missing > 0) kids.push(el('p', { class: 'fzs-why', 'data-fid': 'shop:why', text: q.cur === 'eclats' ? EC.tx('missing', lang(), { n: num(q.missing) }) : T('store.missing', { n: num(q.missing) }) }));
     kids.push(el('div', { class: 'fzs-acts' }, action(it)));
     detailEl.replaceChildren(...kids);
   }
@@ -545,6 +559,7 @@ export async function openShop(deps) {
       if (closed) return; closeDlg();
       if (r.ok) { sfx('buy'); toast(T('store.bought', { item: it.name })); }
       else if (r.reason === 'credits') toast(T('store.missing', { n: num(r.missing) }), true);
+      else if (r.reason === 'eclats') toast(EC.tx('missing', lang(), { n: num(r.missing) }), true);
       else if (r.reason === 'level') toast(T('store.levelReq', { n: r.level }), true);
       else if (r.reason === 'owned') toast(T('store.owned'));
       else if (r.reason !== 'busy') toast(T('store.failed'), true);
@@ -553,14 +568,14 @@ export async function openShop(deps) {
     const no = el('button', { type: 'button', class: 'fzs-btn', 'data-fid': 'shop:cancel', onclick: closeDlg }, T('store.cancel'));
     const node = el('div', { class: 'fzs-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': T('store.confirmTitle'), 'data-fid': 'shop:dialog', onclick: e => { if (e.target === node) closeDlg(); } },
       el('div', { class: 'fzs-dbox' }, el('h3', { text: T('store.confirmTitle') }), el('p', { class: 'fzs-desc', text: it.name }),
-        el('div', { class: 'fzs-sum' }, el('span', { text: T('store.balance') }), el('b', { text: `${num(profile.data.cr)} ₡` }), el('span', { text: T('store.cost') }), el('b', { class: 'tot', text: `− ${num(q.cost)} ₡` }), el('span', { text: T('store.after') }), el('b', { text: `${num(profile.data.cr - q.cost)} ₡` })),
+        el('div', { class: 'fzs-sum' }, el('span', { text: T('store.balance') }), el('b', { text: EC.amountText(q.cur, q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr, lang()) }), el('span', { text: T('store.cost') }), el('b', { class: 'tot', text: `− ${EC.amountText(q.cur, q.cost, lang())}` }), el('span', { text: T('store.after') }), el('b', { text: EC.amountText(q.cur, (q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr) - q.cost, lang()) })),
         el('div', { class: 'fzs-acts' }, yes, no)));
     dlg = { node }; root.append(node); yes.focus({ preventScroll: true });
   }
 
   /* ---------- open and close ---------- */
   const close = () => { if (closed) return; closed = true; live = null; clearInterval(cdTimer); clearTimeout(previewTimer); clearTimeout(toastT); load++; dropPreview(); if (offLoad) offLoad(); if (offProfile) offProfile(); if (glCanvas) { glCanvas.removeEventListener('webglcontextlost', onLost); glCanvas.removeEventListener('webglcontextrestored', onBack); } document.removeEventListener('keydown', onKey, true); root.remove(); if (onClose) onClose(); };
-  const onKey = e => { if (e.key !== 'Escape') return; e.stopPropagation(); e.preventDefault(); if (dlg) closeDlg(); else close(); };
+  const onKey = e => { if (e.key !== 'Escape' || document.querySelector('.fz-ecs')) return; e.stopPropagation(); e.preventDefault(); if (dlg) closeDlg(); else close(); };
   document.addEventListener('keydown', onKey, true);
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
   const offProfile = profile.on(() => { if (!closed && !dlg) { drawBalance(); } });

@@ -128,6 +128,7 @@ export function install(deps) {
         if (!r.ok) { state = st; return r; }
         write(st); state = st;                                              // recorded first: a failure after this never loses the reward (reconcile)
         if (r.grant && r.grant.kind === 'cr') await inShop(() => profile.award(r.grant.cr, 0));
+        else if (r.grant && r.grant.kind === 'ec') await inShop(() => profile.award(0, 0, r.grant.ec));       // [eclats] free and officer track Éclats, once (markClaimed above)
         else if (r.grant) r.granted = await grantItem(r.grant);
         return r;
       });
@@ -138,22 +139,27 @@ export function install(deps) {
     const out = []; for (const r of PS.claimable(state, season(), TEST)) { const x = await claim(r.tier, r.track, true); if (x.ok) out.push(x.reward); }
     emit(); return out;       // one redraw for the whole batch
   }
-  const commission = () => { const s = season(), price = s.premium.price, cr = PS.creditsOf(price); return { price, credits: cr, owned: state.prem, test: TEST, missing: Math.max(0, cr - ((profile.data && profile.data.cr) | 0)) }; };
-  /** Buys the officer's commission with credits, once (token: unique per confirmation, a replay never pays twice). Refused in test mode. */
+  const commission = () => {       // [eclats] the price is in Éclats (cur 'eclats', amount); credits stays for a price that would still be in credits
+    const s = season(), price = s.premium.price, ec = PS.eclatsOf(price), cr = PS.creditsOf(price), cur = ec > 0 ? 'eclats' : 'credits', amount = ec > 0 ? ec : cr, have = ((cur === 'eclats' ? profile.data && profile.data.ec : profile.data && profile.data.cr) | 0);
+    return { price, cur, amount, credits: cr, eclats: ec, owned: state.prem, test: TEST, missing: Math.max(0, amount - have) };
+  };
+  /** Buys the officer's commission with Éclats ([eclats]; credits before), once (token: unique per confirmation, a replay never pays twice). Refused in test mode. */
   async function buyCommission(token) {
     if (TEST) return { ok: false, reason: 'test' };
     try {
       const res = await inPass(() => inShop(() => {
         if (typeof profile.sync === 'function') profile.sync();
-        const st = read(), s = season(), cost = PS.creditsOf(s.premium.price);
+        const st = read(), s = season(), ec = PS.eclatsOf(s.premium.price), cost = ec > 0 ? ec : PS.creditsOf(s.premium.price), cur = ec > 0 ? 'eclats' : 'credits';
         if (st.prem) { state = st; return { ok: false, reason: 'owned' }; }
         if (token && st.tx.includes(token)) { state = st; return { ok: true, repeated: true }; }
         if (PS.seasonPhase(s, now()) !== 'live') { state = st; return { ok: false, reason: 'season' }; }
-        if (profile.data.cr < cost) { state = st; return { ok: false, reason: 'credits', missing: cost - profile.data.cr }; }
+        const have = cur === 'eclats' ? profile.data.ec : profile.data.cr;
+        if (have < cost) { state = st; return { ok: false, reason: cur, missing: cost - have, cur }; }
         st.prem = true; st.premAt = now(); if (token) st.tx = [...st.tx, token].slice(-24);
         write(st); state = st;                                              // the pass first: if the debit then fails, the player keeps the commission
-        profile.data.cr -= cost; profile.save();
-        return { ok: true, cost };
+        if (cur === 'eclats') profile.data.ec -= cost; else profile.data.cr -= cost;
+        profile.save();
+        return { ok: true, cost, cur };
       }));
       emit(); return res;
     } catch (e) { console.warn('[pass] commission', e); return { ok: false, reason: 'error' }; }

@@ -7,6 +7,7 @@
 import { studios, stillWanted } from './preview-shots.js';
 import { WEAPONS } from './data.js';
 import { rarityOf, finishName, pickLang } from './cosmetics.js';
+import * as EC from './eclats.js';       // [eclats] the week's epic and legendary items are priced in Éclats
 
 const CSS = `
 /* the hub's second row: equipment | this tile | the Front band (the band keeps its two-row form, its map narrower below 1560 px) */
@@ -108,9 +109,9 @@ export function createWeeklyTile(deps) {
     const it = items[sel]; if (!it) return;
     const r = rarityOf(it.rarity), rn = pickLang(r.n, lang()), kind = T(it.kind === 'finish' ? 'hub.kindFin' : 'hub.kindFit');
     let q = null; try { q = profile.quote(it.kind, it.id); } catch { q = null; }
-    const mine = q ? (q.mine === undefined ? q.owned && !q.test : !!q.mine) : false, pr = mine ? T('store.owned') : q && q.cost > 0 ? `${num(q.cost)} ₡` : '';
+    const mine = q ? (q.mine === undefined ? q.owned && !q.test : !!q.mine) : false, pr = mine ? T('store.owned') : q && q.cost > 0 ? EC.amountText(q.cur, q.cost, lang()) : '';
     root.style.setProperty('--r', r.color);
-    name.textContent = label(it); meta.replaceChildren(h('i'), h('b', { text: rn }), h('span', { text: '· ' + kind })); price.textContent = pr;
+    name.textContent = label(it); meta.replaceChildren(h('i'), h('b', { text: rn }), h('span', { text: '· ' + kind })); if (!mine && q && q.cost > 0 && q.cur === 'eclats') price.replaceChildren(EC.amountEl('eclats', q.cost, lang())); else price.textContent = pr;
     main.setAttribute('aria-label', T('hub.weekAria', { name: label(it), kind, rarity: rn, price: pr || '—' }));
     if (swap) { root.classList.remove('is-swap'); void root.offsetWidth; root.classList.add('is-swap'); }
     if (!root.classList.contains('is-3d')) { const u = pictureOf(it); if (u) { if (pic.getAttribute('src') !== u) pic.src = u; pic.hidden = false; } else pic.hidden = true; }

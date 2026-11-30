@@ -2,7 +2,7 @@
 // Every purchase runs inside a lock shared by all tabs, re-reads the save, checks, debits and writes in one step. A double click and a second tab cannot pay twice.
 // Prices are structures ({credits}). There is no payment code here and there must never be any without a server that verifies purchases.
 import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js';
-import { cleanCos, finishById, isFinish, creditsOf, outfitPrice, setQuote, notSold, PASS_ID } from './cosmetics.js';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID } from './cosmetics.js';
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));
@@ -22,6 +22,7 @@ export function attachLedger(p, ctx) {
     let raw, text; try { text = localStorage.getItem(ctx.key); if (text === seenRaw) return; seenRaw = text; raw = JSON.parse(text || 'null'); } catch { return; }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
     if (Number.isFinite(raw.cr)) d.cr = Math.max(0, Math.floor(raw.cr));
+    if (Number.isFinite(raw.ec)) d.ec = Math.max(0, Math.min(1e9, Math.floor(raw.ec)));       // [eclats] local balance, same rule as the credits
     if (Number.isFinite(raw.xp)) d.xp = Math.max(d.xp, Math.floor(raw.xp));
     for (const k of ['weapons', 'outfits']) if (Array.isArray(raw[k])) for (const id of raw[k]) {
       if (!(k === 'weapons' ? WEAPONS : OUTFITS).some(x => x.id === id)) continue;
@@ -60,16 +61,16 @@ export function attachLedger(p, ctx) {
 
   /** What buying this costs right now and whether it can be bought. */
   function quote(kind, id, set) {
-    let cost = 0, owned = false, known = true, setInfo = null, ns = false, passTier = null;
+    let cost = 0, owned = false, known = true, setInfo = null, ns = false, passTier = null, cur = 'credits';       // [eclats] cur: the currency of the price
     if (kind === 'weapon') { const w = WEAPONS.find(x => x.id === id); known = !!w; cost = w ? w.price : 0; owned = p.owns('weapon', id); }
     else if (kind === 'gear') { const it = gearItem(id); known = !!it && it.live === true; cost = it ? it.price : 0; owned = ownsGear(id); }
-    else if (kind === 'finish') { const f = finishById(id); known = !!f; cost = creditsOf(f?.price); owned = ownsFin(id); ns = notSold(f); passTier = f && Number.isInteger(f.passTier) ? f.passTier : null; }
-    else if (kind === 'outfit') { const o = outfitOf(id); known = !!o; cost = creditsOf(outfitPrice(o)); owned = ownsOutfit(id); ns = notSold(o); passTier = o && Number.isInteger(o.passTier) ? o.passTier : null; }       // a pass colourway is never sold
-    else if (kind === 'set') { known = !!set; if (set) { setInfo = TEST ? setQuote(set, () => false, () => false, outfitOf) : setQuote(set, ownsOutfit, ownsFin, outfitOf); cost = setInfo.pay; owned = TEST || setInfo.complete; } }       // in test mode the real price is shown
+    else if (kind === 'finish') { const f = finishById(id); known = !!f; cost = amountOf(f?.price); cur = currencyOf(f?.price); owned = ownsFin(id); ns = notSold(f); passTier = f && Number.isInteger(f.passTier) ? f.passTier : null; }
+    else if (kind === 'outfit') { const o = outfitOf(id); known = !!o; cost = amountOf(outfitPrice(o)); cur = currencyOf(outfitPrice(o)); owned = ownsOutfit(id); ns = notSold(o); passTier = o && Number.isInteger(o.passTier) ? o.passTier : null; }       // a pass colourway is never sold
+    else if (kind === 'set') { known = !!set; if (set) { setInfo = TEST ? setQuote(set, () => false, () => false, outfitOf) : setQuote(set, ownsOutfit, ownsFin, outfitOf); cost = setInfo.pay; cur = setInfo.cur; owned = TEST || setInfo.complete; } }       // in test mode the real price is shown
     else known = false;
     const lvlNeed = kind === 'set' && set ? Math.max(levelNeed('outfit', set.outfit), ...set.finishes.map(f => levelNeed('finish', f))) : levelNeed(kind, id);
-    const levelOk = TEST || ctx.level() >= lvlNeed, missing = Math.max(0, cost - d.cr);
-    return { kind, id, known, cost, price: { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier };
+    const levelOk = TEST || ctx.level() >= lvlNeed, missing = Math.max(0, cost - (cur === 'eclats' ? d.ec : d.cr));
+    return { kind, id, known, cost, cur, price: cur === 'eclats' ? { credits: 0, eclats: cost } : { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier };
   }
   function grant(kind, id, set) {
     if (kind === 'weapon') { d.weapons.push(id); if (!real.weapons.includes(id)) real.weapons.push(id); }
@@ -98,6 +99,12 @@ export function attachLedger(p, ctx) {
         ctx.save(); return { ok: true, source: typeof source === 'string' ? source.slice(0, 12) : null };
       });
     },
+    /** [eclats] Adds Éclats to the LOCAL balance (pass rewards, login streak, dev grant). Same lock and re-read as a purchase. Resolves the new balance.
+        The real wallet will be server-side; nothing here ever debits or credits a real payment. source: a short label for the logs. */
+    async awardEclats(n, source) {
+      const amount = Math.max(0, Math.floor(+n || 0)); if (!amount) return d.ec;
+      return inLock(() => { sync(); d.ec = Math.min(1e9, d.ec + amount); ctx.save(); return d.ec; });
+    },
     newToken: () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     /** One purchase. token: unique for this confirmation, so replaying it never pays twice. Resolves { ok, reason, cost, missing, cr }. */
     async purchase({ kind, id, set, token }) {
@@ -113,11 +120,12 @@ export function attachLedger(p, ctx) {
           if (q.notSold) return { ok: false, reason: 'notSold' };
           if (q.owned) return { ok: false, reason: 'owned' };
           if (!q.levelOk) return { ok: false, reason: 'level', level: q.level };
-          if (q.missing > 0) return { ok: false, reason: 'credits', missing: q.missing };
-          d.cr -= q.cost; grant(kind, id, set);
+          if (q.missing > 0) return { ok: false, reason: q.cur === 'eclats' ? 'eclats' : 'credits', missing: q.missing, cur: q.cur };
+          if (q.cur === 'eclats') d.ec -= q.cost; else d.cr -= q.cost;
+          grant(kind, id, set);
           if (token) { d.cos.tx.push(token); d.cos.tx = d.cos.tx.slice(-24); }
           ctx.save();
-          return { ok: true, cost: q.cost, cr: d.cr };
+          return { ok: true, cost: q.cost, cur: q.cur, cr: d.cr, ec: d.ec };
         });
       } finally { busy = false; }
     },

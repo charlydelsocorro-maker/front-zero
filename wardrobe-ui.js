@@ -5,6 +5,7 @@
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
 import { OUTFITS } from './data.js';
 import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js';
+import * as EC from './eclats.js';       // [eclats] epic and legendary outfits are priced in Éclats
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -117,7 +118,7 @@ export function createWardrobe(deps) {
     if (on) return { cls: 'is-own', text: L('worn'), q, on };
     if (mine(q)) return { cls: 'is-own', text: L('owned'), q, on };
     if (q.notSold) return { cls: '', text: T('store.passItem', { n: q.passTier ?? '—' }), q, on };
-    return { cls: 'is-buy', text: `${num(q.cost)} ₡`, q, on };
+    return { cls: 'is-buy', text: EC.amountText(q.cur, q.cost, lang()), q, on };
   }
   function card(o) {
     const s = state(o), r = rarityOf(outfitRarity(o)), pic = el('span', { class: 'fzr-pic' });
@@ -127,7 +128,7 @@ export function createWardrobe(deps) {
     if (isPass(o)) pic.append(el('span', { class: 'fzr-tag is-pass', text: L('fPass') })); else if (typeof o.map === 'string') pic.append(el('span', { class: 'fzr-tag', text: L('map') }));
     if (s.on) pic.append(el('span', { class: 'fzr-on', text: L('worn') }));
     return el('button', { type: 'button', class: 'fzr-card' + (st.sel === o.id ? ' is-primary' : ''), style:`--r:${r.color}`, 'aria-pressed': st.sel === o.id ? 'true' : 'false', 'data-fid': 'fit:' + o.id, 'aria-label': `${label(o)} · ${pickLang(r.n, lang())} · ${s.text}`, onclick: () => pick(o.id) },
-      pic, el('span', { class: 'fzr-info' }, el('span', { class: 'fzr-name', text: short(o) }), el('span', { class: 'fzr-st ' + s.cls, text: s.text })));
+      pic, el('span', { class: 'fzr-info' }, el('span', { class: 'fzr-name', text: short(o) }), el('span', { class: 'fzr-st ' + s.cls }, s.cls === 'is-buy' ? EC.amountEl(s.q.cur, s.q.cost, lang()) : s.text)));
   }
   function drawList() {
     const top = list.scrollTop, gs = groups(), n = gs.reduce((a, g) => a + g.items.length, 0);
@@ -142,7 +143,7 @@ export function createWardrobe(deps) {
     const s = state(o), r = rarityOf(outfitRarity(o)), acts = [];
     if (s.q.owned) acts.push(s.on ? el('button', { type: 'button', class: 'fzm-btn fzm-btn--on', disabled: true, 'data-fid': 'wardrobe:wear' }, L('worn')) : el('button', { type: 'button', class: 'fzm-btn fzm-btn--primary', 'data-fid': 'wardrobe:wear', onclick: wear }, T('store.wear')));
     else {
-      if (!s.q.notSold) acts.push(el('span', { class: 'fzr-price', 'data-fid': 'wardrobe:price', text: `${num(s.q.cost)} ₡` }));
+      if (!s.q.notSold) acts.push(el('span', { class: 'fzr-price', 'data-fid': 'wardrobe:price' }, EC.amountEl(s.q.cur, s.q.cost, lang())));
       acts.push(el('button', { type: 'button', class: 'fzm-btn', 'data-fid': 'wardrobe:shop', onclick: () => { sfx('ui'); if (openStore) openStore(o.id); } }, L('seeShop')));
     }
     detail.replaceChildren(...[       // replaceChildren would print a null

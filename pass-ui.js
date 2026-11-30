@@ -5,6 +5,7 @@
 import { WEAPONS } from './data.js';
 import * as PS from './pass-season.js';
 import { finishById, rarityOf } from './cosmetics.js';
+import * as EC from './eclats.js';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
 
 const CSS = `
 .fzp{--bg:#0d0e0b;--pan:#16171280;--pan2:#1d1f19;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a29e88;--white:#f4ecd8;--amber:#e8a628;--e:#e8692c;--e2:#f2a04a;--dusk:#5a3a6e;--red:#e8664a;--green:#8fc46a;
@@ -61,6 +62,8 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 .fzp-st{margin-top:2px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--dim)}.fzp-st.claim{color:#1a0c04;background:var(--e);padding:1px 6px;justify-self:start;align-self:flex-start}.fzp-st.got{color:var(--green)}.fzp-st.lock{color:#c9a07a}
 .fzp-pic{position:relative;display:block;width:96px;aspect-ratio:2/1;overflow:hidden;background:#1b1c18;border:1px solid rgba(0,0,0,.5)}
 .fzp-pic>img,.fzp-pic>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.fzp-pic.is-ec b{color:var(--amber)}.fzp-pic.is-ec svg{width:24px;height:24px}.fzp-dview>.fzp-pic.is-ec svg{width:56px;height:56px}
+.fzp-bal .fzp-ecline{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:20px;font-weight:800;color:var(--amber)}.fzp-ecplus{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0;border:1px solid var(--amber);background:rgba(240,174,46,.14);color:var(--amber);font-size:20px;font-weight:800;line-height:1;cursor:pointer}.fzp-ecplus:hover{background:rgba(240,174,46,.3)}
 .fzp-pic.is-cr{display:flex;align-items:center;justify-content:center;gap:4px;background:radial-gradient(80% 90% at 50% 100%,rgba(232,166,40,.28),#17150f)}.fzp-pic.is-cr b{font-size:17px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}.fzp-pic.is-cr svg{width:22px;height:22px}
 .fzp-pic.is-emb{display:grid;place-items:center;background:radial-gradient(60% 80% at 50% 50%,#2a2924,#141412)}.fzp-pic.is-emb svg{height:92%;width:auto}
 .fzp-pic.is-fit i{position:absolute;right:4px;bottom:2px;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;color:#fff;text-shadow:0 1px 2px #000}
@@ -150,6 +153,7 @@ export async function openPassScreen(deps) {
   const pump = () => { if (swatchRun) return; swatchRun = true; const step = () => { if (st.closed || !swatchQ.length) { swatchRun = false; return; } const j = swatchQ.shift(); if (j.c.isConnected && skins && skins.drawSwatch) { try { skins.drawSwatch(j.c, j.id); } catch { /* keeps its colours */ } } setTimeout(step, 0); }; setTimeout(step, 0); };
   function pic(r) {
     if (r.kind === 'cr') return el('span', { class: 'fzp-pic is-cr' }, svg('0 0 24 24', COIN), el('b', { text: `${num(r.cr)} ₡` }));
+    if (r.kind === 'ec') return el('span', { class: 'fzp-pic is-cr is-ec', 'data-fid': 'pass:ec' }, EC.iconEl(), el('b', { text: num(r.ec) }));
     const it = PS.itemById(r.id);
     if (!it) return el('span', { class: 'fzp-pic' });
     if (r.kind === 'emb') return el('span', { class: 'fzp-pic is-emb' }, emblemSvg(it));
@@ -164,9 +168,9 @@ export async function openPassScreen(deps) {
     box.append(el('i', { style: `position:absolute;left:0;right:0;bottom:0;height:3px;background:${hex(it.accent)}` }));
     return box;
   }
-  const rewardName = r => (r.kind === 'cr' ? `${num(r.cr)} ${T('credits')}` : PS.itemName(PS.itemById(r.id), L()));
+  const rewardName = r => (r.kind === 'cr' ? `${num(r.cr)} ${T('credits')}` : r.kind === 'ec' ? `${num(r.ec)} ${EC.tx('name', L())}` : PS.itemName(PS.itemById(r.id), L()));
   const rewardKind = r => PS.pick(PS.W.kinds[r.kind], L());
-  const rarityColor = r => { if (r.kind === 'cr') return '#e8a628'; const it = PS.itemById(r.id); return it ? rarityOf(it.rarity).color : '#6c7264'; };
+  const rarityColor = r => { if (r.kind === 'cr' || r.kind === 'ec') return '#e8a628'; const it = PS.itemById(r.id); return it ? rarityOf(it.rarity).color : '#6c7264'; };
 
   /* ---------- states ---------- */
   function cellState(r) {
@@ -186,9 +190,15 @@ export async function openPassScreen(deps) {
     const s = S(), t = pass.now(), ph = PS.seasonPhase(s, t);
     clockEl.replaceChildren(el('i', { 'aria-hidden': 'true' }), ph === 'live' ? T('endsIn', { t: PS.fmtLeft(PS.seasonEndsAt(s) - t, L()) }) : ph === 'soon' ? T('soon', { t: PS.fmtLeft(PS.dayStart(s.startDay) - t, L()) }) : T('endedShort'));
   }
-  const drawBal = () => { balEl.textContent = `${num(profile.data.cr)} ₡`; };
+  const ecEl = el('span', { class: 'fzp-ecline', 'data-fid': 'pass:eclats' });
+  const getEclats = () => { sfx(); EC.openPacks({ profile, i18n, engine, sfx: () => sfx(), onClose: () => { if (!st.closed) changed(); } }); };
+  const drawBal = () => {
+    balEl.textContent = `${num(profile.data.cr)} ₡`;
+    ecEl.replaceChildren(EC.amountEl('eclats', EC.balanceOf(profile), L()), el('button', { type: 'button', class: 'fzp-ecplus', 'data-fid': 'pass:eclats-plus', 'aria-label': EC.tx('get', L()), title: EC.tx('get', L()), onclick: getEclats }, '+'));
+    ecEl.setAttribute('aria-label', EC.tx('balAria', L(), { n: num(EC.balanceOf(profile)) }));
+  };
   root.append(el('div', { class: 'fzp-top' }, el('button', { type: 'button', class: 'fzp-close', 'data-fid': 'pass:close', onclick: () => close() }, T('back')),       /* [ui] RETOUR on the left (player, 28/11) */
-    brand, clockEl, el('div', { class: 'fzp-bal' }, el('small', { text: PS.pick(['Solde', 'Balance', 'Saldo', 'Guthaben', 'Saldo', 'Saldo'], L()) }), balEl)));
+    brand, clockEl, el('div', { class: 'fzp-bal' }, el('small', { text: PS.pick(['Solde', 'Balance', 'Saldo', 'Guthaben', 'Saldo', 'Saldo'], L()) }), balEl, ecEl)));
   if (TEST) root.append(el('p', { class: 'fzp-test', 'data-fid': 'pass:testnote' }, el('b', { text: T('testMark') }), ' · ', T('testBar')));
 
   /* ---------- side: hero, commission, identity, contracts ---------- */
@@ -207,13 +217,14 @@ export async function openPassScreen(deps) {
   function commissionCard() {
     const c = pass.commission(), x = state();
     const kids = [el('h3', { text: T('commission') }), el('p', { class: 'fzp-note', text: T('commissionNote') })];
-    kids.push(el('div', { class: 'fzp-price', 'data-fid': 'pass:price' }, `${num(c.credits)} ₡`, TEST ? el('span', { class: 'fzp-mark', text: T('testMark') }) : null));
+    kids.push(el('div', { class: 'fzp-price', 'data-fid': 'pass:price' }, EC.amountEl(c.cur, c.amount, L()), TEST ? el('span', { class: 'fzp-mark', text: T('testMark') }) : null));
     if (x.prem) kids.push(el('button', { type: 'button', class: 'fzp-btn done wide', disabled: true, 'data-fid': 'pass:commission' }, T('commissionOwned')));
     else if (TEST) kids.push(el('p', { class: 'fzp-note', 'data-fid': 'pass:testopen', text: T('testOpen') }));
     else {
       const live = PS.seasonPhase(S(), pass.now()) === 'live';
       kids.push(el('button', { type: 'button', class: `fzp-btn wide${c.missing ? '' : ' pri'}`, disabled: !live || c.missing > 0, 'data-fid': 'pass:commission', onclick: askCommission }, T('getCommission')));
-      if (c.missing > 0) kids.push(el('p', { class: 'fzp-why', text: T('missing', { n: num(c.missing) }) }));
+      if (c.missing > 0) kids.push(el('p', { class: 'fzp-why', 'data-fid': 'pass:why', text: c.cur === 'eclats' ? EC.tx('missing', L(), { n: num(c.missing) }) : T('missing', { n: num(c.missing) }) }));
+      if (c.missing > 0 && c.cur === 'eclats') kids.push(el('button', { type: 'button', class: 'fzp-btn pri wide', 'data-fid': 'pass:get-eclats', onclick: getEclats }, EC.tx('get', L())));       // [eclats] the way to the packs
     }
     return el('section', { class: 'fzp-card fzp-com', id: 'fzp-com', 'data-fid': 'pass:commission-card' }, kids);
   }
@@ -249,7 +260,7 @@ export async function openPassScreen(deps) {
 
   /* ---------- the ladder ---------- */
   function card(r) {
-    const cs = cellState(r), it = r.kind === 'cr' ? null : PS.itemById(r.id), selected = st.sel && st.sel.tier === r.tier && st.sel.track === r.track;
+    const cs = cellState(r), it = r.kind === 'cr' || r.kind === 'ec' ? null : PS.itemById(r.id), selected = st.sel && st.sel.tier === r.tier && st.sel.track === r.track;
     return el('button', { type: 'button', class: `fzp-rw${cs === 'claim' ? ' is-claim' : cs === 'got' ? ' is-got' : cs === 'tier' || cs === 'locked' ? ' is-lock' : ''}`, style: `--r:${rarityColor(r)}`,
       'aria-pressed': selected ? 'true' : 'false', 'data-fid': `pass:rw:${r.track}:${r.tier}`, 'aria-label': `${T('tier', { n: r.tier })} · ${rewardName(r)} · ${stateLabel(r, cs)}`,
       onclick: () => onCard(r, cs) },
@@ -290,7 +301,7 @@ export async function openPassScreen(deps) {
   }
   function detailKids(r) {
     if (!r) return [el('p', { class: 'fzp-empty', text: T('tracks') })];
-    const cs = cellState(r), it = r.kind === 'cr' ? null : PS.itemById(r.id), rar = it ? rarityOf(it.rarity) : null;
+    const cs = cellState(r), it = r.kind === 'cr' || r.kind === 'ec' ? null : PS.itemById(r.id), rar = it ? rarityOf(it.rarity) : null;
     const view = el('div', { class: 'fzp-dview', 'data-fid': 'pass:dview' }, pic(r));
     const kids = [view, el('div', { class: 'fzp-dhead' },
       rar ? el('span', { class: 'fzp-rar', style: `--r:${rar.color}`, text: PS.pick(rar.n, L()) }) : null,
@@ -357,12 +368,13 @@ export async function openPassScreen(deps) {
       const r = await pass.buyCommission(token); if (st.closed) return; closeDlg();
       if (r.ok) { try { if (audio && audio.buy) audio.buy(); } catch { /* optional */ } toast(T('bought')); }
       else if (r.reason === 'credits') toast(T('missing', { n: num(r.missing) }), true);
+      else if (r.reason === 'eclats') toast(EC.tx('missing', L(), { n: num(r.missing) }), true);
       else if (r.reason !== 'owned') toast(T('failed'), true);
       changed(true);
     } }, T('confirm'));
     const n = el('div', { class: 'fzp-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': T('confirmTitle'), 'data-fid': 'pass:dialog', onclick: e => { if (e.target === n) closeDlg(); } },
       el('div', { class: 'fzp-dbox' }, el('h3', { text: T('confirmTitle') }), el('p', { class: 'fzp-note', text: T('commission') }),
-        el('div', { class: 'fzp-sum' }, el('span', { text: T('balance') }), el('b', { text: `${num(profile.data.cr)} ₡` }), el('span', { text: T('cost') }), el('b', { class: 'tot', text: `− ${num(c.credits)} ₡` }), el('span', { text: T('after') }), el('b', { text: `${num(profile.data.cr - c.credits)} ₡` })),
+        el('div', { class: 'fzp-sum' }, el('span', { text: T('balance') }), el('b', { text: EC.amountText(c.cur, have(c), L()) }), el('span', { text: T('cost') }), el('b', { class: 'tot', text: `− ${EC.amountText(c.cur, c.amount, L())}` }), el('span', { text: T('after') }), el('b', { text: EC.amountText(c.cur, have(c) - c.amount, L()) })),
         el('div', { class: 'fzp-acts' }, yes, el('button', { type: 'button', class: 'fzp-btn', 'data-fid': 'pass:cancel', onclick: closeDlg }, T('cancel')))));
     st.dlg = n; root.append(n); yes.focus({ preventScroll: true });
   }
@@ -381,7 +393,7 @@ export async function openPassScreen(deps) {
   const clockT = setInterval(() => { if (!st.closed) { drawClock(); } }, 30000);
   const mq = (() => { try { return matchMedia('(min-width:1280px)'); } catch { return null; } })(), onMq = () => { if (st.closed) return; closeSheet(); if (wide()) drawDetail(); };
   if (mq && mq.addEventListener) mq.addEventListener('change', onMq);
-  const onKey = e => { if (e.key !== 'Escape' || shopOpen) return; e.stopPropagation();       // the shop on top handles its own Escape
+  const onKey = e => { if (e.key !== 'Escape' || shopOpen || document.querySelector('.fz-ecs')) return; e.stopPropagation();       // the shop on top handles its own Escape
  e.preventDefault(); if (st.dlg) closeDlg(); else if (st.sheet) closeSheet(); else close(); };
   document.addEventListener('keydown', onKey, true);
   function close() {

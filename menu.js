@@ -5,6 +5,7 @@ import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } fro
 import { attText, rewardName, slotsOf } from './attachments.js';
 import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js';
 import { gearPanel } from './gear-ui.js';
+import * as EC from './eclats.js';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
@@ -289,6 +290,10 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-cr{display:flex;align-items:baseline;gap:6px;flex:none;padding:5px 14px;border:1px solid var(--line);background:rgba(0,0,0,.28);white-space:nowrap}
 .fzm-cr b{font-size:25px;font-weight:700;line-height:1.1;color:var(--amber);font-variant-numeric:tabular-nums}
 .fzm-cr span{font-size:17px;font-weight:600;color:var(--dim)}
+.fzm-ec{gap:8px;align-items:center;padding-right:5px}.fzm-ec .fz-ec{font-size:22px;vertical-align:middle}.fzm-ec span{display:inline-flex;align-items:center;color:var(--amber)}
+.fzm-ec-plus{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;margin-left:2px;padding:0;border:1px solid var(--amber);background:rgba(240,174,46,.14);color:var(--amber);font:inherit;font-size:24px;font-weight:800;line-height:1;cursor:pointer}.fzm-ec-plus:hover,.fzm-ec-plus:focus-visible{background:rgba(240,174,46,.32);outline:none}.fzm-ec-plus:focus-visible{box-shadow:0 0 0 2px var(--amber)}
+/* room for the Éclats chip between 1121 and 1700 px: tighter tab letters, a narrower rank block, a compact chip */
+@media (min-width:1121px) and (max-width:1700px){html.fz2ui .fzm-top .fzm-rank{flex:0 1 134px;padding:6px 8px 7px 52px}html.fz2ui .fzm-top .fzm-tab{letter-spacing:.04em;padding:0 clamp(6px,.5vw,9px)}html.fz2ui .fzm-top .fzm-cr.fzm-ec{padding:0 6px 0 10px;gap:5px}.fzm-top .fzm-ec b{font-size:22px}.fzm-top .fzm-ec-plus{min-width:30px;height:30px;margin-left:0}html.fz2ui .fzm-top .fzm-id{gap:8px}}
 
 .fzm-main{position:relative;flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(201,185,143,.3) transparent;scroll-padding-bottom:120px}
 .fzm-main--flush{overflow:hidden}
@@ -611,6 +616,8 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 .fzm-cr{padding:3px 9px}
 .fzm-cr b{font-size:20px}
 .fzm-cr span{font-size:15px}
+.fzm-ec{gap:5px;padding-right:3px}.fzm-ec .fz-ec{font-size:18px}.fzm-ec-plus{min-width:36px;height:36px}
+.fzm-top .fzm-id{flex:1 0 100%;order:2;justify-content:flex-start;gap:8px}.fzm-top .fzm-acct{margin-left:auto}       /* [eclats] phone: rank, credits, Éclats and account get a row of their own under the logo */
 .fzm-tab{flex-basis:30%;min-height:40px;font-size:16px;letter-spacing:.04em}
 .fzm-teams{grid-template-columns:minmax(0,1fr)}
 .fzm-panel,.fzm-card{padding:14px}
@@ -1005,6 +1012,11 @@ export function createMenu(rootEl, deps = {}) {
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
   let shopBusy = false;
+  let ecBusy = false;
+  async function openEclats() {       // [eclats] « Obtenir des Éclats » (eclats-ui.js, loaded on the first click): packs only, the buy button is disabled
+    if (ecBusy) return; ecBusy = true;
+    try { await EC.openPacks({ profile, i18n, engine, sfx, onClose: () => { ecBusy = false; scheduleRender(); } }); } finally { setTimeout(() => { ecBusy = false; }, 600); }
+  }
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
@@ -1039,6 +1051,8 @@ export function createMenu(rootEl, deps = {}) {
             h('i', { style: `width:${(into / XP_PER_LEVEL) * 100}%` })),
           h('div', { class: 'fzm-xp-text', text: `${num(into)} / ${num(XP_PER_LEVEL)} XP` })),
         h('div', { class: 'fzm-cr', 'aria-label': `${T('end.credits')} : ${num(P.cr)}` }, h('b', { text: num(P.cr) }), h('span', { text: '₡' })),
+        h('div', { class: 'fzm-cr fzm-ec', 'data-fid': 'nav:eclats', 'aria-label': EC.tx('balAria', lang(), { n: num(EC.balanceOf(profile)) }) }, h('b', { text: num(EC.balanceOf(profile)) }), h('span', null, EC.iconEl()),
+          h('button', { type: 'button', class: 'fzm-ec-plus', 'data-fid': 'nav:eclats-plus', 'aria-label': EC.tx('get', lang()), title: EC.tx('get', lang()), onclick: () => { sfx('ui'); openEclats(); } }, '+')),       // [eclats] the premium balance, with « + » to the packs
         h('div', { class: 'fzm-acct' })),       // account chip, filled by account-ui.js
     );
   }
@@ -1442,6 +1456,7 @@ export function createMenu(rootEl, deps = {}) {
     if (on) return h('div', { class: 'fzm-card-foot' }, button('fzm-btn--block fzm-btn--on', fid, h('span', tx(labels.on)), null, { disabled: true }));
     if (owned) return h('div', { class: 'fzm-card-foot' }, button('fzm-btn--block', fid, h('span', tx(labels.use)), () => { if (profile.equip(type, item.id)) sfx('ui'); scheduleRender(); }));
     if (type === 'weapon' && profile.levelOk && !profile.levelOk('weapon', item.id)) return h('div', { class: 'fzm-card-foot' }, button('fzm-btn--block', fid, h('span', { text: attText(attLang(), 'weaponLock', { n: profile.weaponLevel(item.id) }) }), null, { disabled: true }));
+    if (type === 'outfit' && profile.quote && profile.quote('outfit', item.id).cur === 'eclats') return h('div', { class: 'fzm-card-foot' }, button('fzm-btn--block', fid, h('span', { text: EC.amountText('eclats', profile.quote('outfit', item.id).cost, lang()) }), () => { sfx('ui'); openStore({ tab: 'outfits', id: item.id }); }));       // [eclats] sold in the shop, for Éclats
     const short = item.price - P.cr;
     if (short > 0) {
       return h('div', { class: 'fzm-card-foot' },
@@ -1451,7 +1466,7 @@ export function createMenu(rootEl, deps = {}) {
     return h('div', { class: 'fzm-card-foot' },
       button('fzm-btn--block fzm-btn--primary', fid, h('span', tx('shop.buy', { price: num(item.price) })), () => { sfx('ui'); askBuy(type, item, name); }));
   }
-  const priceTag = (owned, price) => h('span', { class: `fzm-price${owned ? ' is-owned' : ''}`, text: owned ? L('m.owned') : `${num(price)} ₡` });
+  const priceTag = (owned, price, item) => { const q = item && !owned && profile.quote ? profile.quote('outfit', item.id) : null; return h('span', { class: `fzm-price${owned ? ' is-owned' : ''}` }, owned ? L('m.owned') : q && q.cur === 'eclats' ? EC.amountEl('eclats', q.cost, lang()) : `${num(price)} ₡`); };       // [eclats] an epic or legendary outfit shows its Éclats price
   const screenHead = (titleKey, noteKey) => [h('h2', { class: 'fzm-title', ...tx(titleKey) }), h('p', { class: 'fzm-note', ...tx(noteKey) })];
 
   /* Arsenal : trois emplacements (principale, secondaire, équipement) et les armes groupées par catégorie. */
@@ -1533,7 +1548,7 @@ export function createMenu(rootEl, deps = {}) {
         const owned = profile.owns('outfit', o.id), rarity = RARITY_KEY[o.r] || 'standard';
         return h('article', { class: `fzm-card${P.outfit === o.id ? ' is-on' : ''}` },
           camo(o, 480, 210),
-          h('div', { class: 'fzm-card-top' }, h('span', { class: `fzm-tag fzm-tag--${rarity}`, ...tx('rarity.' + rarity) }), priceTag(owned, o.price)),
+          h('div', { class: 'fzm-card-top' }, h('span', { class: `fzm-tag fzm-tag--${rarity}`, ...tx('rarity.' + rarity) }), priceTag(owned, o.price, o)),
           h('h3', { text: outfitName(o) }),
           shopFoot('outfit', o, outfitName(o), { on: 'shop.worn', use: 'shop.wear' }));
       })));
@@ -1651,7 +1666,8 @@ export function createMenu(rootEl, deps = {}) {
     if (cfg && cfg.online) { st.screen = 'play'; st.playMode = 'multi'; render(); return; }
     st.screen = 'play';
     st.playMode = 'solo';
-    if (cfg) launch({ mode: cfg.mode, map: cfg.map, online: false, bots: cfg.bots, difficulty: cfg.difficulty, ...(cfg.zoneN ? { zoneN: cfg.zoneN } : null) });
+    const mode = cfg && cfg.mode === 'zone' && cfg.squad >= 2 && cfg.squad <= 4 ? 'zone' + cfg.squad : cfg && cfg.mode;       // [quatuor] the engine's cfg says 'zone' + squad: REJOUER keeps Duo / Trio / Quatuor
+    if (cfg) launch({ mode, map: cfg.map, online: false, bots: cfg.bots, difficulty: cfg.difficulty, ...(cfg.zoneN ? { zoneN: cfg.zoneN } : null) });
     else deploySolo();
   }
   function endBack() {

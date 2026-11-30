@@ -22,7 +22,7 @@ export const SEASONS = [{
   tagline: ['Du port au crépuscule jusqu’aux cendres du val, le front s’embrase.', 'From the harbour at dusk to the ashes of the valley, the front catches fire.', 'Del puerto al anochecer a las cenizas del valle, el frente arde.', 'Vom Hafen in der Dämmerung bis zur Asche im Tal: Die Front steht in Flammen.', 'Do porto ao entardecer às cinzas do vale, a frente incendeia-se.', 'Dal porto al tramonto fino alle ceneri della valle, il fronte prende fuoco.'],
   maps: ['port', 'noirval', 'val-cendre'],
   /** The officer's commission (premium track). Credits only for now; a real-money key may be added later, never shown without a server. */
-  premium: { price: { credits: 32000 } },
+  premium: { price: { credits: 0, eclats: 1000 } },       // [eclats] was 32 000 credits: the commission is now bought with 1 000 Éclats (the premium currency), and gives about 1 300 back over its tiers
 }];
 export const seasonById = id => SEASONS.find(s => s.id === id) || null;
 /** The season of this moment: the running one, else the last one that ended, else the first one to come. */
@@ -38,6 +38,8 @@ export const nextDayAt = t => dayStart(dayNumber(t) + 1);
 export const nextWeekAt = (s, t) => dayStart(s.startDay + (seasonWeek(s, t) + 1) * 7);
 /** The credits of a price structure (other keys are ignored on purpose). */
 export const creditsOf = price => (price && Number.isFinite(price.credits) ? Math.max(0, Math.floor(price.credits)) : 0);
+/** [eclats] The Éclats of a price structure. */
+export const eclatsOf = price => (price && Number.isFinite(price.eclats) ? Math.max(0, Math.floor(price.eclats)) : 0);
 
 /* ---------- tiers ----------
    Reaching tier n (2..50) costs TIER_BASE + TIER_STEP * (n - 2) season XP: 1 250 for tier 2, 2 210 for tier 50, 84 770 in all.
@@ -183,18 +185,19 @@ export const BANNERS = [
 ];
 
 /* ---------- reward tracks ----------
-   kind: cr (credits), fin (finish), fit (outfit colourway), emb (emblem), ban (banner). Free track: 25 rewards. Officer track: one per tier. */
-const FREE = [[1, 'emb', 's1-em-recrue'], [3, 'cr', 300], [5, 'fin', 's1_brulis'], [7, 'cr', 400], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 400], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],
+   kind: cr (credits), ec (Éclats, the premium currency: [eclats] 4 x 100 on the free track, 13 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
+   Free track: 25 rewards + 4 Éclats. Officer track: one per tier. */
+const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'ec', 100], [40, 'ec', 100], [1, 'emb', 's1-em-recrue'], [3, 'cr', 300], [5, 'fin', 's1_brulis'], [7, 'cr', 400], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 400], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],
   [17, 'cr', 500], [19, 'cr', 500], [21, 'emb', 's1-em-cuves'], [23, 'cr', 600], [25, 'ban', 's1-bn-couchant'], [27, 'cr', 600], [29, 'fin', 's1_tole'], [31, 'cr', 700], [33, 'emb', 's1-em-val'],
   [35, 'cr', 700], [37, 'cr', 800], [39, 'ban', 's1-bn-noirval'], [41, 'cr', 800], [43, 'emb', 's1-em-veteran'], [45, 'cr', 900], [47, 'cr', 1000], [50, 'ban', 's1-bn-ligne']];
-const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'cr', 400], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'cr', 400], [7, 'emb', 's1-em-grue'],
-  [8, 'fin', 's1_quai'], [9, 'cr', 400], [10, 'ban', 's1-bn-docks'], [11, 'cr', 500], [12, 'emb', 's1-em-torche'], [13, 'cr', 500], [14, 'fit', 's1-colosse-cendre'], [15, 'cr', 500],
-  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'cr', 500], [19, 'ban', 's1-bn-cuves'], [20, 'cr', 600], [21, 'emb', 's1-em-crepuscule'], [22, 'cr', 600], [23, 'fit', 's1-fantome-couchant'],
-  [24, 'cr', 600], [25, 'fin', 's1_noirval'], [26, 'cr', 600], [27, 'cr', 600], [28, 'ban', 's1-bn-brasier'], [29, 'cr', 700], [30, 'fit', 's1-as-noirval'], [31, 'cr', 700], [32, 'cr', 700],
-  [33, 'cr', 700], [34, 'emb', 's1-em-fusees'], [35, 'cr', 700], [36, 'cr', 800], [37, 'ban', 's1-bn-marees'], [38, 'cr', 800], [39, 'cr', 800], [40, 'emb', 's1-em-ancre-or'], [41, 'cr', 800],
-  [42, 'cr', 900], [43, 'cr', 900], [44, 'fit', 's1-colosse-braise'], [45, 'cr', 900], [46, 'cr', 1000], [47, 'cr', 1000], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
-const toReward = track => ([tier, kind, v]) => (kind === 'cr' ? { tier, track, kind, cr: v, id: null } : { tier, track, kind, id: v, cr: 0 });
-export const REWARDS = { s1: { free: FREE.map(toReward('free')), premium: PREM.map(toReward('premium')) } };
+const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'ec', 100], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'ec', 100], [7, 'emb', 's1-em-grue'],
+  [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'cr', 500], [12, 'emb', 's1-em-torche'], [13, 'ec', 100], [14, 'fit', 's1-colosse-cendre'], [15, 'cr', 500],
+  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'cr', 600], [21, 'emb', 's1-em-crepuscule'], [22, 'ec', 100], [23, 'fit', 's1-fantome-couchant'],
+  [24, 'cr', 600], [25, 'fin', 's1_noirval'], [26, 'cr', 600], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'cr', 700], [30, 'fit', 's1-as-noirval'], [31, 'ec', 100], [32, 'cr', 700],
+  [33, 'cr', 700], [34, 'emb', 's1-em-fusees'], [35, 'ec', 100], [36, 'cr', 800], [37, 'ban', 's1-bn-marees'], [38, 'cr', 800], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'cr', 800],
+  [42, 'cr', 900], [43, 'ec', 100], [44, 'fit', 's1-colosse-braise'], [45, 'ec', 100], [46, 'cr', 1000], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
+const toReward = track => ([tier, kind, v]) => (kind === 'cr' ? { tier, track, kind, cr: v, id: null } : kind === 'ec' ? { tier, track, kind, ec: v, cr: 0, id: null } : { tier, track, kind, id: v, cr: 0 });
+export const REWARDS = { s1: { free: FREE.map(toReward('free')).sort((a, b) => a.tier - b.tier), premium: PREM.map(toReward('premium')) } };
 export const TRACKS = ['free', 'premium'];
 export const rewardAt = (s, tier, track) => (REWARDS[s.id]?.[track] || []).find(r => r.tier === tier) || null;
 
@@ -306,8 +309,8 @@ export function claimable(state, s, test) {
 }
 /** Shop value of the officer track, for the handoff and the screen: credits, plus how many items of each kind. */
 export function trackTotals(s, track) {
-  const list = REWARDS[s.id]?.[track] || [], t = { cr: 0, fin: 0, fit: 0, emb: 0, ban: 0, count: list.length };
-  for (const r of list) { if (r.kind === 'cr') t.cr += r.cr; else t[r.kind]++; }
+  const list = REWARDS[s.id]?.[track] || [], t = { cr: 0, ec: 0, fin: 0, fit: 0, emb: 0, ban: 0, count: list.length };
+  for (const r of list) { if (r.kind === 'cr') t.cr += r.cr; else if (r.kind === 'ec') t.ec += r.ec; else t[r.kind]++; }
   return t;
 }
 
@@ -340,7 +343,7 @@ export const W = {
   locked: ['Brevet requis', 'Commission needed', 'Requiere despacho', 'Patent nötig', 'Requer patente', 'Serve il brevetto'],
   notYet: ['Palier {n} requis', 'Tier {n} needed', 'Requiere nivel {n}', 'Stufe {n} nötig', 'Requer patamar {n}', 'Serve il livello {n}'],
   credits: ['Crédits', 'Credits', 'Créditos', 'Credits', 'Créditos', 'Crediti'],
-  kinds: { cr: ['Crédits', 'Credits', 'Créditos', 'Credits', 'Créditos', 'Crediti'], fin: ['Revêtement d’arme', 'Weapon finish', 'Acabado de arma', 'Waffenlackierung', 'Acabamento de arma', 'Finitura arma'], fit: ['Coloris de tenue', 'Outfit colourway', 'Color de uniforme', 'Uniformfarbe', 'Cor de uniforme', 'Colore divisa'], emb: ['Emblème', 'Emblem', 'Emblema', 'Emblem', 'Emblema', 'Emblema'], ban: ['Bannière', 'Banner', 'Estandarte', 'Banner', 'Estandarte', 'Stendardo'] },
+  kinds: { cr: ['Crédits', 'Credits', 'Créditos', 'Credits', 'Créditos', 'Crediti'], ec: ['Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats'], fin: ['Revêtement d’arme', 'Weapon finish', 'Acabado de arma', 'Waffenlackierung', 'Acabamento de arma', 'Finitura arma'], fit: ['Coloris de tenue', 'Outfit colourway', 'Color de uniforme', 'Uniformfarbe', 'Cor de uniforme', 'Colore divisa'], emb: ['Emblème', 'Emblem', 'Emblema', 'Emblem', 'Emblema', 'Emblema'], ban: ['Bannière', 'Banner', 'Estandarte', 'Banner', 'Estandarte', 'Stendardo'] },
   exclusive: ['Exclusif au passe', 'Pass exclusive', 'Exclusivo del pase', 'Pass-exklusiv', 'Exclusivo do passe', 'Esclusiva del pass'],
   contracts: ['Contrats', 'Contracts', 'Contratos', 'Aufträge', 'Contratos', 'Contratti'],
   daily: ['Du jour', 'Today', 'Del día', 'Heute', 'Do dia', 'Del giorno'],
