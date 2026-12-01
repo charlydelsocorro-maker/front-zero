@@ -1,11 +1,11 @@
 // FRONT ZÉRO — player profile (credits, xp, owned and equipped items, attachments), persisted in localStorage key 'frontzero'.
 // Loadout: data.primary (slot 0), data.secondary (slot 1), data.gear (slot 2). Free items (price 0) are always owned.
 // Progression: the player level (1 per 1000 XP) unlocks attachments and the right to buy each weapon. TEST_UNLOCK_ALL (data.js) lifts every lock.
-import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js?v=rc9.4';
-import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS} from './attachments.js?v=rc9.4';
-import './gear-data.js?v=rc9.4';
-import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js?v=rc9.4';
-import {attachLedger} from './shop-ledger.js?v=rc9.4';
+import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js?v=rc9.5';
+import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS,migrateAtt,legacyOnly,attPrice,ATT_DATA_V} from './attachments.js?v=rc9.5';
+import './gear-data.js?v=rc9.5';
+import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js?v=rc9.5';
+import {attachLedger} from './shop-ledger.js?v=rc9.5';
 const GX=globalThis.FZGearData;
 const KEY='frontzero',DEF={cr:500,xp:0,ec:0,weapons:['ar','p9','frag'],outfits:['desert'],primary:'ar',secondary:'p9',gear:'frag',outfit:'desert',cls:'assaut',name:''};
 const LISTS={weapon:WEAPONS,outfit:OUTFITS,class:CLASSES};
@@ -20,7 +20,10 @@ export function createProfile(){
  d.weapons=[...new Set([...arr(d.weapons).filter(i=>has(WEAPONS,i)),...WEAPONS.filter(w=>w.price===0).map(w=>w.id)])];
  d.outfits=[...new Set([...arr(d.outfits).filter(i=>has(OUTFITS,i)),...OUTFITS.filter(o=>o.price===0).map(o=>o.id)])];
  // Saves older than the attachments have none of these fields; everything else in the save is left as it is.
- {const a={};if(isMap(d.att))for(const id of Object.keys(d.att)){if(!has(WEAPONS,id))continue;const l=sanitize(id,d.att[id]);if(l.length)a[id]=l}d.att=a;
+ {const a={},old=isMap(d.att)?d.att:{};for(const id of Object.keys(old)){if(!has(WEAPONS,id))continue;const l=migrateAtt(id,old[id]);if(l.length)a[id]=l}d.att=a;       // [attach2] retired ids replaced (the fast magazine is now the long one)
+  // [attach2] accessories bought with credits. Migration, once: whoever had a magazine accessory (fitted, or unlocked at level 9) owns the single long magazine.
+  d.attOwned=[...new Set(arr(d.attOwned).filter(i=>attPrice(i)>0))];
+  if(!(d.attV>=ATT_DATA_V)){const hadMag=Object.values(old).some(l=>Array.isArray(l)&&l.some(i=>i==='ext'||i==='fast'));if((hadMag||levelOfXp(d.xp)>=9)&&!d.attOwned.includes('ext'))d.attOwned.push('ext');d.attV=ATT_DATA_V}
   const m={};if(isMap(d.wstats))for(const id of Object.keys(d.wstats)){if(!has(WEAPONS,id)||!isMap(d.wstats[id]))continue;const s=d.wstats[id];m[id]={xp:Math.max(0,Math.floor(+s.xp||0)),kills:Math.max(0,Math.floor(+s.kills||0)),heads:Math.max(0,Math.floor(+s.heads||0)),wins:Math.max(0,Math.floor(+s.wins||0))}}d.wstats=m;
   // An old save does not replay the rewards of levels it already had.
   const lv=levelOfXp(d.xp);d.seenLevel=Number.isInteger(d.seenLevel)&&d.seenLevel>=1&&d.seenLevel<=lv?d.seenLevel:lv}
@@ -61,13 +64,18 @@ export function createProfile(){
   gxEquip(id){const it=GX.ITEMS[id];if(!it||!p.gxOwns(id))return false;d.gx[it.slot]=id;save();return true},
   /* ---------- attachments ---------- */
   attUnlocked(id){return attUnlocked(id,lvl())},
+  /** [attach2] Owned: free at its level, bought, granted by the migration, or the test mode. */
+  attOwns(id){return !!ATTACHMENTS[id]&&(TEST_UNLOCK_ALL||attPrice(id)===0||d.attOwned.includes(id))},
+  attUsable(id){return attUnlocked(id,lvl())&&p.attOwns(id)},
+  /** Buys an accessory with credits (level reached, not owned, enough credits). Never in test mode: everything is already available. */
+  attBuy(id){p.sync();const c=attPrice(id);if(TEST_UNLOCK_ALL||!c||!attUnlocked(id,lvl())||d.attOwned.includes(id)||d.cr<c)return false;d.cr-=c;d.attOwned.push(id);save();return true},
   /** What is mounted on this weapon and usable at the current level (a locked item stays in the save, it just does not apply). */
-  attOf(wid){const l=d.att[wid];return l?l.filter(i=>attUnlocked(i,lvl())):[]},
-  /** The weapon definition with this player's attachments applied. */
-  armed(def){return def?applyAttachments(def,p.attOf(def.id)):def},
+  attOf(wid){const l=d.att[wid];return l?l.filter(i=>p.attUsable(i)):[]},
+  /** The weapon definition with this player's attachments applied. legacy: only what a server older than the second wave knows. */
+  armed(def,legacy){return def?applyAttachments(def,legacy?legacyOnly(p.attOf(def.id)):p.attOf(def.id)):def},
   /** Mounts an attachment (replaces the one in its slot), or empties a slot with id = null. */
   setAtt(wid,slot,id){
-   if(id!==null&&(!ATTACHMENTS[id]||ATTACHMENTS[id].slot!==slot||!attUnlocked(id,lvl())))return false;
+   if(id!==null&&(!ATTACHMENTS[id]||ATTACHMENTS[id].slot!==slot||!p.attUsable(id)))return false;
    const cur=(d.att[wid]||[]).filter(i=>ATTACHMENTS[i].slot!==slot),next=sanitize(wid,id?[...cur,id]:cur);
    if(id&&!next.includes(id))return false;
    if(next.length)d.att[wid]=next;else delete d.att[wid];save();return true},

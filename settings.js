@@ -1,6 +1,6 @@
 /* FRONT ZÉRO - paramètres persistés et écran de configuration. */
-import { createI18n, LANGS } from './i18n.js?v=rc9.4';
-import { WEAPONS } from './data.js?v=rc9.4';
+import { createI18n, LANGS } from './i18n.js?v=rc9.5';
+import { WEAPONS } from './data.js?v=rc9.5';
 
 const STORAGE_KEY = 'frontzero.settings';
 

@@ -4,7 +4,7 @@
 //   draw(L, root, M, THREE): one mesh for every panel of the map (intact look, plus the blown-out look kept collapsed), the map's own
 //                 vertex-colour material (no new shader program). engine-breach.js shows one or the other per panel at run time.
 // If this module or a panel fails, the map stays as it was (that panel is simply not breachable).
-import './map-breach-data.js?v=rc9.4';
+import './map-breach-data.js?v=rc9.5';
 
 const EPS = 1e-4;
 const ov = (a, b) => a.x1 > b.x0 + EPS && a.x0 < b.x1 - EPS && a.y1 > b.y0 + EPS && a.y0 < b.y1 - EPS && a.z1 > b.z0 + EPS && a.z0 < b.z1 - EPS;

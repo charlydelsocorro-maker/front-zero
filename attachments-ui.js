@@ -1,8 +1,8 @@
 // FRONT ZÉRO — arsenal customisation screen and level rewards. Opened from menu.js; keeps its own DOM and scoped CSS.
-import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc9.4';
-import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc9.4';
-import { DICTS } from './i18n.js?v=rc9.4';
-import { attachShotControls, stillWanted } from './preview-shots.js?v=rc9.4';       // [vitrine] cinematic shots instead of the drag
+import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc9.5';
+import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc9.5';
+import { DICTS } from './i18n.js?v=rc9.5';
+import { attachShotControls, stillWanted } from './preview-shots.js?v=rc9.5';       // [vitrine] cinematic shots instead of the drag
 
 const CSS = `
 .fza{position:fixed;inset:0;z-index:60;background:#0f1211;color:#e8e4d8;overflow-y:auto;font:14px/1.4 inherit;-webkit-overflow-scrolling:touch}
@@ -45,6 +45,14 @@ const CSS = `
 .fza-opt.is-on{background:#3b3320;border-color:#e8a628}
 .fza-opt[disabled]{opacity:.55;cursor:not-allowed}
 .fza-note{font-size:12px;color:#a5a194;margin:6px 0 0}
+.fza-opt.is-buy{border-style:dashed;border-color:#7a6a3a}
+.fza-opt.is-buy small{color:#e8c46a}
+.fza-buy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0;padding:8px;background:#231f14;border:1px solid #e8a628}
+.fza-buy button{min-height:44px;padding:0 14px;border-radius:3px;font:inherit;font-weight:700;cursor:pointer;border:1px solid #4a4e48;background:#2a2d2a;color:#e8e4d8}
+.fza-buy button.ok{background:#e8a628;color:#1c1608;border-color:#e8a628}
+.fza-buy button[disabled]{opacity:.5;cursor:not-allowed}
+.fza-buy span{font-size:12.5px;color:#e8c46a}
+.fza-cr{font-size:13px;color:#e8c46a;font-weight:700}
 @media (max-width:760px){.fza-grid{grid-template-columns:minmax(0,1fr)}.fza-st{grid-template-columns:96px 1fr 84px}.fza-top h2{font-size:18px}}
 .fzr{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;width:min(440px,calc(100vw - 32px));background:#231f14;border:1px solid #e8a628;color:#f3ecd8;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
 .fzr b{display:block;color:#e8a628;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
@@ -89,9 +97,10 @@ function statRows(b, w, T) {
 function effects(id, T) {
   const m = ATTACHMENTS[id].m, out = [], add = (k, v, inv) => { if (v === undefined || v === 1) return; const d = inv ? 1 / v - 1 : v - 1; out.push(`${T(k)} ${d > 0 ? '+' : ''}${Math.round(d * 100)}%`); };
   add('s_rec', m.rec); add('s_spread', m.spread, true); add('s_hip', m.hip, true); add('s_aim', m.aim, true); add('s_reload', m.reload); if (m.magMul) out.push(`${T('s_mag')} +${Math.round((m.magMul - 1) * 100)}%`); add('s_mob', m.mob); if (m.flash !== undefined) add('s_flash', m.flash === 0 ? .0001 : m.flash); add('s_loud', m.loud);
-  if (id === 'x4') out.unshift(T('zoom')); if (id === 'laser') out.push(T('visible'));
+  if (ATTACHMENTS[id].zoom) out.unshift(T('zoomN', { n: ATTACHMENTS[id].zoom })); if (id === 'laser') out.push(T('visible'));
   return out.slice(0, 4).join(' · ');
 }
+const money = n => String(Math.max(0, Math.floor(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 /* schematic preview: the arsenal's weapon drawing with each mounted accessory drawn at its place */
 const OVER = {
   dot: '<rect x="96" y="14" width="24" height="5" fill="#15171a"/><rect x="101" y="4" width="14" height="11" rx="2" fill="none" stroke="#15171a" stroke-width="2.4"/><circle cx="108" cy="9.5" r="1.3" fill="#ff3a22"/>',
@@ -100,10 +109,16 @@ const OVER = {
   sup: '<rect x="212" y="23" width="27" height="10" rx="1.5" fill="#15171a"/>',
   comp: '<rect x="212" y="24" width="15" height="8" fill="#555a5e"/><rect x="216" y="24" width="2" height="8" fill="#15171a"/><rect x="221" y="24" width="2" height="8" fill="#15171a"/>',
   hider: '<rect x="212" y="25" width="13" height="6" fill="#26282a"/><rect x="220" y="25" width="1.5" height="6" fill="#000"/>',
-  ext: '<rect x="98" y="61" width="19" height="15" fill="#4a4e50"/><rect x="96" y="74" width="23" height="4" fill="#15171a"/>',
-  fast: '<rect x="96" y="59" width="23" height="5" fill="#8a2a20"/>',
+  mrd: '<rect x="100" y="14" width="18" height="4" fill="#15171a"/><path d="M104 14V7.5h9l2.5 6.5" fill="none" stroke="#15171a" stroke-width="2.2"/><circle cx="109.5" cy="10.5" r="1.1" fill="#ff3a22"/>',
+  x2: '<rect x="96" y="14" width="24" height="5" fill="#15171a"/><rect x="99" y="2" width="20" height="12" rx="3" fill="#15171a"/><rect x="118" y="1" width="4" height="14" rx="1" fill="#15171a"/><rect x="95" y="3" width="4" height="10" rx="1" fill="#26282a"/>',
+  x3: '<rect x="92" y="14" width="30" height="5" fill="#15171a"/><rect x="94" y="1" width="26" height="13" rx="2" fill="#15171a"/><rect x="120" y="3" width="7" height="9" rx="1" fill="#15171a"/><rect x="87" y="4" width="8" height="8" rx="1" fill="#26282a"/>',
+  x6: '<rect x="82" y="12" width="40" height="7" fill="#15171a"/><rect x="62" y="3" width="84" height="8" rx="2" fill="#4c5436"/><rect x="144" y="0" width="14" height="14" rx="1.5" fill="#4c5436"/><rect x="51" y="1.5" width="12" height="11" rx="1" fill="#4c5436"/><rect x="100" y="-1" width="6" height="5" fill="#15171a"/>',
+  ext: '<path d="M99 60h18l-3 18h-14z" fill="#3a3e40"/><rect x="98" y="77" width="18" height="4" rx="1" fill="#15171a"/>',
   vg: '<rect x="160" y="42" width="11" height="26" rx="2" fill="#15171a"/>',
   ag: '<path d="M152 42h26l-12 16h-10z" fill="#15171a"/>',
+  stub: '<rect x="161" y="42" width="11" height="13" rx="2" fill="#15171a"/><rect x="160" y="54" width="13" height="3" rx="1" fill="#15171a"/>',
+  hstop: '<path d="M168 42h12v3l-4 7h-3z" fill="#15171a"/>',
+  bipod: '<rect x="176" y="42" width="9" height="5" fill="#15171a"/><path d="M183 46.5H232M183 49.5H230" stroke="#55595c" stroke-width="2.2"/>',
   laser: '<rect x="170" y="30" width="24" height="7" fill="#15171a"/><circle cx="195" cy="33.5" r="1.8" fill="#ff3a22"/><path d="M196 33.5H240" stroke="#ff3a22" stroke-width=".7" opacity=".8"/>',
 };
 
@@ -112,7 +127,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   const def = WEAPONS.find(w => w.id === weaponId); if (!def) return null;
   const T = (k, p) => attText(lang(), k, p);
   const root = el('div', { class: 'fza', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${T('custom')} ${def.name}`, 'data-fid': 'att:screen' });
-  let lastFocus = null, closed = false, preview = null, offLoad = null;
+  let lastFocus = null, closed = false, preview = null, offLoad = null, pendingBuy = null;
   const glCanvas = engine && engine.internals && engine.internals.renderer ? engine.internals.renderer.domElement : null;
   /* the drawing stays underneath: it is what shows while the shaders link, and if WebGL is unavailable */
   const draw3d = el('canvas', { role: 'img', tabindex: '0', 'aria-label': def.name, 'data-fid': 'att:preview' }), drawing = el('div', { class: 'fza-draw' }), view = el('div', { class: 'fza-view' }, drawing, draw3d);
@@ -130,7 +145,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   async function start3d() {
     if (!glCanvas || engine.running || engine.loading) return;
     try {
-      const { createWeaponPreview } = await import('./guns.js?v=rc9.4'); if (closed) return;
+      const { createWeaponPreview } = await import('./guns.js?v=rc9.5'); if (closed) return;
       const box = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       draw3d.width = Math.max(320, Math.min(720, Math.round((box.width || 520) * dpr))); draw3d.height = Math.round(draw3d.width / 2.2);
       const p = createWeaponPreview(engine.internals.renderer, draw3d, def, { motion: !stillWanted(null), onShot: ctl.sync, tag: 'arsenal' }); preview = p; if (ctl.paused) p.shots.rest();
@@ -154,18 +169,28 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
       const cur = ids.find(i => ATTACHMENTS[i].slot === s) || null;
       const pick = id => { if (profile.setAtt(def.id, s, id)) { if (sfx) sfx('ui'); lastFocus = id ? `att:${def.id}:${id}` : `att:${def.id}:none:${s}`; render(); if (id && preview && preview.showAtt) { try { preview.showAtt(id); } catch (e) { console.warn('[arsenal] shot', e); } } } };
       const opts = [el('button', { type: 'button', class: `fza-opt${cur ? '' : ' is-on'}`, 'aria-pressed': cur ? 'false' : 'true', 'data-fid': `att:${def.id}:none:${s}`, onclick: () => pick(null) }, el('span', { text: T('none') }))];
+      let buyRow = null;
       for (const id of slots[s]) {
-        const open = profile.attUnlocked(id), on = cur === id;
-        opts.push(el('button', { type: 'button', class: `fza-opt${on ? ' is-on' : ''}`, 'aria-pressed': on ? 'true' : 'false', disabled: open ? null : true, 'data-fid': `att:${def.id}:${id}`, onclick: () => pick(id) },
-          el('span', { text: T(id) }), el('small', { text: open ? effects(id, T) : T('locked', { n: ATTACHMENTS[id].lvl }) })));
+        // [attach2] the second wave costs credits once its level is reached: first click asks, the confirmation buys and mounts
+        const lvlOk = profile.attUnlocked(id), owned = profile.attOwns ? profile.attOwns(id) : true, price = ATTACHMENTS[id].price || 0, on = cur === id, buy = lvlOk && !owned;
+        const small = !lvlOk ? T('locked', { n: ATTACHMENTS[id].lvl }) + (price ? ` · ${T('price', { p: money(price) })}` : '') : buy ? T('buyFor', { p: money(price) }) : effects(id, T);
+        opts.push(el('button', { type: 'button', class: `fza-opt${on ? ' is-on' : ''}${buy ? ' is-buy' : ''}`, 'aria-pressed': on ? 'true' : 'false', disabled: lvlOk ? null : true, 'data-fid': `att:${def.id}:${id}`, onclick: () => { if (buy) { pendingBuy = pendingBuy === id ? null : id; lastFocus = `att:buy:${id}`; render(); } else pick(id); } },
+          el('span', { text: T(id) }), el('small', { text: small })));
+        if (buy && pendingBuy === id) {
+          const short = Math.max(0, price - (profile.data.cr || 0));
+          buyRow = el('div', { class: 'fza-buy', role: 'group', 'aria-label': T(id) },
+            el('button', { type: 'button', class: 'ok', 'data-fid': `att:buy:${id}`, disabled: short ? true : null, onclick: () => { let ok = false; try { ok = profile.attBuy(id); } catch (e) { console.warn('[arsenal] purchase', e); } pendingBuy = null; if (ok) { if (sfx) sfx('buy'); pick(id); } else render(); } }, T('confirmBuy', { p: money(price) })),
+            el('button', { type: 'button', 'data-fid': `att:buyCancel:${id}`, onclick: () => { pendingBuy = null; lastFocus = `att:${def.id}:${id}`; render(); } }, T('cancel')),
+            short ? el('span', { text: T('short', { p: money(short) }) }) : null);
+        }
       }
-      right.append(el('section', { class: 'fza-slot' }, el('h3', { text: T(s) }), el('div', { class: 'fza-opts' }, opts)));
+      right.append(el('section', { class: 'fza-slot' }, el('h3', { text: T(s) }), el('div', { class: 'fza-opts' }, opts), buyRow));
     }
     const nextLine = nx ? T('nextAt', { n: nx.level, what: nx.rewards.map(r => rewardName(lang(), r)).join(', ') }) : null;
     const stat = profile.weaponStat(def.id);
     root.replaceChildren(el('div', { class: 'fza-in' },
       el('div', { class: 'fza-top' }, el('h2', { text: def.name }),
-        el('div', { class: 'fza-lvl' }, el('span', null, `${T('mastery', { n: profile.mastery(def.id) })} (${stat.kills})`), el('div', { class: 'fza-bar' }, el('i', { style: `width:${into / XP_PER_LEVEL * 100}%` }))),
+        el('div', { class: 'fza-lvl' }, el('span', null, `${T('mastery', { n: profile.mastery(def.id) })} (${stat.kills})`), el('div', { class: 'fza-bar' }, el('i', { style: `width:${into / XP_PER_LEVEL * 100}%` })), el('span', { class: 'fza-cr', 'data-fid': 'att:credits', text: T('credits', { n: money(d.cr) }) })),
         el('button', { type: 'button', class: 'fza-back', 'data-fid': 'att:back', onclick: close, text: T('back') })),
       nextLine ? el('p', { class: 'fza-next' }, el('b', { text: `${T('next')} : ` }), nextLine) : null,
       TEST_UNLOCK_ALL ? el('p', { class: 'fza-note', text: T('testAll') }) : null,

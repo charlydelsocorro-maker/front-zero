@@ -6,8 +6,8 @@
 // (tri toutes les 8 images, comme map-vehicles.js). Aucune ombre portée (le soleil n'entre pas dans les pièces).
 // Collisions : une à trois boîtes par meuble, ajoutées à world.solids avant la grille et la navigation (balles, joueurs, bots).
 import * as THREE from 'three';
-import { buildLayout } from './maps.js?v=rc9.4';
-import { planFurnitureSteps, CAT } from './map-furnish-plan.js?v=rc9.4';
+import { buildLayout } from './maps.js?v=rc9.5';
+import { planFurnitureSteps, CAT } from './map-furnish-plan.js?v=rc9.5';
 
 const CHUNK = 16, SHOW = 32, HYST = 3;
 /* cartes regardées à hauteur d'yeux (planches dans .handoff/meubles/) ; les autres restent vides jusqu'à leur contrôle */

@@ -47,7 +47,13 @@
    The account is told at once through account-server.js live (its ADMIN button appears or goes within a second); every admin route checks the roster
    at each request, so a removed admin is refused immediately. Logged as 'promote' / 'demote'.
    Total ban (POST /api/admin/ban {…, total: true}): the account ban plus its Google identity, its recent addresses (minus any address an admin used
-   in the last 30 days) and its devices (total-ban.js); the account's sockets and the sockets of guests on those addresses are closed. Unban lifts it all. */
+   in the last 30 days) and its devices (total-ban.js); the account's sockets and the sockets of guests on those addresses are closed. Unban lifts it all.
+   [admin-live] Live control of rooms (admin-live.js) and the maintenance mode (maint-server.js), same gate, every order logged:
+     POST /api/admin/live  {op, code?, id?, reason?, text?, all?, team?, at?}  -> {ok, ...}   op: pause | resume | end | msg | freeze | unfreeze | tp | goto | kill |
+                           respawn | spec | team | kick | mute | unmute   (own bucket: 12 then 4/s per admin; 400 is_owner on an owner's soldier but the owner's own)
+     GET  /api/admin/maint -> {maint}      POST /api/admin/maint {op:'start', notice: 0|2|5|10, dur: 1..480, msg?} | {op:'end'} | {op:'extend', dur}
+     GET  /api/admin/online also carries, per room, live: {pl (players with ids, status, team, frozen, muted, spec, owner), paused, watchers, join, teams, left}
+     and maint (the maintenance state). The invisible spectator (game socket {t:'watch'}) is logged as live_watch / live_unwatch through logAs. */
 
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { writeAtomic } = require('./account-store.js');
@@ -112,6 +118,7 @@ function createAdmin(api) {
   const isOwner = id => typeof id === 'string' && ADMINS.has(id);
   const isAdmin = id => typeof id === 'string' && (ADMINS.has(id) || ROSTER.has(id));
   const LOG = path.join(store.dir, 'admin-log.jsonl');
+  const Live = () => (api.live ? api.live() : null), Maint = () => (api.maint ? api.maint() : null);       // [admin-live] server.js modules, may be absent
 
   /* ---------- live sockets ---------- */
   const OPEN = 1, CLOSED = 3;
@@ -287,12 +294,14 @@ function createAdmin(api) {
     for (const room of rooms ? rooms.values() : []) {
       const players = []; let bots = 0;
       for (const q of room.players.values()) { if (q.bot) { bots++; continue; } players.push(q.acct ? { name: q.name, acct: q.acct } : { name: q.name, guest: 1 }); }
-      list.push({ code: room.code, mode: modeOf(room), map: room.map, state: room.state, pub: room.pub ? 1 : 0, match: room.match ? 1 : 0, players, bots });
+      const L = Live(); let live = null; if (L) { try { live = L.info(room); } catch (e) { console.error('[admin] live info', e && e.message); } }
+      list.push({ code: room.code, mode: modeOf(room), map: room.map, state: room.state, pub: room.pub ? 1 : 0, match: room.match ? 1 : 0, players, bots, ...(live ? { live } : null) });
     }
     list.sort((a, b) => b.players.length - a.players.length || (a.code < b.code ? -1 : 1));
     let socks = 0; const accts = new Set();
     for (const ws of sockets()) { if (!ws || ws.readyState !== OPEN) continue; socks++; const p = ws.player; if (p && p.acct) accts.add(p.acct); }
-    return ctx.end(200, { v: 1, at: now(), rooms: list.slice(0, 200), sockets: socks, accounts: accts.size, ...extra });
+    const M = Maint();
+    return ctx.end(200, { v: 1, at: now(), rooms: list.slice(0, 200), sockets: socks, accounts: accts.size, ...(M ? { maint: M.view() } : null), ...(Live() ? { al: 1, you: s.id } : null), ...extra });
   }
   async function logView(ctx, s, extra) {
     ctx.req.resume();
@@ -473,13 +482,50 @@ function createAdmin(api) {
     return ctx.end(200, { v: 1, ok: 1, pages, ...extra });
   }
 
+  /* ---------- [admin-live] live control and maintenance ---------- */
+  const liveB = new Map();
+  function liveAllow(id) { const t = now(); let e = liveB.get(id); if (!e) liveB.set(id, e = { n: 12, at: t }); e.n = Math.min(12, e.n + (t - e.at) / 1000 * 4); e.at = t; if (e.n < 1) return false; e.n -= 1; return true; }
+  async function liveCmd(ctx, s, extra) {
+    if (!liveAllow(s.id)) { ctx.req.resume(); return ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '1' }); }
+    const b = await body(ctx, 2048); if (b === null) return;
+    const bad = shape(b, ['op'], ['code', 'id', 'reason', 'text', 'all', 'team', 'at']); if (bad) return ctx.end(400, { v: 1, err: 'schema', path: bad });
+    const L = Live(); if (!L) return ctx.end(503, { v: 1, err: 'live_off' });
+    const r = L.command(s, b);
+    if (r.log) await log(s, r.log.action, r.log.target, r.log.details);
+    return ctx.end(r.status, { v: 1, ...r.j, ...extra });
+  }
+  function maintView(ctx, s, extra) { ctx.req.resume(); const M = Maint(); if (!M) return ctx.end(503, { v: 1, err: 'maint_off' }); return ctx.end(200, { v: 1, maint: M.view(), ...extra }); }
+  async function maintCmd(ctx, s, extra) {
+    if (!allowAcct(s.id)) { ctx.req.resume(); return ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '3' }); }
+    const b = await body(ctx, 2048); if (b === null) return;
+    const bad = shape(b, ['op'], ['notice', 'dur', 'msg']); if (bad) return ctx.end(400, { v: 1, err: 'schema', path: bad });
+    const M = Maint(); if (!M) return ctx.end(503, { v: 1, err: 'maint_off' });
+    const target = { id: null, pseudo: 'Maintenance' };
+    if (b.op === 'start') {
+      const msg = b.msg === undefined || b.msg === '' ? '' : cleanReason(b.msg); if (msg === null) return ctx.end(400, { v: 1, err: 'schema', path: 'msg' });
+      const e = M.start({ notice: b.notice, dur: b.dur, msg, by: s.id, byPseudo: s.rec.pseudo });
+      if (e) return ctx.end(e === 'already' ? 409 : 400, e === 'already' ? { v: 1, err: 'already' } : { v: 1, err: 'schema', path: e });
+      const v = M.view(); await log(s, 'maint_start', target, { notice: b.notice, dur: b.dur, msg, zeroAt: v.zeroAt, until: v.until, id: v.id });
+    } else if (b.op === 'end') {
+      const was = M.view(); if (!M.end(s.id)) return ctx.end(409, { v: 1, err: 'not_active' });
+      await log(s, 'maint_end', target, { id: was.id, phase: was.phase });
+    } else if (b.op === 'extend') {
+      const e = M.extend(b.dur); if (e) return ctx.end(e === 'off' ? 409 : 400, e === 'off' ? { v: 1, err: 'not_active' } : { v: 1, err: 'schema', path: 'dur' });
+      await log(s, 'maint_extend', target, { dur: b.dur, until: M.view().until });
+    } else return ctx.end(400, { v: 1, err: 'schema', path: 'op' });
+    return ctx.end(200, { v: 1, maint: M.view(), ...extra });
+  }
+  /** A log line on behalf of an admin account from another server module (the spectator socket of admin-live.js). */
+  function logAs(id, action, rec, details) { return log({ id, rec: { pseudo: pseudoOf(id) } }, action, rec, details); }
+
   const routes = {
+    'POST /api/admin/live': ['adm', gate(liveCmd)], 'GET /api/admin/maint': ['read', gate(maintView)], 'POST /api/admin/maint': ['write', gate(maintCmd)],
     'GET /api/admin/admins': ['read', gate(admins)], 'POST /api/admin/promote': ['write', gate(promote)], 'POST /api/admin/demote': ['write', gate(demote)],
     'GET /api/admin/accounts': ['read', gate(search)], 'GET /api/admin/account': ['read', gate(detail)], 'GET /api/admin/online': ['read', gate(online)], 'GET /api/admin/log': ['read', gate(logView)],
     'POST /api/admin/ban': ['write', gate(ban)], 'POST /api/admin/unban': ['write', gate(unban)], 'POST /api/admin/kick': ['write', gate(kick)],
     'POST /api/admin/edit': ['write', gate(edit)],
   };
-  return { isAdmin, isOwner, routes, closeAccount, adjust, count: ADMINS.size, get rosterSize() { return ROSTER.size; } };
+  return { isAdmin, isOwner, routes, closeAccount, adjust, logAs, count: ADMINS.size, get rosterSize() { return ROSTER.size; } };
 }
 
 module.exports = { createAdmin, parseAdmins, cleanReason, DUR, FIELDS };

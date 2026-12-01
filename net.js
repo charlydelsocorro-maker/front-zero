@@ -1,5 +1,10 @@
 /* FRONT ZERO multiplayer client. n.remote(id, timeNow) expects performance.now() milliseconds. */
-const EVENTS = ['room', 'start', 'state', 'shot', 'damage', 'death', 'respawn', 'score', 'round', 'action', 'end', 'error', 'close', 'boom', 'loot', 'prop', 'zone', 'att', 'gx', 'flow', 'fin', 'sg', 'front', 'bk'];
+const EVENTS = ['room', 'start', 'state', 'shot', 'damage', 'death', 'respawn', 'score', 'round', 'action', 'end', 'error', 'close', 'boom', 'loot', 'prop', 'zone', 'att', 'gx', 'flow', 'fin', 'sg', 'front', 'bk', 'adm', 'maint', 'watch'];
+// [admin-live] 'adm': orders written by the server for an admin (pause, freeze, teleport, notices, banners); 'maint': the maintenance state;
+// 'watch': the match an admin page watches as an invisible spectator (its 'start', kept away from the menu's 'start').
+// While watching, this page sends nothing that plays: only these (and only these request forms) leave the socket.
+const WATCH_OK = new Set(['ping', 'watch', 'unwatch', 'prop', 'sg', 'action']);
+const watchOk = o => WATCH_OK.has(o.t) && (o.t !== 'prop' || o.a === 'req') && (o.t !== 'sg' || o.a === 'req') && (o.t !== 'action' || o.type === 'zone_setup');
 const SEND_INTERVAL = 50, INTERP_DELAY = 100, MIN_DELAY = 90, MAX_DELAY = 240, MAX_EXTRAPOLATE = 100, COAST = 0.07, BUFFER = 24, SNAP_DIST = 8, PING_MS = 2000;
 const WAKE_MS = 75000, WAKE_RETRY_MS = 2500;   // a free host sleeps when idle and can take up to a minute to answer
 
@@ -20,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc9.4').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc9.5').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -30,14 +35,20 @@ export function createNet(url) {
   let stopWake = null;
   let ws = null, connecting = null, pingTimer = 0, stateTimer = 0, lastState = -Infinity, pendingState = null, offset = 0;
 
+  // [admin-live] While this page watches a match, its stream reaches only the listeners added since (the engine and the mode of that match):
+  // the menu, the vote screens, the bots and the front, listening since the start, never see a room this page is not in.
+  const ALWAYS = new Set(['adm', 'maint', 'watch', 'error', 'close']);
+  let regSeq = 0;
   const emit = (event, data) => {
     if (n.mute && n.mute(event, data)) return;       // bots-sim.js: the shots of the bots this client simulates come back from the server, already drawn here
-    for (const fn of [...handlers.get(event)]) {
-      try { fn(data); } catch (e) { console.error(`[net] "${event}" handler failed`, e); }
+    const only = n.watching && !ALWAYS.has(event) ? n.watchSeq : -1;
+    for (const h of [...handlers.get(event)]) {
+      if (h.seq <= only) continue;
+      try { h.fn(data); } catch (e) { console.error(`[net] "${event}" handler failed`, e); }
     }
   };
   const isOpen = () => !!ws && ws.readyState === WebSocket.OPEN;
-  const raw = o => { if (isOpen()) ws.send(JSON.stringify(o)); };
+  const raw = o => { if (n.watching && !watchOk(o)) return; if (isOpen()) ws.send(JSON.stringify(o)); };
   const send = o => {
     if (isOpen() && n.id) raw(o);
     else emit('error', { code: 'not_connected' });
@@ -139,7 +150,7 @@ export function createNet(url) {
     switch (m.t) {
       case 'nc': if (wire) wire.onAck(m); return;
       case 'nd': if (wire) wire.onDict(m); return;
-      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sqOk = m.sq === 1; n.zoneMax = m.z50 > 12 ? m.z50 : 0; n.zoneHumans = m.zh > 0 ? m.zh : 12; n.attOk = m.att === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
+      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sqOk = m.sq === 1; n.zoneMax = m.z50 > 12 ? m.z50 : 0; n.zoneHumans = m.zh > 0 ? m.zh : 12; n.attOk = m.att === 1; n.att2Ok = m.att2 === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; n.liveOk = m.al === 1; n.rel = typeof m.rel === 'string' ? m.rel : null; if (m.mt && typeof m.mt === 'object') { n.maint = m.mt; emit('maint', m.mt); } if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
       case 'att': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') attMap.set(m.id, m.w); break;
       case 'fin': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') finMap.set(m.id, m.w); break;
       case 'fit': if (typeof m.id === 'string') { if (typeof m.o === 'string') fitMap.set(m.id, m.o); else fitMap.delete(m.id); } return;
@@ -157,6 +168,7 @@ export function createNet(url) {
         n.room = m; pruneBuffers(m.players); attRead(m.players);
         break;
       case 'start':
+        if (m.watch === 1) { if (!n.watching) return; n.watchRoom = m; }       // [admin-live] the watched match goes to 'watch' below, never to the menu's 'start'
         attRead(m.players); botFits.clear();
         n.room = m; buffers.clear(); outs.clear(); n.lastRound = null; n.lastScore = null; lootItems.clear(); n.life = m.life | 0;
         break;
@@ -164,6 +176,11 @@ export function createNet(url) {
       case 'round': n.lastRound = { ...m, at: clock() }; break;
       case 'score': n.lastScore = { ...m, at: clock() }; break;
       case 'end': n.lastRound = null; n.lastScore = null; lootItems.clear(); break;
+      case 'adm':       // [admin-live] the server's orders; a paused match is remembered for a page still loading the map
+        if (m.op === 'pause') n.admPause = m.on === 1 ? { reason: typeof m.reason === 'string' ? m.reason : '', at: m.at } : null;
+        else if (m.op === 'watch_end') { n.watching = false; n.watchRoom = null; }
+        break;
+      case 'maint': n.maint = m; if (typeof m.rel === 'string') n.rel = m.rel; break;
       case 'respawn':
         buffers.delete(m.id); outs.delete(m.id);
         if (m.id === n.id && m.life) n.life = m.life;
@@ -171,7 +188,7 @@ export function createNet(url) {
     }
     if (handlers.has(m.t)) {
       const { t, ...data } = m;
-      emit(t, data);
+      emit(t === 'start' && m.watch === 1 ? 'watch' : t, data);
     }
   }
 
@@ -225,7 +242,7 @@ export function createNet(url) {
             lost();
             if (!settled || ws !== sock) return;   // still waking up: the next attempt takes over
             stopTimers(); wire = null;
-            ws = null; n.id = null; n.room = null; n.lastRound = null; n.lastScore = null; buffers.clear();
+            ws = null; n.id = null; n.room = null; n.lastRound = null; n.lastScore = null; buffers.clear(); n.watching = false; n.watchRoom = null; n.admPause = null;
             emit('close', { code: ev.code, reason: ev.reason });
           });
         };
@@ -258,7 +275,7 @@ export function createNet(url) {
     startMatch() { send({ t: 'start' }); },
 
     sendState({ x, y, z, yaw, pitch, vx, vz, weapon, crouch }) {
-      if (!isOpen() || !n.id) return;
+      if (!isOpen() || !n.id || n.watching) return;
       pendingState = { t: 'state', x, y, z, yaw, pitch, vx, vz, weapon, crouch: !!crouch };
       const wait = SEND_INTERVAL - (clock() - lastState);
       const flush = () => {
@@ -282,7 +299,12 @@ export function createNet(url) {
     sendHit({ target, damage, head, weapon, splash }) { const m = { t: 'hit', target, damage, head: !!head, weapon }; if (splash) m.splash = true; send(m); },
     /** Detonation of one of our own projectiles. The server relays it ('boom' event: {id, x, y, z, weapon, pid}) and validates the splash hits that follow against it. */
     sendBoom({ x, y, z, weapon, pid }) { send({ t: 'boom', x, y, z, weapon, pid: pid || 0 }); },
-    sendAction(type, data) { if (wire && wire.active && isOpen() && n.id && wire.sendAction(type, data)) return; send({ t: 'action', type, data }); },
+    sendAction(type, data) { if (n.watching) { if (type === 'zone_setup') raw({ t: 'action', type, data }); return; } if (wire && wire.active && isOpen() && n.id && wire.sendAction(type, data)) return; send({ t: 'action', type, data }); },
+    /** [admin-live] Watch a running match as an invisible spectator (an admin page: the server checks the account session in joinCaps.acct). */
+    liveOk: false, watching: false, watchRoom: null, admPause: null, maint: null, rel: null,
+    watchSeq: 0,
+    watchMatch(code) { n.watching = true; n.watchSeq = regSeq; n.watchRoom = null; n.admPause = null; withConnection({ t: 'watch', code: String(code || '').toUpperCase(), acct: n.joinCaps && n.joinCaps.acct }); },
+    unwatch() { const was = n.watching; n.watching = false; n.watchRoom = null; n.admPause = null; if (was && isOpen()) ws.send(JSON.stringify({ t: 'unwatch' })); },
     /** Connection quality for the HUD indicator. */
     quality() { const now = clock(); let lo = Infinity, hi = 0, hi2 = 0, k = 0; for (const p of pings) { if (p.at < n.qualSince) continue; k++; if (p.rtt < lo) lo = p.rtt; if (p.rtt > hi) { hi2 = hi; hi = p.rtt; } else if (p.rtt > hi2) hi2 = p.rtt; } return { connected: n.connected, rtt: n.rtt, jitter: k > 2 ? hi2 - lo : 0, pongAge: lastPong ? now - lastPong : 0, delay: delayS, binary: !!(wire && wire.active) }; },       // jitter leaves out the highest of the last 8 pings and the ones before n.qualSince (net-hud.js: the match start, after the load): a pong read late after a stalled frame is not jitter of the link
     // Loot (only when this server announced it in 'welcome'; an older server would count these as bad messages).
@@ -290,7 +312,7 @@ export function createNet(url) {
     sendInv(w, g) { if (n.lootOk && isOpen() && n.id) raw({ t: 'inv', l: n.life, w, g }); },
     sendTake(id, swap) { if (n.lootOk && isOpen() && n.id) raw({ t: 'take', id, swap: !!swap }); },
     // Attachments (only when this server announced them in 'welcome').
-    attOk: false,
+    attOk: false, att2Ok: false,       // att2: the server knows the second wave of accessories (attachments.js ATT_V1 lists the first)
     sendAtt(w) { if (n.attOk && isOpen() && n.id) raw({ t: 'att', w }); },
     attOf(id, weapon) { const m = attMap.get(id); return m && Array.isArray(m[weapon]) ? m[weapon] : []; },
     // Weapon finishes (only when this server announced them in 'welcome'). Sending once, even empty, also asks to receive the others'.
@@ -325,8 +347,9 @@ export function createNet(url) {
 
     on(event, fn) {
       if (!handlers.has(event)) throw new Error(`Unknown net event: ${event}`);
-      handlers.get(event).add(fn);
-      return () => handlers.get(event).delete(fn);
+      const h = { fn, seq: ++regSeq };
+      handlers.get(event).add(h);
+      return () => handlers.get(event).delete(h);
     },
 
     remote(id, timeNow = clock()) {

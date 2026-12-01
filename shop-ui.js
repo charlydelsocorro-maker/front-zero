@@ -2,15 +2,15 @@
 // Loaded on demand from menu.js. The preview draws with the game's WebGL context into an offscreen target (no second context) and is released on close or when a match loads.
 // No payment code, provider, link or real-money button exists here. No random boxes.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc9.4';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js?v=rc9.4';
-import * as EC from './eclats.js?v=rc9.4';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc9.4';
-import { createWeaponPreview } from './guns.js?v=rc9.4';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc9.4';
-import { createSoldier, outfitHook } from './soldier.js?v=rc9.4';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc9.4';
-import './gear-data.js?v=rc9.4';
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc9.5';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js?v=rc9.5';
+import * as EC from './eclats.js?v=rc9.5';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc9.5';
+import { createWeaponPreview } from './guns.js?v=rc9.5';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc9.5';
+import { createSoldier, outfitHook } from './soldier.js?v=rc9.5';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc9.5';
+import './gear-data.js?v=rc9.5';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -334,7 +334,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc9.4'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc9.5'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -375,7 +375,7 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js?v=rc9.4'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc9.5'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;

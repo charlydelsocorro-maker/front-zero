@@ -117,17 +117,24 @@ for (const id of Object.keys(WEAPONS)) prepWeapon(WEAPONS[id]);
 })();
 // Attachments: what fits each weapon. Must stay in sync with WEAPON_SLOTS in attachments.js (a test compares them); this server is deployed without that file.
 // No attachment changes damage or rate of fire, so the shot limits stay as they are; only the magazine size depends on them.
-const ATT_FULL = 'dot holo x4 sup comp hider ext fast vg ag laser', ATT_SMG = 'dot holo sup comp hider ext fast vg ag laser', ATT_PISTOL = 'dot sup comp ext fast laser';
+// [admin-live] second wave of accessories (attachments.js: one long magazine 'ext'; grips stub, hstop, bipod; sights mrd, x2, x3, x6): the client table
+// (.handoff/attach2/scripts/table.mjs <game> server) plus every id the first wave allowed, 'fast' included where it was (the rc4 client still sends it).
 const ATT_ALLOW = Object.fromEntries(Object.entries({
-  p9: ATT_PISTOL, hp: ATT_PISTOL, mp: ATT_PISTOL, rev: 'dot laser', ar: ATT_FULL, car: ATT_FULL, akr: ATT_FULL, brst: ATT_FULL, bat: ATT_FULL, dmr: ATT_FULL,
-  smg: ATT_SMG, pdw: ATT_SMG, hsmg: ATT_SMG, sg: 'dot holo comp hider ext laser', asg: 'dot holo comp hider ext fast vg ag laser', dbs: 'dot laser',
-  lmg: 'dot holo x4 comp hider ext laser', mini: 'dot holo laser', sr: 'sup comp ext fast laser', hsr: 'comp fast laser', rl: 'laser', gl: 'dot holo laser', xbow: 'dot x4 laser',
-  bpc: ATT_FULL, cqc: ATT_SMG, hbr: ATT_FULL, ssr: 'dot holo x4 ext fast vg ag laser', dsmg: 'dot holo sup comp hider vg ag laser', ssmg: 'dot holo ext fast vg ag laser', fsmg: 'dot sup comp hider ext fast laser',
-  lsg: 'dot laser', dsg: 'dot holo comp hider vg ag laser', sawn: 'laser', bplmg: 'dot holo x4 comp hider ext laser', dlmg: 'dot holo comp hider laser',
-  lsr: 'dot x4 laser', asr: 'comp fast laser', scout: 'sup comp ext fast laser', bp: ATT_PISTOL, p22: 'dot ext fast laser', lsp: 'dot comp ext fast laser',
-  flame: 'laser', bow: 'laser', flare: 'laser',
+  p9: 'dot mrd sup comp ext laser fast', hp: 'dot mrd sup comp ext laser fast', rev: 'dot mrd laser', mp: 'dot mrd sup comp ext laser fast',
+  ar: 'dot mrd holo x2 x3 x4 sup comp hider ext vg ag stub hstop bipod laser fast', car: 'dot mrd holo x2 x3 x4 sup comp hider ext vg ag stub hstop bipod laser fast',
+  akr: 'dot mrd holo x2 x3 x4 sup comp hider ext vg ag stub hstop bipod laser fast', brst: 'dot mrd holo x2 x3 x4 sup comp hider ext vg ag stub hstop laser fast',
+  bat: 'dot mrd holo x2 x3 x4 x6 sup comp hider ext vg ag stub hstop bipod laser fast', smg: 'dot mrd holo x2 sup comp hider ext vg ag laser fast',
+  pdw: 'dot mrd holo x2 sup comp hider ext vg ag stub hstop laser fast', hsmg: 'dot mrd holo x2 sup comp hider ext vg ag stub hstop laser fast', sg: 'dot mrd holo comp hider ext laser',
+  asg: 'dot mrd holo comp hider ext vg ag stub hstop laser fast', dbs: 'dot mrd laser', lmg: 'dot mrd holo x2 x3 x4 comp hider ext laser', mini: 'dot mrd holo laser',
+  dmr: 'dot mrd holo x3 x4 x6 sup comp hider ext vg ag stub hstop laser fast', sr: 'sup comp ext laser bipod fast', hsr: 'comp laser fast', rl: 'laser', gl: 'dot mrd holo laser',
+  xbow: 'dot mrd x3 x4 x6 laser', bpc: 'dot mrd holo x2 x3 x4 sup comp hider ext vg ag stub hstop bipod laser fast', cqc: 'dot mrd holo x2 sup comp hider ext vg ag stub hstop laser fast',
+  hbr: 'dot mrd holo x3 x4 x6 sup comp hider ext vg ag stub hstop bipod laser fast', ssr: 'dot mrd holo x2 x3 x4 ext vg ag stub hstop bipod laser fast',
+  dsmg: 'dot mrd holo x2 sup comp hider vg ag laser', ssmg: 'dot mrd holo x2 ext vg ag stub hstop laser fast', fsmg: 'dot mrd sup comp hider ext laser fast', lsg: 'dot mrd laser',
+  dsg: 'dot mrd holo comp hider vg ag stub hstop laser', sawn: 'laser', bplmg: 'dot mrd holo x2 x3 x4 comp hider ext laser', dlmg: 'dot mrd holo x2 comp hider laser',
+  lsr: 'dot mrd x3 x4 x6 laser', asr: 'comp ext laser bipod fast', scout: 'sup comp ext laser bipod fast', bp: 'dot mrd sup comp ext laser fast', p22: 'dot mrd ext laser fast',
+  lsp: 'dot mrd comp ext laser fast', flame: 'laser', bow: 'laser', flare: 'laser',
 }).map(([k, v]) => [k, new Set(v.split(' '))]));
-const ATT_SLOT = { dot: 'o', holo: 'o', x4: 'o', sup: 'm', comp: 'm', hider: 'm', ext: 'g', fast: 'g', vg: 'u', ag: 'u', laser: 'r' };
+const ATT_SLOT = { dot: 'o', mrd: 'o', holo: 'o', x2: 'o', x3: 'o', x4: 'o', x6: 'o', sup: 'm', comp: 'm', hider: 'm', ext: 'g', fast: 'g', vg: 'u', ag: 'u', stub: 'u', hstop: 'u', bipod: 'u', laser: 'r' };
 /** A clean copy of a list of attachments, or null when it is not legal on this weapon. */
 function attClean(id, list) {
   if (list === undefined || list === null) return [];
@@ -183,6 +190,7 @@ function resolveStatic(rawUrl) {
 }
 
 const server = http.createServer((req, res) => {
+  try { if (Maint && Maint.http(req, res)) return; } catch (e) { console.error('maintenance http', e); }       // /api/maint and /api/maint/live (maint-server.js)
   try { if (Online && Online.http(req, res)) return; } catch (e) { console.error('room list http', e); }       // /api/ping and /api/rooms (room-list.js)
   try { if (Front && Front.http(req, res)) return; } catch (e) { console.error('front http', e); }       // /api/front and /api/front/me (front-war.js)
   try { if (Accounts && Accounts.http(req, res)) return; } catch (e) { console.error('accounts http', e); }       // /api/auth/*, /api/me, /api/account (account-server.js)
@@ -249,6 +257,7 @@ function raw(p, text, volatile) {
 }
 const send = (p, o) => raw(p, JSON.stringify(o));
 function all(room, o, except) {
+  if (room.watchers && room.watchers.size && Live) Live.mirror(room, o);       // [admin-live] the invisible spectators get what the room gets
   if (Relay && o.t === 'shot') return Relay.shot(room, o, except);
   const s = JSON.stringify(o);
   for (const q of room.players.values()) if (q !== except) raw(q, s);
@@ -277,6 +286,7 @@ function roomView(room) {
 function sendRoom(room) {
   const view = roomView(room);
   for (const q of room.players.values()) send(q, { t: 'room', ...view, you: q.id });
+  if (room.watchers && room.watchers.size) for (const w of room.watchers.values()) send(w, { t: 'room', ...view, you: w.id, watch: 1 });
 }
 function timeLeft(m) {
   if (m.mode === 'bomb' || m.mode === 'zombie') return Math.max(0, Math.round(m.phaseEnds - Date.now()));
@@ -353,6 +363,7 @@ function applyDamage(room, target, amount, attacker, weapon, head) {
   const msg = { t: 'damage', target: target.id, from: attacker ? attacker.id : null, amount: r2(amount), hp: target.hp, armor: target.armor, head: !!head, weapon: weapon || null };
   send(target, msg);
   if (attacker && attacker !== target) send(attacker, msg);
+  if (room.watchers && room.watchers.size && Live) Live.mirror(room, msg);       // [admin-live] the spectator sees the followed soldier's health
   if (target.bot && Online) Online.damaged(room, target, msg);       // an online bot: its simulating client mirrors the health (net-bots.js)
   return target.hp <= 0;
 }
@@ -526,6 +537,7 @@ function onFin(p, m) {
     if (q.finAware) raw(q, s);
     if (first && q.fin) send(p, { t: 'fin', id: q.id, w: q.fin });        // what the others already wear
   }
+  if (Live) Live.mirror(room, s);
 }
 /* Premium outfits: purely visual, same rules as the finishes. Unknown ids count as "none" (never a strike). Must stay in sync with OUTFIT_SETS of the outfit-*.js modules (outfits.js lists them). */
 const FIT_EXTRA = /^s1-[a-z0-9-]{1,40}$/;       // season-pass colourways: their own namespace, accepted by pattern (a client without that colourway shows the standard uniform)
@@ -556,6 +568,7 @@ function onFit(p, m) {
     if (q.fitAware) raw(q, s);
     if (first && q.fit) send(p, { t: 'fit', id: q.id, o: q.fit });        // what the others already wear
   }
+  if (Live) Live.mirror(room, s);
 }
 /* What a player has mounted, for the other screens. The report is validated; unlock levels live in the player's own save and are not checked here. */
 function onAtt(p, m) {
@@ -703,7 +716,8 @@ function onPropSplash(p, m, room) {
 /* ---------- match flow ---------- */
 function startMatch(room) {
   balance(room);
-  for (const q of room.players.values()) { q.kills = q.deaths = q.assists = q.score = 0; resetLife(q); }
+  for (const q of room.players.values()) { q.kills = q.deaths = q.assists = q.score = 0; q.spec = false; q.frozen = false; resetLife(q); }       // [admin-live] spectator and frozen flags end with the match
+  room.paused = null;
   const now = Date.now();
   const m = room.match = { mode: room.mode, startedAt: now, phase: 'live', phaseEnds: 0, endsAt: 0, teamScore: { A: 0, B: 0 }, lastScoreTick: now, drops: new Map(), lootId: 0 };
   m.gx = makeGear(room); m.bk = makeBreach(room);
@@ -724,6 +738,7 @@ function endMatch(room, winner, reason) {
   if (!room.match) return;
   const final = scoreView(room), flow = !!Flow && Flow.check(room, reason);      // end-of-match vote (room-vote.js), only if every client in the room supports it
   all(room, { t: 'end', mode: room.mode, winner, reason, ...final, ...(flow ? { flow: 1 } : null) });
+  room.paused = null; if (Live) Live.onEnd(room, 'end');       // [admin-live] the invisible spectators go back to their admin panel
   if (Front) Front.onEnd(room, winner, reason, final);       // living front: the match counts for each player's side (front-war.js, guarded inside)
   room.match = null; room.state = 'lobby';
   for (const q of room.players.values()) { q.ready = false; q.status = 'lobby'; q.respawnAt = 0; q.bleedAt = 0; q.revive = null; }
@@ -788,7 +803,7 @@ function beginBombRound(room) {
   m.round++;
   if (m.round === BOMB.half + 1) { m.attackers = other(m.attackers); notify(room, 'side_swap', { attackers: m.attackers }); }
   m.phase = 'freeze'; m.phaseEnds = Date.now() + T(BOMB.freeze); m.bomb = null; clearActs(m); clearLoot(room); resetProps(room); if (m.gx) m.gx.clear(); if (m.bk) m.bk.reset();
-  for (const q of room.players.values()) if (q.team) respawn(room, q, { round: m.round });
+  for (const q of room.players.values()) if (q.team && !q.spec) respawn(room, q, { round: m.round });       // q.spec: moved to the spectators by an admin
   sendRound(room);
 }
 function endBombRound(room, winner, reason) {
@@ -846,7 +861,7 @@ function beginWave(room) {
   const m = room.match;
   m.wave++; m.remaining = waveSize(m.wave, room.players.size); m.seen = new Set();
   m.phase = 'live'; m.phaseEnds = Date.now() + T(600000);
-  for (const q of room.players.values()) if (q.status !== 'alive') respawn(room, q, { wave: m.wave });
+  for (const q of room.players.values()) if (q.status !== 'alive' && !q.spec) respawn(room, q, { wave: m.wave });
   sendRound(room); sendScore(room);
 }
 function checkWipe(room) {
@@ -859,7 +874,7 @@ function waveCleared(room) {
   const m = room.match;
   if (m.wave >= ZOMBIE.waves) return endMatch(room, 'humans', 'survived');
   m.phase = 'intermission'; m.phaseEnds = Date.now() + T(ZOMBIE.gap);
-  for (const q of room.players.values()) if (q.status !== 'alive') respawn(room, q, { wave: m.wave });
+  for (const q of room.players.values()) if (q.status !== 'alive' && !q.spec) respawn(room, q, { wave: m.wave });
   sendRound(room, { cleared: m.wave }); sendScore(room);
 }
 function tickZombie(room) {
@@ -900,7 +915,7 @@ const sqMode = v => { const x = typeof v === 'string' && Zone && Zone.squads ? /
 const isNpc = (room, id) => (room.mode === 'zombie' && /^z\d{1,9}$/.test(id)) || (room.mode === 'zone' && !!Zone && Zone.isBotId(id));
 /* end-of-match flow (results, map vote, next match): its own module at the game root. If it is missing, rooms keep the old end of match. */
 let Flow = null;
-try { Flow = require('../room-vote.js')({ all, send, strike, reject, sendRoom, startMatch, scale: SCALE }); }
+try { Flow = require('../room-vote.js')({ all, send, strike, reject, sendRoom, startMatch: room => startGuarded(room), scale: SCALE }); }
 catch (e) { Flow = null; console.warn('match flow unavailable:', e.message); }
 
 /* main tick */
@@ -909,7 +924,7 @@ function tickRoom(room, now, dt) {
   const m = room.match;
   if (MODE_RULES[m.mode] && now >= m.endsAt) return endMatch(room, timeUpWinner(room), 'time');
   for (const q of room.players.values()) {
-    if (q.status === 'dead' && q.respawnAt && now >= q.respawnAt) respawn(room, q);
+    if (q.status === 'dead' && q.respawnAt && now >= q.respawnAt && !q.spec) respawn(room, q);
     if (q.status === 'alive' && q.regenAt && now >= q.regenAt && q.hp < q.maxHp && m.mode !== 'zone') {
       const c = CLASSES[q.cls];
       q.hp = Math.min(q.maxHp, q.hp + dt / 1000 * (c.regen ? 34 : 17));
@@ -934,6 +949,7 @@ function tickRoom(room, now, dt) {
     batch.push({ id: q.id, x: r2(q.x), y: r2(q.y), z: r2(q.z), yaw: r2(q.yaw), pitch: r2(q.pitch), vx: r2(q.vx), vz: r2(q.vz), weapon: q.weapon, crouch: q.crouch, status: q.status });
   }
   if (m.mode === 'zone' && Zone) Zone.stateBatch(room, batch);
+  if (Live && room.watchers && room.watchers.size) Live.mirrorStates(room, batch, now);       // [admin-live] JSON positions for the invisible spectators
   if (Relay) Relay.states(room, batch, now);
   else if (batch.length) {
     const s = JSON.stringify({ t: 'states', ts: now, s: batch });
@@ -944,6 +960,7 @@ setInterval(() => {
   const now = Date.now(), dt = Math.min(250, now - lastTick);
   lastTick = now;
   for (const room of rooms.values()) {
+    if (room.paused && room.match) continue;       // [admin-live] paused by an admin: clock, bots, zone, objectives, respawns and burns stand still
     if (!room.match) { if (room.flow && Flow) Flow.tick(room, now); continue; }
     try { tickRoom(room, now, dt); }
     catch (e) { console.error('tick error', room.code, e); endMatch(room, null, 'server_error'); }
@@ -973,10 +990,23 @@ function addToRoom(p, room, name) {
     if (room.match.drops && room.match.drops.size) { const now = Date.now(); send(p, { t: 'loot', op: 'sync', items: [...room.match.drops.values()].map(d => lootView(d, now)) }); }
     if (room.mode === 'bomb' || room.mode === 'zombie') send(p, { t: 'round', ...roundView(room) });
     sendScore(room);
+    if (room.paused) send(p, { t: 'adm', op: 'pause', on: 1, reason: room.paused.reason || '', at: room.paused.at });       // [admin-live] a late joiner of a paused match
   } else sendRoom(room);
+}
+/** [admin-live] maintenance (maint-server.js): during the notice and the update, no new room, join, quick play or match, admins excepted (they test). */
+const isAdminSock = p => !!(p && p.acct && Accounts && Accounts.isAdmin(p.acct));
+const maintBlocks = p => !!(Maint && Maint.blocks(isAdminSock(p)));
+/** A match may start during maintenance only in a room of admins (and bots). */
+function maintStops(room) { if (!Maint || Maint.phase() === 'off') return false; for (const q of room.players.values()) if (!q.bot && !isAdminSock(q)) return true; return false; }
+function startGuarded(room) {
+  if (!maintStops(room)) return startMatch(room);
+  room.flow = null; room.state = 'lobby';
+  for (const q of room.players.values()) q.ready = false;
+  all(room, { t: 'flow', op: 'lobby', why: 'maintenance' }); sendRoom(room);
 }
 function onCreate(p, m) {
   if (p.room) return reject(p, 'already_in_room');
+  if (maintBlocks(p)) return reject(p, 'maintenance');
   if (rooms.size >= MAX_ROOMS) return reject(p, 'server_full');
   const sqm = sqMode(m.mode), mode = sqm ? 'zone' : m.mode === undefined ? 'ffa' : m.mode, map = m.map === undefined ? 'default' : m.map;       // sqm: Zone Duo / Trio / Quatuor
   if (!MODES.has(mode)) return strike(p, 'bad_mode');
@@ -995,6 +1025,7 @@ function onCreate(p, m) {
 }
 function onJoin(p, m) {
   if (p.room) return reject(p, 'already_in_room');
+  if (maintBlocks(p)) return reject(p, 'maintenance');
   if (typeof m.code !== 'string' || !/^[A-Za-z]{6}$/.test(m.code)) return strike(p, 'bad_code');
   const room = rooms.get(m.code.toUpperCase());
   if (!room) return reject(p, 'room_not_found');
@@ -1059,6 +1090,7 @@ function onStart(p) {
   const room = needHost(p);
   if (!room) return;
   if (room.state !== 'lobby') return reject(p, 'already_started');
+  if (maintStops(room)) return reject(p, 'maintenance');
   if (room.mode !== 'zombie' && room.mode !== 'zone' && room.players.size < 2) return reject(p, 'not_enough_players');
   if (room.mode === 'zone') for (const q of room.players.values()) if (!q.zv || (room.sq > 1 && !q.bot && !q.sqv) || (bigZone(room) && !q.bot && !q.z50)) return reject(p, 'client_outdated');
   for (const q of room.players.values()) if (q.id !== room.hostId && !q.ready) return reject(p, 'players_not_ready');
@@ -1341,6 +1373,7 @@ function onAction(p, msg) {
         if (!isObj(z) || !Number.isInteger(z.id) || z.id < 0 || z.id > 1e9 || !num(z.x, -5000, 5000) || !num(z.z, -5000, 5000)) return strike(p, 'bad_zombies');
         zs.push({ id: z.id, x: r2(z.x), y: num(z.y, -200, 1000) ? r2(z.y) : 0, z: r2(z.z), yaw: num(z.yaw, -1e4, 1e4) ? r2(z.yaw) : 0, hp: num(z.hp, 0, 1e5) ? r2(z.hp) : 0, state: cleanText(z.state, 12) });
       }
+      if (Live) Live.mirrorZombies(room, p, zs);       // [admin-live] JSON copy for the invisible spectators
       if (Relay) return Relay.zombies(room, p, zs);
       const s = JSON.stringify({ t: 'action', type: 'z_sync', from: p.id, data: { zombies: zs } });
       for (const q of room.players.values()) if (q !== p) raw(q, s, true);
@@ -1462,7 +1495,7 @@ const HANDLERS = {
 /* ---------- public rooms, quick play and online bots (room-list.js and net-bots.js at the root). Without them: private rooms only, no bots. ---------- */
 let Online = null;
 try {
-  Online = require('../room-list.js')({ rooms, MODES, TEAM_MODES, MAX_PLAYERS, LIMITS, ORIGINS, TRUST_PROXY, WEAPONS, send, reject, strike, notify, sendRoom, sendScore, onCreate, onJoin, startMatch,
+  Online = require('../room-list.js')({ rooms, MODES, TEAM_MODES, MAX_PLAYERS, LIMITS, ORIGINS, TRUST_PROXY, WEAPONS, send, reject, strike, notify, sendRoom, sendScore, onCreate, onJoin, startMatch: room => { if (!maintStops(room)) startMatch(room); },
     guardStart, validMap, isObj, num, onState, onShot, onHit, onBoom, onAction, resetLife, checkBombElimination, FIT_IDS, capOf, bigZone, zoneSize, ZONE_MAX, ZONE_HUMANS });
   Object.assign(HANDLERS, Online.handlers);
 } catch (e) { Online = null; console.warn('public rooms and online bots unavailable:', e.message); }
@@ -1472,8 +1505,23 @@ try { Front = require('../front-war.js')({ rooms, T, ORIGINS, TRUST_PROXY, LIMIT
 catch (e) { Front = null; console.warn('living front unavailable:', e.message); }
 /* ---------- player accounts (account-server.js, auth-google.js, account-store.js at the root): Google sign-in, profile sync. Without them: guests only. ---------- */
 let Accounts = null;
-try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY, rooms, send, take, leave: leaveRoom, sockets: () => wss.clients }); }       // rooms, sockets, leave: admin tools (admin-server.js: online view, kick, ban)
+try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY, rooms, send, take, leave: leaveRoom, sockets: () => wss.clients, live: () => Live, maint: () => Maint }); }       // rooms, sockets, leave: admin tools (admin-server.js: online view, kick, ban)
 catch (e) { Accounts = null; console.warn('player accounts unavailable:', e.message); }
+
+/* ---------- [admin-live] live admin control (admin-live.js) and maintenance mode (maint-server.js) at the root. Without them: as before. ---------- */
+let Live = null, Maint = null;
+try {
+  Live = require('../admin-live.js')({ rooms, send, raw, all, sendRoom, sendScore, sendRound, roomView, scoreView, lootView, killPlayer, respawn, endMatch, leaveRoom, capOf, bigZone, TEAM_MODES, OPEN: WebSocket.OPEN,
+    zone: () => Zone, accounts: () => Accounts, maint: () => Maint, checkBomb: checkBombElimination,
+    propSync(p, room) { const ps = room.match && room.match.props; if (ps) send(p, { t: 'prop', ...propView(ps) }); },
+    guardSync(p, room) { if (!Guard || !room.match) return; const now = Date.now(), l = []; for (const q of room.players.values()) { const ms = Guard.left(q, now); if (ms > 0) l.push([q.id, Math.round(ms)]); } send(p, { t: 'sg', op: 'sync', l }); } });
+} catch (e) { Live = null; console.warn('live admin control unavailable:', e.message); }
+try {
+  const AS = require('../account-store.js');
+  Maint = require('../maint-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, ORIGINS, TRUST_PROXY, root: ROOT,
+    broadcast(msg) { const s = JSON.stringify(msg); for (const ws of wss.clients) if (ws.player) raw(ws.player, s); },
+    onZero() { for (const room of [...rooms.values()]) { if (!room.match) continue; room.paused = null; try { endMatch(room, Live ? null : null, 'maintenance'); } catch (e) { console.error('maintenance end', room.code, e); } } } });
+} catch (e) { Maint = null; console.warn('maintenance mode unavailable:', e.message); }
 
 /* ---------- connection lifecycle ---------- */
 function leaveRoom(p) {
@@ -1481,7 +1529,7 @@ function leaveRoom(p) {
   if (!room) return;
   room.players.delete(p.id); p.room = null;
   if (Online) { try { Online.onLeave(room, p); } catch (e) { console.error('room list leave', e); } }       // no human left: the bots go too; otherwise one takes the seat
-  if (room.players.size === 0) { room.match = null; rooms.delete(room.code); return; }
+  if (room.players.size === 0) { if (Live) Live.onEnd(room, 'closed'); room.match = null; rooms.delete(room.code); return; }
   const m = room.match;
   if (m && m.gx) m.gx.onLeave(p);
   if (m && m.mode === 'bomb') {
@@ -1540,22 +1588,30 @@ function onConnection(ws, ip) {
     const n = (ipCount.get(ip) || 1) - 1;
     if (n <= 0) ipCount.delete(ip); else ipCount.set(ip, n);
     try { leaveRoom(p); } catch (e) { console.error('leave error', e); }
+    if (Live && p.watch) Live.unwatch(p, null);
     p.ws = null;
   });
   ws.on('message', (data, isBinary) => {
     p.alive = true;
     if (!take(p, 'all')) return strike(p, 'rate_limited');
-    if (isBinary) { if (!Relay) return strike(p, 'bad_message'); try { Relay.onBinary(p, data); } catch (e) { console.error('binary frame error', e); reject(p, 'server_error'); } return; }
+    if (isBinary) { if (p.watch || (Live && Live.dropBinary(p))) return; if (!Relay) return strike(p, 'bad_message'); try { Relay.onBinary(p, data); } catch (e) { console.error('binary frame error', e); reject(p, 'server_error'); } return; }
     let m;
     try { m = JSON.parse(data.toString('utf8')); } catch { return strike(p, 'bad_json'); }
+    if (isObj(m) && Live && (m.t === 'watch' || m.t === 'unwatch' || p.watch) && m.t !== 'ping' && m.t !== 'nc') {       // [admin-live] the invisible spectator: its own small protocol
+      if (m.t === 'watch') { if (!take(p, 'join')) return; let e = null; try { e = Live.watch(p, m); } catch (x) { console.error('watch', x); e = 'server_error'; } if (e) reject(p, e); return; }
+      if (!take(p, 'lobby')) return;
+      try { Live.fromWatcher(p, m); } catch (x) { console.error('watcher message', x); }
+      return;
+    }
     if (!isObj(m) || typeof m.t !== 'string' || !Object.hasOwn(HANDLERS, m.t)) return strike(p, 'bad_message');
     if (Accounts && (m.t === 'create' || m.t === 'join' || m.t === 'quick')) { let go = true; try { go = Accounts.onJoinMsg(p, m) !== false; } catch (e) { console.error('accounts join', e); } if (!go) return; }       // account pseudo as the name (m.acct); false: suspended account, already answered 'banned'
+    if (Live && p.room && Live.drop(p, m)) return;       // [admin-live] paused room, frozen or muted player: dropped, never a strike
     const [bucket, fn] = HANDLERS[m.t];
     if (!take(p, bucket)) return m.t === 'state' ? undefined : strike(p, 'rate_limited');       // a burst of old positions after a Wi-Fi stall is not abuse
     if (Relay && p.dq && Relay.hold(p, m)) return;
     try { fn(p, m); } catch (e) { console.error('handler error', m.t, e); reject(p, 'server_error'); }
   });
-  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null) });
+  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null), att2: 1, ...(Live ? { al: 1 } : null), ...(Maint ? Maint.welcome() : null) });       // att2: second wave of accessories; al: live admin control; mt / rel: maintenance state and release tag
 }
 
 setInterval(() => {

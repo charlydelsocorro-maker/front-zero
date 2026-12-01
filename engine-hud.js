@@ -1,6 +1,7 @@
 // FRONT ZÉRO — engine helper: in-match HUD. Markup is injected into the hud root; styles live in next.html.
 // Every DOM write is cached: nothing is touched when the value did not change.
 import * as THREE from 'three';
+import { scopeReticle } from './attachments-optics.js?v=rc9.5';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
 
 /* Strings missing from i18n.js (fr, en, es, de, pt, it). */
 const L = {
@@ -28,7 +29,31 @@ const L = {
   torch: ['LAMPE', 'LIGHT', 'LINTERNA', 'LAMPE', 'LANTERNA', 'TORCIA'],
   noGear: ['Plus de grenade', 'No grenades left', 'Sin granadas', 'Keine Granaten mehr', 'Sem granadas', 'Granate esaurite'],
   noAmmo: ['Plus de munitions', 'Out of ammo', 'Sin munición', 'Keine Munition mehr', 'Sem munições', 'Munizioni esaurite'],
+  // [admin-live] orders of an administrator (always written by the server)
+  admPauseT: ['Partie en pause par un administrateur', 'Match paused by an administrator', 'Partida en pausa por un administrador', 'Spiel von einem Administrator pausiert', 'Partida em pausa por um administrador', 'Partita in pausa da un amministratore'],
+  admPauseR: ['Motif : {r}', 'Reason: {r}', 'Motivo: {r}', 'Grund: {r}', 'Motivo: {r}', 'Motivo: {r}'],
+  admPauseS: ['Tout est figé : la partie reprend dès que l’administrateur la relance.', 'Everything is frozen: the match resumes as soon as the administrator restarts it.', 'Todo está congelado: la partida se reanuda en cuanto el administrador la reinicie.', 'Alles ist eingefroren: Das Spiel geht weiter, sobald der Administrator es fortsetzt.', 'Tudo está parado: a partida recomeça assim que o administrador a retomar.', 'Tutto è fermo: la partita riprende appena l’amministratore la riavvia.'],
+  admFrozenT: ['IMMOBILISÉ PAR UN ADMINISTRATEUR', 'FROZEN BY AN ADMINISTRATOR', 'INMOVILIZADO POR UN ADMINISTRADOR', 'VON EINEM ADMINISTRATOR EINGEFROREN', 'IMOBILIZADO POR UM ADMINISTRADOR', 'BLOCCATO DA UN AMMINISTRATORE'],
+  admFrozenMsg: ['Un administrateur t’a immobilisé', 'An administrator froze you', 'Un administrador te ha inmovilizado', 'Ein Administrator hat dich eingefroren', 'Um administrador imobilizou-te', 'Un amministratore ti ha bloccato'],
+  admKill: ['Éliminé par un administrateur', 'Eliminated by an administrator', 'Eliminado por un administrador', 'Von einem Administrator ausgeschaltet', 'Eliminado por um administrador', 'Eliminato da un amministratore'],
+  admRespawn: ['Réapparition forcée par un administrateur', 'Respawned by an administrator', 'Reaparición forzada por un administrador', 'Von einem Administrator wiederbelebt', 'Reaparecimento forçado por um administrador', 'Rientro forzato da un amministratore'],
+  admSpec: ['Un administrateur t’a passé en spectateur', 'An administrator moved you to the spectators', 'Un administrador te ha pasado a espectador', 'Ein Administrator hat dich zu den Zuschauern verschoben', 'Um administrador passou-te a espectador', 'Un amministratore ti ha spostato tra gli spettatori'],
+  admTeam: ['Un administrateur t’a changé d’équipe', 'An administrator moved you to the other team', 'Un administrador te ha cambiado de equipo', 'Ein Administrator hat dein Team gewechselt', 'Um administrador mudou-te de equipa', 'Un amministratore ti ha cambiato squadra'],
+  admMute: ['Chat coupé par un administrateur', 'Chat muted by an administrator', 'Chat silenciado por un administrador', 'Chat von einem Administrator stummgeschaltet', 'Chat silenciado por um administrador', 'Chat silenziata da un amministratore'],
+  admUnmute: ['Chat rétabli', 'Chat restored', 'Chat restablecido', 'Chat wieder aktiv', 'Chat restabelecido', 'Chat ripristinata'],
+  admTp: ['Téléporté par un administrateur', 'Teleported by an administrator', 'Teletransportado por un administrador', 'Von einem Administrator teleportiert', 'Teletransportado por um administrador', 'Teletrasportato da un amministratore'],
+  admWatch: ['ADMIN · SPECTATEUR INVISIBLE', 'ADMIN · INVISIBLE SPECTATOR', 'ADMIN · ESPECTADOR INVISIBLE', 'ADMIN · UNSICHTBARER ZUSCHAUER', 'ADMIN · ESPECTADOR INVISÍVEL', 'ADMIN · SPETTATORE INVISIBILE'],
+  admFree: ['Caméra libre', 'Free camera', 'Cámara libre', 'Freie Kamera', 'Câmara livre', 'Telecamera libera'],
+  admKeys: ['Clic : suivant · Clic droit : précédent · F : caméra libre', 'Click: next · Right click: previous · F: free camera', 'Clic: siguiente · Clic derecho: anterior · F: cámara libre', 'Klick: nächster · Rechtsklick: vorheriger · F: freie Kamera', 'Clique: seguinte · Clique direito: anterior · F: câmara livre', 'Clic: successivo · Clic destro: precedente · F: telecamera libera'],
 };
+const ADM_CSS = `#hud [data-h="admp"]{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,7,5,.62);pointer-events:auto;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
+#hud [data-h="admp"]>div{max-width:min(640px,100%);display:grid;gap:10px;padding:22px 26px;border:1px solid rgba(201,185,143,.3);border-left:5px solid #f0ae2e;background:linear-gradient(180deg,rgba(25,28,20,.96),rgba(14,16,10,.96));color:#d8c9a3;text-align:left;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+#hud [data-h="admp"] b{display:flex;align-items:center;gap:12px;font-size:clamp(24px,3.4vw,36px);font-weight:800;letter-spacing:.06em;line-height:1.05;text-transform:uppercase;color:#f4ecd8}
+#hud [data-h="admp"] b i{flex:none;width:.9em;height:.9em;border-left:.22em solid #f0ae2e;border-right:.22em solid #f0ae2e;box-sizing:border-box}
+#hud [data-h="admp"] span{font-size:clamp(17px,2vw,21px);color:#ffcf7a;overflow-wrap:anywhere}#hud [data-h="admp"] small{font-size:clamp(15px,1.7vw,18px);color:#a5a18a}
+#hud [data-h="admf"]{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 16px;font:800 clamp(15px,1.9vw,20px) "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.12em;color:#9fd2ff;background:rgba(10,20,30,.72);border:1px solid rgba(159,210,255,.55);pointer-events:none;white-space:nowrap}
+#hud.fz-watch [data-h="vit"],#hud.fz-watch [data-h="wp"],#hud.fz-watch [data-h="cross"],#hud.fz-watch [data-h="earn"],#hud.fz-watch [data-h="vig"],#hud.fz-watch [data-h="hint"],#hud.fz-watch [data-h="dmg"],#hud.fz-watch [data-h="lock"]{display:none!important}
+#hud.fz-watch [data-h="spec"]{color:#f0ae2e}`;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 /** t(key,params): i18n key when it exists, otherwise the local table, fr as fallback. */
 export function makeT(i18n) {
@@ -72,6 +97,13 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
   let hitT = 0, hurtT = 0, msgT = 0, board = null, boardOn = false, boardT = 0, unmount = null, crossG = -1, crossKey = '', timerV = null, clock = 0, lowHp = false, deadV = false;
   el.loot.style.cssText = 'left:50%;top:67%;transform:translateX(-50%);font-size:clamp(14px,2.4vw,19px);color:#fff;background:rgba(10,12,8,.74);border:1px solid var(--line);padding:4px 14px;width:max-content;max-width:88vw;text-align:center';
   for (const k of ['msg', 'prompt', 'loot', 'prog', 'hint', 'spec', 'fps', 'lock', 'board', 'load', 'pause', 'obj', 'earn', 'pset', 'gear', 'torch']) vis(el[k], false);
+  // [admin-live] the admin pause card and the frozen label (added beside the template, so an older HUD markup keeps working)
+  try { if (!document.getElementById('fz-adm-css')) { const st = document.createElement('style'); st.id = 'fz-adm-css'; st.textContent = ADM_CSS; document.head.append(st); } } catch { /* cosmetic */ }
+  for (const k of ['admp', 'admf']) { let e = root.querySelector('[data-h="' + k + '"]'); if (!e) { e = document.createElement('div'); e.dataset.h = k; root.appendChild(e); } el[k] = e; vis(e, false); }
+  el.admp.setAttribute('role', 'alert'); el.admp.dataset.fid = 'hud:admin-pause'; el.admf.dataset.fid = 'hud:admin-frozen';
+  let admReason = null, admOn = false, frozenOn = false;
+  function admText() { el.admp.textContent = ''; const box = document.createElement('div'), b = document.createElement('b'), ic = document.createElement('i'); b.append(ic, t('admPauseT')); box.append(b); if (admReason) { const sp = document.createElement('span'); sp.textContent = t('admPauseR', { r: admReason }); box.append(sp); } const sm = document.createElement('small'); sm.textContent = t('admPauseS'); box.append(sm); el.admp.append(box); el.admf.textContent = t('admFrozenT'); }
+  if (i18n && i18n.on) i18n.on('change', () => { if (admOn || frozenOn) admText(); });
 
   function texts() {
     el.ptitle.textContent = t('pause.title'); el.resume.textContent = t('pause.resume'); el.opts.textContent = t('settings'); el.quit.textContent = t('pause.quit'); el.psetback.textContent = t('back');
@@ -175,9 +207,14 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
     /** rel = angle of the attacker relative to the view (0 = ahead, clockwise, radians); null for no direction. */
     hurt(rel) { hurtT = 0.45; if (rel === null || rel === undefined || !isFinite(rel)) return; const i = dmgN; dmgN = (dmgN + 1) % 4; dmgT[i] = 1.1; dmgA[i] = rel; dmgI[i].style.transform = `rotate(${rel.toFixed(3)}rad)`; },
     damageNumber(sx, sy, amount, head) { if (!settings.get('gameplay.damageNumbers')) return; const q = nums[numI]; numI = (numI + 1) % nums.length; q.t = 0.7; q.x = sx; q.y = sy; q.d.textContent = String(Math.round(amount)); q.d.style.color = head ? 'var(--amber)' : '#fff'; },
-    scope(on) { sw(el.scope, 'opacity', on ? 1 : 0); },
+    scope(on, kind) { sw(el.scope, 'opacity', on ? 1 : 0); if (on) scopeReticle(el.scope, kind); },
     hint(text) { tx(el.hint, text || ''); vis(el.hint, !!text); },
     spectate(text) { tx(el.spec, text || ''); vis(el.spec, !!text); },
+    /** [admin-live] The match paused by an administrator (reason may be empty); frozen label; the spectator's HUD (no vitals, weapon or crosshair). */
+    adminPause(reason, on) { admOn = !!on; admReason = on && reason ? String(reason).slice(0, 200) : null; if (admOn) admText(); vis(el.admp, admOn); },
+    adminFrozen(on) { frozenOn = !!on; if (frozenOn) admText(); vis(el.admf, frozenOn); },
+    watchMode(on) { root.classList.toggle('fz-watch', !!on); },
+    get adminPaused() { return admOn; },
     fps(text) { vis(el.fps, text !== null); if (text !== null) tx(el.fps, text); },
     lockTip(text) { vis(el.lock, !!text); if (text) tx(el.lock, text); },
     loading(on) { vis(el.load, !!on); if (on) tx(el.load, t('loading')); },

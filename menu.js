@@ -1,15 +1,15 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.4';
-import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.4';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.4';
-import { gearPanel } from './gear-ui.js?v=rc9.4';
-import * as EC from './eclats.js?v=rc9.4';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.5';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.5';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.5';
+import { gearPanel } from './gear-ui.js?v=rc9.5';
+import * as EC from './eclats.js?v=rc9.5';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js?v=rc9.4'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc9.5'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -36,7 +36,7 @@ const SCREEN_ALIASES = {
 /* Codes d’erreur du serveur qui concernent le salon (les autres relèvent de la partie en cours). */
 const LOBBY_ERRORS = new Set(['too_many_rooms', 'in_progress', 'no_public', 'connect_failed', 'not_connected', 'room_not_found', 'room_full', 'server_full', 'bad_code', 'bad_mode', 'bad_map',
   'not_enough_players', 'players_not_ready', 'not_host', 'not_in_lobby', 'not_in_room', 'already_started', 'already_in_room', 'rate_limited',
-  'no_teams_in_mode', 'server_error', 'client_outdated']);       // client_outdated [cinquante]: a 50-soldier Zone needs every page up to date
+  'no_teams_in_mode', 'server_error', 'client_outdated', 'maintenance']);       // maintenance [admin-live]: an update is announced or running (maint-server.js)       // client_outdated [cinquante]: a 50-soldier Zone needs every page up to date
 
 /* Textes absents de i18n.js : [fr, en, es, de, pt, it]. */
 const LOCAL = {
@@ -77,6 +77,7 @@ const LOCAL = {
   'm.bots': ['Bots', 'Bots', 'Bots', 'Bots', 'Bots', 'Bot'],
   /* [cinquante] Zone : taille de la partie, toi compris (jusqu’à 50) */
   'm.soldiers': ['Soldats (toi compris)', 'Soldiers (you included)', 'Soldados (tú incluido)', 'Soldaten (du inklusive)', 'Soldados (tu incluído)', 'Soldati (tu compreso)'],
+  'm.errMaint': ['Une mise à jour du jeu est annoncée ou en cours : aucune nouvelle partie ne peut commencer pour l’instant.', 'A game update is announced or running: no new match can start for now.', 'Hay una actualización anunciada o en curso: no puede empezar ninguna partida nueva por ahora.', 'Ein Update ist angekündigt oder läuft: Gerade kann kein neues Spiel starten.', 'Há uma atualização anunciada ou em curso: nenhuma partida nova pode começar por agora.', 'Un aggiornamento è annunciato o in corso: per ora nessuna nuova partita può iniziare.'],
   'm.errOutdated': ['Cette partie demande la dernière version du jeu : rechargez la page (Ctrl+F5) sur chaque écran.', 'This match needs the latest version of the game: reload the page (Ctrl+F5) on every screen.', 'Esta partida necesita la última versión del juego: recarga la página (Ctrl+F5) en cada pantalla.', 'Dieses Match braucht die neueste Spielversion: Seite auf jedem Bildschirm neu laden (Strg+F5).', 'Esta partida precisa da versão mais recente do jogo: recarrega a página (Ctrl+F5) em cada ecrã.', 'Questa partita richiede l’ultima versione del gioco: ricarica la pagina (Ctrl+F5) su ogni schermo.'],
   'm.allies': ['Alliés (bots)', 'Allies (bots)', 'Aliados (bots)', 'Verbündete (Bots)', 'Aliados (bots)', 'Alleati (bot)'],
   'm.less': ['Moins de bots', 'Fewer bots', 'Menos bots', 'Weniger Bots', 'Menos bots', 'Meno bot'],
@@ -1084,7 +1085,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js?v=rc9.4'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc9.5'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1097,7 +1098,7 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js?v=rc9.4'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc9.5'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1384,6 +1385,7 @@ export function createMenu(rootEl, deps = {}) {
       case 'not_host': return L('m.hostOnly');
       case 'rate_limited': return L('m.errRate');
       case 'client_outdated': return L('m.errOutdated');
+      case 'maintenance': return L('m.errMaint');
       case 'no_net': return L('m.errNoNet');
       default: return extPart('errorText', code) || L('m.errGeneric', { code });
     }
@@ -1679,7 +1681,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.4').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.5').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {

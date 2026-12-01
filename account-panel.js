@@ -302,7 +302,7 @@ export function open(ctx) {
     catch { return L('savedNow'); }
   }
   let avMod = null;
-  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc9.4').then(m => (avMod = m)));
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc9.5').then(m => (avMod = m)));
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
   const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };

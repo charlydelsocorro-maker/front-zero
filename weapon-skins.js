@@ -3,7 +3,7 @@
 // (body, furniture, metal, accent, blade), never by mesh. A material this file has never seen is classified from its own properties, so new and remodelled weapons work.
 // Third person and ground drops: one shader patch keyed on the gun bone. Textures are generated once, shared, 256 px, one per task.
 import * as THREE from 'three';
-import { finishById, isFinish } from './cosmetics.js?v=rc9.4';
+import { finishById, isFinish } from './cosmetics.js?v=rc9.5';
 
 /* ---------- tileable noise ---------- */
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

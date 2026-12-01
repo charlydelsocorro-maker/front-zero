@@ -146,7 +146,7 @@ function createAccounts(api = {}) {
     b.n = Math.min(cap, b.n + (t - b.at) / 1000 * rate); b.at = t;
     if (b.n < 1) return false; b.n -= 1; return true;
   }
-  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3], live: [0.5, 10] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };
+  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3], live: [0.5, 10], adm: [5, 30] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };
   const allowAcct = id => { const t = now(); let e = byAcct.get(id); if (!e) byAcct.set(id, e = { n: 6, at: t }); e.n = Math.min(6, e.n + (t - e.at) / 1000 * 0.5); e.at = t; if (e.n < 1) return false; e.n -= 1; return true; };
 
   function originOk(req) {
@@ -223,7 +223,7 @@ function createAccounts(api = {}) {
 
   /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
   let Admin = null;
-  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban), bans: Bans }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban), bans: Bans, live: api.live, maint: api.maint }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
   if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
@@ -408,7 +408,13 @@ function createAccounts(api = {}) {
     return true;
   }
 
-  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
+  /** [admin-live] The account of an admin session that may act (valid, not suspended, owner or named admin), else null. Never rotates the session. */
+  function adminOf(tok) {
+    if (!store || typeof tok !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(tok)) return null;
+    const pk = store.peekSession(tok); if (!pk || store.banOf(pk.id) || !(Admin && Admin.isAdmin(pk.id))) return null;
+    return pk.id;
+  }
+  return { http, onJoinMsg, adminOf, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;

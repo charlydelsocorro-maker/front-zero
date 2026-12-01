@@ -12,12 +12,14 @@
 // [admin-2] ADMINS tab: owners (FZ_ADMINS, « Propriétaire », untouchable) and the admins they named. Owners name or remove admins from an account
 // card (« Nommer admin » / « Retirer admin », two clicks); plain admins are told only owners can. Owners cannot be banned, kicked or edited from here
 // (an owner may edit their own account). Ban dialog: « Bannissement total » (account + Google identity + recent addresses + devices), with its limits.
-import { WEAPONS, OUTFITS } from './data.js?v=rc9.4';
-import { FINISHES, finishName } from './cosmetics.js?v=rc9.4';
-import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc9.4';
-import { avatarSvg } from './avatar-art.js?v=rc9.4';
-import './avatar-data.js?v=rc9.4';
-import './gear-data.js?v=rc9.4';
+// [admin-live] EN LIGNE: live control of rooms and matches (admin-live-ui.js, loaded here): watch as an invisible spectator, join, pause / resume,
+// end, banner messages, per-player orders, and the maintenance mode. Refreshed every 4 s while the tab is open.
+import { WEAPONS, OUTFITS } from './data.js?v=rc9.5';
+import { FINISHES, finishName } from './cosmetics.js?v=rc9.5';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc9.5';
+import { avatarSvg } from './avatar-art.js?v=rc9.5';
+import './avatar-data.js?v=rc9.5';
+import './gear-data.js?v=rc9.5';
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 const TX = {
   admin: ['Admin', 'Admin'], open: ['Ouvrir l’administration', 'Open the admin panel'], title: ['Administration', 'Administration'],
@@ -83,6 +85,11 @@ const TX = {
   banTotal: ['Bannissement total', 'Total ban'], ipsN: ['{n} adresse(s) bloquée(s)', '{n} address(es) blocked'], logTotal: ['total : {i} adresse(s), {s} ignorée(s)', 'total: {i} address(es), {s} skipped'],
   errOwner: ['Propriétaire : action impossible.', 'Owner: not allowed.'], errOwnerOnly: ['Réservé aux propriétaires.', 'Owners only.'], errAlready: ['Déjà admin.', 'Already an admin.'], errBannedAcc: ['Ce compte est banni.', 'This account is banned.'],
   aEdit: ['Modification', 'Edit'], logChanges: ['{n} changement(s) : {f}', '{n} change(s): {f}'], devices: ['(appareils)', '(devices)'],
+  aLive: ['Direct', 'Live'], aMaint: ['Maintenance', 'Maintenance'],
+  lv_watch: ['regarde', 'watches'], lv_unwatch: ['quitte le direct', 'stops watching'], lv_pause: ['pause', 'pause'], lv_resume: ['reprise', 'resume'], lv_end: ['partie terminée', 'match ended'], lv_msg: ['message', 'message'],
+  lv_freeze: ['gelé', 'frozen'], lv_unfreeze: ['dégelé', 'unfrozen'], lv_tp: ['amené à l’admin', 'brought to the admin'], lv_goto: ['admin envoyé vers lui', 'admin sent to them'], lv_kill: ['tué', 'killed'], lv_respawn: ['réapparition', 'respawn'],
+  lv_spec: ['passé spectateur', 'moved to spectators'], lv_team: ['équipe changée', 'team switched'], lv_kick: ['expulsé du salon', 'kicked from the room'], lv_mute: ['chat coupé', 'chat muted'], lv_unmute: ['chat rétabli', 'chat restored'],
+  mt_start: ['lancée', 'started'], mt_end: ['terminée', 'ended'], mt_extend: ['prolongée', 'extended'],
 };
 const DURS = ['1h', '1d', '7d', '30d', 'perm'];
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
@@ -242,6 +249,7 @@ const CSS = `
 #fzadm .fzadm-rv li small{color:#8d8a76}
 #fzadm .fzadm-log .la.edit,#fzadm .fzadm-log .la.adjust{color:#8fb8d8}
 #fzadm .fzadm-log .la.promote,#fzadm .fzadm-log .la.demote{color:#f0ae2e}
+#fzadm .fzadm-log .la.live{color:#9fd2ff}#fzadm .fzadm-log .la.maint{color:#ff9f86}
 #fzadm .tg-own{color:#17140a;background:#f0ae2e;border-color:#f0ae2e}
 #fzadm .fzadm-state.is-own{color:#17140a;background:#f0ae2e;border-color:#f0ae2e}
 #fzadm .fzadm-roster{display:grid;gap:6px}
@@ -353,6 +361,14 @@ export function install(deps = {}) {
 
   /* ---------- the panel ---------- */
   const st = { tab: 'accounts', q: '', items: null, total: 0, qErr: false, sel: null, card: null, cardErr: null, online: null, log: null, busy: false, roster: null, owner: false, you: null };
+  /* [admin-live] live control (admin-live-ui.js): created once its module has loaded; the ONLINE tab falls back to the plain list without it */
+  let live = null;
+  import('./admin-live-ui.js?v=rc9.5').then(m => {
+    live = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, net: deps.net, refresh: () => { if (panel && st.tab === 'online') loadOnline(); }, close: () => close(), open: tab => open(tab), h, modeName, mapName, nf, L,
+      render: () => render(), you: () => (st.online && st.online.you) || null, at: () => (st.online && st.online.at) || null,
+      selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
+    if (panel && st.tab === 'online') render();
+  }).catch(e => console.warn('[admin] live control unavailable', e));
   let panel = null, body = null, toastEl = null, toastT = 0, searchT = 0, onlineT = 0, layer = null, armed = null, inertEls = [];
   function toast(text, err) {
     if (!toastEl) return;
@@ -673,7 +689,7 @@ export function install(deps = {}) {
     function bodyItems() {
       const c = CATS.find(x => x.k === cat), all = c.list();
       const cats = h('div', { class: 'fzadm-cats', role: 'group' }, CATS.map(x => h('button', { type: 'button', 'aria-pressed': x.k === cat ? 'true' : 'false', 'data-fid': 'admin:ed:cat:' + x.k, text: L(x.t), onclick: () => { cat = x.k; filt = ''; draw('admin:ed:cat:' + x.k); } })));
-      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc9.4').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
+      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc9.5').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
       const fin = h('input', { type: 'text', 'data-fid': 'admin:ed:filter', placeholder: L('filter'), 'aria-label': L('filter'), maxlength: '30' }); fin.value = filt;
       fin.addEventListener('input', () => { filt = fin.value; paintList(); });
       const listEl = h('div', { class: 'fzadm-items', 'data-fid': 'admin:ed:items' }), count = h('p', { class: 'fzadm-hint' });
@@ -767,7 +783,7 @@ export function install(deps = {}) {
     if (!panel || st.tab !== 'online') return;
     if (r.status !== 200) { toast(errText(r), true); if (r.status === 403) { denied(); return; } } else st.online = r.j;
     render();
-    if (!onlineT) onlineT = setInterval(() => { if (panel && st.tab === 'online' && !document.hidden) loadOnline(); }, 15000);
+    if (!onlineT) onlineT = setInterval(() => { if (panel && st.tab === 'online' && !document.hidden && !(document.activeElement && document.activeElement.tagName === 'INPUT' && panel.contains(document.activeElement))) loadOnline(); }, live ? 4000 : 15000);       // [admin-live] 4 s with live control; never while typing
   }
   function paneOnline() {
     const o = st.online;
@@ -775,6 +791,7 @@ export function install(deps = {}) {
       h('button', { type: 'button', class: 'fzadm-mini', 'data-fid': 'admin:online-refresh', text: L('refresh'), onclick: () => loadOnline() }));
     const grid = h('div', { class: 'fzadm-rooms' });
     if (o && !(o.rooms || []).length) grid.append(h('p', { class: 'fzadm-empty', text: L('noRooms') }));
+    if (live && o && o.al) { for (const room of o.rooms || []) grid.append(live.roomCard(room)); return h('div', { class: 'fzadm-pane', role: 'tabpanel' }, h('div', { class: 'fzadm-col' }, bar, live.pane(o), grid)); }       // [admin-live]
     for (const room of (o && o.rooms) || []) {
       const ppl = h('div', { class: 'fzadm-ppl' });
       for (const q of room.players || []) {
@@ -803,13 +820,14 @@ export function install(deps = {}) {
     if (st.log && !st.log.length) list.append(h('li', { class: 'fzadm-hint', text: L('logEmpty') }));
     for (const e of st.log || []) {
       if (!isObj(e)) continue;
-      const d = isObj(e.details) ? e.details : {}, act = ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
+      const d = isObj(e.details) ? e.details : {}, lvA = /^(live|maint)_[a-z]+$/.test(String(e.action)) ? String(e.action) : null, act = lvA ? (lvA.startsWith('maint') ? 'maint' : 'live') : ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
       const parts = [];
+      if (lvA) { const k = (lvA.startsWith('maint') ? 'mt_' : 'lv_') + lvA.split('_')[1]; parts.push(TX[k] ? L(k) : lvA); if (d.room) parts.push(d.room); if (d.reason) parts.push(L('reason', { r: d.reason })); if (d.text) parts.push('« ' + d.text + ' »'); if (d.msg) parts.push('« ' + d.msg + ' »'); if (Number.isFinite(d.notice)) parts.push(d.notice + ' min / ' + d.dur + ' min'); }
       if (act === 'ban') { if (d.total) parts.push(L('logTotal', { i: d.ips | 0, s: d.skippedIps | 0 })); parts.push(L('logDur', { d: L(DUR_TX[d.dur] || 'dperm').toLowerCase() })); if (d.reason) parts.push(L('reason', { r: d.reason })); }
       if (act === 'unban' && d.was === false) parts.push(L('logWas'));
       if (Number.isFinite(d.kicked) && d.kicked > 0) parts.push(L('logKicked', { n: d.kicked }));
       if ((act === 'edit' || act === 'adjust') && Array.isArray(d.changes)) { parts.push(L('logChanges', { n: d.changes.length, f: d.changes.slice(0, 4).map(c => isObj(c) ? adjText(c) : '').join(' ; ') + (d.changes.length > 4 ? ' …' : '') })); if (d.note) parts.push(d.note); }
-      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
+      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'live' ? 'aLive' : act === 'maint' ? 'aMaint' : act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
         h('span', { class: 'lt' }, h('b', { text: String(e.pseudo || e.target || '?') }), ' ', L('logBy', { who: e.adminPseudo || String(e.admin || '').slice(0, 8) }), parts.length ? h('small', { text: parts.join(' · ') }) : null)));
     }
     return h('div', { class: 'fzadm-pane', role: 'tabpanel' }, h('div', { class: 'fzadm-col' }, bar, list));
@@ -818,9 +836,9 @@ export function install(deps = {}) {
   /** The server said no (no longer an admin, session gone): the entry goes away. */
   function denied() { setTimeout(() => { close(); destroy(); }, 1600); }
   function destroy() {
-    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ }
+    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ }
     if (btn) { btn.remove(); btn = null; }
     if (btnHub) { btnHub.remove(); btnHub = null; }
   }
-  return { open, close, destroy, get panel() { return panel; }, state: st };
+  return { open, close, destroy, get panel() { return panel; }, state: st, get live() { return live; } };
 }

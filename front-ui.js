@@ -5,7 +5,7 @@
 //   objective during an online match (fog, dark, scarce ammo; faster respawn is the server's), and the war-damage decor (map-damage.js).
 // Talks to the server through /api/front (public state), /api/front/me (identity, side) and the WebSocket ('fid' / 'front').
 // Nothing runs per frame during a match; the menus' animations are CSS (stopped with reduced motion).
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.4';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.5';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
@@ -693,7 +693,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc9.4').then(m => {
+  import('./cosmetics.js?v=rc9.5').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -1030,7 +1030,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc9.4').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc9.5').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)

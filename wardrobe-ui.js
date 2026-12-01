@@ -3,10 +3,10 @@
 // outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
-import { OUTFITS } from './data.js?v=rc9.4';
-import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js?v=rc9.4';
-import * as EC from './eclats.js?v=rc9.4';       // [eclats] epic and legendary outfits are priced in Éclats
-import { fitCanvas, watchShape } from './preview-shots.js?v=rc9.4';       // [menus-0112] the preview keeps its box's shape
+import { OUTFITS } from './data.js?v=rc9.5';
+import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js?v=rc9.5';
+import * as EC from './eclats.js?v=rc9.5';       // [eclats] epic and legendary outfits are priced in Éclats
+import { fitCanvas, watchShape } from './preview-shots.js?v=rc9.5';       // [menus-0112] the preview keeps its box's shape
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -196,7 +196,7 @@ export function createWardrobe(deps) {
   }
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
-    const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js?v=rc9.4'), import('./shop-ui.js?v=rc9.4'), import('./soldier.js?v=rc9.4'), import('./weapon-skins.js?v=rc9.4')]);
+    const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js?v=rc9.5'), import('./shop-ui.js?v=rc9.5'), import('./soldier.js?v=rc9.5'), import('./weapon-skins.js?v=rc9.5')]);
     M = { fits, shop, soldier, skins };
     if (!soldier.outfitHook.attach && fits.attachOutfit) soldier.outfitHook.attach = fits.attachOutfit;
     // season-pass colourways register when the menu is idle: wait until the registry stops growing (2 s at most)

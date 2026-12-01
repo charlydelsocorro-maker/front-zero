@@ -2,10 +2,10 @@
 // claims rewards and buys the officer's commission with credits. The screen is pass-ui.js (loaded on demand); the end-of-match block lives here.
 // Installed by main.js after the menu. Every hook is guarded: a failure here never touches a match. Nothing runs per frame.
 // LOCAL SAVE, CHEATABLE until server accounts exist (see the dev notes). No payment code, provider, link or real-money button: credits only.
-import { TEST_UNLOCK_ALL, WEAPONS } from './data.js?v=rc9.4';
-import * as COS from './cosmetics.js?v=rc9.4';
-import * as PS from './pass-season.js?v=rc9.4';
-import * as ECOM from './economy.js?v=rc9.4';       // [eco] contracts pay credits
+import { TEST_UNLOCK_ALL, WEAPONS } from './data.js?v=rc9.5';
+import * as COS from './cosmetics.js?v=rc9.5';
+import * as PS from './pass-season.js?v=rc9.5';
+import * as ECOM from './economy.js?v=rc9.5';       // [eco] contracts pay credits
 
 const KEY = 'frontzero.pass', PASS_LOCK = 'frontzero-pass', SHOP_LOCK = 'frontzero-shop';
 const lockOf = name => fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(name, fn) : Promise.resolve().then(fn));
@@ -220,7 +220,7 @@ export function install(deps) {
     if (screen || opening) return screen;
     opening = true;
     try {
-      const m = await import('./pass-ui.js?v=rc9.4');
+      const m = await import('./pass-ui.js?v=rc9.5');
       screen = await m.openPassScreen({ pass: api, engine, profile, i18n, audio, ...(opts || {}), onClose: () => { screen = null; try { opts && opts.onClose && opts.onClose(); } catch { /* menu */ } } });
       return screen;
     } catch (e) { console.error('[pass] screen', e); screen = null; try { opts && opts.onClose && opts.onClose(); } catch { /* menu */ } return null; }
@@ -231,7 +231,7 @@ export function install(deps) {
   let fitIds = [];
   const regFits = async () => {
     try {
-      const m = await import('./outfits.js?v=rc9.4');
+      const m = await import('./outfits.js?v=rc9.5');
       if (typeof m.registerColorways !== 'function') return;
       fitIds = m.registerColorways(PS.PASS_COLORWAYS.map(o => ({ ...o, colorway: PS.pick(o.colorway, lang()) })));       // the shop prints "<SET> <colorway>": a plain string in the player's language
       if (globalThis.FZOutfitSets !== m.OUTFIT_SETS && Array.isArray(m.OUTFIT_SETS)) globalThis.FZOutfitSets = m.OUTFIT_SETS;

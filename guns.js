@@ -2,9 +2,10 @@
    Gun space: u = forward (world -Z), v = up (+Y), x = right (+X). Bore is near v = 0. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { registerExtraGuns, extraMaterials } from './guns-extra.js?v=rc9.4';
-import { createSkinner } from './weapon-skins.js?v=rc9.4';
-import { createShots, aim, dip, studios, createReadback } from './preview-shots.js?v=rc9.4';       // [vitrine] cinematic camera of the arsenal / shop preview
+import { registerExtraGuns, extraMaterials } from './guns-extra.js?v=rc9.5';
+import { createSkinner } from './weapon-skins.js?v=rc9.5';
+import { ATTACHMENTS, slotsOf } from './attachments.js?v=rc9.5';       // which weapons take the long magazine, the slot of each accessory
+import { createShots, aim, dip, studios, createReadback } from './preview-shots.js?v=rc9.5';       // [vitrine] cinematic camera of the arsenal / shop preview
 
 /* ---------- math ---------- */
 const sat = t => t < 0 ? 0 : t > 1 ? 1 : t;
@@ -1543,19 +1544,113 @@ function buildWeapon(def, mats) {
 }
 
 /* ---------- attachments: one model per accessory (origin = its mount point), shared by every weapon ---------- */
+/* a ring facing the shooter (a sight window): centre (u, v), outer size w x h, wall t, depth d along the bore */
+function frame(k, mat, u, v, w, h, t, d, r = .003) {
+  const s = outline(new THREE.Shape(), [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r);
+  s.holes.push(outline(new THREE.Path(), [[-w / 2 + t, -h / 2 + t], [-w / 2 + t, h / 2 - t], [w / 2 - t, h / 2 - t], [w / 2 - t, -h / 2 + t]], Math.max(.0005, r - t * .6)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 4 }); g.translate(0, v, -u - d / 2); return k.add(mat, g);
+}
+/* turret knobs: upright (from v up by h) and sideways (from x outward by len, sign of x) */
+function knob(k, mat, u, v, r, h) { const g = new THREE.CylinderGeometry(r, r, h, 14); g.translate(0, v + h / 2, -u); return k.add(mat, g); }
+function sideKnob(k, mat, u, v, r, len, x) { const g = new THREE.CylinderGeometry(r, r, len, 14); g.rotateZ(Math.PI / 2); g.translate(x + Math.sign(x || 1) * len / 2, v, -u); return k.add(mat, g); }
+function microDot(k, v) {
+  k.box('dark', .002, v + .003, .038, .006, .022); k.pin('steel', -.009, v + .003, .0022, .026);
+  k.ext('dark', [[-.019, v + .006], [.017, v + .006], [.017, v + .0118], [-.003, v + .0126], [-.01, v + .0196], [-.019, v + .0196]], .021, { r: .003 });
+  k.box('steel', -.0145, v + .0142, .006, .004, .005, .0105);
+  frame(k, 'dark', .0135, v + .0205, .024, .0205, .0024, .006, .004);
+  k.box('glass', .0142, v + .0205, .0006, .0158, .0194);
+  k.disc('dot', .0126, v + .0205, .00062);
+  k.anchor('sight', .0126, v + .0205);
+  return { pistolS: 1 };
+}
 const ATT_MODEL = {
   dot: k => { reflex(k, 0, 0); return {}; },
+  /* micro dot: low open emitter, a single hoop window; low enough to sit on a pistol slide. On a long gun it rides a riser ('mrd:r'):
+     at its pistol height the eye would sit low behind the receiver, with the stock in the view */
+  mrd: k => microDot(k, 0),
+  'mrd:r': k => { k.ext('dark', [[-.026, 0], [.026, 0], [.022, .015], [-.022, .015]], .028, { r: .003 }); k.box('steel', 0, .007, .012, .004, .029); microDot(k, .015); return { eyeR: [.17, .22] }; },
   holo: k => { holo(k, 0, 0); return {}; },
+  /* compact x2: a short wide tube, rubber eyecup, T reticle on the front glass; the eye comes close, so the tube frames the view */
+  x2: k => {
+    const c = .037, ru = .0215;
+    k.box('dark', 0, .005, .048, .01, .03); for (const u of [-.013, .013]) k.pin('steel', u, .004, .0026, .038);
+    k.ext('dark', [[-.016, .009], [.016, .009], [.012, c - .014], [-.012, c - .014]], .018, { r: .003 });
+    k.tube('dark', -.012, .015, c, .0238, .0212, 0, 28);
+    k.tube('dark', .015, .024, c, .0258, .0226, 0, 28);
+    k.tube('rubber', -.021, -.012, c, .0232, .0216, 0, 28);
+    knob(k, 'dark', .002, c + .022, .0068, .008); knob(k, 'steel', .002, c + .03, .0056, .003);
+    sideKnob(k, 'dark', .002, c, .0062, .007, .0255);
+    k.disc('dot', ru, c, .00034);
+    for (const s of [-1, 1]) k.box('dot', ru, c, .0003, .00042, .0075, s * .0078);
+    k.box('dot', ru, c - .0095, .0003, .0105, .0011);
+    k.disc('glass', .0232, c, .0224);
+    k.anchor('sight', ru, c);
+    return { eye: .095 };
+  },
+  /* x3 prism: boxy housing, objective and eyepiece; aimed, the scope overlay takes over */
+  x3: k => {
+    const c = .041;
+    k.box('dark', 0, .005, .064, .01, .03); for (const u of [-.02, .02]) k.pin('steel', u, .004, .0026, .038);
+    k.ext('dark', [[-.03, .009], [.033, .009], [.037, .018], [.037, c + .02], [.028, c + .026], [-.022, c + .026], [-.03, c + .018]], .036, { r: .004 });
+    k.rail(-.016, .024, c + .0285, .016);
+    k.cyl('dark', .037, .052, c, .0172, .019, 0, 24); k.tube('dark', .052, .06, c, .0198, .0165, 0, 24); k.disc('glass', .058, c, .0166);
+    k.cyl('dark', -.04, -.03, c, .0148, .0158, 0, 22); k.tube('rubber', -.052, -.04, c, .0165, .0122, 0, 22); k.disc('glass', -.041, c, .0124);
+    sideKnob(k, 'dark', .004, c + .004, .0085, .008, -.018); sideKnob(k, 'steel', .004, c + .004, .006, .003, -.026);
+    k.anchor('sight', -.052, c);
+    return { eye: .2 };
+  },
   x4: k => { scopeLong(k, 0, .038, .6); return {}; },
+  /* x6: long olive scope, big bell and sunshade, three turrets, two rings */
+  x6: k => {
+    const c = .05, r = .0158;
+    for (const u of [-.045, .12]) { k.tube('dark', u - .011, u + .011, c, r + .0034, r, 0, 20); k.box('dark', u, c - r - .013, .022, .028, .016); k.box('dark', u, .005, .03, .01, .03); k.pin('steel', u, .004, .0026, .038); }
+    k.cyl('olive', -.11, .2, c, r, r, 0, 22);
+    k.cyl('olive', .2, .26, c, r, .028, 0, 22); k.cyl('olive', .26, .31, c, .028, .028, 0, 22); k.cyl('dark', .31, .345, c, .0284, .0284, 0, 22);
+    k.disc('glass', .343, c, .026);
+    k.cyl('olive', -.165, -.11, c, .0215, .017, 0, 22); k.cyl('rubber', -.175, -.165, c, .0222, .0222, 0, 22); k.cyl('dark', -.137, -.13, c, .0222, .0222, 0, 22);
+    knob(k, 'dark', .04, c + r - .002, .011, .015); knob(k, 'steel', .04, c + r + .013, .0095, .004);
+    sideKnob(k, 'dark', .04, c, .011, .014, r - .002); sideKnob(k, 'dark', .04, c, .0095, .012, -(r - .002));
+    k.anchor('sight', -.175, c);
+    return { eye: .2 };
+  },
   sup: k => { k.cyl('steel', -.006, .014, 0, .0115, .0115, 0, 12); k.cyl('dark', .012, .136, 0, .0185, .0185, 0, 16); k.cyl('steel', .136, .142, 0, .0185, .011, 0, 16); for (const u of [.03, .118]) k.cyl('rubber', u, u + .004, 0, .0192, .0192, 0, 16); return { len: .142 }; },
   comp: k => { muz(k, 0, 0, .0135, .056, 'comp'); return { len: .056 }; },
   hider: k => { muz(k, 0, 0, .0125, .05, 'hider'); return { len: .05 }; },
-  ext: k => { k.box('steel', 0, -.5, 1, 1, 1); k.box('dark', 0, -.72, 1.02, .05, 1.02); k.box('dark', 0, -1.06, 1.16, .14, 1.16); return {}; },
-  fast: k => { k.box('steel', 0, -.5, 1.08, 1, 1.08); k.box('red', 0, -.5, 1.1, .3, 1.1); return {}; },
+  /* long magazine of a tube-fed shotgun: the tube continued under the barrel, a new end cap and a barrel clamp (box magazines are lengthened in place: buildLongMag) */
+  extTube: k => { k.cyl('dark', 0, .052, 0, .0132, .0132, 0, 16); k.cyl('steel', .052, .062, 0, .0142, .0118, 0, 16); k.box('dark', .036, .0145, .014, .03, .012); return {}; },
   vg: k => { k.box('dark', 0, -.005, .056, .01, .024); k.ext('poly', [[-.017, -.009], [.017, -.009], [.015, -.086], [-.015, -.086]], .026, { r: .004 }); k.box('rubber', 0, -.089, .036, .007, .03); return {}; },
   ag: k => { k.box('dark', -.008, -.004, .076, .008, .024); k.ext('poly', [[-.046, -.007], [.03, -.007], [.034, -.018], [-.018, -.052], [-.046, -.05]], .026, { r: .005 }); return {}; },
+  /* short stubby grip: half a vertical grip, finger ridges, flared rubber cap */
+  stub: k => {
+    k.box('dark', 0, -.004, .042, .008, .024);
+    k.ext('poly', [[-.0145, -.007], [.0145, -.007], [.0132, -.041], [-.0132, -.041]], .027, { r: .005 });
+    for (let i = 0; i < 3; i++) k.box('rubber', 0, -.016 - i * .0085, .029, .0028, .0282);
+    k.ext('rubber', [[-.0165, -.0405], [.0165, -.0405], [.0175, -.047], [-.0175, -.047]], .031, { r: .003 });
+    return {};
+  },
+  /* handstop: a low ramp the support hand rests against, steep face forward */
+  hstop: k => {
+    k.box('dark', 0, -.003, .034, .006, .022);
+    k.ext('poly', [[-.02, -.005], [.012, -.005], [.012, -.019], [.006, -.025], [.0, -.025], [-.02, -.01]], .022, { r: .003 });
+    k.box('rubber', -.004, -.017, .016, .0025, .0226);
+    return {};
+  },
+  /* folded bipod: clamp and hinge, legs folded forward along the barrel, rubber feet */
+  bipod: k => {
+    k.box('dark', 0, -.005, .032, .01, .026); k.box('dark', .006, -.016, .026, .014, .038); k.pin('steel', .006, -.019, .0032, .046);
+    for (const x of [-.0135, .0135]) {
+      k.cyl('steel', .012, .17, -.025, .0048, .0044, x, 10); k.cyl('steel', .17, .215, -.025, .0037, .0037, x, 8);
+      k.box('dark', .03, -.025, .012, .0115, .0115, x); k.box('dark', .168, -.025, .006, .0106, .0106, x); k.box('rubber', .224, -.025, .018, .0125, .0115, x);
+    }
+    return {};
+  },
   laser: k => { k.box('dark', 0, 0, .062, .022, .017); k.box('steel', -.012, 0, .014, .024, .019); k.cyl('steel', .031, .037, .003, .0052, .0052, 0, 10); k.disc('dot', .0375, .003, .003); return { emit: [.04, .003] }; },
 };
+const OPTICS = new Set(['dot', 'mrd', 'holo', 'x2', 'x3', 'x4', 'x6']), MUZZLES = new Set(['sup', 'comp', 'hider']), UNDER = new Set(['vg', 'ag', 'stub', 'hstop', 'bipod']);
+/* where each underbarrel item sits ahead of the support point, along the bore */
+const UNDER_DU = { vg: .03, ag: .012, stub: .03, hstop: .066, bipod: .085 };
+/* tube-fed weapons that take the long magazine: [u of the tube's front end, v of its axis] */
+const TUBE_FP = { sg: [.55, -.0205] };
 /* where an optic sits on the weapons whose sight is not one of the shared assemblies */
 const OPTIC_U = { p9: .03, hp: .035, mp: .03, rev: .075, sg: .07, dbs: .05, mini: .05, rl: .2 };
 const SKIP_PARTS = new Set(['optic0', 'mag', 'held', 'belt', 'bolt', 'handle', 'pin']);
@@ -1582,6 +1677,8 @@ function measureMount(w) {
   const ru = su + .035;
   for (const d of [-.016, 0, .016]) sectionAt(w, ou + d, (x, y) => { if (Math.abs(x - x0) < .03 && y > top && y < .2) top = y; });       // a wide flat top has its only edges at its sides
   sectionAt(w, su, (x, y) => { if (Math.abs(x) < .03 && y < bottom && y > -.09) bottom = y; });
+  // further forward (handstop, bipod) the underside may be higher (end of the handguard, bare barrel): measured there too
+  const underAt = {}; for (const id of ['hstop', 'bipod']) { let b = 1; sectionAt(w, su + UNDER_DU[id], (x, y) => { if (Math.abs(x) < .03 && y < b && y > -.09) b = y; }); underAt[id] = b < 1 ? b : null; }
   sectionAt(w, ru, (x, y) => { if (y > -.05 && y < .08) { const ax = Math.abs(x); if (ax > half && ax < .05) half = ax; if (y > rtop) rtop = y; if (y < rbot) rbot = y; } });
   if (top < 0) top = sg ? sg[1] : w.sight.y - .03;
   const mp = w.parts.mag; let mag = null;
@@ -1594,7 +1691,59 @@ function measureMount(w) {
   }
   return {
     sight: w.sight.clone(), muzzle: w.anchors.muzzle.position.clone(), rest: w.poses.rest ? { p: w.poses.rest.p.clone(), q: w.poses.rest.q.clone(), f: new Float32Array(w.poses.rest.f) } : null,
-    opticU: ou, opticV: top, opticX: x0, su, sv: (w.cfg.support || w.cfg.grip)[1], under: bottom, railU: ru, railX: half, railV: rtop > rbot ? (rtop + rbot) / 2 : .01, mag,
+    opticU: ou, opticV: top, opticX: x0, su, sv: (w.cfg.support || w.cfg.grip)[1], under: bottom, underAt, railU: ru, railX: half, railV: rtop > rbot ? (rtop + rbot) / 2 : .01, mag,
+  };
+}
+/* The long magazine: the weapon's own magazine, made longer. Same materials, so the weapon finish covers it. Built once per weapon,
+   before any finish, hidden until mounted; it lives in the mag part (and in the falling copy), so every reload carries it exactly like
+   the normal one. Two cases:
+   - a magazine hanging under the receiver: everything below the magwell is stretched by about a third along its own centre line, so a
+     curved one keeps its curve (a longer arc), a raked one its rake, and the baseplate comes down a little thicker;
+   - a magazine inside a pistol grip: the part under the grip slides out as a sleeve, the baseplate under it, thicker. */
+function buildLongMag(w) {
+  const mp = w.parts.mag; if (!mp || !(slotsOf(w.def.id).mag || []).includes('ext')) return null;
+  const src = mp.children.filter(c => c.isMesh); if (!src.length) return null;
+  let y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const m of src) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), z = P.getZ(i); if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
+  const H = y1 - y0, pv = mp.userData.pivot, yb = y0 + .013;       // every magazine of the game ends in a baseplate about 12 mm thick
+  const mid = y => {       // middle of the magazine's cross-section at height y (triangle edges cut at y)
+    let a = Infinity, b = -Infinity;
+    for (const m of src) { const P = m.geometry.attributes.position.array; for (let t = 0; t + 8 < P.length; t += 9) for (let e = 0; e < 3; e++) { const i = t + e * 3, j = t + (e + 1) % 3 * 3, ya = P[i + 1] - y, yc = P[j + 1] - y; if ((ya > 0) === (yc > 0)) continue; const z = P[i + 2] + (P[j + 2] - P[i + 2]) * ya / (ya - yc); if (z < a) a = z; if (z > b) b = z; } }
+    return a <= b ? (a + b) / 2 : null;
+  };
+  // lowest point of the weapon's fixed parts at the magazine (magwell, grip frame), in the mag part's space
+  let well = Infinity; sectionAt(w, -(pv.z + (z0 + z1) / 2), (x, y) => { if (Math.abs(x) < .045 && y < well && y > -.3) well = y; });
+  const yr = (well < Infinity ? well - pv.y : y1) - .004, below = yr - y0;
+  let move, L;
+  if (below >= H * .4) {       // hanging magazine: stretch along its centre line
+    const s = 1 + Math.max(.3, .022 / below), N = 14, hs = [], zs = [];
+    for (let i = 0; i <= N; i++) { const y = yr - (yr - y0 - .0006) * i / N, z = mid(y); hs.push(y); zs.push(z); }
+    for (let i = 1; i <= N; i++) if (zs[i] === null) zs[i] = zs[i - 1]; for (let i = N - 1; i >= 0; i--) if (zs[i] === null) zs[i] = zs[i + 1];
+    const zr = zs[0] ?? 0, zcAt = y => { if (y >= hs[0]) return zs[0]; for (let i = 1; i <= N; i++) if (y >= hs[i]) { const k = (hs[i - 1] - y) / (hs[i - 1] - hs[i]); return zs[i - 1] + (zs[i] - zs[i - 1]) * k; } return zs[N]; };
+    L = (s - 1) * below;
+    move = (y, z) => (y >= yr ? null : [yr - s * (yr - y), z + (s - 1) * ((zcAt(y) ?? zr) - zr)]);
+  } else {       // magazine in the grip: the lower end slides out along the magazine's own axis
+    const ya = yb + .005, yc = yb + Math.min(.04, H * .3), za = mid(ya), zc = mid(yc);
+    let dz = 0, dy = -1;
+    if (za !== null && zc !== null) { const l = Math.hypot(za - zc, ya - yc); if (l > 1e-4) { dz = (za - zc) / l; dy = (ya - yc) / l; } }
+    if (dy > -.5) { dz = 0; dy = -1; }
+    L = clamp(H * .3, .022, .05); const top = clamp(yr, yb + .008, yb + Math.max(.012, H * .45));
+    move = (y, z) => { if (y >= top) return null; const k = y <= yb ? L + (yb - y) * .4 : L * (top - y) / (top - yb); return [y + dy * k, z + dz * k]; };
+  }
+  const geos = src.map(m => {
+    const g = m.geometry.clone(), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const r = move(P.getY(i), P.getZ(i)); if (r) { P.setY(i, r[0]); P.setZ(i, r[1]); } }
+    P.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  });
+  const make = (parent, list) => {
+    const g = new THREE.Group(); g.name = 'longMag'; g.userData.att = 'ext'; g.visible = false;
+    list.forEach((m, i) => { const o = new THREE.Mesh(geos[i], m.material); o.frustumCulled = false; o.renderOrder = m.renderOrder; o.position.copy(m.position); o.quaternion.copy(m.quaternion); g.add(o); });
+    parent.add(g); return g;
+  };
+  const a = make(mp, src), dsrc = w.dropMag ? w.dropMag.children.filter(c => c.isMesh) : [], b = w.dropMag && dsrc.length === src.length ? make(w.dropMag, dsrc) : null;
+  return {
+    group: a, len: L, mode: below >= H * .4 ? 'stretch' : 'sleeve',
+    set(on) { a.visible = on; for (const m of src) m.visible = !on; if (b) { b.visible = on; for (const m of dsrc) m.visible = !on; } },
   };
 }
 
@@ -1604,41 +1753,44 @@ function attachmentFitter(mats) {
   const attModel = id => {
     let e = attLib.get(id); if (e) return e;
     const k = new Kit(mats); k.noStock = true; const o = ATT_MODEL[id](k); k.build();
-    e = { root: k.root, len: o.len || 0, emit: o.emit || null, sight: k.anchors.sight ? k.anchors.sight.position.clone() : null };
+    e = { root: k.root, len: o.len || 0, emit: o.emit || null, eyeR: o.eyeR || (o.eye ? [o.eye, o.eye] : null), pistolS: o.pistolS || .82, sight: k.anchors.sight ? k.anchors.sight.position.clone() : null };
     attLib.set(id, e); return e;
   };
   const place = (nw, id, parent, x, y, z) => { const o = attModel(id).root.clone(true); o.visible = true; o.userData.att = id; o.position.set(x, y, z); parent.add(o); nw.attObjs.push(o); return o; };       // [vitrine] att: the preview's close shot finds it
   const fitAttachments = (nw, def) => {
     const list = def.att || NO_ATT, key = def.attKey || '';
-    if (!nw.mount) nw.mount = measureMount(nw);       // measured the first time the weapon is built, in the loader: mounting in a match only places clones
+    if (!nw.mount) { nw.mount = measureMount(nw); try { nw.longMag = buildLongMag(nw); } catch (e) { nw.longMag = null; console.warn('[guns] long magazine', e); } }       // measured the first time the weapon is built, in the loader: mounting in a match only places clones
     if ((nw.attKey || '') === key) return;
     const M = nw.mount, P = nw.parts;
     for (const o of nw.attObjs || NO_ATT) o.removeFromParent();
-    nw.attObjs = []; nw.attKey = key; nw.laserObj = null; nw.hasOptic = false; nw.sight.copy(M.sight); nw.anchors.muzzle.position.copy(M.muzzle);
+    nw.attObjs = []; nw.attKey = key; nw.laserObj = null; nw.hasOptic = false; nw.opticEyeR = null; nw.sight.copy(M.sight); nw.anchors.muzzle.position.copy(M.muzzle);
     if (P.optic0) P.optic0.visible = true;
+    if (nw.longMag) nw.longMag.set(false);
     if (M.rest) { nw.poses.rest.p.copy(M.rest.p); nw.poses.rest.q.copy(M.rest.q); nw.poses.rest.f.set(M.rest.f); }
     const small = nw.def.slot === 1 ? .78 : 1;
     for (const id of list) {
-      const A = attModel(id);
-      if (id === 'dot' || id === 'holo' || id === 'x4') {
+      if (id === 'ext') {
+        if (nw.longMag) nw.longMag.set(true);
+        else if (TUBE_FP[nw.def.id]) place(nw, 'extTube', nw.root, 0, TUBE_FP[nw.def.id][1], -TUBE_FP[nw.def.id][0]);
+        continue;
+      }
+      const mid = id === 'mrd' && nw.def.slot !== 1 ? 'mrd:r' : id;       // the micro dot rides a riser on long guns
+      if (!ATT_MODEL[mid]) continue;
+      const A = attModel(mid);
+      if (OPTICS.has(id)) {
         const host = nw.def.slot === 1 && P.slide ? P.slide : P.optic0 && P.optic0.parent !== nw.root ? P.optic0.parent : nw.root, pv = host === nw.root ? _v.set(0, 0, 0) : _v.copy(host.position);
-        const s = nw.def.slot === 1 ? .82 : 1, o = place(nw, id, host, M.opticX - pv.x, M.opticV - pv.y, -M.opticU - pv.z); o.scale.setScalar(s);
-        nw.sight.set(M.opticX, M.opticV + A.sight.y * s, -(M.opticU + A.sight.z * -s)); nw.hasOptic = true;
+        const s = nw.def.slot === 1 ? A.pistolS : 1, o = place(nw, mid, host, M.opticX - pv.x, M.opticV - pv.y, -M.opticU - pv.z); o.scale.setScalar(s); o.userData.att = id;
+        nw.sight.set(M.opticX, M.opticV + A.sight.y * s, -(M.opticU + A.sight.z * -s)); nw.hasOptic = true; nw.opticEyeR = A.eyeR;
         if (P.optic0) P.optic0.visible = false;
-      } else if (id === 'sup' || id === 'comp' || id === 'hider') {
+      } else if (MUZZLES.has(id)) {
         const o = place(nw, id, nw.root, M.muzzle.x, M.muzzle.y, M.muzzle.z); o.scale.setScalar(small);
         nw.anchors.muzzle.position.z = M.muzzle.z - A.len * small;
-      } else if (id === 'ext' || id === 'fast') {
-        const tall = id === 'ext' ? clamp(nw.def.mag * .0016 + .03, .036, .07) : .012;
-        if (M.mag) {
-          const o = place(nw, id, P.mag, M.mag.x, M.mag.y + .002, M.mag.z); o.scale.set(M.mag.sx, tall, M.mag.sz);
-          if (nw.dropMag) { const c = o.clone(true); nw.dropMag.add(c); nw.attObjs.push(c); }
-        } else {     // tube magazine: a longer cap under the barrel
-          const o = place(nw, id, nw.root, 0, M.sv - .004, -(M.su + .15)); o.scale.set(.03, .03, .09); o.position.y += .015;
-        }
-      } else if (id === 'vg' || id === 'ag') {
-        place(nw, id, nw.root, 0, M.under + .002, -(M.su + (id === 'ag' ? .012 : .03)));
-        if (id === 'vg' && nw.poses.rest) { const g = foreGripPose(M.su + .03, M.under - .045); nw.poses.rest.p.copy(g.p); nw.poses.rest.q.copy(g.q); nw.poses.rest.f.set(g.f); }
+      } else if (UNDER.has(id)) {
+        const du = UNDER_DU[id], vy = (M.underAt && M.underAt[id]) ?? M.under;
+        const o = place(nw, id, nw.root, 0, vy + .002, -(M.su + du));
+        if (id === 'bipod') o.scale.z = clamp((-M.muzzle.z - M.su - du - .03) / .233, .5, 1);       // folded legs end short of the muzzle
+        // the support hand takes a vertical or short grip; it stays on the handguard behind an angled grip, a handstop or a folded bipod
+        if ((id === 'vg' || id === 'stub') && nw.poses.rest) { const g = foreGripPose(M.su + .03, M.under - (id === 'vg' ? .045 : .03)); nw.poses.rest.p.copy(g.p); nw.poses.rest.q.copy(g.q); nw.poses.rest.f.set(g.f); }
       } else if (id === 'laser') {
         const o = place(nw, id, nw.root, M.railX + .0085, M.railV, -M.railU);
         const e = new THREE.Object3D(); e.position.copy(V(A.emit[0], A.emit[1])); o.add(e); nw.laserObj = e;
@@ -1654,7 +1806,7 @@ function attachmentFitter(mats) {
    [vitrine] The camera follows cinematic shots (preview-shots.js): the weapon stays still, right side to the camera, muzzle to the right.
    opts: { motion: false = one still shot, shiftX: subject drawn right of centre (home tile), onShot(info), tag (one studio at a time) } */
 const ATT_VIEW = { optic: [.5, .42], muzzle: [.98, .06], mag: [.34, -.34], under: [.46, -.3], rail: [.36, .04] };
-const ATT_SLOT_OF = { dot: 'optic', holo: 'optic', x4: 'optic', sup: 'muzzle', comp: 'muzzle', hider: 'muzzle', ext: 'mag', fast: 'mag', vg: 'under', ag: 'under', laser: 'rail' };
+const ATT_SLOT_OF = Object.fromEntries(Object.entries(ATTACHMENTS).map(([k, a]) => [k, a.slot]));
 export function createWeaponPreview(renderer, canvas, baseDef, opts = {}) {
   const gl = renderer.getContext(); if (!gl || gl.isContextLost()) throw new Error('no WebGL context');
   const ctx2d = canvas.getContext('2d', { alpha: false }), W = canvas.width, H = canvas.height;
@@ -1733,7 +1885,7 @@ export function createWeaponPreview(renderer, canvas, baseDef, opts = {}) {
     /** A close shot on a mounted accessory (the arsenal shows what was just fitted), then the loop goes on. */
     showAtt(id) {
       if (!alive) return false;
-      const o = (w.attObjs || []).find(x => x.userData && x.userData.att === id && x.parent); if (!o) return false;
+      const o = id === 'ext' && w.longMag && w.longMag.group.visible ? w.longMag.group : (w.attObjs || []).find(x => x.userData && x.userData.att === id && x.parent); if (!o) return false;
       tmpB.setFromObject(o); if (tmpB.isEmpty()) return false;
       const c = tmpB.getCenter(new THREE.Vector3()), s = tmpB.getSize(new THREE.Vector3()), v = ATT_VIEW[ATT_SLOT_OF[id]] || [.4, .15];
       const tx = c.x / HALF.x, ty = c.y / HALF.y, tz = c.z / HALF.z, dd = Math.max(.22, Math.min(.7, (Math.max(s.x, s.y, s.z) * 4.2 + .12) / D));
@@ -2083,6 +2235,8 @@ export function createViewModel(camera, scene) {
   /* ---------- public API ---------- */
   const vm = {
     group, reloading: false, scoped: false, onSound: () => {},
+    /** Which scope overlay the aimed view shows: 'x3' | 'x4' | 'x6' for a mounted optic, '' for a built-in scope (classic cross). */
+    get scopeKind() { return w && w.def && typeof w.def.scope === 'string' ? w.def.scope : ''; },
     /** Builds a weapon's viewmodel without equipping it (no animation, no visibility change): used to spread the build of every weapon over idle time. Returns true if it built one. */
     prebuild(def) {
       if (!def) return false; const known = BUILDERS[def.id] ? def : { ...def, id: def.slot === 1 ? 'p9' : 'ar' };
@@ -2313,7 +2467,7 @@ export function createViewModel(camera, scene) {
 
       /* hip -> ADS */
       const S = RIG_SCALE, sg = w.sight;
-      const fixedAim = f.aim && !w.hasOptic, eye = w.hasOptic ? clamp(f.eye, .3, .44) : f.eye;       // the eye stays behind a mounted optic, at a distance where it fills a sensible part of the screen
+      const fixedAim = f.aim && !w.hasOptic, eye = w.hasOptic ? (w.opticEyeR ? clamp(f.eye, w.opticEyeR[0], w.opticEyeR[1]) : clamp(f.eye, .3, .44)) : f.eye;       // the eye stays behind a mounted optic, at a distance where it fills a sensible part of the screen (the x2 brings it close: its tube frames the view)
       const ax = fixedAim ? f.aim[0] : -S * sg.x, ay = fixedAim ? f.aim[1] : -S * sg.y, az = fixedAim ? f.aim[2] : -eye - S * sg.z;
       let x = mix(f.hip[0], ax, a), y = mix(f.hip[1], ay, a) - Math.sin(a * Math.PI) * .012, z = mix(f.hip[2], az, a);
       const bodyX = x, bodyY = y, bodyZ = z;

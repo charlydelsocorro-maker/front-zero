@@ -17,6 +17,8 @@
 //    blocked: when the ban is lifted (or past its end) the mark goes and the screen closes. Clearing the browser data removes the mark: the account,
 //    its Google identity and its addresses stay banned on the server (honest limit). A refusal only because of the address ({ipban}) shows a short
 //    notice, never a mark (other people may share that address).
+// 6. [admin-live] server-notice.js, for every page (guests too): maintenance banner and screen, reload onto a new version, admin messages.
+//    It is told when this page belongs to an admin (the « MODE MAINTENANCE » marker instead of the screen).
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];
@@ -192,10 +194,12 @@ export function install(deps = {}) {
   })().catch(() => { /* a mark is best effort */ });
 
   /* ---------- reading the account answers as they pass ---------- */
-  let meSeen = false, adminMod = null, adminLoad = null;
+  let meSeen = false, adminMod = null, adminLoad = null, notice = null, noticeAdmin = false;
+  import('./server-notice.js?v=rc9.5').then(m => { notice = m.install({ net, i18n, base: () => acc && acc.base }); if (noticeAdmin) notice.setAdmin(true); }).catch(e => console.warn('[notice] unavailable', e));
   function setAdmin(on) {
+    noticeAdmin = !!on; if (notice) notice.setAdmin(!!on);
     if (on) {
-      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc9.4').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
+      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc9.5').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
     } else if (adminLoad) {
       const p = adminLoad; adminLoad = null;
       p.then(m => { try { if (m) m.destroy(); } catch { /* gone */ } }); adminMod = null;
@@ -255,7 +259,7 @@ export function install(deps = {}) {
   window.addEventListener('fz:account-adjusted', e => updated(e && e.detail && e.detail.fields));
 
   /* ---------- lobby pictures (avatars.js): the small picture before each name, for guests too ---------- */
-  setTimeout(() => { import('./avatars.js?v=rc9.4').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
+  setTimeout(() => { import('./avatars.js?v=rc9.5').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
 
   /* ---------- sign-in, sign-out ---------- */
   let wasIn = signedIn();
@@ -264,7 +268,7 @@ export function install(deps = {}) {
   setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
 
   // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
-  if (signedIn() && acc) import('./eclats-pay.js?v=rc9.4').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
+  if (signedIn() && acc) import('./eclats-pay.js?v=rc9.5').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
 
-  return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get admin() { return adminMod; }, get banned() { return lastBan; } };
+  return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get admin() { return adminMod; }, get banned() { return lastBan; }, get notice() { return notice; } };
 }
