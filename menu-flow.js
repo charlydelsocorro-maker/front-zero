@@ -322,6 +322,51 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
  .fzm .fzh-hub .fzh-row2{order:2}
  .fzm .fzh-hub .fz2-entries{order:3}
  .fzm .fzh-qmodes .fzm-tag{display:none}
+}
+/* [menus-0112] the home is a fixed page on desktop and landscape screens from 600 px of height (player, 01/12: « on ne doit pas pouvoir descendre
+   avec la molette, c'est une page fixe »): the hub fills the menu area exactly, the three entries take the room left, the Front row and the last row
+   scale with the height; short screens get compact rows. Below 1181 px of width or 600 px of height (tablets, phones) the hub still scrolls (it cannot fit). */
+@media (min-width:1181px) and (min-height:600px){
+ .fzm .fzm-main:has(>.fzh-hub){overflow:hidden}
+ .fzm .fzh-hub{height:100%;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:clamp(8px,1.5vh,20px);padding-top:clamp(10px,2vh,30px);padding-bottom:clamp(6px,1.1vh,16px)}
+ .fzm .fzh-hub .fzh-cards{min-height:0}
+ .fzm .fzh-hub .fzh-card{min-height:0;height:100%}
+ .fzm .fzh-hub .fzh-frontrow .fzw-band{height:auto;min-height:clamp(124px,17vh,240px)}       /* as tall as its content needs, the entries above give way */
+ .fzm .fzh-hub .fzh-row2{height:clamp(116px,14vh,170px)}
+ .fzm .fzh-hub .fzh-row2>*{min-height:0;height:100%}
+ .fzm .fzh-hub .fzh-row2.has-week .fzh-gearbox{grid-template-columns:56px minmax(0,1fr) auto;row-gap:0;padding:10px 14px}
+ .fzm .fzh-hub .fzh-row2.has-week .fzh-gearbtn{grid-column:auto;min-height:44px}
+ .fzm .fzh-hub .fzh-week{min-height:0}
+ .fzm .fzh-hub .fzh-legal{padding:0}
+}
+@media (min-width:1181px) and (min-height:600px) and (max-height:860px){
+ .fzm .fzh-hub .fzh-hello h2{font-size:clamp(24px,3.6vh,30px)}
+ .fzm .fzh-hub .fzh-hello small{margin-bottom:1px;font-size:13px}
+ html.fz2ui .fzm .fzh-hub .fz2-ent{min-height:46px;padding-top:3px;padding-bottom:3px}
+ .fzm .fzh-hub .fzh-card .fzh-t{font-size:clamp(26px,4.4vh,40px)}
+ .fzm .fzh-hub .fzh-card--quick .fzh-t{font-size:clamp(30px,5.2vh,46px)}
+ .fzm .fzh-hub .fzh-card .fzh-d{font-size:16px}
+ .fzm .fzh-hub :is(.fzh-main,.fzh-body){gap:3px;padding:clamp(12px,1.4vw,22px)}
+ .fzm .fzh-hub :is(.is-primary .fzh-go,.fzh-go.is-primary){min-height:48px;font-size:20px}
+ .fzm .fzh-hub .fzh-acts{margin-top:6px}
+ .fzm .fzh-hub .fzh-go{margin-top:4px}
+ .fzm .fzh-hub .fzh-card:has(.fzh-coach) .fzh-body{padding-top:calc(clamp(12px,1.2vw,18px) + 40px)}
+ .fzm .fzh-hub .fzh-coach--start span{display:none}
+ .fzm .fzh-hub .fzh-frontrow .fzw-chips,.fzm .fzh-hub .fzh-frontrow .fzw-bpitch{display:none}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bmid{gap:6px;padding:10px 18px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bhead b{font-size:26px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-tug-side{font-size:19px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bright{gap:8px;padding:10px 18px 10px 6px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:48px;font-size:19px}
+ .fzm .fzh-hub .fzh-wk{top:8px}
+ .fzm .fzh-hub .fzh-row2{height:clamp(108px,15vh,130px)}       /* the weekly tile keeps its label clear of the item's name */
+ .fzm .fzh-hub .fzh-wmain{gap:1px}
+ .fzm .fzh-hub .fzh-wrow{margin-top:1px}
+ .fzm .fzh-hub .fzh-wmain{padding:8px 14px 9px}
+ .fzm .fzh-hub .fzh-wname{font-size:19px}
+ .fzm .fzh-hub .fzh-gtext b{font-size:19px}
+ .fzm .fzh-hub .fzh-gearbox :is(canvas,img){width:48px;height:48px}
+ .fzm .fzh-hub .fzh-row2.has-week .fzh-gearbox{grid-template-columns:48px minmax(0,1fr) auto}
 }`;
 
 export function create(api, deps = {}) {

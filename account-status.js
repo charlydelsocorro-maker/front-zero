@@ -8,6 +8,9 @@
 //    loaded and adds its ADMIN button. Nothing here grants anything: every admin route checks the session on the server.
 // How: the answers of the existing account calls are read as they pass (one wrapper around fetch, only for /api/ addresses: a 403 or a
 // GET /api/me), so no request is added; one GET /api/me is made only if none was seen 6 s after start for a signed-in player.
+// A ban reaches a page on the menu at once too: account-sync.js keeps a request waiting on GET /api/me/live, which the server answers 403 banned.
+// 4. [admin-2] Account changed by the server (admin edit, reward): account-sync.js fires 'fz:account-adjusted' once applied; a short notice says
+//    « Ton compte a été mis à jour » with what changed, never who changed it. Also starts the lobby pictures (avatars.js), for guests too.
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];
@@ -20,8 +23,19 @@ const TX = {
   kickedT: ['Retiré de la partie', 'Removed from the match', 'Expulsado de la partida', 'Aus dem Spiel entfernt', 'Removido da partida', 'Rimosso dalla partita'],
   kicked: ['Un administrateur t’a retiré du salon.', 'An administrator removed you from the room.', 'Un administrador te ha sacado de la sala.', 'Ein Administrator hat dich aus dem Raum entfernt.', 'Um administrador retirou-te da sala.', 'Un amministratore ti ha rimosso dalla stanza.'],
   close: ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Fechar', 'Chiudi'],
+  updated: ['Ton compte a été mis à jour', 'Your account was updated', 'Tu cuenta se ha actualizado', 'Dein Konto wurde aktualisiert', 'A tua conta foi atualizada', 'Il tuo account è stato aggiornato'],
+  'f.cr': ['crédits', 'credits', 'créditos', 'Credits', 'créditos', 'crediti'], 'f.xp': ['niveau', 'level', 'nivel', 'Level', 'nível', 'livello'],
+  'f.ec': ['Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats', 'Éclats'], 'f.items': ['équipement', 'items', 'objetos', 'Ausrüstung', 'itens', 'oggetti'],
+  'f.pass': ['passe saisonnier', 'season pass', 'pase de temporada', 'Saisonpass', 'passe de temporada', 'pass stagionale'], 'f.streak': ['série de connexion', 'login streak', 'racha de conexión', 'Login-Serie', 'série de entradas', 'serie di accessi'],
+  'f.pseudo': ['pseudo', 'nickname', 'apodo', 'Spielername', 'nome', 'nickname'], 'f.av': ['photo de profil', 'profile picture', 'foto de perfil', 'Profilbild', 'foto de perfil', 'immagine del profilo'],
+  'f.ws': ['records d’armes', 'weapon records', 'récords de armas', 'Waffenrekorde', 'recordes de armas', 'record delle armi'],
 };
 const CSS = `
+#fzupd{position:fixed;left:50%;top:84px;z-index:46;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:10px 18px 10px 14px;display:flex;align-items:center;gap:10px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #9cc264;background:rgba(18,21,14,.94);color:#f4ecd8;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:.03em;line-height:1.2;box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none;animation:fzupd-in .22s ease-out both}
+#fzupd svg{flex:none;width:20px;height:20px;color:#9cc264}#fzupd small{display:block;font-size:15px;font-weight:600;color:#bdb59c}
+@keyframes fzupd-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
+@media (max-width:760px){#fzupd{top:64px;font-size:17px}}
+@media (prefers-reduced-motion:reduce){#fzupd{animation:none}}
 #fzban{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,9,6,.82);font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#d8c9a3}
 #fzban .fzban-box{width:100%;max-width:600px;display:grid;gap:14px;padding:22px 24px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #e0492f;background:linear-gradient(180deg,#191c14,#12140e);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
 #fzban.is-kick .fzban-box{border-left-color:#f0ae2e}
@@ -124,6 +138,25 @@ export function install(deps = {}) {
     } catch { /* optional */ }
   }
 
+  /* ---------- account changed by the server: a short notice, never who ---------- */
+  let updT = 0;
+  const FIELD = f => (f === 'cr' ? 'f.cr' : f === 'xp' ? 'f.xp' : f === 'ec' ? 'f.ec' : /^pass\./.test(f) ? 'f.pass' : f === 'streak' ? 'f.streak' : f === 'pseudo' ? 'f.pseudo' : f === 'av' ? 'f.av' : /^wstats\./.test(f) ? 'f.ws' : 'f.items');
+  function updated(fields) {
+    try {
+      const words = [...new Set((fields || []).map(FIELD))].map(k => L(k));
+      let el = document.getElementById('fzupd'); if (el) el.remove();
+      el = document.createElement('div'); el.id = 'fzupd'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.dataset.fid = 'account:updated';
+      el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      const t = document.createElement('span'); t.textContent = L('updated'); if (words.length) { const sm = document.createElement('small'); sm.textContent = words.join(' · '); t.append(sm); }
+      el.append(t); document.body.append(el);
+      clearTimeout(updT); updT = setTimeout(() => { try { el.remove(); } catch { /* gone */ } }, 5000);
+    } catch { /* a notice is a nicety */ }
+  }
+  window.addEventListener('fz:account-adjusted', e => updated(e && e.detail && e.detail.fields));
+
+  /* ---------- lobby pictures (avatars.js): the small picture before each name, for guests too ---------- */
+  setTimeout(() => { import('./avatars.js').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
+
   /* ---------- sign-in, sign-out ---------- */
   let wasIn = signedIn();
   try { if (acc && typeof acc.on === 'function') acc.on(st => { const now = !!(st && st.signedIn); if (now === wasIn) return; wasIn = now; if (!now) { setAdmin(false); hide(); dismissed = false; } }); } catch { /* optional */ }
@@ -133,5 +166,5 @@ export function install(deps = {}) {
   // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
   if (signedIn() && acc) import('./eclats-pay.js').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
 
-  return { showBan, showKick, banText, hide, get admin() { return adminMod; }, get banned() { return lastBan; } };
+  return { showBan, showKick, banText, hide, updated, get admin() { return adminMod; }, get banned() { return lastBan; } };
 }

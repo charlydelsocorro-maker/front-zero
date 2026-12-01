@@ -5,6 +5,16 @@
 // Panel: ACCOUNTS (search by pseudo or id, newest accounts, detail card, ban dialog, unban, kick), ONLINE (rooms, players), LOG (last 100 actions).
 // Texts: French, English for the other languages (admin-only screen). Calls go through the account module's own request function
 // (session token, rotated session kept), so this file never touches the token itself.
+// [admin-2] MODIFIER on an account card: level / XP, credits, Éclats, owned items (weapons, outfits, special outfits, finishes, gear, accessories,
+// pictures), season pass tier and officer track, login streak, profile picture, weapon records, pseudo. Changes are staged, reviewed (lowered
+// values and removals flagged in red), then sent in ONE POST /api/admin/edit; the server applies them, logs before / after, and the player's open
+// pages apply them within a second (account-server.js live). The card shows the wallet, the last device report and the recent adjustments.
+import { WEAPONS, OUTFITS } from './data.js';
+import { FINISHES, finishName } from './cosmetics.js';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js';
+import { avatarSvg } from './avatar-art.js';
+import './avatar-data.js';
+import './gear-data.js';
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 const TX = {
   admin: ['Admin', 'Admin'], open: ['Ouvrir l’administration', 'Open the admin panel'], title: ['Administration', 'Administration'],
@@ -35,6 +45,27 @@ const TX = {
   errForbidden: ['Accès refusé par le serveur.', 'Access refused by the server.'], errNet: ['Serveur injoignable, réessaie.', 'Server unreachable, try again.'], errRate: ['Trop de requêtes, patiente quelques secondes.', 'Too many requests, wait a few seconds.'],
   errNotFound: ['Compte introuvable (supprimé ?).', 'Account not found (deleted?).'], errReason: ['Motif obligatoire, 200 caractères au plus.', 'Reason required, 200 characters at most.'], errOther: ['Erreur : {e}', 'Error: {e}'],
   agoNow: ['à l’instant', 'just now'], agoMin: ['il y a {n} min', '{n} min ago'], agoH: ['il y a {n} h', '{n} h ago'], agoD: ['il y a {n} j', '{n} d ago'],
+  edit: ['Modifier', 'Edit'], edTitle: ['Modifier {p}', 'Edit {p}'], tProg: ['Progression', 'Progress'], tItems: ['Objets', 'Items'], tPass: ['Passe et série', 'Pass and streak'], tId: ['Photo, pseudo, records', 'Picture, pseudo, records'],
+  xp: ['XP', 'XP'], setTo: ['Mettre à', 'Set to'], addN: ['Ajouter', 'Add'], now: ['actuel : {v}', 'now: {v}'], walletNow: ['portefeuille serveur : {w} · dernier appareil : {d}', 'server wallet: {w} · last device: {d}'],
+  ecNote: ['Le portefeuille du serveur ET le solde de chaque appareil du joueur (appliqué une fois par appareil).', 'The server wallet AND each of the player’s devices (applied once per device).'],
+  levelHint: ['Le niveau règle l’XP : niveau N = (N − 1) × 1 000 XP.', 'The level sets the XP: level N = (N − 1) × 1,000 XP.'],
+  cWeapons: ['Armes', 'Weapons'], cOutfits: ['Tenues', 'Outfits'], cSpecial: ['Tenues spéciales', 'Special outfits'], cFin: ['Finitions', 'Finishes'], cGear: ['Équipements', 'Gear'], cAtt: ['Accessoires', 'Accessories'], cAv: ['Photos', 'Pictures'],
+  filter: ['Filtrer', 'Filter'], loadSets: ['Charger la liste des tenues spéciales', 'Load the special outfit list'], freeItem: ['gratuit', 'free'], ownedN: ['{a} possédé(s) sur {b}', '{a} owned of {b}'],
+  tier: ['Palier du passe saisonnier', 'Season pass tier'], prem: ['Piste officier', 'Officer track'], streak: ['Série de connexion (jours)', 'Login streak (days)'], unchanged: ['inchangé', 'unchanged'], yes: ['oui', 'yes'], no: ['non', 'no'],
+  devNote: ['Ces valeurs vivent sur les appareils du joueur : le serveur les envoie à chacun (tout de suite s’il est ouvert). Valeurs affichées : dernier appareil synchronisé{t}.', 'These live on the player’s devices: the server sends them to each one (at once when open). Shown: last synced device{t}.'],
+  noReport: ['aucun rapport d’appareil', 'no device report'],
+  picture: ['Photo de profil', 'Profile picture'], defPic: ['Par défaut', 'Default'], pseudo: ['Pseudo', 'Pseudo'], pseudoHint: ['3 à 16 caractères : lettres, chiffres, _ et -. Unique.', '3 to 16 characters: letters, digits, _ and -. Unique.'],
+  records: ['Records d’arme', 'Weapon record'], kills: ['Éliminations', 'Kills'], heads: ['Tirs à la tête', 'Headshots'], wins: ['Victoires', 'Wins'], setRec: ['Préparer', 'Stage'],
+  staged: ['{n} modification(s) en attente', '{n} change(s) staged'], none0: ['Aucune modification.', 'No change.'], review: ['Vérifier', 'Review'], note: ['Note pour le journal (facultatif)', 'Log note (optional)'],
+  rvTitle: ['Vérifier les modifications', 'Review the changes'], rvWarn: ['En rouge : baisses, retraits et changement de pseudo. Ils l’emportent sur la progression non envoyée des appareils du joueur.', 'In red: lowered values, removals and the pseudo change. They win over progress the player’s devices have not sent yet.'],
+  confirm: ['Confirmer', 'Confirm'], confirmRed: ['Confirmer, baisses et retraits compris', 'Confirm, lowered values and removals included'], back2: ['Modifier encore', 'Keep editing'],
+  doneEdit: ['{p} modifié : {n} changement(s) · {k} page(s) ouverte(s) prévenue(s).', '{p} edited: {n} change(s) · {k} open page(s) told.'],
+  errPseudo: ['Pseudo refusé : {w}.', 'Pseudo refused: {w}.'], wTaken: ['déjà pris', 'taken'], wReserved: ['réservé', 'reserved'], wBlocked: ['non accepté', 'not allowed'], wFormat: ['format', 'format'],
+  errSchema: ['Valeur refusée par le serveur ({p}).', 'Value refused by the server ({p}).'],
+  adjT: ['Ajustements récents', 'Recent adjustments'], adjAck: ['reçu le {d}', 'received {d}'], adjWait: ['en attente d’un appareil', 'waiting for a device'],
+  rep: ['Dernier appareil', 'Last device'], repLine: ['{ec} Éclats · palier {pt}{pp} · série {sd} j', '{ec} Éclats · tier {pt}{pp} · streak {sd} d'], officerShort: [' (officier)', ' (officer)'], walletT: ['Portefeuille', 'Wallet'], walletLine: ['{ec} Éclats · {n} achat(s)', '{ec} Éclats · {n} purchase(s)'],
+  fLvl: ['Niveau', 'Level'], fCr: ['Crédits', 'Credits'], fEc: ['Éclats', 'Éclats'], fAv: ['Photo', 'Picture'], fPseudo: ['Pseudo', 'Pseudo'], fTier: ['Palier du passe', 'Pass tier'], fPrem: ['Piste officier', 'Officer track'], fStreak: ['Série', 'Streak'], fRec: ['Record {w}', 'Record {w}'],
+  aEdit: ['Modification', 'Edit'], logChanges: ['{n} changement(s) : {f}', '{n} change(s): {f}'], devices: ['(appareils)', '(devices)'],
 };
 const DURS = ['1h', '1d', '7d', '30d', 'perm'];
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
@@ -149,6 +180,50 @@ const CSS = `
 #fzadm textarea{min-height:84px;resize:vertical;font-size:18px}
 #fzadm .fzadm-count{display:block;margin-top:3px;font-size:14px;text-align:right;color:#8d8a76}
 #fzadm .fzadm-dlg p{margin:0;font-size:16px;line-height:1.3;color:#a5a18a}
+#fzadm .fzadm-avr{flex:none;width:40px;height:40px}#fzadm .fzadm-avr svg{width:40px;height:40px}
+#fzadm .fzadm-avc{flex:none;width:72px;height:72px}#fzadm .fzadm-avc svg{width:72px;height:72px}
+#fzadm .fzadm-act.is-edit{color:#17140a;border-color:#f0ae2e;background:#f0ae2e}
+#fzadm .fzadm-act.is-edit:hover,#fzadm .fzadm-act.is-edit:focus-visible{background:#ffc24a;color:#17140a}
+#fzadm .fzadm-adj{display:grid;gap:3px;margin:0;padding:0;list-style:none;font-size:15px}
+#fzadm .fzadm-adj li{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-left:2px solid rgba(201,185,143,.25);background:rgba(255,255,255,.02)}
+#fzadm .fzadm-adj li span{color:#8d8a76;white-space:nowrap}#fzadm .fzadm-adj li.is-ack{border-left-color:#8fb35a}
+#fzadm .fzadm-dlg.is-edit{max-width:980px;border-left-color:#f0ae2e;gap:12px}
+#fzadm .fzadm-edh{display:flex;align-items:center;gap:12px}#fzadm .fzadm-edh h3{flex:1;min-width:0}
+#fzadm .fzadm-etabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid rgba(201,185,143,.18)}
+#fzadm .fzadm-etab{min-height:40px;padding:0 12px;font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a5a18a;border:0;border-bottom:2px solid transparent;background:none}
+#fzadm .fzadm-etab[aria-selected="true"]{color:#f0ae2e;border-bottom-color:#f0ae2e}
+#fzadm .fzadm-etab:hover,#fzadm .fzadm-etab:focus-visible{color:#f4ecd8;outline:0}
+#fzadm .fzadm-ebody{min-height:280px;max-height:52vh;overflow:auto;display:grid;align-content:start;gap:12px;padding-right:4px}
+#fzadm .fzadm-f{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:6px 12px;align-items:center}
+#fzadm .fzadm-f>label{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8d8a76}
+#fzadm .fzadm-f small{grid-column:2;font-size:14px;color:#8d8a76}
+#fzadm .fzadm-in{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#fzadm input[type=number],#fzadm input[type=text],#fzadm select{min-height:40px;padding:4px 10px;font:inherit;font-size:18px;color:#f4ecd8;border:1px solid rgba(201,185,143,.3);background:rgba(0,0,0,.35);outline:0}
+#fzadm input[type=number]{width:150px}#fzadm input[type=text]{width:min(260px,100%)}
+#fzadm input[type=number]:focus,#fzadm input[type=text]:focus,#fzadm select:focus{border-color:#f0ae2e}
+#fzadm .fzadm-seg{display:inline-flex}#fzadm .fzadm-seg button{min-height:40px;padding:0 10px;font-size:15px;font-weight:700;letter-spacing:.06em;color:#a5a18a;border:1px solid rgba(201,185,143,.3);background:none}
+#fzadm .fzadm-seg button[aria-pressed="true"]{color:#17140a;background:#f0ae2e;border-color:#f0ae2e}
+#fzadm .fzadm-cats{display:flex;flex-wrap:wrap;gap:4px}
+#fzadm .fzadm-cats button{min-height:36px;padding:0 10px;font-size:15px;font-weight:700;color:#a5a18a;border:1px solid rgba(201,185,143,.25);background:none}
+#fzadm .fzadm-cats button[aria-pressed="true"]{color:#f0ae2e;border-color:#f0ae2e;background:rgba(240,174,46,.08)}
+#fzadm .fzadm-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px}
+#fzadm .fzadm-item{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 8px;font-size:16px;border:1px solid rgba(201,185,143,.12);background:rgba(255,255,255,.02);cursor:pointer}
+#fzadm .fzadm-item input{width:20px;height:20px;accent-color:#f0ae2e;flex:none}
+#fzadm .fzadm-item span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fzadm .fzadm-item code{margin-left:auto;font-size:12px;color:#8d8a76}
+#fzadm .fzadm-item.is-add{border-color:#8fb35a;background:rgba(143,179,90,.1)}#fzadm .fzadm-item.is-del{border-color:#e0492f;background:rgba(224,73,47,.12)}
+#fzadm .fzadm-item svg{width:32px;height:32px;flex:none}
+#fzadm .fzadm-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+#fzadm .fzadm-pic{position:relative;aspect-ratio:1;padding:0;border:2px solid transparent;background:none;border-radius:12px}
+#fzadm .fzadm-pic svg{width:100%;height:100%}#fzadm .fzadm-pic[aria-pressed="true"]{border-color:#f0ae2e}
+#fzadm .fzadm-pic.is-def{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#a5a18a;border-color:rgba(201,185,143,.3)}
+#fzadm .fzadm-efoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:8px;border-top:1px solid rgba(201,185,143,.18)}
+#fzadm .fzadm-efoot .fzadm-hint{flex:1 1 200px}
+#fzadm .fzadm-efoot input[type=text]{flex:1 1 220px;width:auto}
+#fzadm .fzadm-rv{display:grid;gap:4px;margin:0;padding:0;list-style:none;max-height:46vh;overflow:auto}
+#fzadm .fzadm-rv li{padding:7px 10px;font-size:17px;border-left:3px solid #8fb35a;background:rgba(255,255,255,.03);overflow-wrap:anywhere}
+#fzadm .fzadm-rv li.is-red{border-left-color:#e0492f;background:rgba(224,73,47,.1);color:#ffd8cc}
+#fzadm .fzadm-rv li small{color:#8d8a76}
+#fzadm .fzadm-log .la.edit,#fzadm .fzadm-log .la.adjust{color:#8fb8d8}
 @media (max-width:860px){
   #fzadm{padding:0}
   #fzadm .fzadm-box{max-height:none;border-left:0;border-right:0}
@@ -172,6 +247,11 @@ const CSS = `
   #fzadm .fzadm-dlg{padding:16px 14px}
   #fzadm .fzadm-dlg .fzadm-acts{flex-direction:column-reverse;flex-wrap:nowrap}
   #fzadm .fzadm-dlg .fzadm-acts .fzadm-act{flex:none;width:100%}
+  #fzadm .fzadm-dlg.is-edit{padding:12px 10px}
+  #fzadm .fzadm-f{grid-template-columns:minmax(0,1fr)}#fzadm .fzadm-f small{grid-column:1}
+  #fzadm .fzadm-ebody{max-height:none;min-height:0}
+  #fzadm .fzadm-items{grid-template-columns:minmax(0,1fr)}
+  #fzadm .fzadm-etab{flex:1 1 40%;padding:0 6px;font-size:14px}
 }
 `;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -323,7 +403,7 @@ export function install(deps = {}) {
     for (const a of st.items || []) {
       const tags = h('span', { class: 'fzadm-tags' }, a.admin ? h('i', { class: 'fzadm-tag tg-adm', text: L('stAdmin') }) : null, a.ban ? h('i', { class: 'fzadm-tag tg-ban', text: L('stBan') }) : null, a.online ? h('i', { class: 'fzadm-tag tg-on', text: L('online') }) : null);
       list.append(h('li', null, h('button', { type: 'button', class: 'fzadm-row' + (a.ban ? ' is-ban' : ''), 'aria-current': st.sel === a.id ? 'true' : null, 'data-fid': 'admin:acc:' + a.pseudo, onclick: () => select(a.id) },
-        h('span', null, h('b', { text: a.pseudo }), h('small', { text: `${L('created')} ${fmtDay(a.created)} · ${L('seenShort')} ${ago(a.seen)}` })), tags)));
+        pic(a.av, 40, 'fzadm-avr'), h('span', null, h('b', { text: a.pseudo }), h('small', { text: `${L('created')} ${fmtDay(a.created)} · ${L('seenShort')} ${ago(a.seen)}` })), tags)));
     }
     const pane = h('div', { class: 'fzadm-pane' + (st.sel ? ' is-detail' : ''), role: 'tabpanel' },
       h('section', { class: 'fzadm-list' }, h('div', { class: 'fzadm-search' }, input), h('p', { class: 'fzadm-hint' + (st.qErr ? ' is-err' : ''), 'aria-live': 'polite', text: hint }), list),
@@ -374,12 +454,18 @@ export function install(deps = {}) {
       const isArmed = armed === key;
       return h('button', { type: 'button', class: 'fzadm-act' + (isArmed ? ' is-arm' : ''), 'data-fid': 'admin:' + key, disabled: st.busy || null, text: isArmed ? L('sure') : L(key), onclick: () => { if (armed !== key) { armed = key; render(); setTimeout(() => { if (armed === key) { armed = null; render(); } }, 4000); return; } armed = null; fn(); } });
     };
+    const w = a.wallet || null, rp = a.rep || null;
+    if (w || rp) notes.push(h('p', { class: 'fzadm-note', 'data-fid': 'admin:wallet' }, h('b', { text: L('walletT') + ' — ' }), L('walletLine', { ec: nf(w ? w.ec : 0), n: nf(w ? w.n : 0) }), h('br'), h('b', { text: L('rep') + ' — ' }),
+      rp ? L('repLine', { ec: nf(rp.ec), pt: rp.pt, pp: rp.pp ? L('officerShort') : '', sd: rp.sd }) : L('noReport')));
+    if (Array.isArray(a.adj) && a.adj.length) notes.push(h('div', { 'data-fid': 'admin:adj' }, h('p', { class: 'fzadm-hint', text: L('adjT') }), h('ul', { class: 'fzadm-adj' },
+      a.adj.slice(0, 6).map(x => h('li', { class: x.ack ? 'is-ack' : null }, h('b', { text: adjText(x) }), h('span', { text: `${fmt(x.at)} · ${x.ack ? L('adjAck', { d: fmt(x.ack) }) : L('adjWait')}` }))))));
     const acts = h('div', { class: 'fzadm-acts' },
+      h('button', { type: 'button', class: 'fzadm-act is-edit', 'data-fid': 'admin:edit', disabled: st.busy || null, text: L('edit'), onclick: () => editDialog(a) }),
       banned ? arm('unban', () => doUnban(a)) : h('button', { type: 'button', class: 'fzadm-act is-danger', 'data-fid': 'admin:ban', disabled: st.busy || a.admin || null, title: a.admin ? L('adminNoBan') : null, text: L('ban'), onclick: () => banDialog(a) }),
       arm('kick', () => doKick(a)),
       h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:refresh', text: L('refresh'), onclick: () => select(a.id) }));
     return h('article', { class: 'fzadm-card', 'data-fid': 'admin:card' }, back,
-      h('div', { class: 'fzadm-ch' }, h('div', { style: 'min-width:0' }, h('h3', { text: a.pseudo }), h('div', { class: 'fzadm-id' }, h('code', { text: a.id }), copy)),
+      h('div', { class: 'fzadm-ch' }, pic(a.av, 72, 'fzadm-avc'), h('div', { style: 'min-width:0' }, h('h3', { text: a.pseudo }), h('div', { class: 'fzadm-id' }, h('code', { text: a.id }), copy)),
         h('span', { class: 'fzadm-state ' + (banned ? 'is-ban' : 'is-ok'), text: a.admin ? L('stAdmin') : banned ? L('stBan') : L('stOk') })),
       grid, notes, acts);
   }
@@ -400,7 +486,7 @@ export function install(deps = {}) {
   }
 
   /* ---------- ban dialog ---------- */
-  function closeLayer() { if (layer) { layer.remove(); layer = null; refocus(body && body.querySelector('[data-fid="admin:ban"]') ? 'admin:ban' : 'admin:unban'); } }
+  function closeLayer() { if (layer) { const was = layer.dataset.kind; layer.remove(); layer = null; refocus(was === 'edit' ? 'admin:edit' : body && body.querySelector('[data-fid="admin:ban"]') ? 'admin:ban' : 'admin:unban'); } }
   function banDialog(a) {
     if (!panel || layer) return;
     let dur = null;
@@ -433,6 +519,173 @@ export function install(deps = {}) {
     layer.addEventListener('click', e => { if (e.target === layer) closeLayer(); });
     panel.querySelector('.fzadm-box').append(layer);
     const first = layer.querySelector('input[type=radio]'); if (first) first.focus();
+  }
+
+
+  /* ---------- pictures, catalogue, adjustments as text ---------- */
+  const AVD = globalThis.FZAvatarData, GXD = globalThis.FZGearData;
+  function pic(id, size, cls) { const s2 = document.createElement('span'); s2.className = cls; s2.setAttribute('aria-hidden', 'true'); try { s2.innerHTML = avatarSvg(AVD && AVD.isAvatar(id) ? id : AVD ? AVD.DEFAULT : 'casque', size); } catch { /* no picture */ } return s2; }
+  const lang = () => (li() ? 'en' : 'fr');
+  const CATS = [
+    { k: 'weapons', field: 'weapons', own: 'weapons', t: 'cWeapons', list: () => WEAPONS.map(w => ({ id: w.id, name: w.name, free: w.price === 0 })) },
+    { k: 'outfits', field: 'outfits', own: 'outfits', t: 'cOutfits', list: () => OUTFITS.map(o => ({ id: o.id, name: o.name, free: o.price === 0 })) },
+    { k: 'special', field: 'cos.out', own: 'out', t: 'cSpecial', list: () => (Array.isArray(globalThis.FZOutfitSets) ? globalThis.FZOutfitSets.map(o => ({ id: o.id, name: `${o.name} · ${o.colorway || ''}` })) : null) },
+    { k: 'fin', field: 'cos.fin', own: 'fin', t: 'cFin', list: () => FINISHES.map(f => ({ id: f.id, name: finishName(f, lang()) })) },
+    { k: 'gear', field: 'gxOwned', own: 'gx', t: 'cGear', list: () => (GXD ? Object.keys(GXD.ITEMS).filter(id => GXD.isLive(id)).map(id => ({ id, name: GXD.nameOf(id, lang()), free: GXD.ITEMS[id].price === 0 })) : []) },
+    { k: 'att', field: 'attOwned', own: 'att', t: 'cAtt', list: () => Object.keys(ATTACHMENTS).filter(id => attPrice(id) > 0).map(id => ({ id, name: attText(lang(), id) })) },
+    { k: 'av', field: 'avOwned', own: 'av', t: 'cAv', list: () => (AVD ? AVD.LIST.filter(x => x.lock && !x.lock.lv).map(x => ({ id: x.id, name: AVD.nameOf(x.id, lang()), av: true })) : []) },
+  ];
+  const nameOfItem = (field, id) => { const c = CATS.find(x => x.field === field); const it = c && (c.list() || []).find(x => x.id === id); return it ? it.name : id; };
+  const FNAME = { xp: 'xp', cr: 'fCr', ec: 'fEc', av: 'fAv', pseudo: 'fPseudo', 'pass.tier': 'fTier', 'pass.prem': 'fPrem', streak: 'fStreak' };
+  function adjText(x) {
+    const f = String(x.field || ''), cat = CATS.find(c => c.field === f);
+    if (cat) return `${L(cat.t)} ${x.kind === 'add' ? '+' : '−'} ${(Array.isArray(x.value) ? x.value : [x.value]).map(id => nameOfItem(f, id)).join(', ')}`;
+    if (f.startsWith('wstats.')) return L('fRec', { w: f.slice(7) });
+    const v = typeof x.value === 'boolean' ? L(x.value ? 'yes' : 'no') : x.value === null ? L('defPic') : f === 'av' && AVD ? AVD.nameOf(x.value, lang()) : Number.isFinite(x.value) ? nf(x.value) : String(x.value);
+    return `${L(FNAME[f] || f)} ${x.kind === 'add' ? (x.value >= 0 ? '+' : '') : '→ '}${v}`;
+  }
+
+  /* ---------- edit dialog: staged changes, review, one POST ---------- */
+  function editDialog(a) {
+    if (!panel || layer) return;
+    const p = a.profile || {}, owned = a.owned || {}, rp = a.rep || {}, wal = a.wallet || { ec: 0 };
+    const ed = { xp: null, cr: { mode: 'set', v: '' }, ec: { mode: 'add', v: '' }, items: {}, av: undefined, pseudo: '', tier: '', prem: '', streak: '', ws: {}, note: '' };
+    let tab = 'prog', cat = 'weapons', filt = '', reviewing = false, sending = false;
+    const ownsNow = (c, id) => (owned[c.own] || []).includes(id);
+    const want = (c, id) => { const m = ed.items[c.field]; return m && m.has(id) ? m.get(id) : ownsNow(c, id); };
+    function ops() {
+      const o = [], int = v => (v === '' || v === null ? null : Math.trunc(Number(v)));
+      if (ed.xp !== null && Number.isInteger(ed.xp) && ed.xp !== (p.xp | 0)) o.push({ kind: 'set', field: 'xp', value: ed.xp });
+      for (const k of ['cr', 'ec']) { const v = int(ed[k].v), cur = k === 'cr' ? p.cr | 0 : wal.ec | 0; if (v !== null && Number.isFinite(v) && !(ed[k].mode === 'add' && v === 0) && !(ed[k].mode === 'set' && v === cur)) o.push({ kind: ed[k].mode, field: k, value: v }); }
+      for (const c of CATS) { const m = ed.items[c.field]; if (!m) continue; const add = [], del = []; for (const [id, on] of m) { if (on && !ownsNow(c, id)) add.push(id); if (!on && ownsNow(c, id)) del.push(id); }
+        for (let i = 0; i < add.length; i += 50) o.push({ kind: 'add', field: c.field, value: add.slice(i, i + 50) }); for (let i = 0; i < del.length; i += 50) o.push({ kind: 'del', field: c.field, value: del.slice(i, i + 50) }); }
+      if (ed.av !== undefined && ed.av !== (a.av || null)) o.push({ kind: 'set', field: 'av', value: ed.av });
+      if (ed.tier !== '') o.push({ kind: 'set', field: 'pass.tier', value: Math.trunc(Number(ed.tier)) });
+      if (ed.prem !== '') o.push({ kind: 'set', field: 'pass.prem', value: ed.prem === 'yes' });
+      if (ed.streak !== '') o.push({ kind: 'set', field: 'streak', value: Math.trunc(Number(ed.streak)) });
+      for (const w of Object.keys(ed.ws)) o.push({ kind: 'set', field: 'wstats.' + w, value: ed.ws[w] });
+      const ps = ed.pseudo.trim(); if (ps && ps !== a.pseudo) o.push({ kind: 'set', field: 'pseudo', value: ps });
+      return o;
+    }
+    /** -> { text, red } for the review */
+    function line(op) {
+      const f = op.field, cat2 = CATS.find(c => c.field === f);
+      if (cat2) return { text: `${L(cat2.t)} : ${op.kind === 'add' ? '+' : '−'} ${op.value.map(id => nameOfItem(f, id)).join(', ')}`, red: op.kind === 'del' };
+      if (f === 'xp') { const lv = Math.floor(op.value / 1000) + 1; return { text: `${L('fLvl')} / XP : ${nf(p.level)} (${nf(p.xp | 0)} XP) → ${nf(lv)} (${nf(op.value)} XP)`, red: op.value < (p.xp | 0) };  }
+      if (f === 'cr' || f === 'ec') { const cur = f === 'cr' ? (p.cr | 0) : (wal.ec | 0), after = Math.max(0, op.kind === 'set' ? op.value : cur + op.value); return { text: `${L(f === 'cr' ? 'fCr' : 'fEc')} : ${nf(cur)} → ${nf(after)}${f === 'ec' ? ' ' + L('devices') : ''}`, red: after < cur }; }
+      if (f === 'av') return { text: `${L('fAv')} : ${a.av && AVD ? AVD.nameOf(a.av, lang()) : L('defPic')} → ${op.value && AVD ? AVD.nameOf(op.value, lang()) : L('defPic')}`, red: false };
+      if (f === 'pseudo') return { text: `${L('fPseudo')} : ${a.pseudo} → ${op.value}`, red: true };
+      if (f === 'pass.tier') return { text: `${L('fTier')} : ${rp.pt ?? '?'} → ${op.value} ${L('devices')}`, red: Number.isInteger(rp.pt) && op.value < rp.pt };
+      if (f === 'pass.prem') return { text: `${L('fPrem')} : ${rp.pp === undefined ? '?' : L(rp.pp ? 'yes' : 'no')} → ${L(op.value ? 'yes' : 'no')} ${L('devices')}`, red: !op.value };
+      if (f === 'streak') return { text: `${L('fStreak')} : ${rp.sd ?? '?'} → ${op.value} ${L('devices')}`, red: Number.isInteger(rp.sd) && op.value < rp.sd };
+      const wsb = (a.wstats || {})[f.slice(7)] || { xp: 0, kills: 0, heads: 0, wins: 0 }, v = op.value;
+      return { text: `${L('fRec', { w: f.slice(7) })} : ${nf(wsb.kills)}/${nf(wsb.heads)}/${nf(wsb.wins)} · ${nf(wsb.xp)} XP → ${nf(v.kills)}/${nf(v.heads)}/${nf(v.wins)} · ${nf(v.xp)} XP`, red: v.xp < wsb.xp || v.kills < wsb.kills };
+    }
+    const dlg = h('div', { class: 'fzadm-dlg is-edit', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fzadm-ed-t', 'data-fid': 'admin:edit-dialog' });
+    layer = h('div', { class: 'fzadm-layer' }, dlg); layer.dataset.kind = 'edit';
+    layer.addEventListener('click', e => { if (e.target === layer && !sending) closeLayer(); });
+    const field = (label, ctl, hint, fid) => h('div', { class: 'fzadm-f', 'data-fid': fid || null }, h('label', { text: label }), h('div', { class: 'fzadm-in' }, ctl), hint ? h('small', { text: hint }) : null);
+    const seg = (obj, key, opts, fid) => h('span', { class: 'fzadm-seg' }, opts.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': obj[key] === v ? 'true' : 'false', 'data-fid': fid + ':' + v, text: t, onclick: () => { obj[key] = v; draw(fid + ':' + v); } })));
+    const numIn = (val, fid, on, attrs) => { const i = h('input', { type: 'number', 'data-fid': fid, inputmode: 'numeric', step: '1', ...(attrs || null) }); i.value = val; i.addEventListener('input', () => { on(i.value); foot(); }); return i; };
+    function bodyProg() {
+      const lvlIn = numIn(ed.xp !== null ? Math.floor(ed.xp / 1000) + 1 : p.level || 1, 'admin:ed:level', v => { const n = Math.trunc(Number(v)); if (Number.isInteger(n) && n >= 1 && n <= 1e6) { ed.xp = (n - 1) * 1000; xpIn.value = ed.xp; } }, { min: '1', max: '1000000' });
+      const xpIn = numIn(ed.xp !== null ? ed.xp : p.xp | 0, 'admin:ed:xp', v => { const n = Math.trunc(Number(v)); if (Number.isInteger(n) && n >= 0 && n <= 1e10) { ed.xp = n; lvlIn.value = Math.floor(n / 1000) + 1; } }, { min: '0', max: '10000000000' });
+      return [
+        field(L('fLvl'), lvlIn, L('levelHint') + ' ' + L('now', { v: `${nf(p.level)} · ${nf(p.xp | 0)} XP` })),
+        field(L('xp'), xpIn),
+        field(L('fCr'), [seg(ed.cr, 'mode', [['set', L('setTo')], ['add', L('addN')]], 'admin:ed:cr-mode'), numIn(ed.cr.v, 'admin:ed:cr', v => { ed.cr.v = v; })], L('now', { v: nf(p.cr | 0) + ' ₡' })),
+        field(L('fEc'), [seg(ed.ec, 'mode', [['set', L('setTo')], ['add', L('addN')]], 'admin:ed:ec-mode'), numIn(ed.ec.v, 'admin:ed:ec', v => { ed.ec.v = v; })], L('walletNow', { w: nf(wal.ec | 0), d: Number.isInteger(rp.ec) ? nf(rp.ec) : '—' }) + ' — ' + L('ecNote')),
+      ];
+    }
+    function bodyItems() {
+      const c = CATS.find(x => x.k === cat), all = c.list();
+      const cats = h('div', { class: 'fzadm-cats', role: 'group' }, CATS.map(x => h('button', { type: 'button', 'aria-pressed': x.k === cat ? 'true' : 'false', 'data-fid': 'admin:ed:cat:' + x.k, text: L(x.t), onclick: () => { cat = x.k; filt = ''; draw('admin:ed:cat:' + x.k); } })));
+      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
+      const fin = h('input', { type: 'text', 'data-fid': 'admin:ed:filter', placeholder: L('filter'), 'aria-label': L('filter'), maxlength: '30' }); fin.value = filt;
+      fin.addEventListener('input', () => { filt = fin.value; paintList(); });
+      const listEl = h('div', { class: 'fzadm-items', 'data-fid': 'admin:ed:items' }), count = h('p', { class: 'fzadm-hint' });
+      function paintList() {
+        listEl.textContent = ''; const q = filt.trim().toLowerCase(); let n = 0;
+        for (const it of all) {
+          if (want(c, it.id)) n++;
+          if (q && !(it.name.toLowerCase().includes(q) || it.id.includes(q))) continue;
+          const now = ownsNow(c, it.id), on = want(c, it.id), box = h('input', { type: 'checkbox', 'data-fid': 'admin:ed:item:' + it.id });
+          box.checked = on;
+          box.addEventListener('change', () => { let m = ed.items[c.field]; if (!m) m = ed.items[c.field] = new Map(); if (box.checked === now) m.delete(it.id); else m.set(it.id, box.checked); paintList(); foot(); });
+          listEl.append(h('label', { class: 'fzadm-item' + (on && !now ? ' is-add' : !on && now ? ' is-del' : '') }, box, it.av ? pic(it.id, 32, '') : null, h('span', { text: it.name + (it.free ? ` (${L('freeItem')})` : '') }), h('code', { text: it.id })));
+        }
+        count.textContent = L('ownedN', { a: n, b: all.length });
+      }
+      paintList();
+      return [cats, h('div', { class: 'fzadm-in' }, fin, count), listEl];
+    }
+    function bodyPass() {
+      const t = h('input', { type: 'number', 'data-fid': 'admin:ed:tier', min: '1', max: '100', step: '1', placeholder: Number.isInteger(rp.pt) ? String(rp.pt) : '—' }); t.value = ed.tier; t.addEventListener('input', () => { ed.tier = t.value; foot(); });
+      const sel = (key, opts, fid) => { const s3 = h('select', { 'data-fid': fid }); for (const [v, tx] of opts) { const o = h('option', { value: v, text: tx }); if (ed[key] === v) o.selected = true; s3.append(o); } s3.addEventListener('change', () => { ed[key] = s3.value; foot(); }); return s3; };
+      return [
+        h('p', { class: 'fzadm-note', text: L('devNote', { t: rp && Number.isInteger(rp.pt) ? '' : ' (' + L('noReport') + ')' }) }),
+        field(L('tier'), t, L('now', { v: Number.isInteger(rp.pt) ? rp.pt : '—' })),
+        field(L('prem'), sel('prem', [['', L('unchanged')], ['yes', L('yes')], ['no', L('no')]], 'admin:ed:prem'), L('now', { v: rp.pp === undefined ? '—' : L(rp.pp ? 'yes' : 'no') })),
+        field(L('streak'), sel('streak', [['', L('unchanged')], ...[0, 1, 2, 3, 4, 5, 6, 7].map(n => [String(n), String(n)])], 'admin:ed:streak'), L('now', { v: Number.isInteger(rp.sd) ? rp.sd : '—' })),
+      ];
+    }
+    function bodyId() {
+      const cur = ed.av !== undefined ? ed.av : a.av || null;
+      const pics = h('div', { class: 'fzadm-pics', role: 'group', 'aria-label': L('picture') },
+        h('button', { type: 'button', class: 'fzadm-pic is-def', 'aria-pressed': cur === null ? 'true' : 'false', 'data-fid': 'admin:ed:pic:default', text: L('defPic'), onclick: () => { ed.av = null; draw('admin:ed:pic:default'); } }),
+        (AVD ? AVD.LIST : []).map(x => h('button', { type: 'button', class: 'fzadm-pic', title: AVD.nameOf(x.id, lang()), 'aria-label': AVD.nameOf(x.id, lang()), 'aria-pressed': cur === x.id ? 'true' : 'false', 'data-fid': 'admin:ed:pic:' + x.id, onclick: () => { ed.av = x.id; draw('admin:ed:pic:' + x.id); } }, pic(x.id, 54, ''))));
+      const ps = h('input', { type: 'text', 'data-fid': 'admin:ed:pseudo', maxlength: '16', placeholder: a.pseudo, autocomplete: 'off', spellcheck: 'false' }); ps.value = ed.pseudo; ps.addEventListener('input', () => { ed.pseudo = ps.value; foot(); });
+      const wsel = h('select', { 'data-fid': 'admin:ed:ws-weapon' }); for (const w2 of WEAPONS) wsel.append(h('option', { value: w2.id, text: w2.name }));
+      const ins = {}; const fill = () => { const v = ed.ws[wsel.value] || (a.wstats || {})[wsel.value] || { xp: 0, kills: 0, heads: 0, wins: 0 }; for (const k of ['xp', 'kills', 'heads', 'wins']) ins[k].value = v[k] | 0; };
+      for (const k of ['xp', 'kills', 'heads', 'wins']) ins[k] = h('input', { type: 'number', min: '0', step: '1', 'data-fid': 'admin:ed:ws-' + k, 'aria-label': k === 'xp' ? 'XP' : L(k), style: 'width:110px' });
+      wsel.addEventListener('change', fill); fill();
+      const stage = h('button', { type: 'button', class: 'fzadm-mini', 'data-fid': 'admin:ed:ws-stage', text: L('setRec'), onclick: () => { const v = {}; for (const k of Object.keys(ins)) { const n = Math.trunc(Number(ins[k].value)); if (!Number.isInteger(n) || n < 0) return; v[k] = n; } ed.ws[wsel.value] = v; foot(); } });
+      return [
+        field(L('picture'), pics),
+        field(L('pseudo'), ps, L('pseudoHint')),
+        field(L('records'), [wsel, h('span', { text: 'XP' }), ins.xp, h('span', { text: L('kills') }), ins.kills, h('span', { text: L('heads') }), ins.heads, h('span', { text: L('wins') }), ins.wins, stage]),
+      ];
+    }
+    let footEl = null;
+    function foot() {
+      if (!footEl) return; const n = ops().length; footEl.querySelector('.fzadm-hint').textContent = n ? L('staged', { n }) : L('none0');
+      footEl.querySelector('[data-fid="admin:ed:review"]').disabled = !n || sending;
+    }
+    function draw(focusFid) {
+      dlg.textContent = '';
+      dlg.append(h('div', { class: 'fzadm-edh' }, pic(a.av, 48, 'fzadm-avr'), h('h3', { id: 'fzadm-ed-t', text: reviewing ? L('rvTitle') : L('edTitle', { p: a.pseudo }) })));
+      if (reviewing) {
+        const lines = ops().map(line), red = lines.some(x => x.red);
+        dlg.append(...[red ? h('p', { class: 'fzadm-note is-ban', text: L('rvWarn') }) : null,
+          h('ul', { class: 'fzadm-rv', 'data-fid': 'admin:ed:review-list' }, lines.map(x => h('li', { class: x.red ? 'is-red' : null, text: x.text }))),
+          ed.note.trim() ? h('p', { text: L('note') + ' : ' + ed.note.trim() }) : null].filter(Boolean),
+          h('div', { class: 'fzadm-acts' }, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:back', text: L('back2'), disabled: sending || null, onclick: () => { reviewing = false; draw('admin:ed:review'); } }),
+            h('button', { type: 'button', class: 'fzadm-act ' + (red ? 'is-danger' : 'is-edit'), 'data-fid': 'admin:ed:confirm', disabled: sending || null, text: red ? L('confirmRed') : L('confirm'), onclick: send })));
+      } else {
+        dlg.append(h('div', { class: 'fzadm-etabs', role: 'tablist' }, [['prog', 'tProg'], ['items', 'tItems'], ['pass', 'tPass'], ['id', 'tId']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: 'fzadm-etab', 'aria-selected': tab === k ? 'true' : 'false', 'data-fid': 'admin:ed:tab:' + k, text: L(t), onclick: () => { tab = k; draw('admin:ed:tab:' + k); } }))),
+          h('div', { class: 'fzadm-ebody', role: 'tabpanel' }, tab === 'prog' ? bodyProg() : tab === 'items' ? bodyItems() : tab === 'pass' ? bodyPass() : bodyId()));
+        const note = h('input', { type: 'text', 'data-fid': 'admin:ed:note', maxlength: '200', placeholder: L('note'), 'aria-label': L('note') }); note.value = ed.note; note.addEventListener('input', () => { ed.note = note.value; });
+        footEl = h('div', { class: 'fzadm-efoot' }, h('p', { class: 'fzadm-hint', 'aria-live': 'polite' }), note,
+          h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:cancel', text: L('cancel'), onclick: closeLayer }),
+          h('button', { type: 'button', class: 'fzadm-act is-edit', 'data-fid': 'admin:ed:review', text: L('review'), onclick: () => { if (!ops().length) return; reviewing = true; draw('admin:ed:confirm'); } }));
+        dlg.append(footEl); foot();
+      }
+      const f = focusFid && dlg.querySelector(`[data-fid="${focusFid}"]`); if (f) f.focus(); else if (focusFid !== false) { const t0 = dlg.querySelector('[aria-selected="true"]') || dlg.querySelector('button'); if (t0) t0.focus(); }
+    }
+    async function send() {
+      if (sending) return; const list = ops(); if (!list.length) return;
+      sending = true; st.busy = true; draw(false);
+      const r = await api('POST', '/api/admin/edit', { id: a.id, ops: list, ...(ed.note.trim() ? { note: ed.note.trim().slice(0, 200) } : null) });
+      sending = false; st.busy = false;
+      if (r.status !== 200) {
+        const e = r.j || {}, msg = e.err === 'pseudo' ? L('errPseudo', { w: L({ taken: 'wTaken', reserved: 'wReserved', blocked: 'wBlocked' }[e.why] || 'wFormat') }) : e.err === 'schema' ? L('errSchema', { p: e.path || '?' }) : errText(r);
+        reviewing = false; draw(); toast(msg, true); if (r.status === 403) { closeLayer(); denied(); } return;
+      }
+      closeLayer(); st.card = r.j.account; refreshRow(a.id, { pseudo: r.j.account.pseudo, av: r.j.account.av }); render();
+      toast(L('doneEdit', { p: r.j.account.pseudo, n: (r.j.changes || []).length, k: r.j.pages | 0 }));
+    }
+    panel.querySelector('.fzadm-box').append(layer);
+    draw();
   }
 
   /* ---------- ONLINE ---------- */
@@ -477,12 +730,13 @@ export function install(deps = {}) {
     if (st.log && !st.log.length) list.append(h('li', { class: 'fzadm-hint', text: L('logEmpty') }));
     for (const e of st.log || []) {
       if (!isObj(e)) continue;
-      const d = isObj(e.details) ? e.details : {}, act = ['ban', 'unban', 'kick'].includes(e.action) ? e.action : 'kick';
+      const d = isObj(e.details) ? e.details : {}, act = ['ban', 'unban', 'kick', 'edit', 'adjust'].includes(e.action) ? e.action : 'kick';
       const parts = [];
       if (act === 'ban') { parts.push(L('logDur', { d: L(DUR_TX[d.dur] || 'dperm').toLowerCase() })); if (d.reason) parts.push(L('reason', { r: d.reason })); }
       if (act === 'unban' && d.was === false) parts.push(L('logWas'));
       if (Number.isFinite(d.kicked) && d.kicked > 0) parts.push(L('logKicked', { n: d.kicked }));
-      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'ban' ? 'aBan' : act === 'unban' ? 'aUnban' : 'aKick') }),
+      if ((act === 'edit' || act === 'adjust') && Array.isArray(d.changes)) { parts.push(L('logChanges', { n: d.changes.length, f: d.changes.slice(0, 4).map(c => isObj(c) ? adjText(c) : '').join(' ; ') + (d.changes.length > 4 ? ' …' : '') })); if (d.note) parts.push(d.note); }
+      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'ban' ? 'aBan' : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : 'aKick') }),
         h('span', { class: 'lt' }, h('b', { text: String(e.pseudo || e.target || '?') }), ' ', L('logBy', { who: e.adminPseudo || String(e.admin || '').slice(0, 8) }), parts.length ? h('small', { text: parts.join(' · ') }) : null)));
     }
     return h('div', { class: 'fzadm-pane', role: 'tabpanel' }, h('div', { class: 'fzadm-col' }, bar, list));

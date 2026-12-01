@@ -7,6 +7,7 @@
 // the sync right away only for a signed-in player, the panel on click. Google's client ID comes from <meta name="fz-google-client">;
 // without it the Google entry is hidden (an existing session still syncs) and nothing else changes.
 // Dev (?dev=1): window.__fz.account = { state, open(), syncNow(), signOut() ... } once loaded.
+// [admin-2] Signed in: the entry and the chip show the player's profile picture (avatars.js, loaded only for a signed-in player).
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const DISCORD = 'https://discord.gg/Mq3qs22vUR';       // official server, permanent invite
@@ -54,6 +55,12 @@ const CSS = `
 @media (max-width:760px){.fzacc-chip{width:44px;height:44px;padding:0;justify-content:center;gap:0;position:relative}.fzacc-chip>span{display:none!important}.fzacc-chip svg.fzacc-ph{display:block}.fzacc-chip i{position:absolute;right:5px;top:5px}.fzacc-chip svg{width:22px;height:22px}}       /* phones: an icon, the logo keeps its room (the hub entry has the words) */
 @media (max-width:760px){.fzm .fzh-acct{margin-left:0;width:100%}.fzacc-ent{max-width:none;flex:1}.fzm .fzh-hub .fzh-acct{order:4}}
 @media (max-height:840px){.fzacc-ent{min-height:48px;padding-top:4px;padding-bottom:4px}.fzacc-ent>i{width:34px;height:34px}}
+.fzacc-ent>i.is-av{background:none;clip-path:none}
+.fzacc-ent>i.is-av svg{width:100%;height:100%}
+.fzacc-chip .fzacc-avi{flex:none;display:block;width:28px;height:28px;margin-left:-6px}
+.fzacc-chip .fzacc-avi svg{display:block;width:28px!important;height:28px!important}
+@media (max-width:760px){.fzacc-chip .fzacc-avi{width:32px;height:32px;margin:0}.fzacc-chip .fzacc-avi svg{width:32px!important;height:32px!important}}
+@media (min-width:1121px) and (max-width:1365px){.fzm-top .fzacc-chip .fzacc-avi{width:32px;height:32px;margin:0}.fzm-top .fzacc-chip .fzacc-avi svg{width:32px!important;height:32px!important}}
 `;
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 
@@ -62,6 +69,7 @@ export function writeAccount(o) { try { localStorage.setItem(KEY, JSON.stringify
 export const googleClientId = () => { try { const m = document.querySelector('meta[name="fz-google-client"]'); const v = m && String(m.content || '').trim(); return v && /^[A-Za-z0-9._-]{1,200}\.apps\.googleusercontent\.com$/.test(v) ? v : ''; } catch { return ''; } };
 export const httpBase = url => String(url || '').replace(/^ws(s?):/i, 'http$1:').replace(/\/ws\/?$/, '');
 
+let AVM = null, avLoad = null;       // avatars.js, for a signed-in player only
 export function install(deps = {}) {
   const { net, engine, i18n, profile, menuRoot } = deps;
   const li = () => { const i = LANGS.indexOf(i18n && i18n.lang); return i < 0 ? 0 : i; };
@@ -94,7 +102,7 @@ export function install(deps = {}) {
   const el = (tag, cls, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
   function entry(acc) {
     const b = el('button', 'fzacc-ent' + (acc.tok ? ' is-in' : ''), { type: 'button', 'data-fid': 'acct:open' });
-    const i = el('i'); i.innerHTML = ICON;
+    const i = el('i'); if (acc.tok && AVM && profile) { i.className = 'is-av'; i.innerHTML = AVM.avatarSvg(AVM.current(profile), 40); } else i.innerHTML = ICON;
     const t = el('span'), h = el('b'), s = el('small');
     h.textContent = acc.tok ? acc.pseudo || L('account') : L('google');
     s.textContent = acc.tok ? L(status === 'pending' ? 'pending' : status === 'offline' ? 'offline' : 'synced') : L('saveSub');
@@ -104,7 +112,12 @@ export function install(deps = {}) {
   }
   function chip(acc) {
     const b = el('button', 'fzacc-chip' + (status === 'pending' ? ' is-pending' : status === 'offline' ? ' is-off' : ''), { type: 'button', 'data-fid': 'acct:chip' });
-    if (acc.tok) { const ic = el('span'); ic.innerHTML = ICON; ic.firstChild.classList.add('fzacc-ph'); const d = el('i'); const n = el('span', 'fzacc-n'); n.textContent = acc.pseudo || L('account'); b.append(ic.firstChild, d, n); b.title = L('openLabel'); b.setAttribute('aria-label', `${L('account')} : ${acc.pseudo || ''}`); }
+    if (acc.tok) {
+      const d = el('i'); const n = el('span', 'fzacc-n'); n.textContent = acc.pseudo || L('account');
+      if (AVM && profile) { const av = el('b', 'fzacc-avi'); av.innerHTML = AVM.avatarSvg(AVM.current(profile), 28); b.append(av, d, n); }       // the profile picture (also the icon on small screens)
+      else { const ic = el('span'); ic.innerHTML = ICON; ic.firstChild.classList.add('fzacc-ph'); b.append(ic.firstChild, d, n); }
+      b.title = L('openLabel'); b.setAttribute('aria-label', `${L('account')} : ${acc.pseudo || ''}`);
+    }
     else { const ic = el('span'); ic.innerHTML = ICON; const l = el('span', 'fzacc-l'), s = el('span', 'fzacc-s'); l.textContent = L('google'); s.textContent = L('googleShort'); b.append(ic.firstChild, l, s); b.setAttribute('aria-label', L('google')); }
     b.addEventListener('click', () => open());
     return b;
@@ -117,7 +130,8 @@ export function install(deps = {}) {
     const dc = el('a', null, { href: DISCORD, target: '_blank', rel: 'noopener', 'data-fid': 'legal:discord' }); dc.textContent = 'Discord'; f.append(dc);       // the game's official server
     return f;
   }
-  const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0].join('|');
+  const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0, acc.tok && AVM && profile ? AVM.current(profile) : ''].join('|');
+  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
   function fill(slot, make, k) {
     if (!slot || slot.dataset.k === k) return;
     slot.dataset.k = k; slot.textContent = ''; const n = make(); if (n) slot.append(n);
@@ -125,6 +139,7 @@ export function install(deps = {}) {
   function draw() {
     const root = menuRoot && menuRoot.querySelector('.fzm'); if (!root) return;
     const acc = readAccount(), show = !!acc.tok || !!googleClientId(), k = keyOf(acc);
+    if (acc.tok && !AVM) loadAvatars();
     // hub title row
     let hub = root.querySelector('.fzh-acct');
     if (!hub) { const head = root.querySelector('.fzh-hub .fzm-play-head'); if (head) { hub = el('div', 'fzh-acct'); const hello = head.querySelector('.fzh-hello'); if (hello) hello.after(hub); else head.prepend(hub); } }

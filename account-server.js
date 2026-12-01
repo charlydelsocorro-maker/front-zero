@@ -7,8 +7,11 @@
      POST   /api/auth/pseudo  {ticket, pseudo, profile?}   -> 201 {tok, exp, pseudo, rev}   (creates the account; profile = the guest progress)
      GET    /api/auth/pseudo?p=<pseudo>                    -> {ok} | {ok:false, why}       (availability, for the form)
      POST   /api/auth/logout                               -> {ok}   (ends this session)
-     GET    /api/me                                        -> {pseudo, rev, updated, profile}
-     PUT    /api/me           {base, profile}              -> {rev, updated} | 409 {err:'conflict', rev, profile}
+     GET    /api/me                                        -> {pseudo, rev, updated, created, profile, adj}
+     PUT    /api/me           {base, profile}              -> {rev, updated} | 409 {err:'conflict', rev, profile, adj, pseudo}
+     GET    /api/avatars?p=<pseudo>,<pseudo>...            -> {av: {pseudo: avatar id | null}}   (public: the lobby shows the players' pictures; at most 24)
+     GET    /api/me/live?rev=<n>                           -> {wake: 1, rev} at once when an adjustment newer than revision n exists, else held up to
+                                                              25 s then {wake: 0, rev}; a ban answers the held request 403 {err:'banned', until, reason}
      DELETE /api/account                                   -> {deleted:1}   (record and every session)
      GET    /api/account/export                            -> everything kept about this account, as a JSON file
      POST   /api/contact      {topic, message, reply?}     -> 201 {ok}   (the legal pages' contact form; no account needed)
@@ -24,11 +27,20 @@
    Admin (admin-server.js, env FZ_ADMINS = account ids): /api/admin/* routes, GET /api/me adds admin:true for those accounts only.
    Suspended account (record field ban, set by an admin; ends by itself at ban.until, null = permanent): Google sign-in, pseudo creation and
    every call with its session -> 403 {err:'banned', until, reason}; the session is kept, not rotated, usable again once the ban is over.
-   On the game socket, onJoinMsg answers {t:'error', code:'banned', until, reason} itself and returns false: server.js drops the message. */
+   On the game socket, onJoinMsg answers {t:'error', code:'banned', until, reason} itself and returns false: server.js drops the message.
+   Adjustments (adj, account-store.js serverUpdate): server-driven changes (admin edits; next: season rewards, Éclats bought on another device) that
+   every device applies once at its next sync, even when it lowers a value (account-sync.js). They ride on GET /api/me and on the 409 of PUT /api/me.
+   Profile picture: profile.av must be an id of avatar-data.js (the game's own set), avOwned only such ids; anything else is refused (400 schema).
+   Live (GET /api/me/live): every signed-in page keeps one request waiting here (a long poll: plain HTTP, no game socket needed, menu, lobby or match).
+   An admin edit or a ban answers it at once (wake): the page pulls /api/me and applies the adjustments, or shows the suspension, within a second.
+   Ordinary saves of the player's other devices do not wake it (only adjustments do), so two devices never wake each other in a loop. The request's
+   rev also acknowledges the adjustments up to it (the device has merged them). In memory only: one server instance (Render), nothing to clean on disk. */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
-const { createAccountStore, dataDir, checkPseudo, writeAtomic } = require('./account-store.js');
+const { createAccountStore, dataDir, checkPseudo, writeAtomic, PSEUDO_RE } = require('./account-store.js');
+let AVATARS = new Set();       // avatar-data.js: the only profile pictures a profile may hold (without the file: none is accepted)
+try { AVATARS = new Set(require('./avatar-data.js').IDS); } catch (e) { console.warn('[accounts] avatar list unavailable, profile pictures refused:', e.message); }
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -48,17 +60,20 @@ const SCHEMA = {
   gx: { t: 'obj', fields: { L: { t: 'id' }, T: { t: 'id' }, M: { t: 'id' } } },
   gxOwned: ids(100),
   cos: { t: 'obj', fields: { fin: ids(400), out: ids(200), w: { t: 'map', max: 120, of: { t: 'id' } }, outfit: { t: 'id', nullable: true }, tx: { t: 'strs', max: 24, len: 40 } } },
+  attOwned: ids(60),                                                     // accessories bought with credits (profile.js attOwned)
+  av: { t: 'id', in: AVATARS }, avOwned: { t: 'ids', max: 64, in: AVATARS },       // profile picture and the locked ones owned (avatar-data.js ids only)
+  rep: { t: 'obj', fields: { ec: int(0, 1e9), pt: int(0, 999), pp: int(0, 1), sd: int(0, 7) } },       // what the last device saw of its local-only progress (Éclats, pass tier, officer, login streak): shown to admins, never trusted
 };
 const PROFILE = { t: 'obj', fields: SCHEMA };
 /** -> { value } or { path } (where it went wrong). Builds a fresh object with only known fields. */
 function check(spec, v, at) {
   switch (spec.t) {
     case 'int': return Number.isInteger(v) && v >= spec.lo && v <= spec.hi ? { value: v } : { path: at };
-    case 'id': if (v === null && spec.nullable) return { value: null }; return typeof v === 'string' && ID.test(v) ? { value: v } : { path: at };
+    case 'id': if (v === null && spec.nullable) return { value: null }; return typeof v === 'string' && ID.test(v) && (!spec.in || spec.in.has(v)) ? { value: v } : { path: at };
     case 'str': return typeof v === 'string' && v.length <= spec.max && !/[\u0000-\u001f\u007f<>&"'`\\]/.test(v) ? { value: v } : { path: at };
     case 'ids': {
       if (!Array.isArray(v) || v.length > spec.max) return { path: at };
-      for (let i = 0; i < v.length; i++) if (typeof v[i] !== 'string' || !ID.test(v[i])) return { path: `${at}[${i}]` };
+      for (let i = 0; i < v.length; i++) if (typeof v[i] !== 'string' || !ID.test(v[i]) || (spec.in && !spec.in.has(v[i]))) return { path: `${at}[${i}]` };
       return { value: [...new Set(v)] };
     }
     case 'strs': {
@@ -119,7 +134,7 @@ function createAccounts(api = {}) {
     b.n = Math.min(cap, b.n + (t - b.at) / 1000 * rate); b.at = t;
     if (b.n < 1) return false; b.n -= 1; return true;
   }
-  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };
+  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3], live: [0.5, 10] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };
   const allowAcct = id => { const t = now(); let e = byAcct.get(id); if (!e) byAcct.set(id, e = { n: 6, at: t }); e.n = Math.min(6, e.n + (t - e.at) / 1000 * 0.5); e.at = t; if (e.n < 1) return false; e.n -= 1; return true; };
 
   function originOk(req) {
@@ -147,10 +162,10 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/')) return false;
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
-    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/account', '/api/account/export', '/api/contact'].includes(route)) {
+    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/account', '/api/account/export', '/api/contact', '/api/avatars'].includes(route)) {
       if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/') && !route.startsWith('/api/pay/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
@@ -165,8 +180,8 @@ function createAccounts(api = {}) {
     const ip = fwd || (req.socket && req.socket.remoteAddress) || '?';
     const routes = {
       'POST /api/auth/google': ['auth', authGoogle], 'POST /api/auth/pseudo': ['auth', createAccount], 'GET /api/auth/pseudo': ['read', pseudoFree],
-      'POST /api/auth/logout': ['write', logout], 'GET /api/me': ['read', getMe], 'PUT /api/me': ['write', putMe],
-      'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact],
+      'POST /api/auth/logout': ['write', logout], 'GET /api/me': ['read', getMe], 'PUT /api/me': ['write', putMe], 'GET /api/me/live': ['live', live],
+      'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact], 'GET /api/avatars': ['read', avatars],
       ...(Admin ? Admin.routes : null),       // /api/admin/* (admin-server.js)
       ...(Pay ? Pay.routes : null),       // /api/pay/* (pay-server.js: Stripe Checkout, Éclats)
     };
@@ -194,7 +209,7 @@ function createAccounts(api = {}) {
 
   /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
   let Admin = null;
-  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban) }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
   if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isAdmin && Admin.isAdmin(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
@@ -243,8 +258,46 @@ function createAccounts(api = {}) {
     if (tok) store.revokeSession(tok);
     ctx.end(200, { v: 1, ok: 1 });
   }
+  /** The adjustments as a device sees them (never who made them). */
+  const pubAdj = list => (Array.isArray(list) ? list.filter(isObj).map(a => ({ id: a.id, kind: a.kind, field: a.field, value: a.value, rev: a.rev, at: a.at, ...(typeof a.ref === 'string' ? { ref: a.ref } : null) })) : []);
   function getMe(ctx) {
-    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, profile: s.rec.profile, ...(Admin && Admin.isAdmin(s.id) ? { admin: true } : null), ...extra }); });       // admin: only for FZ_ADMINS accounts, absent for everyone else
+    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, created: s.rec.created, profile: s.rec.profile, adj: pubAdj(s.rec.adj), ...(Admin && Admin.isAdmin(s.id) ? { admin: true } : null), ...extra }); });       // admin: only for FZ_ADMINS accounts, absent for everyone else
+  }
+  /* ---------- live: one waiting request per signed-in page ---------- */
+  const waiting = new Map();       // account id -> Set of { end, timer }
+  const HOLD = Math.max(1000, Number(env.FZ_LIVE_HOLD_MS) || 25000);       // FZ_LIVE_HOLD_MS: tests only
+  const newAdj = (rec, rev) => Array.isArray(rec.adj) && rec.adj.some(a => isObj(a) && Number.isInteger(a.rev) && a.rev > rev);
+  function live(ctx) {
+    return withSession(ctx, (s, extra) => {
+      ctx.req.resume();
+      const rev = Number(ctx.u.searchParams.get('rev'));
+      if (!Number.isInteger(rev) || rev < 0) return ctx.end(400, { v: 1, err: 'schema', path: 'rev' });
+      if (newAdj(s.rec, rev)) return ctx.end(200, { v: 1, wake: 1, rev: s.rec.rev, ...extra });       // something happened while this page was not waiting
+      store.ackAdj(s.id, rev);
+      let set = waiting.get(s.id); if (!set) waiting.set(s.id, set = new Set());
+      if (set.size >= 8) { const old = set.values().next().value; set.delete(old); clearTimeout(old.timer); old.end(200, { v: 1, wake: 0, rev: s.rec.rev }); }       // at most 8 pages per account
+      const w = { end: (code, obj) => { clearTimeout(w.timer); set.delete(w); if (!set.size && waiting.get(s.id) === set) waiting.delete(s.id); ctx.end(code, obj); } };
+      w.timer = setTimeout(() => { const r = store.get(s.id); w.end(200, { v: 1, wake: 0, rev: r ? r.rev : s.rec.rev, ...extra }); }, HOLD);
+      set.add(w);
+      ctx.res.on('close', () => { if (set.has(w)) { clearTimeout(w.timer); set.delete(w); if (!set.size && waiting.get(s.id) === set) waiting.delete(s.id); } });
+    }, false);       // never rotated here: the answer may come 25 s later, when another request may already have rotated the session
+  }
+  /** Answers the account's waiting pages now: an adjustment (wake) or its ban (403). -> how many pages. */
+  function wake(id, ban) {
+    const set = waiting.get(id); if (!set || !set.size) return 0;
+    const rec = store.get(id), n = set.size;
+    for (const w of [...set]) w.end(ban ? 403 : 200, ban ? banned(ban) : { v: 1, wake: 1, rev: rec ? rec.rev : 0 });
+    return n;
+  }
+  const liveSweep = setInterval(() => { for (const [id, set] of waiting) if (!set.size) waiting.delete(id); }, 60e3); liveSweep.unref();
+  /** Public: the profile pictures of registered pseudos (the lobby). Unknown names are simply absent (guests). */
+  function avatars(ctx) {
+    ctx.req.resume();
+    const raw = String(ctx.u.searchParams.get('p') || ''), list = raw ? raw.split(',') : [];
+    if (!list.length || list.length > 24 || raw.length > 24 * 17 || !list.every(p => PSEUDO_RE.test(p))) return ctx.end(400, { v: 1, err: 'schema', path: 'p' });
+    const av = store.avatarsOf([...new Set(list)]);
+    for (const k of Object.keys(av)) if (av[k] !== null && !AVATARS.has(av[k])) av[k] = null;
+    return ctx.end(200, { v: 1, av });
   }
   function putMe(ctx) {
     return withSession(ctx, async (s, extra) => {
@@ -255,7 +308,7 @@ function createAccounts(api = {}) {
       const c = checkProfile(b.profile); if (c.path) return ctx.end(400, { err: 'schema', path: c.path });
       const r = store.saveProfile(s.id, c.value, b.base);
       if (!r) return ctx.end(401, { err: 'auth' });       // deleted meanwhile
-      if (r.conflict) return ctx.end(409, { v: 1, err: 'conflict', rev: r.rev, profile: r.profile, ...extra });
+      if (r.conflict) return ctx.end(409, { v: 1, err: 'conflict', rev: r.rev, profile: r.profile, adj: pubAdj(r.adj), pseudo: r.pseudo, ...extra });
       await r.saved;
       return ctx.end(200, { v: 1, rev: r.rev, updated: r.updated, ...extra });
     });
@@ -274,6 +327,7 @@ function createAccounts(api = {}) {
         sessions: rec.sessions.map(x => ({ created: iso(x.c), last_used: iso(x.u), expires: iso(x.r ? Math.min(x.e, x.r) : x.e) })),
         profile: rec.profile,
         wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at) })) } : null,
+        adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
       };
       ctx.end(200, out, { 'Content-Disposition': `attachment; filename="front-zero-${rec.pseudo}.json"` });
@@ -321,9 +375,10 @@ function createAccounts(api = {}) {
     return true;
   }
 
-  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, close: async () => { clearInterval(sweep); if (store) await store.close(); } };
+  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;
 module.exports.checkProfile = checkProfile;
 module.exports.SCHEMA = SCHEMA;
+module.exports.AVATARS = AVATARS;

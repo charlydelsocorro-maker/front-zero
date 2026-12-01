@@ -95,7 +95,7 @@ export function createView(cx) {
     const q = R.queue.shift(); if (!q) { R.ready = true; return; }
     const [a, wi] = q, s = a.s, wid = R.m.weapons[wi] || 'ar';
     try {
-      const sol = createSoldier(scene, { palette: teamPal(s) || undefined, weaponId: wid, kind: s.kind, zombieType: s.zType || undefined, outfit: s.kind === 'soldier' ? s.fit || undefined : undefined, outfitTeam: s.team });
+      const sol = createSoldier(scene, { palette: teamPal(s) || undefined, weaponId: wid, kind: s.kind, zombieType: s.zType || undefined, outfit: s.kind === 'soldier' ? s.fit || undefined : undefined, outfitTeam: s.team, face: (s.id || '') + '|' + (s.name || '') });
       sol.setGround(groundAt); sol.setVisible(false);
       if (s.kind === 'soldier' && skins && s.fin && s.fin[wid]) { const fid = s.fin[wid]; if (skins.finishReady(fid)) skins.soldierFinish(sol, fid); else skins.prepareFinishes([fid]).then(() => { try { if (a.sols.get(wi) === sol) skins.soldierFinish(sol, fid); } catch { /* cosmetic */ } }).catch(() => {}); }
       a.sols.set(wi, sol);

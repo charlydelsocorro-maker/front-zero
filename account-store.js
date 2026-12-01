@@ -9,8 +9,12 @@
    a damaged file costs one account, deleting an account deletes its file. Each write: temp file, fsync, rename over (atomic on the same
    disk), then fsync of the folder where the system allows it. Writes are async (libuv thread pool) so the game loop never waits on the disk;
    writes of one account are serialised and coalesced (the latest version wins); a last synchronous flush runs at process exit.
-   Record: { v:1, id, sub (salted hash), pseudo, created, updated, seen, rev, profile, sessions:[{h, c, u, e, r?}], ban? }.
+   Record: { v:1, id, sub (salted hash), pseudo, created, updated, seen, rev, profile, sessions:[{h, c, u, e, r?}], ban?, wallet?, adj? }.
    ban (admin-server.js): { until: ms | null (permanent), reason, by: admin account id, at: ms }; past `until` it no longer counts (kept as history).
+   adj (adjustments, serverUpdate below): server-driven changes every device of the player applies ONCE at its next sync (account-sync.js):
+     [{ id, kind: 'set' | 'add' | 'del', field (whitelisted path, admin-server.js FIELDS), value, rev, at, by?, ack? }]
+     rev = the sync revision the change made (a device that merged from a revision >= rev has it); ack = when a device first saved from such a
+     revision. Kept 120 days, at most 40 entries (a device offline longer gets the synced part of the change through the profile anyway).
    Never stored: email, name, picture, the raw Google id, raw session tokens (only their SHA-256).
    Sessions: 32 random bytes (base64url) given to the client once; 90 days; a session used more than 7 days after it was made is
    replaced by a new one (the old one keeps working 60 s for requests already on their way); at most 8 per account.
@@ -83,6 +87,9 @@ const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** A record's ban as kept in memory: { until (ms | null = permanent), reason } or null (none, or a damaged field). */
 const banShape = b => (isObj(b) && (b.until === null || Number.isFinite(b.until)) ? { until: b.until, reason: typeof b.reason === 'string' ? b.reason.slice(0, 200) : '' } : null);
 const banLive = (b, t) => !!b && (b.until === null || b.until > t);
+const ADJ_KEEP = 120 * DAY, ADJ_MAX = 40;
+/** Adjustments kept: the last 40 of the last 120 days. */
+const trimAdj = (list, t) => list.filter(a => isObj(a) && Number.isFinite(a.at) && t - a.at < ADJ_KEEP).slice(-ADJ_MAX);
 
 /* ---------- the store ---------- */
 const EXITS = new Set(); let exitHooked = false;
@@ -111,7 +118,8 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   const cache = new Map();      // id -> record (LRU)
   const pending = new Map(), writing = new Map(), gone = new Set();
   const index = rec => {
-    const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, created: rec.created, seen: rec.seen || rec.updated || rec.created, ban: banShape(rec.ban), ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })) };
+    const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, created: rec.created, seen: rec.seen || rec.updated || rec.created, ban: banShape(rec.ban), ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })),
+      av: isObj(rec.profile) && typeof rec.profile.av === 'string' ? rec.profile.av.slice(0, 48) : null };       // the profile picture, for lists and the lobby (no disk read)
     const old = meta.get(rec.id); if (old) for (const s of old.ses) if (bySession.get(s.h) === rec.id) bySession.delete(s.h);
     meta.set(rec.id, m); bySub.set(m.sub, rec.id); byPseudo.set(m.pk, rec.id); for (const s of m.ses) bySession.set(s.h, rec.id);
   };
@@ -222,8 +230,9 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   /** Optimistic write: base must be the revision the client started from. */
   function saveProfile(id, profile, base) {
     const rec = get(id); if (!rec) return null;
-    if (base !== rec.rev) return { conflict: true, rev: rec.rev, profile: rec.profile };
+    if (base !== rec.rev) return { conflict: true, rev: rec.rev, profile: rec.profile, adj: rec.adj, pseudo: rec.pseudo };
     const t = now(); rec.profile = profile; rec.rev += 1; rec.updated = t; rec.seen = t;
+    if (Array.isArray(rec.adj)) for (const a of rec.adj) if (isObj(a) && !a.ack && Number.isInteger(a.rev) && base >= a.rev) a.ack = t;       // a device merged from a revision that carried it
     return { ok: true, rev: rec.rev, updated: t, saved: persist(rec) };
   }
   /** Deletes the account file and every session of it. Resolves when the file is gone. */
@@ -254,12 +263,47 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     w.bought.push(entry); w.ec = int(w.ec) + entry.ec;
     return { dup: false, entry, wallet: w, saved: persist(rec) };
   }
+  /** Server-driven change of an account (admin tools today; season rewards and Éclats bought on another device next). Synchronous checks, then
+      one save. u: { pseudo?, profile?, walletEc?, adj?: [{ id, kind, field, value, by? }] }. Every call makes a new sync revision, so each device
+      merges (and gets the adjustments) at its next sync. -> { rec, saved } | { err: 'format' | 'reserved' | 'blocked' | 'taken' } | null (no account). */
+  function serverUpdate(id, u = {}) {
+    const rec = get(id); if (!rec) return null;
+    if (u.pseudo !== undefined && u.pseudo !== rec.pseudo) {
+      const why = checkPseudo(u.pseudo); if (why) return { err: why };
+      const k = pseudoKey(u.pseudo), owner = byPseudo.get(k); if (owner && owner !== id) return { err: 'taken' };
+      const old = pseudoKey(rec.pseudo); if (byPseudo.get(old) === id) byPseudo.delete(old);       // index() adds the new key on persist
+      rec.pseudo = u.pseudo;
+    }
+    if (u.profile !== undefined) rec.profile = u.profile;
+    if (u.walletEc !== undefined) {
+      if (!isObj(rec.wallet)) rec.wallet = { ec: 0, bought: [] };
+      if (!Array.isArray(rec.wallet.bought)) rec.wallet.bought = [];
+      rec.wallet.ec = Math.max(0, Math.min(1e9, Math.floor(Number(u.walletEc) || 0)));
+    }
+    const t = now(); rec.rev += 1; rec.updated = t;
+    if (Array.isArray(u.adj) && u.adj.length) rec.adj = trimAdj([...(Array.isArray(rec.adj) ? rec.adj.filter(isObj) : []), ...u.adj.map(a => ({ ...a, rev: rec.rev, at: t }))], t);
+    return { rec, saved: persist(rec) };
+  }
+  /** A device that merged from revision `rev` has every adjustment up to it: acknowledged (account-server.js live). -> how many newly acknowledged. */
+  function ackAdj(id, rev) {
+    const rec = get(id); if (!rec || !Array.isArray(rec.adj) || !Number.isInteger(rev)) return 0;
+    const t = now(); let n = 0;
+    for (const a of rec.adj) if (isObj(a) && !a.ack && Number.isInteger(a.rev) && a.rev <= rev) { a.ack = t; n++; }
+    if (n) persist(rec);
+    return n;
+  }
+  /** Profile pictures of registered pseudos (memory only). -> { pseudo: avatar id | null } for the pseudos that are accounts. */
+  function avatarsOf(pseudos) {
+    const out = {};
+    for (const p of pseudos) { const id = typeof p === 'string' ? byPseudo.get(pseudoKey(p)) : null, m = id && meta.get(id); if (m && !gone.has(id)) out[p] = m.av || null; }
+    return out;
+  }
   /** The account's payment wallet ({ ec, bought }) or null. */
   function walletOf(id) { const rec = get(id); if (!rec) return null; const w = rec.wallet; return w && typeof w === 'object' && !Array.isArray(w) ? { ec: Math.max(0, Math.floor(+w.ec || 0)), bought: Array.isArray(w.bought) ? w.bought : [] } : { ec: 0, bought: [] }; }
   /** The account's ban while it runs: { until (ms | null = permanent), reason } or null. Memory only (safe on the game loop). */
   function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason } : null; }
   /** Admin listing: one light entry per account, from memory. */
-  function scan() { const out = []; for (const [id, m] of meta) if (!gone.has(id)) out.push({ id, pseudo: m.pseudo, created: m.created, seen: m.seen, ban: m.ban }); return out; }
+  function scan() { const out = []; for (const [id, m] of meta) if (!gone.has(id)) out.push({ id, pseudo: m.pseudo, created: m.created, seen: m.seen, ban: m.ban, av: m.av }); return out; }
   /** Daily upkeep: expired sessions out, accounts unused for 3 years deleted (not while a ban runs: deleting would lift it). */
   async function purge() {
     const t = now(); let sessions = 0, accounts = 0;
@@ -276,9 +320,9 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     dir: root, get size() { return meta.size; }, subHash, checkPseudo,
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
-    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf,
+    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj,
     get pendingWrites() { return pending.size + writing.size; },
   };
 }
 
-module.exports = { createAccountStore, dataDir, checkPseudo, pseudoKey, writeAtomic, writeAtomicSync, PSEUDO_RE, ID_RE, TOKEN_RE, T };
+module.exports = { createAccountStore, dataDir, checkPseudo, pseudoKey, writeAtomic, writeAtomicSync, PSEUDO_RE, ID_RE, TOKEN_RE, T, ADJ_KEEP, ADJ_MAX };

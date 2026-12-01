@@ -226,3 +226,6 @@ export function createLasers(ctx) {
     clear() { used = 0; for (let i = 0; i < MAX_BEAMS; i++) { beams.setMatrixAt(i, zero); dots.setMatrixAt(i, zero); } beams.count = dots.count = 1; beams.instanceMatrix.needsUpdate = dots.instanceMatrix.needsUpdate = true; },
   };
 }
+
+/** attPrice: price in credits of a second-wave attachment (none in this release, so 0). Needed by the account modules (adjustments, sync, admin). */
+export const attPrice = id => (ATTACHMENTS[id] && ATTACHMENTS[id].price) || 0;

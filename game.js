@@ -145,7 +145,7 @@ export function createEngine(opts) {
     if (!world.id) return;
     if (solQ) { if (solQ.indexOf(a) < 0) solQ.push(a); return; }       // loading: the loader builds them one per slice
     a.pal = a.kind === 'zombie' ? null : a.team === 0 || a.team === 1 ? PAL_TEAM[a.team] : PAL_FFA[Math.abs(a.palI | 0) % PAL_FFA.length];
-    a.sol = createSoldier(scene, { palette: a.pal || undefined, weaponId: a.weaponId, kind: a.kind, zombieType: a.zType || undefined, outfit: a.fit || undefined, outfitTeam: a.team }); a.sol.setGround(groundAt); a.ctN = 0;
+    a.sol = createSoldier(scene, { palette: a.pal || undefined, weaponId: a.weaponId, kind: a.kind, zombieType: a.zType || undefined, outfit: a.fit || undefined, outfitTeam: a.team, face: (a.id || '') + '|' + (a.name || '') });       // [humains] face: the seed of his skin tone, face and beard a.sol.setGround(groundAt); a.ctN = 0;
     a.sol.root.position.copy(a.pos); a.shadow = true; attSoldier(a); finSoldier(a);
   }
   /* weapon finishes on third-person soldiers (weapon-skins.js): a material swap on the gun bone. A failure here never touches the match. */

@@ -311,10 +311,13 @@ export function buildSuit(m, o = {}) {
   const nT = m.seg(22, 9);
   const dT = (a, y) => folds * (.012 * Math.sin(a * 3 + y * 11) + .008 * Math.sin(a * 7 - y * 17) * sstep(1.0, 1.15, y)) + torsoAnat(a, y);
   const torso = [[.84, .066, .056, 0], [.875, .098, .076, .004], [.92, .126, .09, .005], [.97, .146, .103, .005], [1.03, .158, .117, 0], [1.09, .15, .111, 0], [1.16, .156, .113, 0], [1.24, .17, .12, 0], [1.32, .182, .125, 0], [1.39, .184, .124, .002], [1.435, .17, .112, .006], [1.465, .138, .094, .006], [1.495, .088, .073, .003], [1.525, .062, .061, -.001], [1.56, .056, .056, -.004]];
-  const rows = m.lod === 2 ? torso.filter((_, i) => i % 2 === 0 || i === torso.length - 1) : torso;
+  // o.neckline: an open collar instead of the closed neck (the standard soldier's own neck comes out of it), lower at the front
+  const torsoN = o.neckline ? [...torso.filter(r => r[0] < 1.47), [1.488, .1, .08, .004], [1.502, .078, .068, .005]] : torso;
+  const rows = m.lod === 2 ? torsoN.filter((_, i) => i % 2 === 0 || i === torsoN.length - 1) : torsoN;
   // the outer end of the shoulder line follows the arm a little (the cap of the sleeve sits on it)
   const tSkin = (x, y, z) => { const w = .28 * sstep(.13, .19, Math.abs(x)) * sstep(1.38, 1.44, y) * sstep(1.52, 1.47, y); if (w < .01) return torsoSkin(x, y); const b = torsoSkin(x, y), out = []; for (let i = 0; i < b.length; i += 2) out.push(b[i], b[i + 1] * (1 - w)); out.push(x < 0 ? BONE.UAL : BONE.UAR, w); return out; };
-  m.loft(rows.map(r => superRing(nT, 0, r[0], r[3], r[1], r[2], 2.5, dT)), { slot, skin: tSkin, crease: 180, capA: true, capB: true, out: (x, y, z) => [x, y > 1.53 ? .4 : y < .86 ? -.4 : 0, z], ao: (x, y) => .72 + .28 * sstep(.86, 1.0, y) });
+  const tilt = o.neckline ? (ring, y) => y > 1.48 ? ring.map(p => { const f = Math.max(0, -p[2] / .08); return [p[0], p[1] - .024 * f * f * sstep(1.48, 1.5, y), p[2]]; }) : ring : (ring) => ring;
+  m.loft(rows.map(r => tilt(superRing(nT, 0, r[0], r[3], r[1], r[2], 2.5, dT), r[0])), { slot, skin: tSkin, crease: 180, capA: true, capB: !o.neckline, out: (x, y, z) => [x, y > 1.53 ? .4 : y < .86 ? -.4 : 0, z], ao: (x, y) => .72 + .28 * sstep(.86, 1.0, y) });
   // legs: one garment with the torso. Toward the top each leg widens and deepens into the hip (their union meets the torso ring at 1.03), their inner
   // sides meet along the centre seam (a gusset: no edge round the crotch); folds at the hip, crotch and knee; an inside-leg seam up close.
   const nL = m.seg(16, 8), legR = [[1.035, .0775], [.985, .082], [.93, .096], [.85, .1], [.79, .098], [.75, .094], [.65, .083], [.57, .074], [.52, .071], [.47, .07], [.4, .07], [.345, .067], [.31, .065], [.28, .063], [.24, .06], [.18, .056], [.13, .052]], bl = o.blouse === false ? 0 : 1;
@@ -640,7 +643,7 @@ function rankFits(fx, fz) {       // once per frame, at most 12 x 12 comparisons
 /** asset = { geos:[LOD0,LOD1,LOD2], cloth:def|null }, material from outfitMaterial. forceLod: test / warm-up only. */
 export function attachInstance(sol, asset, material, forceLod = -1, farMaterial = null) {
   const far = farMaterial || material;
-  const def = asset.cloth, nb = BONE.N + (def ? def.nBones : 0), bones = sol.bones.slice(), inverses = sol.skeleton.boneInverses.slice(), extra = [];
+  const def = asset.cloth, nb = BONE.N + (def ? def.nBones : 0), bones = sol.bones.slice(), inverses = sol.skeleton.boneInverses.slice(0, sol.bones.length), extra = [];
   if (def) for (let r = 1; r <= def.R; r++) for (let c = 0; c < def.C; c++) {
     const b = new THREE.Bone(), i = 3 * (r * def.C + c); b.name = 'cloth' + r + '_' + c; b.position.set(def.bind[i], def.bind[i + 1], def.bind[i + 2]); sol.root.add(b); bones.push(b); extra.push(b);
     inverses.push(new THREE.Matrix4().makeTranslation(-def.bind[i], -def.bind[i + 1], -def.bind[i + 2]));

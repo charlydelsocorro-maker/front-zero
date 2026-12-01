@@ -134,7 +134,7 @@ function M(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   return _mm.compose(_mp.set(x, y, z), _mq.setFromEuler(_e.set(rx, ry, rz, 'XYZ')), _ms.set(sx, sy, sz));
 }
 class Builder {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.pal = []; this.bi = []; this.bw = []; this.idx = []; this.n = 0; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.pal = []; this.bi = []; this.bw = []; this.face = []; this.hasFace = false; this.idx = []; this.n = 0; }
   add(g, bone, paint, mat) {
     if (mat) g.applyMatrix4(mat);
     const p = g.attributes.position.array, nn = g.attributes.normal.array, cnt = g.attributes.position.count, base = this.n;
@@ -146,7 +146,7 @@ class Builder {
         const k = .62 + .62 * vnoise(x * 14, y * 14, z * 14), k2 = vnoise(x * 5 + 3, y * 5, z * 5);
         r *= k * (1 + .25 * k2); gg *= k * (1.08 - .1 * k2); b *= k * (1 + .18 * k2);
       }
-      this.col.push(r, gg, b); this.pal.push(paint[3], paint[4], paint[5]); this.bi.push(bone, 0, 0, 0); this.bw.push(1, 0, 0, 0);
+      this.col.push(r, gg, b); this.pal.push(paint[3], paint[4], paint[5]); this.bi.push(bone, 0, 0, 0); this.bw.push(1, 0, 0, 0); this.face.push(0, 0, 0, 0);
     }
     const ix = g.index;
     if (ix) for (let i = 0; i < ix.count; i++) this.idx.push(base + ix.array[i]);
@@ -157,7 +157,8 @@ class Builder {
   addBody(b) {
     const base = this.n;
     for (let i = 0; i < b.n * 3; i++) { this.pos.push(b.pos[i]); this.nor.push(b.nor[i]); this.col.push(b.col[i]); this.pal.push(b.pal[i]); }
-    for (let i = 0; i < b.n * 4; i++) { this.bi.push(b.si[i]); this.bw.push(b.sw[i]); }
+    for (let i = 0; i < b.n * 4; i++) { this.bi.push(b.si[i]); this.bw.push(b.sw[i]); this.face.push(b.face ? b.face[i] : 0); }
+    if (b.face) this.hasFace = true;
     for (let i = 0; i < b.idx.length; i++) this.idx.push(base + b.idx[i]);
     this.n += b.n;
   }
@@ -522,6 +523,7 @@ function toGeo(bd, sc) {
   geo.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(bd.pal), 3));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  if (bd.hasFace) geo.setAttribute('aFace', new THREE.BufferAttribute(new Float32Array(bd.face), 4));      // [humains] face shape offset + beard
   geo.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(bd.idx), 1) : new THREE.BufferAttribute(new Uint16Array(bd.idx), 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 2.6);
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(-1.8, -.3, -1.8), new THREE.Vector3(1.8, 2.3, 1.8));
@@ -567,6 +569,24 @@ function getAsset(kind, sub) {
 }
 
 // ---------------------------------------------------------------- material (palette + camo in shader)
+// [humains] each soldier's look, from a stable seed (actor id and name): skin tone, face shape (lean / average / broad), beard (shaved / stubble / short)
+const SKIN_TONES = [0xc99a7a, 0xa97a5c, 0x87593f, 0x5a3a28], HAIR_C = 0x231a13;
+const BEARD = [[.16, 0], [.42, .0006], [.86, .0034]];      // colour amount, thickness (m)
+const LOOK0 = { skin: 1, shape: 0, beard: 0, key: '1/0/0' };
+/** Look of a soldier from any seed (string or number), or an explicit { skin, shape, beard }; the same seed gives the same look on every screen. */
+export function lookOf(seed) {
+  if (seed && typeof seed === 'object') { const k = { skin: ((seed.skin | 0) % 4 + 4) % 4, shape: Math.max(-1, Math.min(1, seed.shape | 0)), beard: Math.max(0, Math.min(2, seed.beard | 0)) }; k.key = k.skin + '/' + k.shape + '/' + k.beard; return k; }
+  if (seed === undefined || seed === null || seed === '') return LOOK0;
+  let h = 2166136261; const t = String(seed); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; h >>>= 0;
+  const k = { skin: h % 4, shape: ((h >>> 4) % 3) - 1, beard: (h >>> 8) % 3 }; k.key = k.skin + '/' + k.shape + '/' + k.beard; return k;
+}
+/** The look as a matrix for the extra 'look' bone (read in the vertex shader with getBoneMatrix): skin rgb + beard amount, beard rgb + face shape,
+ *  beard thickness; its translation is far above the soldier so code scanning bone positions (zone-squads.js) ignores it. */
+function lookMatrix(L) {
+  const skin = new THREE.Color(SKIN_TONES[L.skin]), bd = BEARD[L.beard], beard = L.beard === 2 ? new THREE.Color(HAIR_C).lerp(skin, .18) : skin.clone().multiply(new THREE.Color(.5, .52, .58));
+  return new THREE.Matrix4().fromArray([skin.r, skin.g, skin.b, bd[0], beard.r, beard.g, beard.b, L.shape, bd[1], 0, 0, 0, 0, 1e4, 0, 1]);
+}
 const matCache = new Map();
 function getMaterial(pal, camo) {
   const key = pal.join(',') + '|' + camo;
@@ -576,11 +596,11 @@ function getMaterial(pal, camo) {
   m.userData.uniforms = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPal;\nvarying vec3 vPal;\nvarying vec3 vBP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPal = aPal; vBP = position;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPal;\nattribute vec4 aFace;\nvarying vec3 vPal;\nvarying vec3 vBP;\nvarying vec3 vSkin;\nvarying vec4 vBeard;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPal = aPal; vBP = position;\n#ifdef USE_SKINNING\n mat4 fzL = getBoneMatrix(' + NB + '.0); vSkin = fzL[0].rgb; vBeard = vec4(fzL[1].rgb, fzL[0].w * aFace.w);\n transformed += aFace.xyz * fzL[1].w + normal * (aFace.w * fzL[2].x);\n#else\n vSkin = vec3(1.0); vBeard = vec4(0.0);\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 uBase; uniform vec3 uDark; uniform vec3 uLight; uniform float uCamo;
-varying vec3 vPal; varying vec3 vBP;
+varying vec3 vPal; varying vec3 vBP; varying vec3 vSkin; varying vec4 vBeard;
 float fzH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float fzN(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
  return mix(mix(mix(fzH(i), fzH(i + vec3(1,0,0)), f.x), mix(fzH(i + vec3(0,1,0)), fzH(i + vec3(1,1,0)), f.x), f.y),
@@ -595,9 +615,11 @@ float fzN(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 
    cc = mix(cc, uLight, smoothstep(0.66, 0.7, n2) * 0.4 * uCamo);
    cc *= 0.92 + 0.16 * fzN(vBP * 60.0);
    diffuseColor.rgb *= mix(vec3(1.0), cc, min(fzW, 1.0));
- }`);
+ }
+ if (vPal.x < -0.5) diffuseColor.rgb *= mix(vSkin, vBeard.rgb, clamp(vBeard.a, 0.0, 1.0));       // skin: the soldier's tone, darker where his beard grows
+`);
   };
-  m.customProgramCacheKey = () => 'fz-soldier-v1';
+  m.customProgramCacheKey = () => 'fz-soldier-v3';
   matCache.set(key, m);
   return m;
 }
@@ -664,13 +686,16 @@ export function createSoldier(scene, opts = {}) {
   const pal = Array.isArray(opts.palette) && opts.palette.length >= 3 ? opts.palette : (kind === 'zombie' ? [0x5a5248, 0x2e2a26, 0x8a8070] : [0x4c5238, 0x2a2e22, 0x7c7a5c]);
   const A = getAsset(kind, sub), RD = A.rag, B = A.B, OFF = A.OFF, W = A.W, zk = A.zk;
   const K = zk || SOLDIER_K, isZ = kind === 'zombie', sx = A.sc[0], sy = A.sc[1];
-  const material = getMaterial(pal, isZ ? .35 : 1);
+  const look = isZ ? null : lookOf(opts.face), material = getMaterial(pal, isZ ? .35 : 1);
 
   const root = new THREE.Group(); root.name = isZ ? 'zombie' : 'soldier';
   const bones = [];
   for (let i = 0; i < NB; i++) { const b = new THREE.Bone(); b.name = NAMES[i]; bones.push(b); }
   for (let i = 0; i < NB; i++) { const p = PARENT[i]; bones[i].position.copy(OFF[i]); (p < 0 ? root : bones[p]).add(bones[i]); }
-  const skeleton = new THREE.Skeleton(bones, A.inv.slice());
+  // [humains] a soldier's look rides in one more bone matrix, after the 18 real bones (s.bones keeps the 18; outfits rebuild their own skeleton)
+  const skBones = bones.slice(), skInv = A.inv.slice();
+  if (look) { const lb = new THREE.Bone(); lb.name = 'look'; lb.matrixAutoUpdate = false; lb.matrixWorldAutoUpdate = false; lb.matrixWorld.copy(lookMatrix(look)); skBones.push(lb); skInv.push(new THREE.Matrix4()); }
+  const skeleton = new THREE.Skeleton(skBones, skInv);
   const mesh = new THREE.SkinnedMesh(A.geo, material);
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.boundingSphere = A.geo.boundingSphere.clone(); mesh.boundingBox = A.geo.boundingBox.clone();
@@ -1391,7 +1416,7 @@ export function createSoldier(scene, opts = {}) {
 
   // --------------------------------------------------------------- public API
   const s = {
-    root, mesh, skeleton, bones, kind, type: sub, dead: false,
+    root, mesh, skeleton, bones, kind, type: sub, dead: false, look,
     /** Number of foot contacts so far (a swinging foot touching down while walking): the engine plays the footstep on each new one. */
     get contacts() { return contacts; },
     /** Ground lookup for foot placement on steps: fn(x, y, z) -> height of the highest surface at or just above y. */

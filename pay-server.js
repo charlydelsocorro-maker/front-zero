@@ -31,6 +31,8 @@ const PACKS = Object.freeze([
 const OFFERS = Object.freeze({ BASE_RATE: 100, WEEKEND_POINTS: 15 });
 const SID_RE = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 const STRIPE_API = 'https://api.stripe.com/v1';
+/** Stripe error texts can quote a (masked) key: never let any part of a key reach the logs. */
+const hideKeys = m => String(m || '').replace(/(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9*]+/g, '[key]').replace(/whsec_[A-Za-z0-9*]+/g, '[key]');
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nf = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');       // 1200 -> 1 200 (a plain space)
 
@@ -140,7 +142,7 @@ function createPay(api) {
       custom_text: { submit: { message: 'Les Éclats sont livrés tout de suite sur ton compte : en payant, tu demandes cette livraison immédiate et tu renonces à ton droit de rétractation.' } },
       success_url: ret + 'pay=ok&sid={CHECKOUT_SESSION_ID}', cancel_url: ret + 'pay=cancel',
     });
-    if (!r.ok || !r.j.url || !SID_RE.test(String(r.j.id || ''))) { console.error('[pay] checkout refused by Stripe:', r.status, r.j && r.j.error && r.j.error.message); return ctx.end(502, { v: 1, err: 'stripe', ...extra }); }
+    if (!r.ok || !r.j.url || !SID_RE.test(String(r.j.id || ''))) { console.error('[pay] checkout refused by Stripe:', r.status, hideKeys(r.j && r.j.error && r.j.error.message)); return ctx.end(502, { v: 1, err: 'stripe', ...extra }); }
     ctx.end(200, { v: 1, url: r.j.url, sid: r.j.id, ec: q.total, ...extra });
   });
 

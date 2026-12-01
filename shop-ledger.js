@@ -105,6 +105,18 @@ export function attachLedger(p, ctx) {
       const amount = Math.max(0, Math.floor(+n || 0)); if (!amount) return d.ec;
       return inLock(() => { sync(); d.ec = Math.min(1e9, d.ec + amount); ctx.save(); return d.ec; });
     },
+    /** [admin-2] Server adjustments (account-adjust.js): owns, or no longer owns, an item at once, no credits involved. kind 'weapon' | 'outfit' |
+        'finish' | 'gear'. The caller holds the shop lock, has called sync() and saves. In the test mode everything stays usable: only what is
+        really owned (the save) changes. -> true when the kind is known. */
+    setOwned(kind, id, on) {
+      if (typeof id !== 'string') return false;
+      const put = (list, yes) => { if (!Array.isArray(list)) return; const i = list.indexOf(id); if (yes && i < 0) list.push(id); else if (!yes && i >= 0) list.splice(i, 1); };
+      if (kind === 'weapon') { put(real.weapons, on); if (!TEST || on) put(d.weapons, on); return true; }
+      if (kind === 'outfit') { if (isBase(id)) { put(real.outfits, on); if (!TEST || on) put(d.outfits, on); } else put(d.cos.out, on); return true; }
+      if (kind === 'finish') { put(d.cos.fin, on); return true; }
+      if (kind === 'gear') { if (!Array.isArray(d.gxOwned)) d.gxOwned = []; put(d.gxOwned, on); return true; }
+      return false;
+    },
     newToken: () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     /** One purchase. token: unique for this confirmation, so replaying it never pays twice. Resolves { ok, reason, cost, missing, cr }. */
     async purchase({ kind, id, set, token }) {

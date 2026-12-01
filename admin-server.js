@@ -13,23 +13,57 @@
      POST /api/admin/kick   {id}                                -> {kicked}    the account's game sockets leave their room and are closed now
      GET  /api/admin/online                                     -> {rooms:[{code, mode, map, state, pub, match, players:[{name, acct?|guest}], bots}], sockets, accounts}
      GET  /api/admin/log                                        -> {items}     the last 100 log lines, newest first
+     POST /api/admin/edit   {id, ops:[{kind, field, value}], note?}  -> {account, changes}   1..24 changes in one revision (FIELDS below)
    A ban is stored in the account record (account-store.js setBan): ban = { until: ms | null (permanent), reason, by: admin id, at: ms }. It is enforced
    by account-server.js (sign-in, pseudo creation, every authenticated call: 403 {err:'banned', until, reason}; game socket: create / join / quick
    answered {t:'error', code:'banned', until, reason}). On ban the account's live game sockets get that message and are closed (code 4003 'banned');
    a kick sends {t:'error', code:'kicked'} and closes them (4001 'kicked'). Sessions are never deleted by a ban: refused while it runs, valid again after.
    An admin account cannot be banned (remove it from FZ_ADMINS first). Guests have no account: they cannot be banned here.
    Log: <data dir>/admin-log.jsonl, append only, one JSON object per line:
-     { t: ISO time, at: ms, admin: id, adminPseudo, action: 'ban' | 'unban' | 'kick', target: id, pseudo, details }. */
+     { t: ISO time, at: ms, admin: id, adminPseudo, action: 'ban' | 'unban' | 'kick' | 'edit', target: id, pseudo, details }.
+     edit: details = { changes: [{ field, kind, value, before, after, n?, device? }], note }; lists log the ids asked for that were owned before
+     and after, plus the counts n: [before, after]; device-only fields log the last device report as `before`.
+   Editing (POST /api/admin/edit). The profile is written by the player's devices (account-sync.js merges them), so a change made here must WIN on
+   every device at its next sync, lower values included. Each change is applied here to the stored profile (checked against the same SCHEMA as a
+   PUT /api/me) AND recorded as an adjustment { id, kind, field, value } (account-store.js serverUpdate): every device applies each adjustment once,
+   to its own save and to the base it merges from, so its unsent progress cannot bring an old value back. Fields:
+     xp, cr                         set | add (add may be negative; the result is kept within the schema)
+     ec                             set | add: the server wallet (rec.wallet.ec) AND, by adjustment, each device's Éclats balance (local today)
+     weapons, outfits, cos.fin, cos.out, gxOwned, attOwned, avOwned    add | del (value: an id or a list of 1..50 ids)
+     av                             set (an avatar-data.js id, or null for the default picture)
+     wstats.<weapon>                set {xp, kills, heads, wins} (the weapon's record)
+     pass.tier, pass.prem, streak   set: local to each device (season pass save, login streak), so carried by the adjustment only
+     pseudo                         set: same rules and uniqueness as a new account; devices take the new pseudo from GET /api/me
+   Real time: the account's pages waiting on GET /api/me/live (account-server.js) are answered at once (wake): they pull and apply the change within a
+   second, in a match, a lobby or the menu; a ban answers them 403 banned (the suspension notice shows on the menu too). The live game sockets of the
+   account are also told {t:'acct', sync:1} (older pages ignore it).
+   adjust(id, ops, by) does the same for other server modules (season rewards, Éclats bought on another device), logged as action 'adjust'. */
 
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const ID_RE = /^[a-f0-9]{32}$/;
+const BAD_KEY = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
 const DUR = { '1h': 36e5, '1d': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, perm: null };
 const XP_PER_LEVEL = 1000;       // the game's levels: attachments.js levelOfXp = floor(xp / 1000) + 1
 const MAX_RESULTS = 20, LOG_LINES = 100, LOG_TAIL = 256 * 1024;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const len = a => (Array.isArray(a) ? a.length : 0);
+const arr = a => (Array.isArray(a) ? a.slice() : []);
+
+/* ---------- editable fields ---------- */
+const OBJ_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$/;       // the profile schema's item ids (account-server.js ID)
+const NUMS = { xp: { lo: 0, hi: 1e10 }, cr: { lo: 0, hi: 1e9 }, ec: { lo: 0, hi: 1e9, wallet: true } };
+const LISTS = { weapons: { path: ['weapons'], max: 200 }, outfits: { path: ['outfits'], max: 200 }, 'cos.fin': { path: ['cos', 'fin'], max: 400 }, 'cos.out': { path: ['cos', 'out'], max: 200 },
+  gxOwned: { path: ['gxOwned'], max: 100 }, attOwned: { path: ['attOwned'], max: 60 }, avOwned: { path: ['avOwned'], max: 64, av: true } };
+const DEVICE = { 'pass.tier': { lo: 1, hi: 100, rep: 'pt' }, 'pass.prem': { bool: true, rep: 'pp' }, streak: { lo: 0, hi: 7, rep: 'sd' } };
+const SLOT_DEF = { primary: 'ar', secondary: 'p9', gear: 'frag' };       // profile.js SLOT_DEF: an emptied slot goes back to the starting weapon
+const FIELDS = Object.freeze([...Object.keys(NUMS), ...Object.keys(LISTS), 'av', 'wstats.<weapon>', ...Object.keys(DEVICE), 'pseudo']);
+const MAX_OPS = 24, MAX_IDS = 50;
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(v)));
+const getAt = (o, p) => p.reduce((x, k) => (isObj(x) ? x[k] : undefined), o);
+const setAt = (o, p, v) => { let x = o; for (let i = 0; i < p.length - 1; i++) { if (!isObj(x[p[i]])) x[p[i]] = {}; x = x[p[i]]; } x[p[p.length - 1]] = v; };
+let AvData = null; try { AvData = require('./avatar-data.js'); } catch { AvData = null; }
 
 /** FZ_ADMINS -> { ids: Set of account ids, bad: entries that are not account ids } */
 function parseAdmins(v) {
@@ -44,9 +78,12 @@ function cleanReason(v) {
   return c.length >= 1 && c.length <= 200 ? c : null;
 }
 
-/** api: { env, store, now, rooms, sockets() (the game's WebSocket clients, each with .player), send(p, msg), leave(p), shape, bearer, withSession, body, allowAcct } */
+/** api: { env, store, now, rooms, sockets() (the game's WebSocket clients, each with .player), send(p, msg), leave(p), shape, bearer, withSession, body, allowAcct,
+         checkProfile (account-server.js), AVATARS (Set of avatar ids) } */
 function createAdmin(api) {
   const { store, rooms, send, leave, shape, bearer, withSession, body, allowAcct } = api;
+  const checkProfile = api.checkProfile || (v => ({ value: v })), AVATARS = api.AVATARS || new Set(AvData ? AvData.IDS : []);
+  const wake = api.wake || (() => 0);       // account-server.js live: the account's open pages, at once
   const env = api.env || process.env, now = api.now || Date.now, sockets = api.sockets || (() => []);
   const { ids: ADMINS, bad } = parseAdmins(env.FZ_ADMINS);
   if (bad) console.warn(`[admin] FZ_ADMINS: ${bad} entry(ies) ignored (an account id is 32 hexadecimal characters)`);
@@ -82,7 +119,7 @@ function createAdmin(api) {
   function log(s, action, rec, details) {
     const t = now();
     const line = JSON.stringify({ t: new Date(t).toISOString(), at: t, admin: s.id, adminPseudo: s.rec.pseudo, action, target: rec.id, pseudo: rec.pseudo, details: details || null }) + '\n';
-    console.log(`[admin] ${action} ${rec.pseudo} by ${s.rec.pseudo}${details && details.dur ? ' (' + details.dur + ')' : ''}`);
+    console.log(`[admin] ${action} ${rec.pseudo} by ${s.rec.pseudo}${details && details.dur ? ' (' + details.dur + ')' : ''}${details && Array.isArray(details.changes) ? ' (' + details.changes.map(c => c.field).join(', ') + ')' : ''}`);
     chain = chain.then(() => fs.promises.mkdir(path.dirname(LOG), { recursive: true, mode: 0o700 })).then(() => fs.promises.appendFile(LOG, line, { mode: 0o600 }))
       .catch(e => console.error('[admin] log write failed:', e && e.message));
     return chain;
@@ -104,10 +141,10 @@ function createAdmin(api) {
   const pseudoOf = id => { const r = typeof id === 'string' && ID_RE.test(id) ? store.get(id) : null; return r ? r.pseudo : null; };
   function brief(a, live) {
     const b = a.ban && (a.ban.until === null || a.ban.until > now()) ? { until: a.ban.until, reason: a.ban.reason } : null;
-    return { id: a.id, pseudo: a.pseudo, created: a.created || null, seen: a.seen || null, ban: b, online: live.has(a.id) ? 1 : 0, ...(isAdmin(a.id) ? { admin: 1 } : null) };
+    return { id: a.id, pseudo: a.pseudo, created: a.created || null, seen: a.seen || null, ban: b, online: live.has(a.id) ? 1 : 0, ...(isAdmin(a.id) ? { admin: 1 } : null), ...(a.av ? { av: a.av } : null) };
   }
   function view(rec) {
-    const t = now(), p = isObj(rec.profile) ? rec.profile : {}, cos = isObj(p.cos) ? p.cos : {};
+    const t = now(), p = isObj(rec.profile) ? rec.profile : {}, cos = isObj(p.cos) ? p.cos : {}, w = isObj(rec.wallet) ? rec.wallet : null;
     const xp = Number.isFinite(p.xp) ? p.xp : 0;
     const ec = [p.ec, rec.ec, isObj(rec.wallet) ? rec.wallet.ec : undefined].find(v => Number.isFinite(v));       // Éclats: only once the server keeps them (today the balance is local to each device)
     const b = isObj(rec.ban) ? rec.ban : null;
@@ -119,6 +156,13 @@ function createAdmin(api) {
         outfits: len(p.outfits), weapons: len(p.weapons), finishes: len(cos.fin), special: len(cos.out), gear: len(p.gxOwned), empty: !rec.profile },
       ban: b ? { until: b.until === null ? null : Number(b.until), reason: String(b.reason || ''), at: b.at || null, by: b.by || null, byPseudo: pseudoOf(b.by), active: b.until === null || b.until > t } : null,
       admin: isAdmin(rec.id), online: live.map(where),
+      // editing (admin-ui.js): what is owned, the picture, the wallet, the last device report and the adjustments still on their way
+      av: typeof p.av === 'string' ? p.av : null,
+      owned: { weapons: arr(p.weapons), outfits: arr(p.outfits), fin: arr(cos.fin), out: arr(cos.out), gx: arr(p.gxOwned), att: arr(p.attOwned), av: arr(p.avOwned) },
+      wstats: isObj(p.wstats) ? p.wstats : {},
+      wallet: { ec: w && Number.isFinite(w.ec) ? Math.max(0, Math.floor(w.ec)) : 0, bought: w && Array.isArray(w.bought) ? w.bought.slice(-5).map(b => ({ pack: b.pack, ec: b.ec, cents: b.cents, test: !!b.test, at: b.at })) : [], n: w && Array.isArray(w.bought) ? w.bought.length : 0 },
+      rep: isObj(p.rep) ? p.rep : null,
+      adj: Array.isArray(rec.adj) ? rec.adj.filter(isObj).slice(-12).reverse().map(a => ({ id: a.id, kind: a.kind, field: a.field, value: a.value, at: a.at || null, ack: a.ack || null })) : [],
     };
   }
 
@@ -166,7 +210,8 @@ function createAdmin(api) {
     const r = store.setBan(b.id, { until, reason, by: s.id, at: t }); if (!r) return ctx.end(404, { v: 1, err: 'not_found' });
     await r.saved;
     const kicked = closeAccount(b.id, 4003, 'banned', { t: 'error', code: 'banned', until, reason });
-    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked });
+    const pages = wake(b.id, { until, reason });       // pages on the menu (no game socket) see the suspension now
+    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked, pages });
     return ctx.end(200, { v: 1, ban: { until, reason, at: t }, kicked, ...extra });
   }
   async function unban(ctx, s, extra) {
@@ -203,11 +248,155 @@ function createAdmin(api) {
     return ctx.end(200, { v: 1, items: await tail(LOG_LINES), ...extra });
   }
 
+  /* ---------- editing ---------- */
+  /** One change as sent -> { op } (normalised) or { path } (what is wrong). */
+  function norm(o, i, internal) {
+    const at = `ops[${i}]`;
+    if (!isObj(o)) return { path: at };
+    const bad = shape(o, ['kind', 'field', 'value'], internal ? ['ref'] : []); if (bad) return { path: `${at}.${bad}` };
+    if (o.ref !== undefined && (o.field !== 'ec' || typeof o.ref !== 'string' || !o.ref || o.ref.length > 220)) return { path: `${at}.ref` };
+    const { kind, field } = o; let v = o.value;
+    if (typeof field !== 'string' || typeof kind !== 'string') return { path: `${at}.field` };
+    if (own(NUMS, field)) {
+      const f = NUMS[field];
+      if (kind !== 'set' && kind !== 'add') return { path: `${at}.kind` };
+      if (!Number.isInteger(v) || (kind === 'set' ? v < f.lo || v > f.hi : Math.abs(v) > f.hi)) return { path: `${at}.value` };
+      return { op: { kind, field, value: v, ...(o.ref !== undefined ? { ref: o.ref } : null) } };
+    }
+    if (own(LISTS, field)) {
+      if (kind !== 'add' && kind !== 'del') return { path: `${at}.kind` };
+      if (typeof v === 'string') v = [v];
+      if (!Array.isArray(v) || !v.length || v.length > MAX_IDS || !v.every(x => typeof x === 'string' && OBJ_ID.test(x) && (!LISTS[field].av || AVATARS.has(x)))) return { path: `${at}.value` };
+      return { op: { kind, field, value: [...new Set(v)] } };
+    }
+    if (own(DEVICE, field)) {
+      const f = DEVICE[field];
+      if (kind !== 'set') return { path: `${at}.kind` };
+      if (f.bool ? typeof v !== 'boolean' : !Number.isInteger(v) || v < f.lo || v > f.hi) return { path: `${at}.value` };
+      return { op: { kind, field, value: v } };
+    }
+    if (field === 'av') {
+      if (kind !== 'set') return { path: `${at}.kind` };
+      if (v !== null && !(typeof v === 'string' && AVATARS.has(v))) return { path: `${at}.value` };
+      return { op: { kind, field, value: v } };
+    }
+    if (field === 'pseudo') {
+      if (kind !== 'set') return { path: `${at}.kind` };
+      if (typeof v !== 'string' || v.length > 16) return { path: `${at}.value` };
+      return { op: { kind, field, value: v } };
+    }
+    const m = /^wstats\.([A-Za-z0-9][A-Za-z0-9_.-]{0,31})$/.exec(field);
+    if (m && !BAD_KEY.has(m[1])) {
+      if (kind !== 'set') return { path: `${at}.kind` };
+      if (!isObj(v) || Object.keys(v).sort().join() !== 'heads,kills,wins,xp' || !['xp', 'kills', 'heads', 'wins'].every(k => Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= (k === 'xp' ? 1e10 : 1e9))) return { path: `${at}.value` };
+      return { op: { kind, field, value: { xp: v.xp, kills: v.kills, heads: v.heads, wins: v.wins } } };
+    }
+    return { path: `${at}.field` };
+  }
+  /** Applies normalised changes to a copy of the record's data. -> { err } | { pseudo?, profile?, walletEc?, adj, changes } (nothing saved yet). */
+  function applyOps(rec, ops) {
+    const p = isObj(rec.profile) ? JSON.parse(JSON.stringify(rec.profile)) : {}, rp = isObj(p.rep) ? p.rep : {};
+    const changes = [], adj = [];
+    let touched = false, pseudo, walletEc, wallet0 = null;
+    const levelOf = xp => Math.floor((Number.isFinite(xp) ? xp : 0) / XP_PER_LEVEL) + 1;
+    const fixRemoved = (field, gone) => {       // what a removed item leaves behind in the choices
+      const g = new Set(gone);
+      if (field === 'weapons') for (const k of Object.keys(SLOT_DEF)) if (g.has(p[k])) p[k] = SLOT_DEF[k];
+      if (field === 'outfits' && g.has(p.outfit)) p.outfit = 'desert';
+      if (field === 'cos.fin' && isObj(p.cos) && isObj(p.cos.w)) for (const k of Object.keys(p.cos.w)) if (g.has(p.cos.w[k])) delete p.cos.w[k];
+      if (field === 'cos.out' && isObj(p.cos) && g.has(p.cos.outfit)) p.cos.outfit = null;
+      if (field === 'gxOwned' && isObj(p.gx)) for (const k of Object.keys(p.gx)) if (g.has(p.gx[k])) delete p.gx[k];
+      if (field === 'avOwned' && g.has(p.av) && !(AvData && AvData.freeAt(p.av, levelOf(p.xp)))) delete p.av;
+    };
+    for (const op of ops) {
+      const { kind, field, value } = op;
+      if (field === 'pseudo') { changes.push({ field, kind, value, before: rec.pseudo, after: value }); pseudo = value; if (isObj(rec.profile)) { p.name = value; touched = true; } continue; }
+      if (own(NUMS, field)) {
+        const f = NUMS[field];
+        if (f.wallet && op.ref) changes.push({ field, kind, value, ref: op.ref, before: null, after: null, device: Number.isInteger(rp.ec) ? rp.ec : null });       // a payment already in the wallet: the devices only
+        else if (f.wallet) { if (wallet0 === null) { const w = store.walletOf(rec.id); wallet0 = walletEc = w ? w.ec : 0; } const before = walletEc; walletEc = clampInt(kind === 'set' ? value : before + value, f.lo, f.hi); changes.push({ field, kind, value, before, after: walletEc, device: Number.isInteger(rp.ec) ? rp.ec : null }); }
+        else { const before = Number.isInteger(p[field]) ? p[field] : 0, after = clampInt(kind === 'set' ? value : before + value, f.lo, f.hi); p[field] = after; touched = true; changes.push({ field, kind, value, before, after }); }
+        adj.push(op); continue;
+      }
+      if (own(LISTS, field)) {
+        const f = LISTS[field], cur = arr(getAt(p, f.path)).filter(x => typeof x === 'string');
+        const next = kind === 'add' ? [...new Set([...cur, ...value])] : cur.filter(x => !value.includes(x));
+        if (next.length > f.max) return { err: 'schema', path: field };
+        setAt(p, f.path, next); touched = true;
+        if (kind === 'del') fixRemoved(field, value.filter(x => cur.includes(x)));
+        changes.push({ field, kind, value, before: value.filter(x => cur.includes(x)), after: value.filter(x => next.includes(x)), n: [cur.length, next.length] });
+        adj.push(op); continue;
+      }
+      if (own(DEVICE, field)) { changes.push({ field, kind, value, before: own(rp, DEVICE[field].rep) ? rp[DEVICE[field].rep] : null, after: value, device: true }); adj.push(op); continue; }
+      if (field === 'av') {
+        const before = typeof p.av === 'string' ? p.av : null;
+        if (value === null) delete p.av; else p.av = value;
+        touched = true; changes.push({ field, kind, value, before, after: value }); adj.push(op);
+        if (value !== null && AvData && !AvData.usable(value, levelOf(p.xp), p.avOwned)) {       // a locked picture the admin hands out: it is given too
+          const cur = arr(p.avOwned); p.avOwned = [...cur, value];
+          changes.push({ field: 'avOwned', kind: 'add', value: [value], before: [], after: [value], n: [cur.length, cur.length + 1] }); adj.push({ kind: 'add', field: 'avOwned', value: [value] });
+        }
+        continue;
+      }
+      const wk = field.slice(7);       // wstats.<weapon>
+      const before = isObj(p.wstats) && isObj(p.wstats[wk]) ? p.wstats[wk] : null;
+      p.wstats = { ...(isObj(p.wstats) ? p.wstats : {}), [wk]: value }; touched = true;
+      if (Object.keys(p.wstats).length > 120) return { err: 'schema', path: field };
+      changes.push({ field, kind, value, before, after: value }); adj.push(op);
+    }
+    if (touched && Number.isInteger(p.seenLevel) && p.seenLevel > levelOf(p.xp)) p.seenLevel = levelOf(p.xp);       // XP lowered: level-up rewards show again when earned again
+    let profile;
+    if (touched) { const c = checkProfile(p); if (c.path) return { err: 'schema', path: c.path }; profile = c.value; }
+    return { pseudo, profile, walletEc, adj, changes };
+  }
+  const newAdjId = () => 'a' + crypto.randomBytes(6).toString('hex');
+  /** Tells the account's open game sockets to sync now (a page in its menus pulls at once; older pages ignore the message). */
+  function nudge(id) {
+    let n = 0;
+    for (const ws of sockets()) { const p = ws && ws.player; if (!p || p.acct !== id || ws.readyState !== OPEN) continue; try { if (send) { send(p, { t: 'acct', sync: 1 }); n++; } } catch { /* closing */ } }
+    return n;
+  }
+  /** Validates and applies, then one save. -> { status, j } */
+  async function commit(id, rawOps, by, note, internal) {
+    if (!Array.isArray(rawOps) || !rawOps.length || rawOps.length > MAX_OPS) return { status: 400, j: { err: 'schema', path: 'ops' } };
+    const ops = [];
+    for (let i = 0; i < rawOps.length; i++) { const r = norm(rawOps[i], i, internal); if (r.path) return { status: 400, j: { err: 'schema', path: r.path } }; ops.push(r.op); }
+    if (ops.filter(o => o.field === 'pseudo').length > 1) return { status: 400, j: { err: 'schema', path: 'pseudo' } };
+    const rec = store.get(id); if (!rec) return { status: 404, j: { err: 'not_found' } };
+    const a = applyOps(rec, ops); if (a.err) return { status: 400, j: { err: a.err, path: a.path } };
+    const u = store.serverUpdate(id, { pseudo: a.pseudo, profile: a.profile, walletEc: a.walletEc, adj: a.adj.map(o => ({ id: newAdjId(), kind: o.kind, field: o.field, value: o.value, ...(o.ref ? { ref: o.ref } : null), by })) });
+    if (!u) return { status: 404, j: { err: 'not_found' } };
+    if (u.err) return { status: u.err === 'taken' ? 409 : 400, j: { err: 'pseudo', why: u.err } };
+    await u.saved;
+    return { status: 200, rec: u.rec, changes: a.changes, nudged: nudge(id), pages: wake(id), note };
+  }
+  async function edit(ctx, s, extra) {
+    if (!allowAcct(s.id)) { ctx.req.resume(); return ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '3' }); }
+    const b = await body(ctx, 8192); if (b === null) return;
+    const bad = shape(b, ['id', 'ops'], ['note']); if (bad) return ctx.end(400, { v: 1, err: 'schema', path: bad });
+    if (!idOf(b.id)) return ctx.end(400, { v: 1, err: 'schema', path: 'id' });
+    let note = null; if (b.note !== undefined && b.note !== '') { note = cleanReason(b.note); if (note === null) return ctx.end(400, { v: 1, err: 'schema', path: 'note' }); }
+    const r = await commit(b.id, b.ops, s.id, note);
+    if (r.status !== 200) return ctx.end(r.status, { v: 1, ...r.j });
+    await log(s, 'edit', r.rec, { changes: r.changes, note, nudged: r.nudged, pages: r.pages });
+    return ctx.end(200, { v: 1, account: view(r.rec), changes: r.changes, pages: r.pages, ...extra });
+  }
+  /** For other server modules (season rewards, Éclats bought on another device): same fields and checks, logged as 'adjust' by `by` (a label).
+      An 'ec' change may carry ref (a payment id already credited to rec.wallet): the wallet is then left alone and a device that credited that
+      payment itself (eclats-pay.js 'frontzero.pay') skips it. -> Promise<{ ok: true, changes } | { ok: false, status, err, path?, why? }> */
+  async function adjust(id, ops, by = 'server') {
+    const r = await commit(id, ops, String(by).slice(0, 40), null, true);
+    if (r.status !== 200) return { ok: false, status: r.status, ...r.j };
+    await log({ id: String(by).slice(0, 40), rec: { pseudo: String(by).slice(0, 40) } }, 'adjust', r.rec, { changes: r.changes, nudged: r.nudged, pages: r.pages });
+    return { ok: true, changes: r.changes };
+  }
+
   const routes = {
     'GET /api/admin/accounts': ['read', gate(search)], 'GET /api/admin/account': ['read', gate(detail)], 'GET /api/admin/online': ['read', gate(online)], 'GET /api/admin/log': ['read', gate(logView)],
     'POST /api/admin/ban': ['write', gate(ban)], 'POST /api/admin/unban': ['write', gate(unban)], 'POST /api/admin/kick': ['write', gate(kick)],
+    'POST /api/admin/edit': ['write', gate(edit)],
   };
-  return { isAdmin, routes, closeAccount, count: ADMINS.size };
+  return { isAdmin, routes, closeAccount, adjust, count: ADMINS.size };
 }
 
-module.exports = { createAdmin, parseAdmins, cleanReason, DUR };
+module.exports = { createAdmin, parseAdmins, cleanReason, DUR, FIELDS };

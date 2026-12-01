@@ -1,6 +1,8 @@
 // FRONT ZÉRO — the account panel (loaded by account-ui.js on click, never at boot). Loads Google Identity Services
 // (https://accounts.google.com/gsi/client) only here, renders Google's own button, then: pseudo for a new account, done.
 // Signed in: pseudo, sync state, « Télécharger mes données », « Se déconnecter », « Supprimer mon compte » (with a confirmation).
+// [admin-2] « Mon compte »: profile picture (« Changer de photo » opens the picker of avatars.js: the game's own pictures only), pseudo, member
+// since, level with its XP bar, credits, Éclats, the Éclats purchases (GET /api/pay/wallet), and what is kept on the account vs on this device.
 // Links to confidentialite.html and mentions-legales.html. Six languages. Escape closes it without touching the menu behind.
 const GIS_URL = 'https://accounts.google.com/gsi/client';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
@@ -54,7 +56,24 @@ const TX = {
   'err.other': ['Une erreur est survenue. Réessaie.', 'Something went wrong. Try again.', 'Algo ha fallado. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Versuche es erneut.', 'Algo correu mal. Tenta outra vez.', 'Qualcosa è andato storto. Riprova.'],
   privacy: ['Confidentialité', 'Privacy', 'Privacidad', 'Datenschutz', 'Privacidade', 'Privacy'],
   legal: ['Mentions légales', 'Legal notice', 'Aviso legal', 'Impressum', 'Aviso legal', 'Note legali'],
+  mine: ['Mon compte', 'My account', 'Mi cuenta', 'Mein Konto', 'A minha conta', 'Il mio account'],
+  since: ['Membre depuis le {d}', 'Member since {d}', 'Miembro desde el {d}', 'Mitglied seit {d}', 'Membro desde {d}', 'Membro dal {d}'],
+  change: ['Changer de photo', 'Change picture', 'Cambiar foto', 'Bild ändern', 'Mudar foto', 'Cambia immagine'],
+  avT: ['Photo de profil', 'Profile picture', 'Foto de perfil', 'Profilbild', 'Foto de perfil', 'Immagine del profilo'],
+  backAcc: ['Retour au compte', 'Back to the account', 'Volver a la cuenta', 'Zurück zum Konto', 'Voltar à conta', 'Torna all’account'],
+  credits: ['Crédits', 'Credits', 'Créditos', 'Credits', 'Créditos', 'Crediti'],
+  xpTo: ['{a} / {b} XP vers le niveau {n}', '{a} / {b} XP to level {n}', '{a} / {b} XP para el nivel {n}', '{a} / {b} XP bis Level {n}', '{a} / {b} XP para o nível {n}', '{a} / {b} XP per il livello {n}'],
+  buys: ['Achats d’Éclats', 'Éclats purchases', 'Compras de Éclats', 'Éclats-Käufe', 'Compras de Éclats', 'Acquisti di Éclats'],
+  noBuys: ['Aucun achat pour l’instant.', 'No purchase yet.', 'Ninguna compra por ahora.', 'Noch kein Kauf.', 'Nenhuma compra por agora.', 'Nessun acquisto per ora.'],
+  buysErr: ['Historique indisponible pour le moment.', 'History unavailable right now.', 'Historial no disponible ahora.', 'Verlauf gerade nicht verfügbar.', 'Histórico indisponível agora.', 'Cronologia non disponibile ora.'],
+  testTag: ['test', 'test', 'prueba', 'Test', 'teste', 'test'],
+  syncT: ['Ce qui est synchronisé', 'What is synced', 'Qué se sincroniza', 'Was synchronisiert wird', 'O que é sincronizado', 'Cosa viene sincronizzato'],
+  onAcc: ['Sur ton compte, sur tous tes appareils', 'On your account, on all your devices', 'En tu cuenta, en todos tus dispositivos', 'Auf deinem Konto, auf allen Geräten', 'Na tua conta, em todos os teus aparelhos', 'Sul tuo account, su tutti i dispositivi'],
+  onAccL: ['Niveau et XP · crédits · armes, tenues, finitions, équipements et accessoires · photo de profil · équipement choisi · records d’armes · achats d’Éclats', 'Level and XP · credits · weapons, outfits, finishes, gear and accessories · profile picture · loadout · weapon records · Éclats purchases', 'Nivel y XP · créditos · armas, trajes, acabados, equipo y accesorios · foto de perfil · equipamiento elegido · récords de armas · compras de Éclats', 'Level und XP · Credits · Waffen, Outfits, Oberflächen, Ausrüstung und Zubehör · Profilbild · Loadout · Waffenrekorde · Éclats-Käufe', 'Nível e XP · créditos · armas, fatos, acabamentos, equipamento e acessórios · foto de perfil · equipamento escolhido · recordes de armas · compras de Éclats', 'Livello e XP · crediti · armi, tenute, finiture, equipaggiamento e accessori · immagine del profilo · equipaggiamento scelto · record delle armi · acquisti di Éclats'],
+  onDev: ['Sur cet appareil seulement', 'On this device only', 'Solo en este dispositivo', 'Nur auf diesem Gerät', 'Só neste aparelho', 'Solo su questo dispositivo'],
+  onDevL: ['Solde d’Éclats (tes achats restent enregistrés sur ton compte) · passe saisonnier · série de connexion', 'Éclats balance (your purchases stay recorded on your account) · season pass · login streak', 'Saldo de Éclats (tus compras quedan registradas en tu cuenta) · pase de temporada · racha de conexión', 'Éclats-Guthaben (deine Käufe bleiben auf deinem Konto gespeichert) · Saisonpass · Login-Serie', 'Saldo de Éclats (as tuas compras ficam registadas na tua conta) · passe de temporada · série de entradas', 'Saldo di Éclats (i tuoi acquisti restano registrati sul tuo account) · pass stagionale · serie di accessi'],
 };
+const LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];
 const CSS = `
 #fzacc-panel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,9,6,.84);color:#d8c9a3;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
 #fzacc-panel *{box-sizing:border-box}
@@ -124,6 +143,30 @@ const CSS = `
 .fzacc-ben li svg{flex:none;width:34px;height:34px;padding:7px;color:#f0ae2e;background:rgba(240,174,46,.1);border:1px solid rgba(240,174,46,.3)}
 .fzacc-gis{min-height:64px;padding:12px;background:rgba(240,174,46,.07);border:1px solid rgba(240,174,46,.4);box-shadow:0 0 22px rgba(240,174,46,.12)}
 @media (max-width:560px){.fzacc-av{width:54px;height:54px;font-size:28px}.fzacc-idt b{font-size:28px}.fzacc-act{font-size:18px}.fzacc-hero h3{font-size:23px}}
+.fzacc-box.is-wide{max-width:640px}
+.fzacc-avbtn{position:relative;flex:none;width:76px;height:76px;padding:0;border:0;background:none;cursor:pointer;border-radius:14px}
+.fzacc-avbtn .fzav{width:76px;height:76px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+.fzacc-avbtn::after{content:"";position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;background:#f0ae2e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317140a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3C/svg%3E") center/15px no-repeat;box-shadow:0 0 0 2px #14170f}
+.fzacc-avbtn:hover,.fzacc-avbtn:focus-visible{outline:2px solid #f0ae2e;outline-offset:3px}
+.fzacc-since{font-size:15px;color:#a5a18a}
+.fzacc-chg{min-height:36px;padding:0 12px;font:inherit;font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f0ae2e;background:none;border:1px solid rgba(240,174,46,.5);cursor:pointer}
+.fzacc-chg:hover,.fzacc-chg:focus-visible{color:#17140a;background:#f0ae2e;outline:0}
+.fzacc-lvl{display:grid;gap:5px;flex:1 1 220px;min-width:0;padding:6px 12px;background:rgba(0,0,0,.3);border:1px solid rgba(201,185,143,.18)}
+.fzacc-lvl b{font-size:19px;letter-spacing:.04em;color:#f4ecd8}
+.fzacc-bar{height:6px;background:rgba(201,185,143,.16);overflow:hidden}.fzacc-bar i{display:block;height:100%;background:linear-gradient(90deg,#b07d1f,#f0ae2e)}
+.fzacc-lvl small{font-size:14px;color:#a5a18a}
+.fzacc-sec{display:grid;gap:8px}
+.fzacc-sec h3{margin:0;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#a5a18a}
+.fzacc-buys{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.fzacc-buys li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 10px;font-size:17px;background:rgba(255,255,255,.03);border:1px solid rgba(201,185,143,.12)}
+.fzacc-buys li b{color:#f4ecd8}.fzacc-buys li span{color:#a5a18a;font-size:15px;white-space:nowrap}.fzacc-buys em{margin-left:6px;padding:0 5px;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8fb8d8;border:1px solid rgba(143,184,216,.5)}
+.fzacc-sync{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fzacc-sync div{padding:8px 10px;font-size:15px;line-height:1.3;color:#cfc6aa;background:rgba(255,255,255,.03);border:1px solid rgba(201,185,143,.12);border-top:2px solid #9cc264}
+.fzacc-sync div.is-dev{border-top-color:#8d8a76}
+.fzacc-sync b{display:block;margin-bottom:3px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#f4ecd8}
+.fzacc-back{justify-self:start;min-height:40px;padding:0 12px;font:inherit;font-size:16px;font-weight:700;letter-spacing:.06em;color:#d8c9a3;background:none;border:1px solid rgba(201,185,143,.3);cursor:pointer}
+.fzacc-back:hover,.fzacc-back:focus-visible{border-color:#f0ae2e;color:#f4ecd8;outline:0}
+@media (max-width:560px){.fzacc-sync{grid-template-columns:1fr}.fzacc-avbtn,.fzacc-avbtn .fzav{width:64px;height:64px}}
 @media (prefers-reduced-motion:reduce){.fzacc-box,.fzacc-spin{animation:none}#fzacc-panel,#fzacc-panel.is-out .fzacc-box,.fzacc-act,.fzacc-act svg,.fzacc-dzb,.fzacc-dz>button svg{transition:none}}
 `;
 
@@ -176,7 +219,7 @@ export function open(ctx) {
   const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); return d; };
   const say = (text, bad) => { msg = text ? { text, bad: !!bad } : null; const m = box.querySelector('.fzacc-msg'); if (m) m.remove(); if (msg) { const e = mk('div', 'fzacc-msg' + (bad ? ' is-bad' : ''), msg.text, { role: bad ? 'alert' : 'status' }); const h = box.querySelector('h2'); if (h) h.after(e); else box.prepend(e); } };
   const errText = r => { const e = (r && r.err) || 'other'; if (e === 'network' || (r && r.status === 0)) return L('err.network'); if (e === 'rate_limited') return L('err.rate'); if (e === 'bad_token') return L('err.token'); if (e === 'ticket') return L('err.ticket'); if (e === 'too_many_accounts') return L('err.many'); if (e === 'accounts_off') return L('off'); if (e === 'auth') return L('err.auth'); if (e === 'pseudo' && r.why) return L('why.' + r.why); return L('err.other'); };
-  function frame(title) { box.textContent = ''; box.append(closeBtn, mk('h2', null, title, { id: 'fzacc-h' })); if (msg) say(msg.text, msg.bad); }
+  function frame(title) { box.textContent = ''; box.classList.remove('is-wide'); box.append(closeBtn, mk('h2', null, title, { id: 'fzacc-h' })); if (msg) say(msg.text, msg.bad); }
 
   /* ---------- guest: Google's button ---------- */
   function guest() {
@@ -258,16 +301,31 @@ export function open(ctx) {
     try { const rt = new Intl.RelativeTimeFormat(LANGS[li()], { numeric: 'auto' }); return L('saved', { t: s < 60 ? rt.format(-s, 'second') : s < 3600 ? rt.format(-Math.round(s / 60), 'minute') : s < 86400 ? rt.format(-Math.round(s / 3600), 'hour') : rt.format(-Math.round(s / 86400), 'day') }); }
     catch { return L('savedNow'); }
   }
+  let avMod = null;
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js').then(m => (avMod = m)));
+  const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
+  const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
+  const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };
+  const euro = c => { try { return new Intl.NumberFormat(LOCALES[li()], { style: 'currency', currency: 'EUR' }).format(c / 100).replace(/[  ]/g, ' '); } catch { return (c / 100).toFixed(2) + ' €'; } };
   function signedIn() {
-    view = 'in'; const a = readAccount(); frame(L('title'));
+    view = 'in'; const a = readAccount(); frame(L('mine')); box.classList.add('is-wide');
     const nm = a.pseudo || '';
-    const id = mk('div', 'fzacc-id'), av = mk('div', 'fzacc-av', (Array.from(nm)[0] || '?').toUpperCase(), { 'aria-hidden': 'true' }), idt = mk('div', 'fzacc-idt'), chip2 = mk('span', 'fzacc-chip2'); chip2.append(ico('g', 'fzacc-ico'), document.createTextNode(L('gchip')));
-    idt.append(mk('b', null, nm, { 'data-fid': 'acct:name' }), chip2); id.append(av, idt); box.append(id);
-    const P = profile && profile.data ? profile.data : null, lg = i18n && i18n.lang || 'fr', stats = mk('div', 'fzacc-stats');
-    const stat = (n, u) => { const s2 = mk('span', 'fzacc-stat'); s2.append(document.createTextNode(n)); if (u) s2.append(mk('em', null, u)); return s2; };
-    if (P && Number.isFinite(+profile.level)) stats.append(stat(L('lvl', { n: profile.level })));
-    if (P && Number.isFinite(+P.cr)) stats.append(stat(Number(P.cr).toLocaleString(lg), '₡'));
-    if (P && Number(P.ec) > 0) stats.append(stat(Math.floor(P.ec).toLocaleString(lg), 'Éclats'));
+    const id = mk('div', 'fzacc-id'), idt = mk('div', 'fzacc-idt'), chip2 = mk('span', 'fzacc-chip2'); chip2.append(ico('g', 'fzacc-ico'), document.createTextNode(L('gchip')));
+    const av = mk('button', 'fzacc-avbtn', null, { type: 'button', 'data-fid': 'acct:avatar', 'aria-label': L('change'), title: L('change') });
+    av.append(mk('div', 'fzacc-av', (Array.from(nm)[0] || '?').toUpperCase(), { 'aria-hidden': 'true' }));       // the letter until the picture module is there
+    avLoad().then(m => { if (closed || view !== 'in' || !profile) return; av.textContent = ''; av.append(m.avatarEl(m.current(profile), 76)); }).catch(() => { /* the letter stays */ });
+    av.addEventListener('click', () => avatarView());
+    const chg = mk('button', 'fzacc-chg', L('change'), { type: 'button', 'data-fid': 'acct:avatar-change' }); chg.addEventListener('click', () => avatarView());
+    idt.append(mk('b', null, nm, { 'data-fid': 'acct:name' }), chip2);
+    if (Number.isFinite(a.created)) idt.append(mk('span', 'fzacc-since', L('since', { d: fmtDate(a.created) }), { 'data-fid': 'acct:since' }));
+    idt.append(chg); id.append(av, idt); box.append(id);
+    const P = profile && profile.data ? profile.data : null, stats = mk('div', 'fzacc-stats', null, { 'data-fid': 'acct:stats' });
+    const stat = (n, u, fid) => { const s2 = mk('span', 'fzacc-stat', null, fid ? { 'data-fid': fid } : null); s2.append(document.createTextNode(n)); if (u) s2.append(mk('em', null, u)); return s2; };
+    if (P && Number.isFinite(+profile.level)) {
+      const lv = profile.level, into = Math.max(0, Math.floor(+P.xp || 0)) % 1000, box2 = mk('div', 'fzacc-lvl', null, { 'data-fid': 'acct:level' }), bar = mk('div', 'fzacc-bar', null, { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '1000', 'aria-valuenow': String(into), 'aria-label': L('lvl', { n: lv }) }), fill = mk('i');
+      fill.style.width = (into / 10) + '%'; bar.append(fill); box2.append(mk('b', null, L('lvl', { n: lv })), bar, mk('small', null, L('xpTo', { a: nf(into), b: nf(1000), n: lv + 1 }))); stats.append(box2);
+    }
+    if (P) stats.append(stat(nf(Math.floor(+P.cr || 0)), '₡', 'acct:cr'), stat(nf(Math.floor(+P.ec || 0)), 'Éclats', 'acct:ec'));
     if (stats.childElementCount) box.append(stats);
     const state = mk('div', 'fzacc-save', null, { 'data-fid': 'acct:state', role: 'status', 'aria-live': 'polite' }); box.append(state);
     /* [sync-auto] no SYNCHRONISER button (player, 30/11): the game already syncs after each match, every minute when something changed and when the
@@ -279,6 +337,18 @@ export function open(ctx) {
     refresh();
     if (sync.dirty()) sync.syncNow('panel').then(r => { if (closed) return; if (r && r.err === 'auth') { say(L('err.auth'), true); return guest(); } refresh(); }, () => {});
     const tick = setInterval(() => { if (closed || view !== 'in') { clearInterval(tick); return; } refresh(); }, 15000);
+    // Éclats purchases (the server's wallet: GET /api/pay/wallet)
+    const buys = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:buys' }), bl = mk('ul', 'fzacc-buys'); buys.append(mk('h3', null, L('buys')), bl); bl.append(mk('li', null, '…'));
+    sync.call('GET', '/api/pay/wallet').then(r => {
+      if (closed || view !== 'in') return; bl.textContent = '';
+      if (r.status !== 200 || !r.j || !Array.isArray(r.j.bought)) { bl.append(mk('li', null, L('buysErr'))); return; }
+      if (!r.j.bought.length) { bl.append(mk('li', null, L('noBuys'))); return; }
+      for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, `${nf(b.ec | 0)} Éclats`); if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
+    }, () => { if (!closed) { bl.textContent = ''; bl.append(mk('li', null, L('buysErr'))); } });
+    box.append(buys);
+    const syncSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:synced' }), grid = mk('div', 'fzacc-sync');
+    const col = (t, l, cls) => { const d = mk('div', cls); d.append(mk('b', null, t), document.createTextNode(l)); return d; };
+    grid.append(col(L('onAcc'), L('onAccL')), col(L('onDev'), L('onDevL'), 'is-dev')); syncSec.append(mk('h3', null, L('syncT')), grid); box.append(syncSec);
     const row = (ic, label, fid, fn) => { const b = mk('button', 'fzacc-act', null, { type: 'button', 'data-fid': fid }); b.append(ico(ic), mk('span', null, label)); b.addEventListener('click', fn); return b; };
     const exp = row('dl', L('export'), 'acct:export', () => download(exp));
     const out = row('out', L('signOut'), 'acct:signout', async () => { out.disabled = true; await sync.signOut(); say(L('signedOut')); setTimeout(() => sync.restart(), 900); });
@@ -288,6 +358,17 @@ export function open(ctx) {
     tg.addEventListener('click', () => { const o = !dz.classList.contains('is-open'); dz.classList.toggle('is-open', o); tg.setAttribute('aria-expanded', String(o)); if (o) dzb.removeAttribute('inert'); else dzb.setAttribute('inert', ''); });
     const del = btn(L('delete'), 'is-danger', 'acct:delete', confirmDelete); dzi.append(del); dz.append(tg, dzb);
     box.append(mk('div', 'fzacc-sep'), dz, links());
+  }
+  /* ---------- the profile picture: the game's own set only (avatars.js) ---------- */
+  function avatarView() {
+    view = 'avatar'; msg = null; frame(L('avT')); box.classList.add('is-wide');
+    const back = mk('button', 'fzacc-back', '← ' + L('backAcc'), { type: 'button', 'data-fid': 'acct:avatar-back' }); back.addEventListener('click', () => signedIn());
+    const host = mk('div', null, '…'); box.append(back, host);
+    avLoad().then(m => {
+      if (closed || view !== 'avatar') return;
+      const pk = m.picker({ profile, lang: LANGS[li()], focus: true, onChange: () => { try { sync.syncNow('manual'); } catch { /* the regular sync sends it */ } } });
+      host.textContent = ''; host.append(pk.el);
+    }, () => { if (!closed) { host.textContent = ''; say(L('err.other'), true); } });
   }
   async function download(b) {
     if (b) b.disabled = true;
