@@ -2,15 +2,15 @@
 // Loaded on demand from menu.js. The preview draws with the game's WebGL context into an offscreen target (no second context) and is released on close or when a match loads.
 // No payment code, provider, link or real-money button exists here. No random boxes.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js';
-import * as EC from './eclats.js';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js';
-import { createWeaponPreview } from './guns.js';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback } from './preview-shots.js';
-import { createSoldier, outfitHook } from './soldier.js';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js';
-import './gear-data.js';
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc9.4';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js?v=rc9.4';
+import * as EC from './eclats.js?v=rc9.4';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc9.4';
+import { createWeaponPreview } from './guns.js?v=rc9.4';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc9.4';
+import { createSoldier, outfitHook } from './soldier.js?v=rc9.4';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc9.4';
+import './gear-data.js?v=rc9.4';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -75,7 +75,7 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 .fzs-detail{min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 22px 22px 16px;border-left:1px solid var(--line);background:rgba(13,15,11,.5)}
 .fzs-view{position:relative;flex:none;width:100%;aspect-ratio:16/10;max-height:56vh;background:radial-gradient(90% 80% at 50% 42%,#2a2e25,#121410);border:1px solid var(--line2);overflow:hidden}
 .fzs-view::before,.fzs-view::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--amber);z-index:2;pointer-events:none}.fzs-view::before{left:6px;top:6px;border-right:0;border-bottom:0}.fzs-view::after{right:6px;bottom:6px;border-left:0;border-top:0}
-.fzs-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;opacity:0;transition:opacity .16s}.fzs-view canvas.is-on{opacity:1}.fzs-view canvas:active{cursor:grabbing}
+.fzs-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;cursor:grab;touch-action:pan-y;opacity:0;transition:opacity .16s}.fzs-view canvas.is-on{opacity:1}.fzs-view canvas:active{cursor:grabbing}
 .fzs-view img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain}
 .fzs-hint{position:absolute;left:12px;bottom:7px;z-index:2;font-size:13px;color:var(--dim);pointer-events:none}
 .fzs-rar{display:inline-block;padding:1px 8px;border:1px solid var(--r);color:var(--r);font-size:13.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
@@ -140,8 +140,9 @@ const CSS2 = `
 .fzs-dwhat>div>b{display:block;margin-bottom:4px;font-size:21px;line-height:1.1;color:var(--white)}
 .fzs-sum b .fz-ecp,.fzs-dbox .fzs-buyp .fz-ecp{display:inline-flex;align-items:center;gap:4px}
 .fzs-btn[data-fid="shop:confirm"]{display:inline-flex;align-items:center;justify-content:center;gap:4px}
-html.fzm-bar .fzs-top{padding-top:8px;padding-bottom:8px}
-@media (max-width:1500px){html.fzm-bar .fzs-top h2,html.fzm-bar .fzs-lvl{display:none}}
+html.fzm-bar .fzs-top{min-height:0;padding-top:4px;padding-bottom:4px}
+html.fzm-bar .fzs-top :is(h2,.fzs-bal){display:none!important}
+html.fzm-bar .fzs:not(.is-sub) .fzs-back{display:none!important}
 .fzs-sum .fzs-curw{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--amber)}
 .fzs-dnote{margin:0 0 12px;font-size:14.5px;line-height:1.3;color:var(--dim)}
 .fzs-dbox{width:min(500px,100%)}
@@ -281,6 +282,7 @@ export function createStudio(renderer, canvas, opts = {}) {
     pivot, scene, shots,
     /** Average draw time of the last 24 frames (ms) and whether the shots still move. */
     get stats() { return { avg: +avg.toFixed(2), autoOn, stage, fancy, W, H, shot: shots.info, halted }; },
+    get aspect() { return cam.aspect; },       // [menus-0112] checked against the box's ratio
     frame(height, centerY, radius) { C.set(0, centerY, 0); HALF.set(radius, height / 2, radius); fR = radius; const vf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)); D = Math.max(height / (2 * vf), radius * 2 / (2 * vf * cam.aspect)) * 1.12; dirty = true; },
     /** Resolves once the shaders started by start() are linked (or gave up): dispose what the scene holds only then (rc8). */
     get settled() { return pending || Promise.resolve(); },
@@ -332,7 +334,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc9.4'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -373,7 +375,7 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc9.4'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;
@@ -385,7 +387,7 @@ export async function openShop(deps) {
   const refreshWeek = () => { week = weeklyRotation(pool); const prev = weeklyRotation(pool, new Date(week.start.getTime() - 864e5)); fresh = new Set(week.keys.filter(k => !prev.keys.includes(k))); };
   refreshWeek();
   const st = { tab: 'weekly', filter: 'all', status: 'all', sel: { weapons: profile.data.primary, gear: gearIds[0] || null, finishes: 'ecl_jaune', outfits: profile.data.outfit, sets: sets[0]?.id || null, weekly: week.featured }, target: profile.data.primary };
-  const root = el('div', { class: 'fzs', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('store.title'), 'data-fid': 'shop:screen' });
+  const root = el('div', { class: 'fzs' + (document.querySelector('[data-fid="pass:screen"]') ? ' is-sub' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': T('store.title'), 'data-fid': 'shop:screen' });       // [menus-0112] is-sub: opened from the pass, RETOUR (back to the pass) stays
   const glCanvas = engine && engine.internals && engine.internals.renderer ? engine.internals.renderer.domElement : null;
   let closed = false, cur = null, curKey = '', load = 0, dlg = null, toastT = 0, offLoad = null, previewTimer = 0;
 
@@ -395,7 +397,8 @@ export async function openShop(deps) {
   const dropPreview = () => { const p = cur; cur = null; curKey = ''; if (p) { try { p.obj.dispose(); } catch (e) { console.warn('[shop] preview', e); } if (p.extra) { const ex = p.extra; (p.obj.settled || Promise.resolve()).then(() => { try { ex(); } catch { /* ignore */ } }); } } canvas.classList.remove('is-on'); };       // rc8: the soldier is freed once its shaders are linked
   const onLost = () => { load++; clearTimeout(previewTimer); dropPreview(); }, onBack = () => { if (!closed) syncPreview(); };       // lost: the card's picture stays; restored: the 3D comes back
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', onLost); glCanvas.addEventListener('webglcontextrestored', onBack); }
-  const sizeCanvas = () => { const b = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(360, Math.min(720, Math.round((b.width || 600) * dpr))), h = Math.max(220, Math.round(w * ((b.height || 375) / (b.width || 600)))); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+  const offShape = watchShape(view, () => (cur ? [canvas] : []), () => { if (closed || !cur) return; load++; dropPreview(); syncPreview(true); });       // [menus-0112] the view changed shape (window, column): the 3D is made again at the new ratio
+  const sizeCanvas = () => fitCanvas(canvas, view, { maxPx: 330000 });       // [menus-0112] the view's own ratio (its height is capped in vh, its width follows the column): never stretched
 
   /** What the selected item shows: a weapon (with a finish), a soldier (with an outfit) or a piece of equipment. */
   function wanted() {
@@ -699,7 +702,7 @@ export async function openShop(deps) {
   }
 
   /* ---------- open and close ---------- */
-  const close = () => { if (closed) return; closed = true; live = null; clearInterval(cdTimer); clearTimeout(previewTimer); clearTimeout(toastT); load++; dropPreview(); if (offLoad) offLoad(); if (offProfile) offProfile(); if (glCanvas) { glCanvas.removeEventListener('webglcontextlost', onLost); glCanvas.removeEventListener('webglcontextrestored', onBack); } document.removeEventListener('keydown', onKey, true); root.remove(); if (onClose) onClose(); };
+  const close = () => { if (closed) return; closed = true; live = null; offShape(); clearInterval(cdTimer); clearTimeout(previewTimer); clearTimeout(toastT); load++; dropPreview(); if (offLoad) offLoad(); if (offProfile) offProfile(); if (glCanvas) { glCanvas.removeEventListener('webglcontextlost', onLost); glCanvas.removeEventListener('webglcontextrestored', onBack); } document.removeEventListener('keydown', onKey, true); root.remove(); if (onClose) onClose(); };
   const onKey = e => { if (e.key !== 'Escape' || document.querySelector('.fz-ecs')) return; e.stopPropagation(); e.preventDefault(); if (dlg) closeDlg(); else close(); };
   document.addEventListener('keydown', onKey, true);
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
@@ -725,8 +728,8 @@ export async function openShop(deps) {
   }
   if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id) && (deps.focus.tab !== 'weekly' || week.keys.includes(deps.focus.id))) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; }
   document.body.append(root); draw();
-  root.querySelector('[data-fid="shop:close"]')?.focus({ preventScroll: true });
+  { const b = root.querySelector('[data-fid="shop:close"]'); if (b && b.offsetParent !== null) b.focus({ preventScroll: true }); else root.querySelector('.fzs-tab[aria-selected=true]')?.focus({ preventScroll: true }); }       // [menus-0112] RETOUR is hidden under the menu's bar: the open tab gets the focus
   syncPreview(true);
-  live = { close, focus: focusOn, get state() { return st; }, get week() { return week; }, get poolKeys() { return pool.map(x => x.key).sort(); }, redraw: draw, get previewKey() { return curKey; }, get previewStats() { return cur && cur.obj.stats ? cur.obj.stats : null; }, gearIds: () => GEAR_MODEL_IDS.slice() };
+  live = { close, focus: focusOn, get state() { return st; }, get week() { return week; }, get poolKeys() { return pool.map(x => x.key).sort(); }, redraw: draw, get previewKey() { return curKey; }, get previewStats() { return cur && cur.obj.stats ? cur.obj.stats : null; }, get previewShape() { return cur ? { canvas: [canvas.width, canvas.height], aspect: typeof cur.obj.aspect === 'number' ? cur.obj.aspect : canvas.width / canvas.height } : null; }, gearIds: () => GEAR_MODEL_IDS.slice() };
   return live;
 }

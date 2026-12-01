@@ -10,7 +10,9 @@
    disk), then fsync of the folder where the system allows it. Writes are async (libuv thread pool) so the game loop never waits on the disk;
    writes of one account are serialised and coalesced (the latest version wins); a last synchronous flush runs at process exit.
    Record: { v:1, id, sub (salted hash), pseudo, created, updated, seen, rev, profile, sessions:[{h, c, u, e, r?}], ban?, wallet?, adj? }.
-   ban (admin-server.js): { until: ms | null (permanent), reason, by: admin account id, at: ms }; past `until` it no longer counts (kept as history).
+   ban (admin-server.js): { until: ms | null (permanent), reason, by: admin account id, at: ms, total?: true, key? }; past `until` it no longer counts
+   (kept as history). total: a « bannissement total » (total-ban.js: Google identity, addresses, devices); key: its id for the devices' check.
+   ips: [{ h, at }] the last 6 addresses this account used (30 days), as salted HMACs (ipHash), never the address itself: only for total bans.
    adj (adjustments, serverUpdate below): server-driven changes every device of the player applies ONCE at its next sync (account-sync.js):
      [{ id, kind: 'set' | 'add' | 'del', field (whitelisted path, admin-server.js FIELDS), value, rev, at, by?, ack? }]
      rev = the sync revision the change made (a device that merged from a revision >= rev has it); ack = when a device first saved from such a
@@ -85,7 +87,8 @@ async function writeAtomic(file, text) {
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** A record's ban as kept in memory: { until (ms | null = permanent), reason } or null (none, or a damaged field). */
-const banShape = b => (isObj(b) && (b.until === null || Number.isFinite(b.until)) ? { until: b.until, reason: typeof b.reason === 'string' ? b.reason.slice(0, 200) : '' } : null);
+const banShape = b => (isObj(b) && (b.until === null || Number.isFinite(b.until)) ? { until: b.until, reason: typeof b.reason === 'string' ? b.reason.slice(0, 200) : '', ...(b.total ? { total: true, key: String(b.key || '').slice(0, 64) } : null) } : null);
+const IP_KEEP = 30 * DAY, IP_MAX = 6, IP_TOUCH = 6 * 36e5;
 const banLive = (b, t) => !!b && (b.until === null || b.until > t);
 const ADJ_KEEP = 120 * DAY, ADJ_MAX = 40;
 /** Adjustments kept: the last 40 of the last 120 days. */
@@ -247,7 +250,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   /** Admin (admin-server.js): sets or clears (null) the account's ban. -> { rec, saved } or null (no such account). */
   function setBan(id, ban) {
     const rec = get(id); if (!rec) return null;
-    if (ban) rec.ban = { until: ban.until === null ? null : Number(ban.until), reason: String(ban.reason || '').slice(0, 200), by: String(ban.by || ''), at: Number(ban.at) || now() };
+    if (ban) rec.ban = { until: ban.until === null ? null : Number(ban.until), reason: String(ban.reason || '').slice(0, 200), by: String(ban.by || ''), at: Number(ban.at) || now(), ...(ban.total ? { total: true, key: String(ban.key || '').slice(0, 64) } : null) };
     else delete rec.ban;
     return { rec, saved: persist(rec) };
   }
@@ -301,7 +304,21 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   /** The account's payment wallet ({ ec, bought }) or null. */
   function walletOf(id) { const rec = get(id); if (!rec) return null; const w = rec.wallet; return w && typeof w === 'object' && !Array.isArray(w) ? { ec: Math.max(0, Math.floor(+w.ec || 0)), bought: Array.isArray(w.bought) ? w.bought : [] } : { ec: 0, bought: [] }; }
   /** The account's ban while it runs: { until (ms | null = permanent), reason } or null. Memory only (safe on the game loop). */
-  function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason } : null; }
+  function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason, ...(m.ban.total ? { total: true, key: m.ban.key } : null) } : null; }
+  /** An address as a salted HMAC (the address itself is never stored). */
+  const ipHash = ip => { if (!salt) return null; return crypto.createHmac('sha256', Buffer.from(salt, 'hex')).update('ip:' + String(ip || '')).digest('hex'); };
+  /** Records that this account used this address (kept: the last 6, 30 days; saved when new or every 6 h). */
+  function noteIp(id, ip) {
+    const h = ipHash(ip); if (!h || !meta.has(id)) return;
+    const rec = get(id); if (!rec) return;
+    const t = now(), list = Array.isArray(rec.ips) ? rec.ips.filter(x => isObj(x) && HEX64.test(String(x.h)) && t - x.at < IP_KEEP) : [];
+    const had = list.find(x => x.h === h);
+    if (had && t - had.at < IP_TOUCH && list.length === (rec.ips || []).length) return;
+    if (had) had.at = t; else list.push({ h, at: t });
+    rec.ips = list.sort((a, b) => b.at - a.at).slice(0, IP_MAX); persist(rec);
+  }
+  /** The address hashes this account used in the last 30 days. */
+  function recentIps(id) { const rec = get(id); const t = now(); return rec && Array.isArray(rec.ips) ? rec.ips.filter(x => isObj(x) && HEX64.test(String(x.h)) && t - x.at < IP_KEEP).map(x => x.h) : []; }
   /** Admin listing: one light entry per account, from memory. */
   function scan() { const out = []; for (const [id, m] of meta) if (!gone.has(id)) out.push({ id, pseudo: m.pseudo, created: m.created, seen: m.seen, ban: m.ban, av: m.av }); return out; }
   /** Daily upkeep: expired sessions out, accounts unused for 3 years deleted (not while a ban runs: deleting would lift it). */
@@ -320,7 +337,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     dir: root, get size() { return meta.size; }, subHash, checkPseudo,
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
-    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj,
+    get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj, ipHash, noteIp, recentIps,
     get pendingWrites() { return pending.size + writing.size; },
   };
 }

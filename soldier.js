@@ -3,9 +3,9 @@
 // procedural locomotion with distance-driven gait + 2-bone IK, Verlet ragdoll deaths.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js';
-import { standardBody } from './soldier-body.js';
-import { fitView } from './outfit-kit.js';
+import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc9.4';
+import { standardBody } from './soldier-body.js?v=rc9.4';
+import { fitView } from './outfit-kit.js?v=rc9.4';
 
 // ---------------------------------------------------------------- constants
 const PEL = 0, SPI = 1, CHE = 2, NEC = 3, HEA = 4, UAL = 5, FAL = 6, HAL = 7, UAR = 8, FAR = 9, HAR = 10,

@@ -1,15 +1,15 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js';
-import { attText, rewardName, slotsOf } from './attachments.js';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js';
-import { gearPanel } from './gear-ui.js';
-import * as EC from './eclats.js';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.4';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.4';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.4';
+import { gearPanel } from './gear-ui.js?v=rc9.4';
+import * as EC from './eclats.js?v=rc9.4';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc9.4'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -309,15 +309,22 @@ background:radial-gradient(1100px 620px at 84% -8%,rgba(232,166,40,.13),transpar
 /* [menus-0112] the top bar stays on screen: the screens drawn by other modules start under it, the modals opened from it stay above them */
 html.fzm-bar :is([data-fid="shop:screen"],[data-fid="pass:screen"],[data-fid="eclats:screen"],[data-fid="att:screen"],#fz-front,#fz-front-pick){top:var(--fzm-top-h,0px)!important}
 html.fzm-bar :is(#fzadm,#fzacc-panel,#fzban){z-index:86!important}
+/* [menus-0112] no duplicates under the bar (player, 01/12: « on a des doublons »): the level, the balances and their « + », the screen's title and its
+   RETOUR live in the top bar only. Tab screens keep one slim line of their own; a true sub-level keeps its RETOUR. Arsenal › Personnaliser
+   (attachments-ui.js, not edited here): its credits and XP bar are hidden, the level text stays in its line (patch described in the handoff notes). */
+html.fz2ui .fzm-top .fzm-rank-line span{display:none}
+.fzm-main:is([data-screen=arsenal],[data-screen=outfits],[data-screen=classes]) h2.fzm-title{display:none}
+html.fzm-bar [data-fid="att:screen"] :is(.fza-cr,.fza-bar){display:none}
 .fzm .fzm-top .fzm-cr.fzm-ec.is-on{background:linear-gradient(180deg,rgba(64,50,18,.95),rgba(28,23,11,.95));box-shadow:inset 3px 0 0 #f0ae2e,inset 0 -3px 0 #f0ae2e}
 /* [menus-0112] the bar fits: one row from 1121 px with the seven tabs whole (the rank block used to cover PARAMÈTRES up to 1365 px), and on phones
    the account chip and ADMIN beside the logo (they ran past the right edge). The level stays in the emblem, the XP in its bar. */
-@media (min-width:1121px) and (max-width:1700px){html.fz2ui .fzm-top .fzm-rank-line span{display:none}}
-@media (min-width:1121px) and (max-width:1365px){
+@media (min-width:1121px) and (max-width:1440px){       /* up to 1440 px: the rank is its emblem (a signed-in name in the account chip needs the room) */
  html.fz2ui .fzm-top .fzm-rank{flex:none;width:58px;height:52px;padding:0}
  html.fz2ui .fzm-top .fz2-emb{top:3px;margin-top:0}
  .fzm-top .fzm-rank-line,.fzm-top .fzm-xp-text{display:none}
  html.fz2ui .fzm-top .fzm-xp{position:absolute;left:8px;right:8px;bottom:2px;height:3px}
+}
+@media (min-width:1121px) and (max-width:1365px){
  .fzm-top .fzacc-chip{width:44px;height:44px;padding:0;justify-content:center;gap:0;position:relative}
  .fzm-top .fzacc-chip>span{display:none!important}
  .fzm-top .fzacc-chip svg.fzacc-ph{display:block}
@@ -1015,6 +1022,7 @@ export function createMenu(rootEl, deps = {}) {
     if (wardrobe && st.screen !== 'outfits') { try { wardrobe.leave(); } catch (err) { console.warn('[menu] wardrobe', err); } }       // its 3D studio lives only while TENUES is open
 
     const isEnd = st.screen === 'end';
+    main.dataset.screen = st.screen;       // [menus-0112] tab screens drop the title that repeats the lit tab
     top.hidden = isEnd;
     if (!isEnd) renderTop();
 
@@ -1076,7 +1084,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc9.4'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1089,7 +1097,7 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc9.4'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1126,13 +1134,14 @@ export function createMenu(rootEl, deps = {}) {
     for (const o of list) { if (o.kind === 'shop' || o.kind === 'pass') return o.kind; if (o.kind !== 'eclats') return st.screen; }
     return list.length ? 'shop' : st.screen;
   }
-  let mainInertByBar = false;
+  let mainInertByBar = false, litTab = null;
   function syncBar() {
     if (destroyed) return;
     const on = visible && !top.hidden;
     document.documentElement.classList.toggle('fzm-bar', on);
     if (on) document.documentElement.style.setProperty('--fzm-top-h', Math.round(top.getBoundingClientRect().bottom) + 'px');
     const list = on ? overlays() : [], cur = curTab();
+    if (on && cur !== litTab) { renderTop(); if (i18n && typeof i18n.apply === 'function') i18n.apply(top); }       // one active tab: the rebuilt bar moves ui-motion.js's sliding underline too (it used to stay under the screen below)
     for (const b of top.querySelectorAll('.fzm-tab')) { const id = (b.dataset.fid || '').slice(4); if (id === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     const ec = top.querySelector('.fzm-ec'); if (ec) ec.classList.toggle('is-on', list.some(o => o.kind === 'eclats'));
     const cover = list.length > 0;       // the menu under an overlay leaves the keyboard path
@@ -1150,7 +1159,7 @@ export function createMenu(rootEl, deps = {}) {
   function renderTop() {
     const P = profile.data, level = profile.level, into = P.xp % XP_PER_LEVEL;
     const nav = h('nav', { class: 'fzm-nav', 'aria-label': L('m.navLabel') });
-    const cur = curTab();
+    const cur = curTab(); litTab = cur;
     for (const [id, key] of NAV) {
       nav.append(h('button', {
         type: 'button', class: 'fzm-tab', 'data-fid': `nav:${id}`, 'aria-current': cur === id ? 'page' : null,
@@ -1670,7 +1679,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.4').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {

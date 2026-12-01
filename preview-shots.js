@@ -119,6 +119,38 @@ export function stillWanted(settings) {
   try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
 }
 
+/* ---------- [menus-0112] the picture keeps the shape of its box (player, 01/12: « les vidéos sont étirées ») ----------
+   A preview's camera and render targets take the canvas's width / height when they are made, and the page shows the canvas at its box's size:
+   the canvas must have the box's own ratio (a fixed 640 px cap on the width squashed a 1030×140 tile 1.6 times). The size is chosen inside a
+   pixel budget (the GPU → page copy), never past the device pixel ratio. */
+export function fitSize(box, opts = {}) {
+  const b = box.getBoundingClientRect(), bw = Math.max(1, b.width || opts.w || 360), bh = Math.max(1, b.height || opts.h || 150);
+  const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1.5), maxPx = opts.maxPx || 260000;
+  let s = Math.min(dpr, Math.sqrt(maxPx / (bw * bh)));
+  if (bw * s < (opts.minW || 160)) s = Math.min(dpr, (opts.minW || 160) / bw);
+  return { w: Math.max(2, Math.round(bw * s)), h: Math.max(2, Math.round(bh * s)), ratio: bw / bh };
+}
+/** Sizes the canvas to its box's ratio (see fitSize). Returns { w, h, ratio }. */
+export function fitCanvas(canvas, box, opts) {
+  const f = fitSize(box, opts);
+  if (canvas.width !== f.w || canvas.height !== f.h) { canvas.width = f.w; canvas.height = f.h; }
+  return f;
+}
+/** Watches a preview's box: when its shape drifts from the canvas's by more than tol (2 %), or its size changes a lot (35 %), calls rebuild()
+    once the resizing has settled. canvases(): the live canvases to compare. Returns stop(). */
+export function watchShape(box, canvases, rebuild, opts = {}) {
+  if (typeof ResizeObserver !== 'function') return () => {};
+  const tol = opts.tol || 0.02; let t = 0;
+  const check = () => {
+    const b = box.getBoundingClientRect(); if (!b.width || !b.height || !box.isConnected) return;
+    const f = fitSize(box, opts), r = b.width / b.height;
+    if (canvases().some(c => c && c.width && c.height && (Math.abs(c.width / c.height / r - 1) > tol || Math.abs(c.width / f.w - 1) > 0.35))) rebuild();
+  };
+  const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(check, opts.wait || 220); });
+  ro.observe(box);
+  return () => { clearTimeout(t); ro.disconnect(); };
+}
+
 /* ---------- one 3D studio at a time: every preview registers while it lives; the home tile steps aside for any other ---------- */
 const live = new Map(), watchers = new Set();
 let queued = false;

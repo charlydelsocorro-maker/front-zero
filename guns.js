@@ -2,9 +2,9 @@
    Gun space: u = forward (world -Z), v = up (+Y), x = right (+X). Bore is near v = 0. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { registerExtraGuns, extraMaterials } from './guns-extra.js';
-import { createSkinner } from './weapon-skins.js';
-import { createShots, aim, dip, studios, createReadback } from './preview-shots.js';       // [vitrine] cinematic camera of the arsenal / shop preview
+import { registerExtraGuns, extraMaterials } from './guns-extra.js?v=rc9.4';
+import { createSkinner } from './weapon-skins.js?v=rc9.4';
+import { createShots, aim, dip, studios, createReadback } from './preview-shots.js?v=rc9.4';       // [vitrine] cinematic camera of the arsenal / shop preview
 
 /* ---------- math ---------- */
 const sat = t => t < 0 ? 0 : t > 1 ? 1 : t;

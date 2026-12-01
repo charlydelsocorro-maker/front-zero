@@ -5,8 +5,8 @@
 // magazine pouches, a coiled heaving line and a cargo hook. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, coilCable, panel, defineOutfitSet } from './outfit-kit.js';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, ropeStrands, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, softPouch, radio, beltPin } from './outfit-maps-lib.js';
+import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, coilCable, panel, defineOutfitSet } from './outfit-kit.js?v=rc9.4';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, ropeStrands, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, softPouch, radio, beltPin } from './outfit-maps-lib.js?v=rc9.4';
 
 export const MAP_ID = 'port', MAP_NAME = 'Port du Couchant';
 // ---------------------------------------------------------------- colourways (the map's own palette first)

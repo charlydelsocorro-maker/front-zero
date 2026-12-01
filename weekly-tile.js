@@ -4,10 +4,10 @@
 // shop on that item. Cost rules: nothing loads before the menu is up and idle; one small offscreen view per subject in the game's own WebGL
 // context (no second context); drawing stops while the tile is off screen, the tab hidden or paused; the 3D is released when another preview
 // opens (one 3D studio at a time), when a match loads, when the context is lost, or 12 s after the hub was left. Reduced motion: still shots.
-import { studios, stillWanted } from './preview-shots.js';
-import { WEAPONS } from './data.js';
-import { rarityOf, finishName, pickLang } from './cosmetics.js';
-import * as EC from './eclats.js';       // [eclats] the week's epic and legendary items are priced in Éclats
+import { studios, stillWanted, fitCanvas, watchShape } from './preview-shots.js?v=rc9.4';
+import { WEAPONS } from './data.js?v=rc9.4';
+import { rarityOf, finishName, pickLang } from './cosmetics.js?v=rc9.4';
+import * as EC from './eclats.js?v=rc9.4';       // [eclats] the week's epic and legendary items are priced in Éclats
 
 const CSS = `
 /* the hub's second row: equipment | this tile | the Front band (the band keeps its two-row form, its map narrower below 1560 px) */
@@ -22,7 +22,7 @@ const CSS = `
 .fzm .fzh-wview{position:absolute;inset:0;z-index:0;pointer-events:none}
 .fzm .fzh-wview>*{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fzm .fzh-wpic{object-fit:cover;object-position:78% 40%;opacity:.85;transition:opacity .4s}
-.fzm .fzh-wcv{opacity:0;transition:opacity .45s ease}
+.fzm .fzh-wcv{opacity:0;transition:opacity .45s ease;object-fit:cover}
 .fzm .fzh-wcv.is-on{opacity:1}
 .fzm .fzh-week.is-3d .fzh-wpic{opacity:0}
 .fzm .fzh-wview::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(9,11,7,.9) 0%,rgba(9,11,7,.55) 36%,transparent 64%),linear-gradient(90deg,rgba(9,11,7,.72) 0%,rgba(9,11,7,.3) 36%,transparent 58%),linear-gradient(180deg,rgba(9,11,7,.55) 0%,transparent 26%)}
@@ -85,7 +85,8 @@ export function createWeeklyTile(deps) {
   const pauseB = h('button', { type: 'button', 'data-fid': 'hub:week:pause', onclick: () => { paused = !paused; subs.forEach(s => { if (s) s.obj.shots.setPaused(paused); }); look(); apply(); } });
   const dots = h('span', { class: 'fzh-wdots', style: 'display:contents' });
   const left = h('span', { class: 'fzh-wleft' });
-  const root = h('section', { class: 'fzh-week is-empty', 'aria-label': T('hub.weekK'), 'data-fid': 'hub:weekbox' }, h('div', { class: 'fzh-wview', 'aria-hidden': 'true' }, pic, cvs[0], cvs[1]), main, h('div', { class: 'fzh-wctl' }, dots, pauseB), left);
+  const view = h('div', { class: 'fzh-wview', 'aria-hidden': 'true' }, pic, cvs[0], cvs[1]);
+  const root = h('section', { class: 'fzh-week is-empty', 'aria-label': T('hub.weekK'), 'data-fid': 'hub:weekbox' }, view, main, h('div', { class: 'fzh-wctl' }, dots, pauseB), left);
 
   let items = [], pictures = new Set(), week = null, sel = 0, paused = false, still = stillWanted(settings), loading = null, building = false, gen = 0, gone = 0, seen = false, timer = 0, dead = false;
   const subs = [null, null];       // { obj, dispose, last } per subject
@@ -138,7 +139,7 @@ export function createWeeklyTile(deps) {
 
   /* ---------- data, then 3D ---------- */
   async function load() {
-    const shop = await import('./shop-ui.js'); if (dead) return null;
+    const shop = await import('./shop-ui.js?v=rc9.4'); if (dead) return null;
     const wk = await shop.weeklyShowcase(); if (dead) return null;
     week = wk.week; pictures = wk.pictures || new Set();
     const f = wk.items[0], other = f ? wk.items.find(x => x !== f && x.kind !== f.kind) : null;
@@ -158,8 +159,8 @@ export function createWeeklyTile(deps) {
       for (let k = 0; k < items.length; k++) {
         if (k) await idle(900);       // the second subject's shaders link after the first is on screen
         if (my !== gen || dead || !canRun()) break;
-        const it = items[k], cv = cvs[k], b = root.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        cv.width = Math.max(240, Math.min(640, Math.round((b.width || 360) * dpr))); cv.height = Math.max(120, Math.min(320, Math.round((b.height || 150) * dpr)));
+        const it = items[k], cv = cvs[k];
+        fitCanvas(cv, view);       // [menus-0112] the tile's own shape (a 640 px cap on the width used to squash wide tiles): the camera takes this ratio
         const prim = WEAPONS.find(w => w.id === profile.data.primary && w.slot < 2) || WEAPONS.find(w => w.id === 'ar') || WEAPONS[0];
         const spec = it.kind === 'finish' ? { type: 'weapon', def: profile.armed ? profile.armed(prim) : prim, fin: it.id }
           : { type: 'soldier', outfit: it.id, weaponId: prim.id, fin: profile.finOf ? profile.finOf(prim.id) : null };
@@ -191,7 +192,7 @@ export function createWeeklyTile(deps) {
     if ((have || building) && !timer) timer = setInterval(apply, 1000);
     else if (!have && !building && timer) { clearInterval(timer); timer = 0; }
   }
-  const offs = [studios.on(apply)];
+  const offs = [studios.on(apply), watchShape(view, () => cvs.filter((c, k) => !!subs[k]), () => { if (subs.some(Boolean) || building) { drop(); apply(); } })];       // [menus-0112] the tile changed shape (window, fixed home): its 3D is made again at the new ratio
   const onVis = () => apply(); document.addEventListener('visibilitychange', onVis);
   if (engine && engine.on) { for (const ev of ['loading', 'matchStart', 'contextLost', 'contextRestored']) { try { const off = engine.on(ev, () => apply()); if (typeof off === 'function') offs.push(off); } catch { /* optional */ } } }
   try { if (settings && settings.on) { const off = settings.on('change', () => { const s = stillWanted(settings); if (s !== still) { still = s; drop(); apply(); } }); if (typeof off === 'function') offs.push(off); } } catch { /* optional */ }
@@ -205,7 +206,8 @@ export function createWeeklyTile(deps) {
       if (items[sel]) caption(false);
       return root;
     },
-    get stats() { return { items: items.map(x => x.key), sel, visible, paused, still, live: subs.map(s => (s ? s.obj.stats : null)), building, connected: root.isConnected }; },
+    get stats() { return { items: items.map(x => x.key), sel, visible, paused, still, live: subs.map(s => (s ? s.obj.stats : null)), building, connected: root.isConnected,
+      shape: subs.map((s, k) => (s ? { canvas: [cvs[k].width, cvs[k].height], aspect: typeof s.obj.aspect === 'number' ? s.obj.aspect : cvs[k].width / cvs[k].height } : null)) }; },       // [menus-0112] the weapon preview (guns.js) sets its camera from the canvas when made
     /** Test hook: shows subject k now. */
     show(k) { if (subs[sel]) subs[sel].obj.halt(); select(k); },
     dispose() { dead = true; drop(); if (timer) clearInterval(timer); timer = 0; if (io) io.disconnect(); document.removeEventListener('visibilitychange', onVis); for (const off of offs) { try { off(); } catch { /* ignore */ } } },

@@ -68,6 +68,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Dates de création, de dernière mise à jour et de dernière connexion</td><td>Fonctionnement du compte, suppression des comptes abandonnés</td><td>Tant que le compte existe</td></tr>
 <tr><td>Sessions de connexion (le serveur ne garde que l’empreinte SHA-256 du jeton ; le jeton lui-même reste dans ton navigateur)</td><td>Rester connecté sans repasser par Google</td><td>90 jours au plus</td></tr>
 <tr><td>Adresse IP</td><td>Limiter les abus (nombre de requêtes, de comptes créés)</td><td>Gardée en mémoire seulement, quelques minutes (24 h pour la limite de création de comptes) ; jamais écrite par le jeu</td></tr>
+<tr><td>Empreinte des adresses IP (compte connecté)</td><td>Appliquer un bannissement total décidé par un administrateur (bloquer les adresses d’un compte banni pour tricherie ou abus)</td><td>Les 6 dernières adresses d’un compte, gardées 30 jours sous forme d’empreinte salée (jamais l’adresse en clair) ; effacées avec le compte ; utilisées uniquement pour un bannissement total</td></tr>
 <tr><td>Messages envoyés par le formulaire de contact, et le moyen de réponse que tu y indiques si tu le souhaites</td><td>Te répondre</td><td>12 mois</td></tr>
 </tbody>
 </table></div>
@@ -143,6 +144,7 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Dates of creation, last update and last sign-in</td><td>Running the account, removing abandoned accounts</td><td>As long as the account exists</td></tr>
 <tr><td>Sign-in sessions (the server keeps only the SHA-256 fingerprint of the token; the token itself stays in your browser)</td><td>Staying signed in without going through Google again</td><td>90 days at most</td></tr>
 <tr><td>IP address</td><td>Limiting abuse (number of requests, of accounts created)</td><td>Held in memory only, for a few minutes (24 h for the account-creation limit); never written by the game</td></tr>
+<tr><td>Fingerprint of IP addresses (signed-in account)</td><td>Enforcing a total ban decided by an administrator (blocking the addresses of an account banned for cheating or abuse)</td><td>The last 6 addresses of an account, kept 30 days as a salted hash (never the address itself); deleted with the account; used only for a total ban</td></tr>
 <tr><td>Messages sent through the contact form, and the way to reply you give there if you choose to</td><td>To answer you</td><td>12 months</td></tr>
 </tbody>
 </table></div>

@@ -18,10 +18,10 @@
 // Live: while signed in, one request waits on GET /api/me/live (a long poll, any screen, no game socket needed). An admin change answers it at
 // once: this page pulls and applies it (the menu redraws from the profile events) and the window gets a 'fz:account-adjusted' event (account-status.js
 // shows a short notice); a ban answers it 403 banned (account-status.js shows the suspension).
-import { sanitize, attPrice } from './attachments.js';
-import { CLASSES, WEAPONS } from './data.js';
-import * as ADJ from './account-adjust.js';
-import './avatar-data.js';
+import { sanitize, attPrice } from './attachments.js?v=rc9.4';
+import { CLASSES, WEAPONS } from './data.js?v=rc9.4';
+import * as ADJ from './account-adjust.js?v=rc9.4';
+import './avatar-data.js?v=rc9.4';
 
 const SAVE = 'frontzero', START_CR = 500, PERIOD = 60e3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -171,7 +171,7 @@ export function start(ctx) {
   function told(fields) { try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('fz:account-adjusted', { detail: { fields: [...new Set(fields)] } })); } catch { /* the change is applied anyway */ } }
 
   /* ---------- live: admin changes and bans reach this page at once ---------- */
-  let liveOn = false, liveRun = 0;
+  let liveOn = false, liveRun = 0, liveE = null;       // liveE: the server's last account event time seen (a wake missed between two requests comes with the next)
   function ensureLive() {
     const a = readAccount(); if (liveOn || !a.tok || !a.x) return;       // only a server that announced adjustments has the live route
     liveOn = true; const run = ++liveRun;
@@ -181,10 +181,10 @@ export function start(ctx) {
         while (run === liveRun) {
           const acc = readAccount(); if (!acc.tok || !acc.x) return;
           const t0 = Date.now();
-          const r = await call('GET', '/api/me/live?rev=' + (acc.rev | 0), undefined, { timeout: 40000 });
+          const r = await call('GET', '/api/me/live?rev=' + (acc.rev | 0) + (liveE !== null ? '&e=' + liveE : ''), undefined, { timeout: 40000 });
           if (run !== liveRun) return;
           if (r.status === 200 && r.j && r.j.v === 1 && 'wake' in r.j) {
-            errs = 0;
+            errs = 0; if (Number.isFinite(r.j.e)) liveE = r.j.e;
             if (r.j.wake) { await syncNow('manual'); quick = Date.now() - t0 < 1500 ? quick + 1 : 0; if (quick > 3) await sleep(Math.min(30000, 1000 * 2 ** (quick - 3))); }       // woken again and again (the pull keeps failing): slow down
             continue;
           }

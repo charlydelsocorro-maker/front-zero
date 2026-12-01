@@ -10,8 +10,10 @@
      GET    /api/me                                        -> {pseudo, rev, updated, created, profile, adj}
      PUT    /api/me           {base, profile}              -> {rev, updated} | 409 {err:'conflict', rev, profile, adj, pseudo}
      GET    /api/avatars?p=<pseudo>,<pseudo>...            -> {av: {pseudo: avatar id | null}}   (public: the lobby shows the players' pictures; at most 24)
-     GET    /api/me/live?rev=<n>                           -> {wake: 1, rev} at once when an adjustment newer than revision n exists, else held up to
-                                                              25 s then {wake: 0, rev}; a ban answers the held request 403 {err:'banned', until, reason}
+     GET    /api/me/live?rev=<n>&e=<ms>                    -> {wake: 1, rev, e} at once when an adjustment newer than revision n exists, or an
+                                                              account event newer than e (admin rights given / taken), else held up to 25 s then
+                                                              {wake: 0, rev, e}; a ban answers the held request 403 {err:'banned', until, reason}
+     GET    /api/bans/check?key=<key>                      -> {active, until, reason}   (public: a device marked by a total ban asks whether it still runs)
      DELETE /api/account                                   -> {deleted:1}   (record and every session)
      GET    /api/account/export                            -> everything kept about this account, as a JSON file
      POST   /api/contact      {topic, message, reply?}     -> 201 {ok}   (the legal pages' contact form; no account needed)
@@ -34,7 +36,11 @@
    Live (GET /api/me/live): every signed-in page keeps one request waiting here (a long poll: plain HTTP, no game socket needed, menu, lobby or match).
    An admin edit or a ban answers it at once (wake): the page pulls /api/me and applies the adjustments, or shows the suspension, within a second.
    Ordinary saves of the player's other devices do not wake it (only adjustments do), so two devices never wake each other in a loop. The request's
-   rev also acknowledges the adjustments up to it (the device has merged them). In memory only: one server instance (Render), nothing to clean on disk. */
+   rev also acknowledges the adjustments up to it (the device has merged them). In memory only: one server instance (Render), nothing to clean on disk.
+   Total ban (total-ban.js, admin-server.js « Bannissement total »): every refusal about that account carries total: 1 and the ban's key, so the page
+   marks the device; Google sign-in and account creation with its Google identity are refused; its recent addresses (salted hashes, recorded here
+   by noteIp on authenticated calls, sign-in and the game socket) are refused on the API and for online play ({ipban: 1}, no reason, no mark), except
+   for admin sessions. The contact form and /api/bans/check stay open. */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
@@ -44,6 +50,7 @@ try { AVATARS = new Set(require('./avatar-data.js').IDS); } catch (e) { console.
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+let BanMod = null; try { BanMod = require('./total-ban.js'); } catch (e) { console.warn('[accounts] total bans unavailable:', e.message); }
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 
 /* ---------- the profile schema (what a client may store) ---------- */
@@ -127,6 +134,11 @@ function createAccounts(api = {}) {
     for (const [k, v] of newPerIp) if (t - v.at > 864e5) newPerIp.delete(k);
   }, 60e3); sweep.unref();
   if (store) { const p = () => store.purge().catch(e => console.error('[accounts] upkeep', e.message)); setTimeout(p, 60e3).unref(); setInterval(p, 864e5).unref(); }
+  let Bans = null;       // total bans (total-ban.js): Google identities and addresses, on the data disk
+  if (store && BanMod) { try { Bans = BanMod.createBanList({ dir: store.dir, now }); const p = () => Bans.purge(); setInterval(p, 864e5).unref(); console.log(`[accounts] total bans: ${Bans.size} running`); } catch (e) { Bans = null; console.error('[accounts] total bans unavailable:', e.message); } }
+  const ipBan = ip => (Bans && store ? Bans.byIph(store.ipHash(ip)) : null);
+  /** A request or a socket of an admin account is never refused for its address (the owner may share a network with a banned player). */
+  const adminTok = tok => { const pk = tok ? store.peekSession(tok) : null; return !!(pk && Admin && Admin.isAdmin(pk.id)); };
 
   function bucket(map, key, rate, cap) {
     const t = now(); let e = map.get(key); if (!e) map.set(key, e = {});
@@ -162,10 +174,10 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars')) return false;
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars') && !url.startsWith('/api/bans/')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
-    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/account', '/api/account/export', '/api/contact', '/api/avatars'].includes(route)) {
+    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/account', '/api/account/export', '/api/contact', '/api/avatars', '/api/bans/check'].includes(route)) {
       if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/') && !route.startsWith('/api/pay/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
@@ -181,7 +193,7 @@ function createAccounts(api = {}) {
     const routes = {
       'POST /api/auth/google': ['auth', authGoogle], 'POST /api/auth/pseudo': ['auth', createAccount], 'GET /api/auth/pseudo': ['read', pseudoFree],
       'POST /api/auth/logout': ['write', logout], 'GET /api/me': ['read', getMe], 'PUT /api/me': ['write', putMe], 'GET /api/me/live': ['live', live],
-      'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact], 'GET /api/avatars': ['read', avatars],
+      'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact], 'GET /api/avatars': ['read', avatars], 'GET /api/bans/check': ['read', banCheck],
       ...(Admin ? Admin.routes : null),       // /api/admin/* (admin-server.js)
       ...(Pay ? Pay.routes : null),       // /api/pay/* (pay-server.js: Stripe Checkout, Éclats)
     };
@@ -189,6 +201,7 @@ function createAccounts(api = {}) {
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
     if (r[1] !== contact && (!store || (r[1] !== pseudoFree && auth.mode === 'off' && (route === '/api/auth/google' || route === '/api/auth/pseudo')))) { req.resume(); end(503, { err: 'accounts_off' }); return true; }
     if (!allow(ip, r[0])) { req.resume(); end(429, { err: 'rate_limited' }, { 'Retry-After': '5' }); return true; }
+    if (r[1] !== contact && r[1] !== banCheck) { const e = ipBan(ip); if (e && !adminTok(bearer(req))) { req.resume(); end(403, { v: 1, err: 'banned', until: e.until, reason: '', ipban: 1 }); return true; } }       // an address of a total ban
     Promise.resolve().then(() => r[1]({ req, res, ip, u, end })).catch(e => { console.error('[accounts] route error', route, e && e.message); end(500, { err: 'server_error' }); });
     return true;
   }
@@ -197,6 +210,7 @@ function createAccounts(api = {}) {
     const pk = store.peekSession(tok), ban = pk ? store.banOf(pk.id) : null;       // suspended: refused before the session is touched (kept, not rotated)
     if (ban) { ctx.req.resume(); return ctx.end(403, banned(ban)); }
     const s = store.useSession(tok, { rotate }); if (!s) { ctx.req.resume(); return ctx.end(401, { err: 'auth' }); }
+    try { store.noteIp(s.id, ctx.ip); } catch { /* a nicety */ }
     return fn(s, s.rotated ? { session: s.rotated } : null, tok);
   };
   async function body(ctx, max) {
@@ -204,15 +218,15 @@ function createAccounts(api = {}) {
     if (b.code) { ctx.end(b.code, { err: b.err || ({ 400: 'bad_body', 408: 'timeout', 413: 'too_large', 415: 'json_only' })[b.code] }, b.code === 413 ? { Connection: 'close' } : null); return null; }
     return b.body;
   }
-  const banned = ban => ({ v: 1, err: 'banned', until: ban.until, reason: ban.reason });       // what a suspended player is told (never who banned)
+  const banned = ban => ({ v: 1, err: 'banned', until: ban.until, reason: ban.reason, ...(ban.total ? { total: 1, key: ban.key } : null) });       // what a suspended player is told (never who banned); total: the page marks the device
   const banOfSub = sh => { const id = store.findBySub(sh); return id ? store.banOf(id) : null; };
 
   /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
   let Admin = null;
-  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban) }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban), bans: Bans }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
-  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isAdmin && Admin.isAdmin(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
+  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
 
   /* ---------- routes ---------- */
   async function authGoogle(ctx) {
@@ -221,9 +235,10 @@ function createAccounts(api = {}) {
     let claims; try { claims = await auth.verifier.verify(b.credential); } catch (e) { return ctx.end(401, { err: 'bad_token', why: e && e.code ? e.code : 'error' }); }
     if (claims.jti) { if (jtis.has(claims.jti)) return ctx.end(401, { err: 'bad_token', why: 'replay' }); if (jtis.size < 100000) jtis.set(claims.jti, claims.exp * 1000 + 120e3); }
     const sh = store.subHash(claims.sub);
+    { const tb = Bans && Bans.bySub(sh); if (tb) return ctx.end(403, banned({ until: tb.until, reason: tb.reason, total: true, key: tb.key })); }       // total ban: this Google identity, even with its account deleted
     { const ban = banOfSub(sh); if (ban) return ctx.end(403, banned(ban)); }       // suspended account: no new session
     const s = store.signIn(sh);
-    if (s) { await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
+    if (s) { try { store.noteIp(s.rec.id, ctx.ip); } catch { /* a nicety */ } await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
     const ticket = crypto.randomBytes(32).toString('base64url'), exp = now() + 10 * 60e3;
     tickets.set(sha256(ticket), { sh, exp });
     return ctx.end(200, { v: 1, need: 'pseudo', ticket, exp });
@@ -238,6 +253,7 @@ function createAccounts(api = {}) {
     const bad = shape(b, ['ticket', 'pseudo'], ['profile']); if (bad) return ctx.end(400, { err: 'schema', path: bad });
     const tk = typeof b.ticket === 'string' && /^[A-Za-z0-9_-]{43}$/.test(b.ticket) ? tickets.get(sha256(b.ticket)) : null;
     if (!tk || tk.exp <= now()) return ctx.end(401, { err: 'ticket' });
+    { const tb = Bans && Bans.bySub(tk.sh); if (tb) { tickets.delete(sha256(b.ticket)); return ctx.end(403, banned({ until: tb.until, reason: tb.reason, total: true, key: tb.key })); } }
     { const ban = banOfSub(tk.sh); if (ban) { tickets.delete(sha256(b.ticket)); return ctx.end(403, banned(ban)); } }       // an account made meanwhile (another tab) and suspended since
     const why = checkPseudo(b.pseudo); if (why) return ctx.end(400, { err: 'pseudo', why });
     if (store.pseudoTaken(b.pseudo)) return ctx.end(409, { err: 'pseudo', why: 'taken' });
@@ -249,6 +265,7 @@ function createAccounts(api = {}) {
     const r = store.create({ sh: tk.sh, pseudo: b.pseudo, profile });
     if (r.err) return ctx.end(r.err === 'taken' ? 409 : 400, { err: 'pseudo', why: r.err });
     tickets.delete(sha256(b.ticket));
+    try { store.noteIp(r.rec.id, ctx.ip); } catch { /* a nicety */ }
     if (day && now() - day.at < 864e5) day.n++; else newPerIp.set(ctx.ip, { n: 1, at: now() });
     await r.saved;
     return ctx.end(201, { v: 1, tok: r.session.tok, exp: r.session.exp, pseudo: r.rec.pseudo, rev: r.rec.rev });
@@ -267,27 +284,38 @@ function createAccounts(api = {}) {
   const waiting = new Map();       // account id -> Set of { end, timer }
   const HOLD = Math.max(1000, Number(env.FZ_LIVE_HOLD_MS) || 25000);       // FZ_LIVE_HOLD_MS: tests only
   const newAdj = (rec, rev) => Array.isArray(rec.adj) && rec.adj.some(a => isObj(a) && Number.isInteger(a.rev) && a.rev > rev);
+  const evt = new Map();       // account id -> time of its last account event (wake): admin rights given or taken, a change made by the server
   function live(ctx) {
     return withSession(ctx, (s, extra) => {
       ctx.req.resume();
-      const rev = Number(ctx.u.searchParams.get('rev'));
+      const rev = Number(ctx.u.searchParams.get('rev')), eq = ctx.u.searchParams.get('e'), e = eq === null ? null : Number(eq);
       if (!Number.isInteger(rev) || rev < 0) return ctx.end(400, { v: 1, err: 'schema', path: 'rev' });
-      if (newAdj(s.rec, rev)) return ctx.end(200, { v: 1, wake: 1, rev: s.rec.rev, ...extra });       // something happened while this page was not waiting
+      const ev = evt.get(s.id) || 0;
+      if (newAdj(s.rec, rev) || (Number.isFinite(e) && ev > e)) return ctx.end(200, { v: 1, wake: 1, rev: s.rec.rev, e: ev, ...extra });       // something happened while this page was not waiting
       store.ackAdj(s.id, rev);
       let set = waiting.get(s.id); if (!set) waiting.set(s.id, set = new Set());
       if (set.size >= 8) { const old = set.values().next().value; set.delete(old); clearTimeout(old.timer); old.end(200, { v: 1, wake: 0, rev: s.rec.rev }); }       // at most 8 pages per account
       const w = { end: (code, obj) => { clearTimeout(w.timer); set.delete(w); if (!set.size && waiting.get(s.id) === set) waiting.delete(s.id); ctx.end(code, obj); } };
-      w.timer = setTimeout(() => { const r = store.get(s.id); w.end(200, { v: 1, wake: 0, rev: r ? r.rev : s.rec.rev, ...extra }); }, HOLD);
+      w.timer = setTimeout(() => { const r = store.get(s.id); w.end(200, { v: 1, wake: 0, rev: r ? r.rev : s.rec.rev, e: evt.get(s.id) || 0, ...extra }); }, HOLD);
       set.add(w);
       ctx.res.on('close', () => { if (set.has(w)) { clearTimeout(w.timer); set.delete(w); if (!set.size && waiting.get(s.id) === set) waiting.delete(s.id); } });
     }, false);       // never rotated here: the answer may come 25 s later, when another request may already have rotated the session
   }
   /** Answers the account's waiting pages now: an adjustment (wake) or its ban (403). -> how many pages. */
   function wake(id, ban) {
+    const t = Math.max(now(), (evt.get(id) || 0) + 1); evt.set(id, t);       // a page between two requests catches it with its next one (e)
     const set = waiting.get(id); if (!set || !set.size) return 0;
     const rec = store.get(id), n = set.size;
-    for (const w of [...set]) w.end(ban ? 403 : 200, ban ? banned(ban) : { v: 1, wake: 1, rev: rec ? rec.rev : 0 });
+    for (const w of [...set]) w.end(ban ? 403 : 200, ban ? banned(ban) : { v: 1, wake: 1, rev: rec ? rec.rev : 0, e: t });
     return n;
+  }
+  /** Public: does the total ban of this key still run? (a marked device lifts its mark when it does not) */
+  function banCheck(ctx) {
+    ctx.req.resume();
+    const k = String(ctx.u.searchParams.get('key') || '');
+    if (!BanMod || !BanMod.KEY_RE.test(k)) return ctx.end(400, { v: 1, err: 'schema', path: 'key' });
+    const e = Bans && Bans.byKey(k), on = !!(e && Bans.live(e));
+    return ctx.end(200, on ? { v: 1, active: true, until: e.until, reason: e.reason } : { v: 1, active: false });
   }
   const liveSweep = setInterval(() => { for (const [id, set] of waiting) if (!set.size) waiting.delete(id); }, 60e3); liveSweep.unref();
   /** Public: the profile pictures of registered pseudos (the lobby). Unknown names are simply absent (guests). */
@@ -326,6 +354,7 @@ function createAccounts(api = {}) {
           google_account: { stored_as: 'salted HMAC-SHA256 of the Google account id', value: rec.sub } },
         sessions: rec.sessions.map(x => ({ created: iso(x.c), last_used: iso(x.u), expires: iso(x.r ? Math.min(x.e, x.r) : x.e) })),
         profile: rec.profile,
+        recent_addresses: { stored_as: 'salted HMAC-SHA256 of the address, never the address itself; the last 6, kept 30 days; used only to enforce a total ban', count: Array.isArray(rec.ips) ? rec.ips.length : 0 },
         wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at) })) } : null,
         adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
@@ -364,18 +393,22 @@ function createAccounts(api = {}) {
     if (!store || !m || typeof m !== 'object') return true;
     const tok = m.acct; if (own(m, 'acct')) delete m.acct;       // never kept, never sent to anyone
     const s = typeof tok === 'string' ? store.peekSession(tok) : null;
+    const tell = msg => { if (api.send && (!api.take || api.take(p, 'err'))) api.send(p, msg); return false; };
     if (s) {
       const ban = store.banOf(s.id);
-      if (ban) { p.acct = null; if (api.send && (!api.take || api.take(p, 'err'))) api.send(p, { t: 'error', code: 'banned', until: ban.until, reason: ban.reason }); return false; }
+      if (ban) { p.acct = null; return tell({ t: 'error', code: 'banned', until: ban.until, reason: ban.reason, ...(ban.total ? { total: 1, key: ban.key } : null) }); }
+      const ib = Admin && Admin.isAdmin(s.id) ? null : ipBan(p.ip); if (ib) { p.acct = null; return tell({ t: 'error', code: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // an address of a total ban
+      try { store.noteIp(s.id, p.ip); } catch { /* a nicety */ }
       p.acct = s.id; m.name = s.pseudo; return true;
     }
     p.acct = null;
+    { const ib = ipBan(p.ip); if (ib) return tell({ t: 'error', code: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // guests too
     const n = typeof m.name === 'string' ? m.name.trim() : '';
     if (n && store.pseudoTaken(n)) m.name = '~' + n.slice(0, 15);       // a guest cannot pass for a registered player
     return true;
   }
 
-  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
+  return { http, onJoinMsg, store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;

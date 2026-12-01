@@ -20,7 +20,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc9.4').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();

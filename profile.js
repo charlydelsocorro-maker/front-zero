@@ -1,11 +1,11 @@
 // FRONT ZÉRO — player profile (credits, xp, owned and equipped items, attachments), persisted in localStorage key 'frontzero'.
 // Loadout: data.primary (slot 0), data.secondary (slot 1), data.gear (slot 2). Free items (price 0) are always owned.
 // Progression: the player level (1 per 1000 XP) unlocks attachments and the right to buy each weapon. TEST_UNLOCK_ALL (data.js) lifts every lock.
-import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js';
-import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS} from './attachments.js';
-import './gear-data.js';
-import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js';
-import {attachLedger} from './shop-ledger.js';
+import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js?v=rc9.4';
+import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS} from './attachments.js?v=rc9.4';
+import './gear-data.js?v=rc9.4';
+import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js?v=rc9.4';
+import {attachLedger} from './shop-ledger.js?v=rc9.4';
 const GX=globalThis.FZGearData;
 const KEY='frontzero',DEF={cr:500,xp:0,ec:0,weapons:['ar','p9','frag'],outfits:['desert'],primary:'ar',secondary:'p9',gear:'frag',outfit:'desert',cls:'assaut',name:''};
 const LISTS={weapon:WEAPONS,outfit:OUTFITS,class:CLASSES};

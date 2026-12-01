@@ -90,11 +90,11 @@ export function install(deps = {}) {
   }
   const ctx = () => ({ net, engine, i18n, profile, menuRoot, base, readAccount, writeAccount, googleClientId, setCaps, changed, setStatus: s => { if (s !== status) { status = s; draw(); } }, api });
   function loadSync() {
-    if (!syncLoad) syncLoad = import('./account-sync.js').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
+    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.4').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
     return syncLoad;
   }
   function open(focus) {
-    if (!panelLoad) panelLoad = import('./account-panel.js').catch(e => { panelLoad = null; throw e; });
+    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.4').catch(e => { panelLoad = null; throw e; });
     return Promise.all([panelLoad, loadSync()]).then(([m, s]) => m.open({ ...ctx(), sync: s, focus })).catch(e => console.warn('[account] panel unavailable', e));
   }
 
@@ -131,7 +131,7 @@ export function install(deps = {}) {
     return f;
   }
   const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0, acc.tok && AVM && profile ? AVM.current(profile) : ''].join('|');
-  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
+  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.4').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
   function fill(slot, make, k) {
     if (!slot || slot.dataset.k === k) return;
     slot.dataset.k = k; slot.textContent = ''; const n = make(); if (n) slot.append(n);

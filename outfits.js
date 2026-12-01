@@ -4,25 +4,25 @@
 // Sets are built on demand: a match load builds the first set (it warms the shared shader programs) and the sets already asked for; a set first seen during a
 // match is built one step per frame while that soldier keeps the standard uniform, then put on. All sets share the same shader programs: nothing compiles late.
 // A set may declare `map: '<map id>'` on its colourways (map-themed sets); setOf() reports it, null otherwise.
-export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js';
-import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js';
+export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc9.4';
+import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js?v=rc9.4';
 
-const MODULES = ['./outfit-eclipse.js', './outfit-colosse.js', './outfit-fantome.js', './outfit-as.js',
-  './outfit-demineur.js',
-  './outfit-abysse.js', './outfit-blizzard.js', './outfit-ronin.js', './outfit-sentinelle.js',
-  './outfit-map-port.js',
-  './outfit-map-depot.js',
-  './outfit-map-vieille-ville.js',
-  './outfit-map-roqueseche.js',
-  './outfit-map-col-blanc.js',
-  './outfit-map-bunker.js',
-  './outfit-map-sept-vents.js',
-  './outfit-map-noirval.js',
-  './outfit-map-val-cendre.js',
-  './outfit-map-valferrade.js',
-  './outfit-map-barrage.js',
-  './outfit-map-marais.js',
-  './outfit-map-cite.js',
+const MODULES = ['./outfit-eclipse.js?v=rc9.4', './outfit-colosse.js?v=rc9.4', './outfit-fantome.js?v=rc9.4', './outfit-as.js?v=rc9.4',
+  './outfit-demineur.js?v=rc9.4',
+  './outfit-abysse.js?v=rc9.4', './outfit-blizzard.js?v=rc9.4', './outfit-ronin.js?v=rc9.4', './outfit-sentinelle.js?v=rc9.4',
+  './outfit-map-port.js?v=rc9.4',
+  './outfit-map-depot.js?v=rc9.4',
+  './outfit-map-vieille-ville.js?v=rc9.4',
+  './outfit-map-roqueseche.js?v=rc9.4',
+  './outfit-map-col-blanc.js?v=rc9.4',
+  './outfit-map-bunker.js?v=rc9.4',
+  './outfit-map-sept-vents.js?v=rc9.4',
+  './outfit-map-noirval.js?v=rc9.4',
+  './outfit-map-val-cendre.js?v=rc9.4',
+  './outfit-map-valferrade.js?v=rc9.4',
+  './outfit-map-barrage.js?v=rc9.4',
+  './outfit-map-marais.js?v=rc9.4',
+  './outfit-map-cite.js?v=rc9.4',
 ];
 const mods = [];
 for (const r of await Promise.allSettled(MODULES.map(p => import(p)))) {
@@ -92,7 +92,7 @@ export function attachOutfit(soldier, id, opts) {
   return p;
 }
 // zombie looks (outfit-mutant.js): visual only, never sold, never in OUTFIT_SETS; a failure leaves the stock zombies
-let mutant = null; try { mutant = await import('./outfit-mutant.js'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
+let mutant = null; try { mutant = await import('./outfit-mutant.js?v=rc9.4'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
 /** The look of a zombie of this type (the brutes are mutants), or null. */
 export const zombieSkin = (soldier, type, opts) => (mutant ? mutant.zombieSkin(soldier, type, opts) : null);
 /** Builds the zombie looks in small steps (zombie matches, at load). */

@@ -242,7 +242,7 @@ export function install({ engine, settings, i18n, profile, menuRoot }) {
       const box = mk('div', 'fz2-entries');
       let passSub = '', badge = '';
       try { const P = globalThis.FZPass; if (P) { hookPass(P); const pr = P.progress(); passSub = P.T ? P.T('tier', { n: pr.tier }) : String(pr.tier); const c = P.claimable(); if (c && c.length) badge = L('claim', { n: c.length }); } else if (!retry && tries < 12) { tries++; retry = setTimeout(() => { retry = 0; const b = document.querySelector('.fz2-entries'); if (b) { b.remove(); after(); } }, 500); } } catch { /* the pass may not be loaded yet */ }
-      const cr = profile && profile.data ? num(profile.data.cr) + ' ₡' : L('shopSub');
+      const cr = L('shopSub');       // [menus-0112] the credits live in the top bar only (no duplicate balance on the home)
       box.append(entry('pass', ICON.pass, T('nav.pass') || 'PASSE', passSub, badge), entry('shop', ICON.shop, T('nav.shop') || 'BOUTIQUE', cr));
       head.appendChild(box);
     }

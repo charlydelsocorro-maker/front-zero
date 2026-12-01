@@ -20,7 +20,7 @@
    a kick sends {t:'error', code:'kicked'} and closes them (4001 'kicked'). Sessions are never deleted by a ban: refused while it runs, valid again after.
    An admin account cannot be banned (remove it from FZ_ADMINS first). Guests have no account: they cannot be banned here.
    Log: <data dir>/admin-log.jsonl, append only, one JSON object per line:
-     { t: ISO time, at: ms, admin: id, adminPseudo, action: 'ban' | 'unban' | 'kick' | 'edit', target: id, pseudo, details }.
+     { t: ISO time, at: ms, admin: id, adminPseudo, action: 'ban' | 'unban' | 'kick' | 'edit' | 'promote' | 'demote', target: id, pseudo, details }.
      edit: details = { changes: [{ field, kind, value, before, after, n?, device? }], note }; lists log the ids asked for that were owned before
      and after, plus the counts n: [before, after]; device-only fields log the last device report as `before`.
    Editing (POST /api/admin/edit). The profile is written by the player's devices (account-sync.js merges them), so a change made here must WIN on
@@ -37,9 +37,20 @@
    Real time: the account's pages waiting on GET /api/me/live (account-server.js) are answered at once (wake): they pull and apply the change within a
    second, in a match, a lobby or the menu; a ban answers them 403 banned (the suspension notice shows on the menu too). The live game sockets of the
    account are also told {t:'acct', sync:1} (older pages ignore it).
-   adjust(id, ops, by) does the same for other server modules (season rewards, Éclats bought on another device), logged as action 'adjust'. */
+   adjust(id, ops, by) does the same for other server modules (season rewards, Éclats bought on another device), logged as action 'adjust'.
+   Owners and admins. OWNERS = the FZ_ADMINS accounts: permanent; nothing in the panel can remove them, and no admin can ban, kick, edit or remove an
+   owner (an owner may edit their own account). Admins named by an owner are kept in <data dir>/admins.json ({ v:1, list:[{ id, by, at }] }, written
+   atomically); only owners name or remove them:
+     GET  /api/admin/admins          -> {items:[{id, pseudo, av, owner, by, byPseudo, at}], owner}   owner: whether the caller is an owner
+     POST /api/admin/promote {id}    -> {ok}   owners only (403 owner_only); 400 already | banned
+     POST /api/admin/demote  {id}    -> {ok}   owners only; 400 is_owner (never) | not_admin
+   The account is told at once through account-server.js live (its ADMIN button appears or goes within a second); every admin route checks the roster
+   at each request, so a removed admin is refused immediately. Logged as 'promote' / 'demote'.
+   Total ban (POST /api/admin/ban {…, total: true}): the account ban plus its Google identity, its recent addresses (minus any address an admin used
+   in the last 30 days) and its devices (total-ban.js); the account's sockets and the sockets of guests on those addresses are closed. Unban lifts it all. */
 
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { writeAtomic } = require('./account-store.js');
 
 const ID_RE = /^[a-f0-9]{32}$/;
 const BAD_KEY = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
@@ -84,11 +95,22 @@ function createAdmin(api) {
   const { store, rooms, send, leave, shape, bearer, withSession, body, allowAcct } = api;
   const checkProfile = api.checkProfile || (v => ({ value: v })), AVATARS = api.AVATARS || new Set(AvData ? AvData.IDS : []);
   const wake = api.wake || (() => 0);       // account-server.js live: the account's open pages, at once
+  const Bans = api.bans || null;       // total-ban.js (Google identities and addresses of total bans)
   const env = api.env || process.env, now = api.now || Date.now, sockets = api.sockets || (() => []);
   const { ids: ADMINS, bad } = parseAdmins(env.FZ_ADMINS);
   if (bad) console.warn(`[admin] FZ_ADMINS: ${bad} entry(ies) ignored (an account id is 32 hexadecimal characters)`);
   { let missing = 0; for (const id of ADMINS) if (!store || !store.get(id)) missing++; console.log(`[admin] ${ADMINS.size} admin account(s)${missing ? ', ' + missing + ' not found in the store' : ''}`); }
-  const isAdmin = id => typeof id === 'string' && ADMINS.has(id);
+  /* ---------- the roster: admins named by an owner (the owners themselves come from FZ_ADMINS only) ---------- */
+  const ROSTER_FILE = path.join(store.dir, 'admins.json'), ROSTER = new Map();       // id -> { id, by, at }
+  if (fs.existsSync(ROSTER_FILE)) {
+    try { const o = JSON.parse(fs.readFileSync(ROSTER_FILE, 'utf8')); for (const e of isObj(o) && Array.isArray(o.list) ? o.list : []) if (isObj(e) && ID_RE.test(String(e.id)) && !ADMINS.has(e.id)) ROSTER.set(e.id, { id: e.id, by: ID_RE.test(String(e.by)) ? e.by : null, at: Number(e.at) || 0 }); }
+    catch (e) { const aside = ROSTER_FILE + '.damaged-' + Date.now(); try { fs.renameSync(ROSTER_FILE, aside); } catch { /* left */ } console.error('[admin] admins.json unreadable, moved aside:', e.message); }
+  }
+  console.log(`[admin] roster: ${ROSTER.size} admin(s) named in the panel`);
+  let rosterChain = Promise.resolve();
+  const saveRoster = () => (rosterChain = rosterChain.then(() => writeAtomic(ROSTER_FILE, JSON.stringify({ v: 1, list: [...ROSTER.values()] }))).catch(e => console.error('[admin] admins.json write failed:', e && e.message)));
+  const isOwner = id => typeof id === 'string' && ADMINS.has(id);
+  const isAdmin = id => typeof id === 'string' && (ADMINS.has(id) || ROSTER.has(id));
   const LOG = path.join(store.dir, 'admin-log.jsonl');
 
   /* ---------- live sockets ---------- */
@@ -154,8 +176,8 @@ function createAdmin(api) {
       sessions: rec.sessions.filter(x => x.e > t && !(x.r && x.r <= t)).length,
       profile: { level: Math.floor(xp / XP_PER_LEVEL) + 1, xp, cr: Number.isFinite(p.cr) ? p.cr : null, ...(ec !== undefined ? { ec } : null),
         outfits: len(p.outfits), weapons: len(p.weapons), finishes: len(cos.fin), special: len(cos.out), gear: len(p.gxOwned), empty: !rec.profile },
-      ban: b ? { until: b.until === null ? null : Number(b.until), reason: String(b.reason || ''), at: b.at || null, by: b.by || null, byPseudo: pseudoOf(b.by), active: b.until === null || b.until > t } : null,
-      admin: isAdmin(rec.id), online: live.map(where),
+      ban: b ? { until: b.until === null ? null : Number(b.until), reason: String(b.reason || ''), at: b.at || null, by: b.by || null, byPseudo: pseudoOf(b.by), active: b.until === null || b.until > t, ...(b.total ? { total: true, ips: (() => { const e = Bans && Bans.ofAcct(rec.id); return e ? e.iphs.length : 0; })() } : null) } : null,
+      admin: isAdmin(rec.id), owner: isOwner(rec.id), online: live.map(where),
       // editing (admin-ui.js): what is owned, the picture, the wallet, the last device report and the adjustments still on their way
       av: typeof p.av === 'string' ? p.av : null,
       owned: { weapons: arr(p.weapons), outfits: arr(p.outfits), fin: arr(cos.fin), out: arr(cos.out), gx: arr(p.gxOwned), att: arr(p.attOwned), av: arr(p.avOwned) },
@@ -175,10 +197,10 @@ function createAdmin(api) {
     return withSession(ctx, (s, extra) => fn(ctx, s, extra || null));
   };
   const idOf = v => (typeof v === 'string' && ID_RE.test(v) ? v : null);
-  async function action(ctx, s, keys) {       // common start of the POST routes: per-account limit, body, exact keys, account id
+  async function action(ctx, s, keys, optional) {       // common start of the POST routes: per-account limit, body, exact keys, account id
     if (!allowAcct(s.id)) { ctx.req.resume(); ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '3' }); return null; }
     const b = await body(ctx, 4096); if (b === null) return null;
-    const bad = shape(b, keys); if (bad) { ctx.end(400, { v: 1, err: 'schema', path: bad }); return null; }
+    const bad = shape(b, keys, optional || []); if (bad) { ctx.end(400, { v: 1, err: 'schema', path: bad }); return null; }
     if (!idOf(b.id)) { ctx.end(400, { v: 1, err: 'schema', path: 'id' }); return null; }
     return b;
   }
@@ -200,32 +222,61 @@ function createAdmin(api) {
     const rec = store.get(id); if (!rec) return ctx.end(404, { v: 1, err: 'not_found' });
     return ctx.end(200, { v: 1, account: view(rec), ...extra });
   }
+  /** Address hashes any admin used in the last 30 days: never put on a total ban list. */
+  function adminIps() { const out = new Set(); for (const id of [...ADMINS, ...ROSTER.keys()]) { try { for (const h of store.recentIps(id)) out.add(h); } catch { /* gone */ } } return out; }
+  /** Closes the guest sockets (and non-admin account sockets) on these address hashes. -> how many */
+  function closeAddresses(iphs, msg) {
+    if (!iphs.length || typeof store.ipHash !== 'function') return 0;
+    const set = new Set(iphs); let n = 0;
+    for (const ws of sockets()) {
+      const p = ws && ws.player; if (!p || ws.readyState !== OPEN || (p.acct && isAdmin(p.acct)) || !set.has(store.ipHash(p.ip))) continue;
+      n++; try { if (send) send(p, msg); } catch { /* closing anyway */ }
+      try { if (leave) leave(p); } catch { /* gone */ }
+      try { ws.close(4003, 'banned'); } catch { try { ws.terminate(); } catch { /* gone */ } }
+    }
+    return n;
+  }
   async function ban(ctx, s, extra) {
-    const b = await action(ctx, s, ['id', 'dur', 'reason']); if (!b) return;
+    const b = await action(ctx, s, ['id', 'dur', 'reason'], ['total']); if (!b) return;
     if (typeof b.dur !== 'string' || !own(DUR, b.dur)) return ctx.end(400, { v: 1, err: 'schema', path: 'dur' });
     const reason = cleanReason(b.reason); if (reason === null) return ctx.end(400, { v: 1, err: 'schema', path: 'reason' });
-    if (!store.get(b.id)) return ctx.end(404, { v: 1, err: 'not_found' });
-    if (isAdmin(b.id)) return ctx.end(400, { v: 1, err: 'is_admin' });
+    if (b.total !== undefined && typeof b.total !== 'boolean') return ctx.end(400, { v: 1, err: 'schema', path: 'total' });
+    const rec0 = store.get(b.id); if (!rec0) return ctx.end(404, { v: 1, err: 'not_found' });
+    if (isAdmin(b.id)) return ctx.end(400, { v: 1, err: 'is_admin' });       // owners never; a named admin: remove the rights first
+    const total = b.total === true;
+    if (total && !Bans) return ctx.end(503, { v: 1, err: 'total_off' });
     const t = now(), until = DUR[b.dur] === null ? null : t + DUR[b.dur];
-    const r = store.setBan(b.id, { until, reason, by: s.id, at: t }); if (!r) return ctx.end(404, { v: 1, err: 'not_found' });
+    let tb = null, skipped = 0;
+    if (total) {
+      const mine = store.recentIps(b.id), shared = adminIps(), keep = mine.filter(h => !shared.has(h)); skipped = mine.length - keep.length;
+      const a = Bans.add({ acct: b.id, pseudo: rec0.pseudo, sh: rec0.sub, iphs: keep, skipped, until, reason, at: t, by: s.id });
+      if (!a) return ctx.end(500, { v: 1, err: 'server_error' });
+      tb = a.entry; await a.saved;
+    } else if (Bans) Bans.removeAcct(b.id);       // a plain ban replaces an older total one
+    const r = store.setBan(b.id, { until, reason, by: s.id, at: t, ...(tb ? { total: true, key: tb.key } : null) }); if (!r) return ctx.end(404, { v: 1, err: 'not_found' });
     await r.saved;
-    const kicked = closeAccount(b.id, 4003, 'banned', { t: 'error', code: 'banned', until, reason });
-    const pages = wake(b.id, { until, reason });       // pages on the menu (no game socket) see the suspension now
-    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked, pages });
-    return ctx.end(200, { v: 1, ban: { until, reason, at: t }, kicked, ...extra });
+    const msg = { t: 'error', code: 'banned', until, reason, ...(tb ? { total: 1, key: tb.key } : null) };
+    const kicked = closeAccount(b.id, 4003, 'banned', msg);
+    const guests = tb ? closeAddresses(tb.iphs, { t: 'error', code: 'banned', until, reason: '', ipban: 1 }) : 0;
+    const pages = wake(b.id, { until, reason, ...(tb ? { total: true, key: tb.key } : null) });       // pages on the menu (no game socket) see the suspension now
+    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked, pages, ...(tb ? { total: true, ips: tb.iphs.length, skippedIps: skipped, google: !!tb.sh, guests } : null) });
+    return ctx.end(200, { v: 1, ban: { until, reason, at: t, ...(tb ? { total: true } : null) }, kicked, ...(tb ? { ips: tb.iphs.length, skipped, guests } : null), ...extra });
   }
   async function unban(ctx, s, extra) {
     const b = await action(ctx, s, ['id']); if (!b) return;
     const rec = store.get(b.id); if (!rec) return ctx.end(404, { v: 1, err: 'not_found' });
-    const was = !!store.banOf(b.id), prev = isObj(rec.ban) ? { until: rec.ban.until, reason: rec.ban.reason } : null;
+    const was = !!store.banOf(b.id), prev = isObj(rec.ban) ? { until: rec.ban.until, reason: rec.ban.reason, ...(rec.ban.total ? { total: true } : null) } : null;
     const r = store.setBan(b.id, null); if (!r) return ctx.end(404, { v: 1, err: 'not_found' });
     await r.saved;
-    await log(s, 'unban', r.rec, { was, prev });
+    const lifted = Bans ? Bans.removeAcct(b.id) : 0;       // Google identity and addresses released
+    if (lifted) await Bans.flush();
+    await log(s, 'unban', r.rec, { was, prev, ...(lifted ? { total: true } : null) });
     return ctx.end(200, { v: 1, ok: 1, was, ...extra });
   }
   async function kick(ctx, s, extra) {
     const b = await action(ctx, s, ['id']); if (!b) return;
     const rec = store.get(b.id); if (!rec) return ctx.end(404, { v: 1, err: 'not_found' });
+    if (isOwner(b.id) && b.id !== s.id) return ctx.end(400, { v: 1, err: 'is_owner' });
     const kicked = closeAccount(b.id, 4001, 'kicked', { t: 'error', code: 'kicked' });
     await log(s, 'kick', rec, { kicked });
     return ctx.end(200, { v: 1, kicked, ...extra });
@@ -376,6 +427,7 @@ function createAdmin(api) {
     const bad = shape(b, ['id', 'ops'], ['note']); if (bad) return ctx.end(400, { v: 1, err: 'schema', path: bad });
     if (!idOf(b.id)) return ctx.end(400, { v: 1, err: 'schema', path: 'id' });
     let note = null; if (b.note !== undefined && b.note !== '') { note = cleanReason(b.note); if (note === null) return ctx.end(400, { v: 1, err: 'schema', path: 'note' }); }
+    if (isOwner(b.id) && b.id !== s.id) return ctx.end(400, { v: 1, err: 'is_owner' });       // nobody edits an owner but the owner
     const r = await commit(b.id, b.ops, s.id, note);
     if (r.status !== 200) return ctx.end(r.status, { v: 1, ...r.j });
     await log(s, 'edit', r.rec, { changes: r.changes, note, nudged: r.nudged, pages: r.pages });
@@ -391,12 +443,43 @@ function createAdmin(api) {
     return { ok: true, changes: r.changes };
   }
 
+  /* ---------- the roster ---------- */
+  function admins(ctx, s, extra) {
+    ctx.req.resume();
+    const row = (id, owner, e) => { const r = store.get(id); return { id, pseudo: r ? r.pseudo : null, av: r && isObj(r.profile) && typeof r.profile.av === 'string' ? r.profile.av : null, owner: owner ? 1 : 0, by: e ? e.by : null, byPseudo: e ? pseudoOf(e.by) : null, at: e ? e.at : null, ...(r ? null : { missing: 1 }) }; };
+    const items = [...[...ADMINS].map(id => row(id, true, null)), ...[...ROSTER.values()].sort((a, b) => a.at - b.at).map(e => row(e.id, false, e))];
+    return ctx.end(200, { v: 1, items, owner: isOwner(s.id), you: s.id, ...extra });       // you: the caller's own id (an owner may edit their own account)
+  }
+  async function promote(ctx, s, extra) {
+    const b = await action(ctx, s, ['id']); if (!b) return;
+    if (!isOwner(s.id)) return ctx.end(403, { v: 1, err: 'owner_only' });
+    const rec = store.get(b.id); if (!rec) return ctx.end(404, { v: 1, err: 'not_found' });
+    if (isAdmin(b.id)) return ctx.end(400, { v: 1, err: 'already' });
+    if (store.banOf(b.id)) return ctx.end(400, { v: 1, err: 'banned' });
+    ROSTER.set(b.id, { id: b.id, by: s.id, at: now() }); await saveRoster();
+    const pages = wake(b.id);       // its open pages read /api/me again: the ADMIN button appears
+    await log(s, 'promote', rec, { pages });
+    return ctx.end(200, { v: 1, ok: 1, pages, ...extra });
+  }
+  async function demote(ctx, s, extra) {
+    const b = await action(ctx, s, ['id']); if (!b) return;
+    if (!isOwner(s.id)) return ctx.end(403, { v: 1, err: 'owner_only' });
+    if (isOwner(b.id)) return ctx.end(400, { v: 1, err: 'is_owner' });       // never: FZ_ADMINS only
+    const rec = store.get(b.id);
+    if (!ROSTER.has(b.id)) return ctx.end(rec ? 400 : 404, { v: 1, err: rec ? 'not_admin' : 'not_found' });
+    const e = ROSTER.get(b.id); ROSTER.delete(b.id); await saveRoster();
+    const pages = wake(b.id);       // its ADMIN button goes; every admin route already refuses it
+    await log(s, 'demote', rec || { id: b.id, pseudo: null }, { pages, named: e ? { by: e.by, at: e.at } : null });
+    return ctx.end(200, { v: 1, ok: 1, pages, ...extra });
+  }
+
   const routes = {
+    'GET /api/admin/admins': ['read', gate(admins)], 'POST /api/admin/promote': ['write', gate(promote)], 'POST /api/admin/demote': ['write', gate(demote)],
     'GET /api/admin/accounts': ['read', gate(search)], 'GET /api/admin/account': ['read', gate(detail)], 'GET /api/admin/online': ['read', gate(online)], 'GET /api/admin/log': ['read', gate(logView)],
     'POST /api/admin/ban': ['write', gate(ban)], 'POST /api/admin/unban': ['write', gate(unban)], 'POST /api/admin/kick': ['write', gate(kick)],
     'POST /api/admin/edit': ['write', gate(edit)],
   };
-  return { isAdmin, routes, closeAccount, adjust, count: ADMINS.size };
+  return { isAdmin, isOwner, routes, closeAccount, adjust, count: ADMINS.size, get rosterSize() { return ROSTER.size; } };
 }
 
 module.exports = { createAdmin, parseAdmins, cleanReason, DUR, FIELDS };

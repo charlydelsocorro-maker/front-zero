@@ -1,8 +1,8 @@
 // FRONT ZÉRO — what the shop adds to the profile: finishes, cosmetic outfits, equipment ownership, and purchases that debit exactly once.
 // Every purchase runs inside a lock shared by all tabs, re-reads the save, checks, debits and writes in one step. A double click and a second tab cannot pay twice.
 // Prices are structures ({credits}). There is no payment code here and there must never be any without a server that verifies purchases.
-import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js';
-import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID } from './cosmetics.js';
+import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc9.4';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID } from './cosmetics.js?v=rc9.4';
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));

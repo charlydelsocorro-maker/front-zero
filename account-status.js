@@ -11,6 +11,12 @@
 // A ban reaches a page on the menu at once too: account-sync.js keeps a request waiting on GET /api/me/live, which the server answers 403 banned.
 // 4. [admin-2] Account changed by the server (admin edit, reward): account-sync.js fires 'fz:account-adjusted' once applied; a short notice says
 //    « Ton compte a été mis à jour » with what changed, never who changed it. Also starts the lobby pictures (avatars.js), for guests too.
+// 5. [admin-2] Total ban (« Bannissement total »): any refusal carrying total + key (an API 403, the live request, the game socket) marks THIS
+//    DEVICE (localStorage 'frontzero.bx' and IndexedDB 'frontzero-bx', each restoring the other) and shows a blocking « Tu es banni du jeu » screen
+//    with the end date and the reason, even later as a guest or offline. The device asks GET /api/bans/check?key= at start and every minute while
+//    blocked: when the ban is lifted (or past its end) the mark goes and the screen closes. Clearing the browser data removes the mark: the account,
+//    its Google identity and its addresses stay banned on the server (honest limit). A refusal only because of the address ({ipban}) shows a short
+//    notice, never a mark (other people may share that address).
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];
@@ -29,6 +35,15 @@ const TX = {
   'f.pass': ['passe saisonnier', 'season pass', 'pase de temporada', 'Saisonpass', 'passe de temporada', 'pass stagionale'], 'f.streak': ['série de connexion', 'login streak', 'racha de conexión', 'Login-Serie', 'série de entradas', 'serie di accessi'],
   'f.pseudo': ['pseudo', 'nickname', 'apodo', 'Spielername', 'nome', 'nickname'], 'f.av': ['photo de profil', 'profile picture', 'foto de perfil', 'Profilbild', 'foto de perfil', 'immagine del profilo'],
   'f.ws': ['records d’armes', 'weapon records', 'récords de armas', 'Waffenrekorde', 'recordes de armas', 'record delle armi'],
+  bxTitle: ['Tu es banni du jeu', 'You are banned from the game', 'Estás expulsado del juego', 'Du bist aus dem Spiel verbannt', 'Estás banido do jogo', 'Sei bandito dal gioco'],
+  bxUntil: ['Jusqu’au {d}', 'Until {d}', 'Hasta el {d}', 'Bis {d}', 'Até {d}', 'Fino al {d}'],
+  bxPerm: ['Définitivement', 'Permanently', 'Definitivamente', 'Dauerhaft', 'Definitivamente', 'Definitivamente'],
+  bxReason: ['Motif : {r}', 'Reason: {r}', 'Motivo: {r}', 'Grund: {r}', 'Motivo: {r}', 'Motivo: {r}'],
+  bxNote: ['Ce bannissement vise ton compte, cet appareil et ta connexion : le jeu est bloqué ici, avec ou sans compte, en ligne comme hors ligne.', 'This ban covers your account, this device and your connection: the game is blocked here, with or without an account, online or offline.', 'Esta expulsión afecta a tu cuenta, a este dispositivo y a tu conexión: el juego está bloqueado aquí, con o sin cuenta, en línea o sin conexión.', 'Diese Sperre gilt für dein Konto, dieses Gerät und deine Verbindung: Das Spiel ist hier gesperrt, mit oder ohne Konto, online wie offline.', 'Este banimento abrange a tua conta, este aparelho e a tua ligação: o jogo está bloqueado aqui, com ou sem conta, online ou offline.', 'Questo bando riguarda il tuo account, questo dispositivo e la tua connessione: il gioco è bloccato qui, con o senza account, online e offline.'],
+  bxContact: ['Une erreur ? Écris-nous depuis la page Mentions légales.', 'A mistake? Write to us from the Legal notice page.', '¿Un error? Escríbenos desde la página Aviso legal.', 'Ein Fehler? Schreib uns über die Impressum-Seite.', 'Um erro? Escreve-nos a partir da página Aviso legal.', 'Un errore? Scrivici dalla pagina Note legali.'],
+  ipTitle: ['Connexion bannie', 'Connection banned', 'Conexión expulsada', 'Verbindung gesperrt', 'Ligação banida', 'Connessione bandita'],
+  ipUntil: ['Le jeu en ligne est bloqué depuis cette connexion jusqu’au {d}.', 'Online play is blocked from this connection until {d}.', 'El juego en línea está bloqueado desde esta conexión hasta el {d}.', 'Online-Spiel ist von dieser Verbindung aus bis {d} gesperrt.', 'O jogo online está bloqueado a partir desta ligação até {d}.', 'Il gioco online è bloccato da questa connessione fino al {d}.'],
+  ipPerm: ['Le jeu en ligne est bloqué depuis cette connexion.', 'Online play is blocked from this connection.', 'El juego en línea está bloqueado desde esta conexión.', 'Online-Spiel ist von dieser Verbindung aus gesperrt.', 'O jogo online está bloqueado a partir desta ligação.', 'Il gioco online è bloccato da questa connessione.'],
 };
 const CSS = `
 #fzupd{position:fixed;left:50%;top:84px;z-index:46;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:10px 18px 10px 14px;display:flex;align-items:center;gap:10px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #9cc264;background:rgba(18,21,14,.94);color:#f4ecd8;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-size:19px;font-weight:700;letter-spacing:.03em;line-height:1.2;box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none;animation:fzupd-in .22s ease-out both}
@@ -36,6 +51,15 @@ const CSS = `
 @keyframes fzupd-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
 @media (max-width:760px){#fzupd{top:64px;font-size:17px}}
 @media (prefers-reduced-motion:reduce){#fzupd{animation:none}}
+#fzbx{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:#0a0b08 radial-gradient(circle at 50% 30%,rgba(224,73,47,.16),transparent 60%);font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#d8c9a3;user-select:none}
+#fzbx .fzbx-box{width:100%;max-width:640px;display:grid;gap:14px;padding:26px 28px;border:1px solid rgba(201,185,143,.3);border-left:5px solid #e0492f;background:linear-gradient(180deg,#191c14,#101209);clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+#fzbx .fzbx-box:focus{outline:0}
+#fzbx h2{display:flex;align-items:center;gap:14px;margin:0;font-size:36px;font-weight:800;letter-spacing:.06em;line-height:1.05;text-transform:uppercase;color:#f4ecd8}
+#fzbx h2 svg{flex:none;width:40px;height:40px;color:#e0492f}
+#fzbx .fzbx-when{margin:0;font-size:26px;font-weight:700;color:#ffb39f}
+#fzbx p{margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+#fzbx .fzbx-note{font-size:17px;color:#a5a18a}
+@media (max-width:760px){#fzbx .fzbx-box{padding:20px 16px}#fzbx h2{font-size:28px}#fzbx .fzbx-when{font-size:22px}#fzbx p{font-size:18px}}
 #fzban{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,9,6,.82);font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#d8c9a3}
 #fzban .fzban-box{width:100%;max-width:600px;display:grid;gap:14px;padding:22px 24px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #e0492f;background:linear-gradient(180deg,#191c14,#12140e);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
 #fzban.is-kick .fzban-box{border-left-color:#f0ae2e}
@@ -95,11 +119,83 @@ export function install(deps = {}) {
   }
   function showKick() { card('kick', L('kickedT'), L('kicked'), ''); }
 
+  /* ---------- total ban: the device mark and the blocking screen ---------- */
+  const MARK = 'frontzero.bx', KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
+  const markOk = m => isObj(m) && KEY_RE.test(String(m.key || '')) && (m.until === null || Number.isFinite(m.until)) ? { key: m.key, until: m.until, reason: typeof m.reason === 'string' ? m.reason.slice(0, 200) : '', at: Number(m.at) || 0 } : null;
+  const markLive = m => !!m && (m.until === null || m.until > Date.now());
+  function idb(mode, fn) {       // IndexedDB 'frontzero-bx' / store 'm' / key 'bx'
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('frontzero-bx', 1);
+        r.onupgradeneeded = () => { try { r.result.createObjectStore('m'); } catch { /* exists */ } };
+        r.onerror = () => res(null);
+        r.onsuccess = () => { try { const db = r.result, tx = db.transaction('m', mode), q = fn(tx.objectStore('m')); tx.oncomplete = () => { db.close(); res(q && 'result' in q ? q.result : null); }; tx.onerror = tx.onabort = () => { db.close(); res(null); }; } catch { res(null); } };
+      } catch { res(null); }
+    });
+  }
+  const readLs = () => { try { return markOk(JSON.parse(localStorage.getItem(MARK) || 'null')); } catch { return null; } };
+  async function setMark(m) {
+    const v = markOk({ ...m, at: Date.now() }); if (!v) return;
+    try { localStorage.setItem(MARK, JSON.stringify(v)); } catch { /* private mode */ }
+    await idb('readwrite', st => st.put(v, 'bx'));
+  }
+  async function clearMark() { try { localStorage.removeItem(MARK); } catch { /* storage */ } await idb('readwrite', st => st.delete('bx')); }
+  let block = null, blockT = 0, blockKey = null;
+  const swallow = e => { if (!block) return; if (e.key === 'Tab' && typeof Node === 'function' && e.target instanceof Node && block.contains(e.target)) { e.preventDefault(); return; } e.stopImmediatePropagation(); e.preventDefault(); };
+  function showBlock(m) {
+    if (block && blockKey === m.key) return;
+    hide(); if (block) block.remove();
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+    block = mk('div'); block.id = 'fzbx'; block.dataset.fid = 'account:total-ban';
+    block.setAttribute('role', 'alertdialog'); block.setAttribute('aria-modal', 'true'); block.setAttribute('aria-labelledby', 'fzbx-t'); block.setAttribute('aria-describedby', 'fzbx-w');
+    const box = mk('div', 'fzbx-box'); box.tabIndex = -1;
+    const h = mk('h2'); h.id = 'fzbx-t'; const ic = mk('span'); ic.innerHTML = ICON; h.append(ic.firstChild, L('bxTitle'));
+    const w = mk('p', 'fzbx-when', m.until === null ? L('bxPerm') : L('bxUntil', { d: fmtDate(m.until) })); w.id = 'fzbx-w';
+    box.append(h, w); if (m.reason) box.append(mk('p', null, L('bxReason', { r: m.reason })));
+    box.append(mk('p', 'fzbx-note', L('bxNote')), mk('p', 'fzbx-note', L('bxContact')));
+    block.append(box); document.body.append(block); blockKey = m.key;
+    for (const t of ['keydown', 'keyup', 'keypress']) window.addEventListener(t, swallow, true);
+    try { if (document.pointerLockElement) document.exitPointerLock(); box.focus(); } catch { /* focus */ }
+    try { if (net && typeof net.disconnect === 'function') net.disconnect(); } catch { /* not connected */ }
+    clearInterval(blockT);
+    blockT = setInterval(() => { try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* none */ } if (!markLive(m)) { lift(); return; } if (!document.hidden && Date.now() - lastCheck > 60e3) check(m); }, 1000);
+  }
+  function lift() {
+    clearInterval(blockT); blockT = 0; blockKey = null; clearMark();
+    for (const t of ['keydown', 'keyup', 'keypress']) window.removeEventListener(t, swallow, true);
+    if (block) { block.remove(); block = null; }
+  }
+  let lastCheck = 0;
+  async function check(m) {       // does the server still ban this key? (no answer: the mark stays)
+    lastCheck = Date.now();
+    try {
+      const base = (acc && acc.base) || location.origin;
+      const r = await fetch(base + '/api/bans/check?key=' + encodeURIComponent(m.key), { credentials: 'omit', cache: 'no-store' });
+      if (r.status !== 200) return; const j = await r.json();
+      if (isObj(j) && j.active === false) lift(); else if (isObj(j) && j.active === true) { const n = markOk({ key: m.key, until: j.until, reason: j.reason }); if (n && (n.until !== m.until || n.reason !== m.reason)) { await setMark(n); blockKey = null; showBlock(n); } }
+    } catch { /* offline: blocked until the end date */ }
+  }
+  /** A refusal of the server for a total ban: mark this device and block. */
+  function totalBan(j) { const m = markOk({ key: j.key, until: Number.isFinite(j.until) ? j.until : null, reason: j.reason }); if (!m || !markLive(m)) return; setMark(m); showBlock(m); }
+  /** Refused only for the address: a short notice, no mark. */
+  function ipBanned(j, force) {
+    if (!force && (dismissed || layer || block)) return;
+    card('ban', L('ipTitle'), Number.isFinite(j.until) ? L('ipUntil', { d: fmtDate(j.until) }) : L('ipPerm'), '');
+  }
+  (async () => {       // at start: this device marked? (localStorage, else IndexedDB; each restores the other)
+    let m = readLs(); const d = markOk(await idb('readonly', st => st.get('bx')));
+    if (!m && d) { m = d; try { localStorage.setItem(MARK, JSON.stringify(d)); } catch { /* storage */ } }
+    else if (m && !d) await idb('readwrite', st => st.put(m, 'bx'));
+    if (!m) return;
+    if (!markLive(m)) { clearMark(); return; }
+    showBlock(m); check(m);
+  })().catch(() => { /* a mark is best effort */ });
+
   /* ---------- reading the account answers as they pass ---------- */
   let meSeen = false, adminMod = null, adminLoad = null;
   function setAdmin(on) {
     if (on) {
-      if (!adminLoad) adminLoad = import('./admin-ui.js').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
+      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc9.4').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
     } else if (adminLoad) {
       const p = adminLoad; adminLoad = null;
       p.then(m => { try { if (m) m.destroy(); } catch { /* gone */ } }); adminMod = null;
@@ -111,7 +207,11 @@ export function install(deps = {}) {
     if (!path.startsWith('/api/')) return;
     const method = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
     if (r.status === 403) {
-      r.clone().json().then(j => { if (isObj(j) && j.err === 'banned') { showBan(j, path === '/api/auth/google' || path === '/api/auth/pseudo'); if (path === '/api/me') { meSeen = true; setAdmin(false); } } }).catch(() => {});
+      r.clone().json().then(j => {
+        if (!isObj(j) || j.err !== 'banned') return;
+        if (j.total && j.key) totalBan(j); else if (j.ipban) ipBanned(j, path === '/api/auth/google' || path === '/api/auth/pseudo'); else showBan(j, path === '/api/auth/google' || path === '/api/auth/pseudo');
+        if (path === '/api/me' || path === '/api/me/live') { meSeen = true; setAdmin(false); }
+      }).catch(() => {});
     } else if (r.status === 200 && method === 'GET' && path === '/api/me') {
       meSeen = true;
       r.clone().json().then(j => { if (isObj(j) && typeof j.pseudo === 'string') { setAdmin(j.admin === true); if (layer && !layer.classList.contains('is-kick')) hide(); } }).catch(() => {});
@@ -130,7 +230,7 @@ export function install(deps = {}) {
   /* ---------- the game socket ---------- */
   if (net && typeof net.on === 'function') {
     try {
-      net.on('error', e => { const c = e && e.code; if (c === 'banned') showBan(e, true); else if (c === 'kicked') showKick(); });
+      net.on('error', e => { const c = e && e.code; if (c === 'banned') { if (e.total && e.key) totalBan(e); else if (e.ipban) ipBanned(e, true); else showBan(e, true); } else if (c === 'kicked') showKick(); });
       net.on('close', e => {       // the message comes first; the close code is the fallback when it was lost
         if (!e || Date.now() - shownAt < 3000 || layer) return;
         if (e.code === 4003) showBan(lastBan || {}, true); else if (e.code === 4001) showKick();
@@ -155,7 +255,7 @@ export function install(deps = {}) {
   window.addEventListener('fz:account-adjusted', e => updated(e && e.detail && e.detail.fields));
 
   /* ---------- lobby pictures (avatars.js): the small picture before each name, for guests too ---------- */
-  setTimeout(() => { import('./avatars.js').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
+  setTimeout(() => { import('./avatars.js?v=rc9.4').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
 
   /* ---------- sign-in, sign-out ---------- */
   let wasIn = signedIn();
@@ -164,7 +264,7 @@ export function install(deps = {}) {
   setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
 
   // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
-  if (signedIn() && acc) import('./eclats-pay.js').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
+  if (signedIn() && acc) import('./eclats-pay.js?v=rc9.4').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
 
-  return { showBan, showKick, banText, hide, updated, get admin() { return adminMod; }, get banned() { return lastBan; } };
+  return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get admin() { return adminMod; }, get banned() { return lastBan; } };
 }

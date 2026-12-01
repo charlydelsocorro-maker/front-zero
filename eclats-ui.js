@@ -4,10 +4,10 @@
 // a Stripe key is set, and in test mode only for admin accounts). It then opens Stripe's own checkout page; otherwise it stays DISABLED (« Bientôt disponible »).
 // FRONT+ (subscription) is not sold yet: its button stays disabled. Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
 // The other live buttons are the FRONT+ daily claim (reachable once FRONT+ was started with the dev hook __fz.devFrontPlus) and Back.
-import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js';
-import { SPRITE, art } from './eclats-art.js';
-import * as O from './eclats-offers.js';
-import { payInfo, startCheckout, payText } from './eclats-pay.js';
+import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc9.4';
+import { SPRITE, art } from './eclats-art.js?v=rc9.4';
+import * as O from './eclats-offers.js?v=rc9.4';
+import { payInfo, startCheckout, payText } from './eclats-pay.js?v=rc9.4';
 
 const CSS = `
 .fz-ecs{--bg:#0c0e0a;--pan:#151812;--pan2:#1c2018;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a8a48d;--white:#f4ecd8;--amber:#f0ae2e;--green:#9fd26a;
@@ -17,6 +17,7 @@ position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;min-width:0
 .fz-ecs-back{min-height:44px;padding:0 18px;background:var(--pan2);border:1px solid var(--line2);font-weight:700;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}.fz-ecs-back:hover{background:#2a2f24}
 .fz-ecs-top h2{margin:0;font-size:29px;line-height:1;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--white)}
 .fz-ecs-bal{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto;line-height:1.05}.fz-ecs-bal small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.fz-ecs-bal b{display:flex;align-items:center;gap:6px;font-size:25px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
+html.fzm-bar .fz-ecs-top .fz-ecs-bal{display:none}
 .fz-ecs-main{flex:1;width:min(1100px,100%);margin:0 auto;padding:18px 22px 34px;min-width:0}
 .fz-ecs-lead{margin:0 0 12px;max-width:66ch;font-size:18px;line-height:1.3;color:var(--sand)}
 /* offer banners */

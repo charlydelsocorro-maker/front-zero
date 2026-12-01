@@ -6,7 +6,7 @@
 // material (rgb multiplier + weights of the camo palette's base / dark / light colours), four bone weights per vertex, dominant bone first.
 // Conventions as in outfit-kit.js: bind pose, feet at y = 0, front = -Z, the soldier's left = -X.
 import * as THREE from 'three';
-import { Mesher, BONE as B, SLOT, T, lerp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, strapAlong, beltRing, faceTo } from './outfit-kit.js';
+import { Mesher, BONE as B, SLOT, T, lerp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, strapAlong, beltRing, faceTo } from './outfit-kit.js?v=rc9.4';
 
 const TAU = Math.PI * 2;
 const g = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));

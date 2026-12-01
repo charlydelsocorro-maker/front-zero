@@ -1,5 +1,5 @@
 // FRONT ZÉRO — Zone in squads (Duo, Trio, Quatuor): rules shared by the browser and the server.
-// No import/export on purpose, like zone-rules.js: the server loads it with require(), the browser with `import './squad-rules.js'` (globalThis.FZSquadRules).
+// No import/export on purpose, like zone-rules.js: the server loads it with require(), the browser with `import './squad-rules.js?v=rc9.4'` (globalThis.FZSquadRules).
 (function (root) {
   'use strict';
   const SIZES = [2, 3, 4];

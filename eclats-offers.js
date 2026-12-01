@@ -10,8 +10,8 @@
 //   total     = base + offered, offered = round(base × (bonus % + weekend points) / 100) × (first ? 2 : 1).
 //   best      = the pack with the highest standard É per euro (computed, never typed).
 //   FRONT+    = 4,99 € per month: 500 É at activation, then 40 É to claim on each local calendar day, for 30 days (one claim per day, missed days are lost).
-import { PACKS } from './eclats.js';
-import { dayNumber } from './pass-season.js';
+import { PACKS } from './eclats.js?v=rc9.4';
+import { dayNumber } from './pass-season.js?v=rc9.4';
 
 export const OFFERS = Object.freeze({
   BASE_RATE: 100,                     // É per euro, before any bonus

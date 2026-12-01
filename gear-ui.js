@@ -1,5 +1,5 @@
 // FRONT ZÉRO — menu panel of the equipment slots: one row per slot, each item with its real picture, level and price.
-import './gear-data.js';
+import './gear-data.js?v=rc9.4';
 const D = globalThis.FZGearData;
 const CSS = `
 .gxm{margin:14px 0 22px}.gxm h3{margin:0 0 10px;font-size:15px;letter-spacing:.06em;text-transform:uppercase}

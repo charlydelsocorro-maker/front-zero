@@ -3,9 +3,10 @@
 // outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
-import { OUTFITS } from './data.js';
-import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js';
-import * as EC from './eclats.js';       // [eclats] epic and legendary outfits are priced in Éclats
+import { OUTFITS } from './data.js?v=rc9.4';
+import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js?v=rc9.4';
+import * as EC from './eclats.js?v=rc9.4';       // [eclats] epic and legendary outfits are priced in Éclats
+import { fitCanvas, watchShape } from './preview-shots.js?v=rc9.4';       // [menus-0112] the preview keeps its box's shape
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -31,7 +32,7 @@ const CSS = `
 .fzm .fzr-side{position:sticky;top:0;display:grid;gap:12px;min-width:0}
 .fzm .fzr-view{position:relative;width:100%;aspect-ratio:16/11;max-height:58vh;overflow:hidden;border:1px solid var(--hair2,var(--line-2));background:radial-gradient(90% 80% at 50% 42%,#1f231c,#0c0e0a);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
 .fzm .fzr-view>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
-.fzm .fzr-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;opacity:0;transition:opacity .16s}
+.fzm .fzr-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;cursor:grab;opacity:0;transition:opacity .16s}
 .fzm .fzr-view canvas.is-on{opacity:1}
 .fzm .fzr-view canvas:active{cursor:grabbing}
 .fzm .fzr-view canvas:focus-visible{outline:2px solid var(--amber);outline-offset:-3px}
@@ -172,7 +173,8 @@ export function createWardrobe(deps) {
   const stillFx = () => { try { return !!settings.get('gameplay.reducedMotion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const paletteOf = o => { if (!o) return undefined; if (Array.isArray(o.c)) return o.c; const p = o.palette || {}; return [p.cloth ?? 0x4c5238, p.cloth2 ?? 0x2a2e22, p.plate ?? 0x7c7a5c]; };
   function drop() { const p = cur; cur = null; curKey = ''; if (p) { try { p.s.dispose(); } catch (e) { console.warn('[wardrobe] studio', e); } if (p.sol) { const sol = p.sol; (p.s.settled || Promise.resolve()).then(() => { try { sol.dispose(); } catch { /* gone */ } }); } } canvas.classList.remove('is-on'); }       // the soldier is freed once its shaders are linked (three's compileAsync)
-  const sizeCanvas = () => { const b = viewBox.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(360, Math.min(720, Math.round((b.width || 600) * dpr))), h = Math.max(220, Math.round(w * ((b.height || 410) / (b.width || 600)))); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+  const sizeCanvas = () => fitCanvas(canvas, viewBox, { maxPx: 330000 });       // [menus-0112] the view's own ratio: never stretched
+  watchShape(viewBox, () => (cur ? [canvas] : []), () => { if (!shown || !cur) return; tok++; drop(); preview(); });       // the view changed shape: made again at the new ratio (the observer lives with the view)
   function preview() { clearTimeout(previewTimer); previewTimer = setTimeout(applyPreview, 90); }
   async function applyPreview() {
     if (!shown || !ready || !glCanvas || (engine && (engine.running || engine.loading))) return;
@@ -194,7 +196,7 @@ export function createWardrobe(deps) {
   }
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
-    const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js'), import('./shop-ui.js'), import('./soldier.js'), import('./weapon-skins.js')]);
+    const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js?v=rc9.4'), import('./shop-ui.js?v=rc9.4'), import('./soldier.js?v=rc9.4'), import('./weapon-skins.js?v=rc9.4')]);
     M = { fits, shop, soldier, skins };
     if (!soldier.outfitHook.attach && fits.attachOutfit) soldier.outfitHook.attach = fits.attachOutfit;
     // season-pass colourways register when the menu is idle: wait until the registry stops growing (2 s at most)

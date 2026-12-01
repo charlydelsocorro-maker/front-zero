@@ -5,11 +5,11 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit), so every data-fid of rc7 is kept: playmode:solo / playmode:multi are the SOLO and ENTRE AMIS entries of the hub.
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js';
-import './gear-data.js';
-let Tile = null; try { Tile = await import('./weekly-tile.js'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.4';
+import './gear-data.js?v=rc9.4';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc9.4'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc9.4'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -175,7 +175,7 @@ const CSS = `
 .fzm .fzm-settings>.fzs{flex:1 1 auto;min-height:0;height:auto}
 .fzm .fzm-settings:has(>.fzh-sethead) .fzs-head{display:none!important}
 .fzm .fzh-sethead{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;padding:14px clamp(16px,2.4vw,32px);border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(6,8,6,.7),rgba(6,8,6,.2))}
-.fzm .fzh-sethead .fzm-title{flex:1 1 auto;min-width:0;font-size:clamp(26px,2.2vw,36px);letter-spacing:.12em}
+.fzm .fzh-sethead{justify-content:space-between;padding-top:10px;padding-bottom:10px}
 .fzm .fzh-back.fzh-back--big{min-height:52px;padding:6px 24px 6px 20px;font-size:20px;color:var(--amber)}
 .fzm .fzh-back.fzh-back--big::before{background:var(--amber)}
 .fzm .fzh-back.fzh-back--big:hover:not(:disabled){color:#17140a}
@@ -631,13 +631,14 @@ export function create(api, deps = {}) {
     if (screen === 'settings') {       // [menus-0112] a header bar of its own above the settings: RETOUR first and large, the title, Échap (player, 01/12)
       const old = view.querySelector(':scope>.fzh-sethead'); if (old) old.remove();
       const b = backBtn(label); b.classList.add('fzh-back--big');
-      view.prepend(h('div', { class: 'fzh-sethead' }, b, h('h2', { class: 'fzm-title', text: K.T('settings.title') }),
+      view.prepend(h('div', { class: 'fzh-sethead' }, b,       // [menus-0112] no second PARAMÈTRES title: the lit tab says it (RETOUR stays: asked by the player, it goes back to where the settings were opened from)
         h('span', { class: 'fzh-esc', 'aria-hidden': 'true' }, h('kbd', { text: L('escKey') }), h('span', { text: L('escBack') }))));
       return view;
     }
     const trail = st.back === 'loadout' ? [K.T('nav.play'), L('gearT')] : [K.T('nav.play')];
     const old = view.querySelector(':scope>.fzh-tabhead'); if (old) old.remove();       // the wardrobe view is kept across renders
-    view.prepend(h('div', { class: 'fzh-tabhead' }, backBtn(label), st.back === 'loadout' ? crumb(trail) : null));
+    if (st.back !== 'loadout') return view;       // [menus-0112] opened from the top bar: no RETOUR (the bar is the way back; Escape still goes back); from ÉQUIPEMENT it is a true sub-level
+    view.prepend(h('div', { class: 'fzh-tabhead' }, backBtn(label), crumb(trail)));
     return view;
   }
   /* ---------- lobby ---------- */

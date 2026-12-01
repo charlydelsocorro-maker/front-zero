@@ -1,8 +1,8 @@
 // FRONT ZÉRO — arsenal customisation screen and level rewards. Opened from menu.js; keeps its own DOM and scoped CSS.
-import { WEAPONS, TEST_UNLOCK_ALL } from './data.js';
-import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js';
-import { DICTS } from './i18n.js';
-import { attachShotControls, stillWanted } from './preview-shots.js';       // [vitrine] cinematic shots instead of the drag
+import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc9.4';
+import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc9.4';
+import { DICTS } from './i18n.js?v=rc9.4';
+import { attachShotControls, stillWanted } from './preview-shots.js?v=rc9.4';       // [vitrine] cinematic shots instead of the drag
 
 const CSS = `
 .fza{position:fixed;inset:0;z-index:60;background:#0f1211;color:#e8e4d8;overflow-y:auto;font:14px/1.4 inherit;-webkit-overflow-scrolling:touch}
@@ -130,7 +130,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   async function start3d() {
     if (!glCanvas || engine.running || engine.loading) return;
     try {
-      const { createWeaponPreview } = await import('./guns.js'); if (closed) return;
+      const { createWeaponPreview } = await import('./guns.js?v=rc9.4'); if (closed) return;
       const box = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       draw3d.width = Math.max(320, Math.min(720, Math.round((box.width || 520) * dpr))); draw3d.height = Math.round(draw3d.width / 2.2);
       const p = createWeaponPreview(engine.internals.renderer, draw3d, def, { motion: !stillWanted(null), onShot: ctl.sync, tag: 'arsenal' }); preview = p; if (ctl.paused) p.shots.rest();
@@ -165,7 +165,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
     const stat = profile.weaponStat(def.id);
     root.replaceChildren(el('div', { class: 'fza-in' },
       el('div', { class: 'fza-top' }, el('h2', { text: def.name }),
-        el('div', { class: 'fza-lvl' }, el('span', null, el('b', { text: T('level', { n: level }) }), ` · ${into} / ${XP_PER_LEVEL} XP · ${T('mastery', { n: profile.mastery(def.id) })} (${stat.kills})`), el('div', { class: 'fza-bar' }, el('i', { style: `width:${into / XP_PER_LEVEL * 100}%` }))),
+        el('div', { class: 'fza-lvl' }, el('span', null, `${T('mastery', { n: profile.mastery(def.id) })} (${stat.kills})`), el('div', { class: 'fza-bar' }, el('i', { style: `width:${into / XP_PER_LEVEL * 100}%` }))),
         el('button', { type: 'button', class: 'fza-back', 'data-fid': 'att:back', onclick: close, text: T('back') })),
       nextLine ? el('p', { class: 'fza-next' }, el('b', { text: `${T('next')} : ` }), nextLine) : null,
       TEST_UNLOCK_ALL ? el('p', { class: 'fza-note', text: T('testAll') }) : null,

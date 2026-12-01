@@ -2,10 +2,10 @@
 // the season clock, contracts, the officer's commission and the player's emblem and banner. Loaded on demand by pass.js; nothing here runs in a match.
 // Previews are 2D (the shop's finish photos or swatches, SVG emblems, CSS banners). 3D is the shop's own preview, opened on the item on request
 // (openShop focus): no new shader program, no second preview to maintain. No payment code, provider, link or real-money button.
-import { WEAPONS } from './data.js';
-import * as PS from './pass-season.js';
-import { finishById, rarityOf } from './cosmetics.js';
-import * as EC from './eclats.js';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
+import { WEAPONS } from './data.js?v=rc9.4';
+import * as PS from './pass-season.js?v=rc9.4';
+import { finishById, rarityOf } from './cosmetics.js?v=rc9.4';
+import * as EC from './eclats.js?v=rc9.4';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
 
 const CSS = `
 .fzp{--bg:#0d0e0b;--pan:#16171280;--pan2:#1d1f19;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a29e88;--white:#f4ecd8;--amber:#e8a628;--e:#e8692c;--e2:#f2a04a;--dusk:#5a3a6e;--red:#e8664a;--green:#8fc46a;
@@ -93,6 +93,8 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 .fzp-cell.free{padding-right:4px}.fzp-cell.prem{padding-left:4px}
 .fzp-rw{grid-template-columns:minmax(0,1fr);gap:4px;padding:5px;max-width:none}.fzp-pic{width:100%}.fzp-rn{font-size:15.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.fzp-none{margin:0 auto}}
 @media (prefers-reduced-motion:reduce){.fzp *{transition:none!important}}
+/* [menus-0112] under the menu's top bar (always on screen now): no second title, balance, « + » or RETOUR (player, 01/12: « on a des doublons »); the season, its end and the tracks stay */
+html.fzm-bar .fzp-top{padding-top:6px;padding-bottom:6px}html.fzm-bar .fzp-top :is(.fzp-close,.fzp-brand h2,.fzp-bal){display:none}html.fzm-bar .fzp-brand span{font-size:16px;color:var(--sand)}
 `;
 let cssDone = false;
 const injectCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.id = 'fzp-style'; s.textContent = CSS; document.head.append(s); };
@@ -141,7 +143,7 @@ export async function openPassScreen(deps) {
   const { pass, engine, profile, i18n, audio, onChange, onClose } = deps;
   const L = () => pass.lang(), T = (k, p) => pass.T(k, p), num = pass.num;
   const sfx = () => { try { if (audio && audio.ui) audio.ui(); } catch { /* optional */ } };
-  let skins = null; try { skins = await import('./weapon-skins.js'); } catch { /* 2D colour fallback */ }
+  let skins = null; try { skins = await import('./weapon-skins.js?v=rc9.4'); } catch { /* 2D colour fallback */ }
   const fitShots = await Promise.race([loadOutfitShots(), new Promise(r => setTimeout(() => r(new Set()), 1500))]);
   const wide = () => { try { return matchMedia('(min-width:1280px)').matches; } catch { return true; } };
   const st = { sel: null, view: 'tiers', closed: false, dlg: null, sheet: null, toastT: 0, prev: null };
@@ -294,7 +296,7 @@ export async function openPassScreen(deps) {
     if (shopOpen || st.closed || (engine && (engine.running || engine.loading))) return;
     shopOpen = true;
     try {
-      const m = await import('./shop-ui.js');
+      const m = await import('./shop-ui.js?v=rc9.4');
       await m.openShop({ engine, profile, i18n, sfx: () => sfx(), focus: { tab, id }, onChange: () => { if (!st.closed) changed(); },
         onClose: () => { shopOpen = false; if (!st.closed) { changed(); root.querySelector('[data-fid="pass:3d-btn"]')?.focus({ preventScroll: true }); } } });
     } catch (e) { shopOpen = false; console.warn('[pass] shop preview', e); toast(T('failed'), true); }
@@ -409,6 +411,6 @@ export async function openPassScreen(deps) {
   const s0 = S(), cur = PS.tierProgress(state().xp, s0).tier;
   st.sel = PS.rewardAt(s0, cur, 'premium') || PS.rewardAt(s0, 1, 'premium');
   draw(true);
-  root.querySelector('[data-fid="pass:close"]')?.focus({ preventScroll: true });
+  { const c = root.querySelector('[data-fid="pass:close"]'); if (c && c.offsetParent !== null) c.focus({ preventScroll: true }); else root.focus?.({ preventScroll: true }); }       // [menus-0112] RETOUR is hidden under the menu's bar
   return { close, get state() { return st; }, redraw: () => draw(false), select: (tier, track) => { const r = PS.rewardAt(S(), tier, track); if (r) select(r); } };
 }

@@ -1,5 +1,5 @@
 // FRONT ZÉRO — equipment table shared by the browser and the server. No import/export on purpose (like zone-rules.js):
-// the server loads it with require(), the browser with `import './gear-data.js'` then reads globalThis.FZGearData.
+// the server loads it with require(), the browser with `import './gear-data.js?v=rc9.4'` then reads globalThis.FZGearData.
 // Every name is an invented one. live:false = hidden everywhere (menu, loot, bots) and refused by the server.
 (function (root) {
   'use strict';
