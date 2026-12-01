@@ -1,8 +1,12 @@
 // FRONT ZÉRO — what the shop adds to the profile: finishes, cosmetic outfits, equipment ownership, and purchases that debit exactly once.
 // Every purchase runs inside a lock shared by all tabs, re-reads the save, checks, debits and writes in one step. A double click and a second tab cannot pay twice.
 // Prices are structures ({credits}). There is no payment code here and there must never be any without a server that verifies purchases.
-import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc9.5';
-import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID } from './cosmetics.js?v=rc9.5';
+// [no-p2w] NO PAY-TO-WIN: the shop never sells a weapon or equipment (every weapon is free; equipment and accessories are free at their level or bought
+// earlier with CREDITS in ARSENAL, profile.gxBuy / attBuy). Only cosmetics are sold here. quote() says notSold / free for a weapon or a piece of equipment
+// and purchase() refuses them first.
+import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc9.6';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId } from './cosmetics.js?v=rc9.6';
+import { isMelee, meleeById } from './melee-skins.js?v=rc9.6';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));
@@ -37,11 +41,14 @@ export function attachLedger(p, ctx) {
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', e => { if (e.key === ctx.key && e.newValue) { try { sync(); ctx.emit(); } catch { /* the next purchase re-reads it */ } } });
 
   /* ---------- ownership ---------- */
-  const ownsFin = id => isFinish(id) && (TEST || d.cos.fin.includes(id));
-  const ownsOutfit = id => (isBase(id) ? p.owns('outfit', id) : !!outfitOf(id) && (TEST || d.cos.out.includes(id)));
-  const ownsGear = id => { const it = gearItem(id); return !!it && it.live === true && (TEST || it.price === 0 || (d.gxOwned || []).includes(id)); };
+  // [champion-s1] an exclusive reward is never unlocked by the test mode: only the player who really owns it (granted) can wear or apply it
+  const freeTest = id => TEST && !isExclusiveId(id);
+  const ownsFin = id => isFinish(id) && (freeTest(id) || d.cos.fin.includes(id));
+  const ownsOutfit = id => (isBase(id) ? p.owns('outfit', id) : !!outfitOf(id) && (freeTest(id) || d.cos.out.includes(id)));
+  const ownsMelee = id => isMelee(id) && (freeTest(id) || d.cos.fin.includes(id));       // [armes-1p]
+  const ownsGear = id => { const it = gearItem(id); return !!it && it.live === true && (TEST || it.price === 0 || ctx.level() >= (it.level || 1) || (d.gxOwned || []).includes(id)); };       // [no-p2w] earned at its level, or bought earlier with credits (ARSENAL)
   const levelNeed = (kind, id) => {
-    if (kind === 'weapon') return WEAPON_LEVELS[id] || 1;
+    if (kind === 'weapon') return 1;       // [no-p2w] every weapon from the start
     if (kind === 'gear') return gearItem(id)?.level || 1;
     if (kind === 'finish') return finishById(id)?.level || 1;
     if (kind === 'outfit') return outfitOf(id)?.level || 1;
@@ -52,9 +59,10 @@ export function attachLedger(p, ctx) {
   const realList = k => (real && Array.isArray(real[k]) ? real[k] : []);
   const realOut = id => (isBase(id) ? realList('outfits').includes(id) : d.cos.out.includes(id)), realFin = id => d.cos.fin.includes(id);
   const mineOf = (kind, id, set) => {
-    if (kind === 'weapon') return realList('weapons').includes(id);
-    if (kind === 'gear') { const it = gearItem(id); return !!it && it.live === true && (it.price === 0 || (d.gxOwned || []).includes(id)); }
+    if (kind === 'weapon') return WEAPONS.some(w => w.id === id);       // [no-p2w] everyone's
+    if (kind === 'gear') { const it = gearItem(id); return !!it && it.live === true && (it.price === 0 || ctx.level() >= (it.level || 1) || (d.gxOwned || []).includes(id)); }
     if (kind === 'finish') return isFinish(id) && realFin(id);
+    if (kind === 'melee') return isMelee(id) && d.cos.fin.includes(id);       // [armes-1p]
     if (kind === 'outfit') return !!outfitOf(id) && realOut(id);
     return kind === 'set' && !!set && setQuote(set, realOut, realFin, outfitOf).complete;
   };
@@ -62,20 +70,20 @@ export function attachLedger(p, ctx) {
   /** What buying this costs right now and whether it can be bought. */
   function quote(kind, id, set) {
     let cost = 0, owned = false, known = true, setInfo = null, ns = false, passTier = null, cur = 'credits';       // [eclats] cur: the currency of the price
-    if (kind === 'weapon') { const w = WEAPONS.find(x => x.id === id); known = !!w; cost = w ? w.price : 0; owned = p.owns('weapon', id); }
-    else if (kind === 'gear') { const it = gearItem(id); known = !!it && it.live === true; cost = it ? it.price : 0; owned = ownsGear(id); }
+    if (kind === 'weapon') { const w = WEAPONS.find(x => x.id === id); known = !!w; cost = 0; owned = !!w; ns = true; }       // [no-p2w] free for everyone, never sold
+    else if (kind === 'gear') { const it = gearItem(id); known = !!it && it.live === true; cost = 0; owned = ownsGear(id); ns = true; }       // [no-p2w] never sold here (free at its level, or bought early in ARSENAL)
     else if (kind === 'finish') { const f = finishById(id); known = !!f; cost = amountOf(f?.price); cur = currencyOf(f?.price); owned = ownsFin(id); ns = notSold(f); passTier = f && Number.isInteger(f.passTier) ? f.passTier : null; }
     else if (kind === 'outfit') { const o = outfitOf(id); known = !!o; cost = amountOf(outfitPrice(o)); cur = currencyOf(outfitPrice(o)); owned = ownsOutfit(id); ns = notSold(o); passTier = o && Number.isInteger(o.passTier) ? o.passTier : null; }       // a pass colourway is never sold
+    else if (kind === 'melee') { const m = meleeById(id); known = !!m; cost = amountOf(m?.price); cur = currencyOf(m?.price); owned = ownsMelee(id); ns = !m; }       // [armes-1p] a look for the base knife
     else if (kind === 'set') { known = !!set; if (set) { setInfo = TEST ? setQuote(set, () => false, () => false, outfitOf) : setQuote(set, ownsOutfit, ownsFin, outfitOf); cost = setInfo.pay; cur = setInfo.cur; owned = TEST || setInfo.complete; } }       // in test mode the real price is shown
     else known = false;
     const lvlNeed = kind === 'set' && set ? Math.max(levelNeed('outfit', set.outfit), ...set.finishes.map(f => levelNeed('finish', f))) : levelNeed(kind, id);
     const levelOk = TEST || ctx.level() >= lvlNeed, missing = Math.max(0, cost - (cur === 'eclats' ? d.ec : d.cr));
-    return { kind, id, known, cost, cur, price: cur === 'eclats' ? { credits: 0, eclats: cost } : { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier };
+    const free = kind === 'weapon' || kind === 'gear';       // [no-p2w]
+    return { kind, id, known, cost, cur, free, price: cur === 'eclats' ? { credits: 0, eclats: cost } : { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier, exclusive: isExclusiveId(id) };
   }
   function grant(kind, id, set) {
-    if (kind === 'weapon') { d.weapons.push(id); if (!real.weapons.includes(id)) real.weapons.push(id); }
-    else if (kind === 'gear') { if (!d.gxOwned.includes(id)) d.gxOwned.push(id); }
-    else if (kind === 'finish') { if (!d.cos.fin.includes(id)) d.cos.fin.push(id); }
+    if (kind === 'finish' || kind === 'melee') { if (!d.cos.fin.includes(id)) d.cos.fin.push(id); }       // [armes-1p] melee cosmetics share the finishes' list (synced the same way)
     else if (kind === 'outfit') {
       if (isBase(id)) { if (!d.outfits.includes(id)) d.outfits.push(id); if (!real.outfits.includes(id)) real.outfits.push(id); }
       else if (!d.cos.out.includes(id)) d.cos.out.push(id);
@@ -111,15 +119,16 @@ export function attachLedger(p, ctx) {
     setOwned(kind, id, on) {
       if (typeof id !== 'string') return false;
       const put = (list, yes) => { if (!Array.isArray(list)) return; const i = list.indexOf(id); if (yes && i < 0) list.push(id); else if (!yes && i >= 0) list.splice(i, 1); };
-      if (kind === 'weapon') { put(real.weapons, on); if (!TEST || on) put(d.weapons, on); return true; }
+      if (kind === 'weapon') { put(real.weapons, on); return true; }       // [no-p2w] the record only: every weapon stays usable
       if (kind === 'outfit') { if (isBase(id)) { put(real.outfits, on); if (!TEST || on) put(d.outfits, on); } else put(d.cos.out, on); return true; }
-      if (kind === 'finish') { put(d.cos.fin, on); return true; }
+      if (kind === 'finish' || kind === 'melee') { put(d.cos.fin, on); return true; }
       if (kind === 'gear') { if (!Array.isArray(d.gxOwned)) d.gxOwned = []; put(d.gxOwned, on); return true; }
       return false;
     },
     newToken: () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     /** One purchase. token: unique for this confirmation, so replaying it never pays twice. Resolves { ok, reason, cost, missing, cr }. */
     async purchase({ kind, id, set, token }) {
+      if (kind === 'weapon' || kind === 'gear') return { ok: false, reason: 'free' };       // [no-p2w] nothing that changes a fight is ever sold
       if (busy) return { ok: false, reason: 'busy' };
       if (TEST) return { ok: false, reason: 'test' };
       busy = true;
@@ -152,12 +161,22 @@ export function attachLedger(p, ctx) {
       if (!ownsFin(id)) return false;
       sync(); d.cos.w[wid] = id; ctx.save(); return true;
     },
+    /* ---------- [armes-1p] melee cosmetics: the look of the base knife (melee-skins.js) ---------- */
+    ownsMelee,
+    /** The melee cosmetic really shown on the knife: worn, and still owned; null = the base knife. */
+    meleeOf() { const id = d.cos.w.mel; return id && ownsMelee(id) ? id : null; },
+    /** id = null goes back to the base knife. */
+    equipMelee(id) {
+      if (id === null) { sync(); delete d.cos.w.mel; ctx.save(); return true; }
+      if (!ownsMelee(id)) return false;
+      sync(); d.cos.w.mel = id; ctx.save(); return true;
+    },
     /* ---------- outfits that are not in data.js (ÉCLIPSE) ---------- */
     /** The outfit worn: a special one when it is equipped and owned, otherwise null (data.outfit then applies). */
     specialOutfit() {
       const id = d.cos.outfit; if (!id || isBase(id)) return null;
       const o = outfitOf(id); if (o) return ownsOutfit(id) ? o : null;
-      return TEST || d.cos.out.includes(id) ? { id } : null;      // its module is not loaded yet after a page reload: the id is enough, the game validates it
+      return freeTest(id) || d.cos.out.includes(id) ? { id } : null;      // its module is not loaded yet after a page reload: the id is enough, the game validates it
     },
     wearOutfit(id) {
       if (!ownsOutfit(id)) return false;

@@ -3,7 +3,7 @@
 // move freely (its tails follow the thighs); a plate carrier showing at the chest; knee-high boots; a folded ballistic shield with a viewport strapped
 // on the back. Inside the soldier's hitbox. No insignia, rank or text.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.86, 0, 0, .85], cloth2: [.8, 0, 0, .5], plate: [.42, .12, 0, 0], plate2: [.5, .1, 0, 0], rubber: [.42, 0, 0, .1], visor: [.06, .55, .03, 0] };
@@ -41,7 +41,7 @@ function coat(m) {
   // belt with a buckle plate, shoulder straps
   strapAlong(m, Array.from({ length: 24 }, (_, i) => ctP(i / 24 * TAU, 1.02, .0155)), .042, .0065, flat, { slot: S.CLOTH2, skin: torsoSkin, closed: true, n: m.seg(40, 14) });
   { const p0 = ctP(0, 1.02, .019), p1 = ctP(0, 1.02, .03); buckleAt(m, p0, [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], { up: [1, 0, 0], w: .05, d: .05, t: .0048, th: .0065, slot: S.METAL, skin: B.PEL }); }
-  for (const s of [-1, 1]) strapAlong(m, [[s * .12, 1.475, -.05], [s * .16, 1.47, -.012], [s * .205, 1.455, .02]], .028, .005, (x, y, z) => [x * .3, 1, z * .3], { slot: S.CLOTH, skin: s < 0 ? () => [B.CHE, .7, B.UAL, .3] : () => [B.CHE, .7, B.UAR, .3], n: m.seg(6, 3) });
+  for (const s of [-1, 1]) strapAlong(m, [[s * .12, 1.475, -.05], [s * .16, 1.47, -.012], [s * .205, 1.455, .02]], .028, .005, (x, y, z) => [x * .3, 1, z * .3], { slot: S.CLOTH, skin: x => { const k = .3 * sstep(.15, .2, Math.abs(x)); return k < .01 ? [B.CHE, 1] : [B.CHE, 1 - k, s < 0 ? B.UAL : B.UAR, k]; }, n: m.seg(6, 3) });       // [proprete] the coat's own (chest) skin, the arm only over the sleeve cap
   // coat tails: two front panels and a back panel hung from the belt, following the thighs, open between them
   const tail = (s, u0, u1, back) => { const TH = s < 0 ? B.THL : B.THR, sk = (x, y) => { const k = sstep(.98, .6, y) * .72; return k < .01 ? [B.PEL, 1] : [B.PEL, 1 - k, TH, k]; };
     const pt = (u, v, off) => { const a = lerp(u0, u1, u), w = 1 + .045 * Math.sin(u * 11 + v * 2) * v * (m.lod === 2 ? .3 : 1), rx = lerp(.198, .236, v) * w + off, rz = lerp(.158, .19, v) * w + off, y = lerp(.985, .56 + .02 * Math.sin(u * 9), v); return [rx * Math.sin(a), y, .004 - rz * Math.cos(a)]; };
@@ -52,7 +52,7 @@ function coat(m) {
   // sleeves: coat sleeves over the kit sleeve, turned-back cuffs; team band
   for (const s of [-1, 1]) {
     const nA = m.seg(12, 6), ry = [1.47, 1.43, 1.36, 1.28, 1.2, 1.155, 1.1, 1.02, .96], R = [.05, .08, .082, .076, .07, .068, .066, .061, .06];
-    const sk = (x, y) => y > 1.0 ? blend2(s < 0 ? B.FAL : B.FAR, s < 0 ? B.UAL : B.UAR, y, 1.155, .045) : [s < 0 ? B.FAL : B.FAR, 1];
+    const sk = armSkin(s);       // [proprete] the kit sleeve's own weights under it (the cap keeps a little of the chest)
     m.loft(ry.map((y, i) => Array.from({ length: nA }, (_, k) => { const a = k / nA * TAU, r = R[i] + (m.lod === 2 ? 0 : .004 * Math.sin(a * 2 + y * 21)); return [s * .2 + s * r * Math.cos(a), y, r * Math.sin(a)]; })), { slot: S.CLOTH, skin: sk, crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .2, 0, z], ao: (x, y) => .76 + .24 * sstep(1.0, 1.3, y) });
     m.revolve([[.061, .022], [.066, .016], [.066, -.016], [.062, -.022]], { sides: m.keep(1) ? 12 : 7, slot: S.CLOTH2, skin: s < 0 ? B.FAL : B.FAR, m: T(s * .2, .955, 0), crease: 50 });
     m.revolve([[.0805, .01], [.0835, .007], [.0835, -.007], [.0805, -.01]], { sides: m.keep(1) ? 16 : 8, slot: S.TEAM, skin: s < 0 ? B.UAL : B.UAR, m: T(s * .2, 1.3, 0), crease: 50 });
@@ -92,8 +92,8 @@ function legsAndBoots(m) {
   const n = m.seg(14, 7);
   for (const s of [-1, 1]) {
     const SH = s < 0 ? B.SHL : B.SHR, ry = [.47, .44, .38, .32, .27, .22], R = [.084, .082, .08, .076, .074, .074];
-    m.loft(ry.map((y, i) => Array.from({ length: n }, (_, k) => { const a = k / n * TAU; return [s * .1 + R[i] * Math.sin(a), y, -R[i] * 1.06 * Math.cos(a) + .004]; })), { slot: S.RUBBER, skin: SH, crease: 180, capA: true, out: (x, y, z) => [x - s * .1, 0, z], ao: (x, y) => .8 + .2 * sstep(.3, .45, y) });
-    m.revolve([[.0855, .008], [.0885, .004], [.0885, -.004], [.0855, -.008]], { sides: m.keep(1) ? 14 : 8, slot: S.PLATE2, skin: SH, m: T(s * .1, .47, .004, 0, 0, 0, 1, 1, 1.06), crease: 50 });
+    m.loft(ry.map((y, i) => Array.from({ length: n }, (_, k) => { const a = k / n * TAU; return [s * .1 + R[i] * Math.sin(a), y, -R[i] * 1.06 * Math.cos(a) + .004]; })), { slot: S.RUBBER, skin: legSkin(s), crease: 180, capA: true, out: (x, y, z) => [x - s * .1, 0, z], ao: (x, y) => .8 + .2 * sstep(.3, .45, y) });
+    m.revolve([[.0855, .008], [.0885, .004], [.0885, -.004], [.0855, -.008]], { sides: m.keep(1) ? 14 : 8, slot: S.PLATE2, skin: legSkin(s), m: T(s * .1, .47, .004, 0, 0, 0, 1, 1, 1.06), crease: 50 });       // [proprete] the boot top bends with the knee as the trouser under it does
     const kr = (u, v) => .08 + .014 * Math.max(0, 1 - (u / 1.1) ** 2) * Math.max(0, 1 - ((v - .52) / .07) ** 2);
     panel(m, legW(s, kr), -1.1, 1.1, .48, .59, { t: .008, nu: 8, nv: 4, slot: S.PLATE, skin: (px, py) => blend2(SH, s < 0 ? B.THL : B.THR, py, .55, .03), out: (x, y, z) => [x - s * .1, 0, z], edge: .12, round: .6, dome: .003 });
   }

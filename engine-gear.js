@@ -1,9 +1,9 @@
 // FRONT ZÉRO — equipment in a match: three slots (lethal, tactical, medical), first-person gestures, thrown and placed objects, smoke, fire, flash,
 // bots' use of it, HUD. The rules live in gear-referee.js (the server's copy online, a local copy in solo). A failure here must never break a match.
 import * as THREE from 'three';
-import './gear-data.js?v=rc9.5';
-import './gear-referee.js?v=rc9.5';
-import { gearModel, gearMaterial } from './gear-models.js?v=rc9.5';
+import './gear-data.js?v=rc9.6';
+import './gear-referee.js?v=rc9.6';
+import { gearModel, gearMaterial } from './gear-models.js?v=rc9.6';
 
 const D = globalThis.FZGearData, R = globalThis.FZGearReferee, { ITEMS } = D;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sat = v => clamp(v, 0, 1), rnd = (a, b) => a + Math.random() * (b - a);
@@ -126,6 +126,7 @@ export function createGear(c) {
   const stage = s => play('reload', s, player.weaponId);
   const say = (text, kind, dur) => { try { hud.api.message(text, { kind: kind || 'info', dur: dur || 1.2 }); } catch { /* optional */ } };
   const tl = k => { const a = TXT[k], i = D.LANGS.indexOf(lang()); return a[i < 0 ? 0 : i]; };
+  const myCls = () => (P.cls && P.cls.id) || (profile && profile.data && profile.data.cls) || '';       // [medic] class of the local player
   let useNext = 0;       // simMs before which the referee still refuses a new medical use (its gap after the last one)
 
   /* ---------- world models: one instanced mesh per item, one shared material ---------- */
@@ -333,7 +334,7 @@ export function createGear(c) {
   /* ---------- using an item ---------- */
   const canAct = () => player.alive && !rules.frozen && !vm.grenadeBusy && !use;
   function startMed(sl, it) {
-    const U = it.useMs / 1000; use = { id: sl.id, t: 0, U, gest: true };
+    const U = D.useMsOf(sl.id, myCls()) / 1000; use = { id: sl.id, t: 0, U, gest: true };       // [medic] the Médic applies medical items faster (the referee applies the same factor)
     P.sprint = false; P.burstN = 0; P.next = Math.max(P.next, E().time + U + 0.3);
     const pr = prop(sl.id), plunger = pr.sub.plunger, cap = pr.sub.cap, flap = pr.sub.flap, base = plunger ? plunger.userData.py : 0, capY = cap ? cap.userData.py : 0;
     if (cap) { cap.visible = true; cap.position.set(0, capY, 0); cap.rotation.set(0, 0, 0); } if (plunger) plunger.position.y = base; if (flap) flap.rotation.x = 0;
@@ -588,18 +589,18 @@ export function createGear(c) {
     begin(isOnline, theNet, myId) {
       for (const im of inst.values()) { im.count = 0; im.visible = false; } leds.count = 0; leds.visible = false; sm.o.visible = fi.o.visible = false;
       online = !!isOnline; net = theNet || null; me = myId || 'player'; enabled = !online || !!(net && net.gxOk); simMs = 0; use = null; useNext = 0; fxs.blind = fxs.stun = fxs.boost = fxs.after = fxs.hot = 0; P.gxSpeed = 1; objs.clear(); byToken.clear(); cloudUsed.fill(null); fireUsed.fill(null); recs.clear(); warnOn = false;
-      core = online || !enabled ? null : localCore(); pl.id = me; pl.life = 0; pl.gx = null;
+      core = online || !enabled ? null : localCore(); pl.id = me; pl.cls = myCls(); pl.life = 0; pl.gx = null;
       if (dom) { dom.root.style.display = enabled ? '' : 'none'; for (const k of Object.keys(dom.vals)) delete dom.vals[k]; dom.blind.style.opacity = dom.smoke.style.opacity = dom.stun.style.opacity = dom.use.style.opacity = dom.hot.style.opacity = dom.warn.style.opacity = '0'; }
-      const pick = D.cleanLoadout(profile.data.gx); for (const k of ['L', 'T', 'M']) { slots[k].id = pick[k]; slots[k].n = ITEMS[pick[k]].kind === 'weapon' ? 0 : ITEMS[pick[k]].carry; }
+      const pick = D.cleanLoadout(profile.data.gx); for (const k of ['L', 'T', 'M']) { slots[k].id = pick[k]; slots[k].n = ITEMS[pick[k]].kind === 'weapon' ? 0 : D.carryOf(pick[k], myCls()); }
       if (online && enabled) send({ a: 'sync' });
     },
     end() { enabled = false; use = null; objs.clear(); byToken.clear(); cloudUsed.fill(null); fireUsed.fill(null); P.gxSpeed = 1; core = null; for (const im of inst.values()) { im.count = 0; im.visible = false; } leds.count = 0; leds.visible = false; sm.o.visible = fi.o.visible = false; if (dom) dom.root.style.display = 'none'; },
     /** A new life of the local player: announce the loadout (rules.playerLoadout false = no equipment in this mode's start). */
     onSpawn() {
       if (!enabled) return;
-      const pick = D.cleanLoadout(profile.data.gx); for (const k of ['L', 'T', 'M']) { slots[k].id = pick[k]; slots[k].n = ITEMS[pick[k]].kind === 'weapon' ? 0 : ITEMS[pick[k]].carry; }
+      const pick = D.cleanLoadout(profile.data.gx); for (const k of ['L', 'T', 'M']) { slots[k].id = pick[k]; slots[k].n = ITEMS[pick[k]].kind === 'weapon' ? 0 : D.carryOf(pick[k], myCls()); }
       use = null; useNext = 0; fxs.blind = fxs.stun = fxs.boost = fxs.after = fxs.hot = 0;
-      if (online) send({ a: 'load', s: pick }); else { pl.life++; pl.status = 'alive'; pl.gx = null; pl.maxHp = player.maxHp; pl.maxArmor = player.maxArmor; core.msg(pl, { a: 'load', s: pick }); }
+      if (online) send({ a: 'load', s: pick }); else { pl.cls = myCls(); pl.life++; pl.status = 'alive'; pl.gx = null; pl.maxHp = player.maxHp; pl.maxArmor = player.maxArmor; core.msg(pl, { a: 'load', s: pick }); }
       paintSlots();
     },
     /** Solo: what the dead player leaves on the ground. Online the server does it. */
@@ -608,7 +609,7 @@ export function createGear(c) {
     onDamage(a) { if (!online && core && a === player) core.onDamage(pl); },
     onShot(e) { try { rayHitObj(e); } catch { /* never breaks a shot */ } },
     gainItem(id, n) { if (!enabled || online) return 0; return core ? core.take(pl, id, n) : 0; },
-    wantsItem(id) { if (!enabled) return false; if (!online) return !!core && core.wants(pl, id); const it = ITEMS[id]; if (!it) return false; const s = slots[it.slot]; return s.id === id ? s.n < it.carry : s.n <= 0; },
+    wantsItem(id) { if (!enabled) return false; if (!online) return !!core && core.wants(pl, id); const it = ITEMS[id]; if (!it) return false; const s = slots[it.slot]; return s.id === id ? s.n < D.carryOf(id, myCls()) : s.n <= 0; },
     update(dt) {
       if (!enabled) return;
       simMs += dt * 1000; hitAcc = Math.max(0, hitAcc - dt);

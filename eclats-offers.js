@@ -9,17 +9,18 @@
 //   first     = FIRST pack purchase only (ecx.bought is empty): the whole offered part (standard bonus + weekend points) is doubled.
 //   total     = base + offered, offered = round(base × (bonus % + weekend points) / 100) × (first ? 2 : 1).
 //   best      = the pack with the highest standard É per euro (computed, never typed).
-//   FRONT+    = 4,99 € per month: 500 É at activation, then 40 É to claim on each local calendar day, for 30 days (one claim per day, missed days are lost).
-import { PACKS } from './eclats.js?v=rc9.5';
-import { dayNumber } from './pass-season.js?v=rc9.5';
+//   FRONT+    = 4,99 € per month: 400 É at activation, then 20 É to claim on each local calendar day, for 30 days (one claim per day, missed days are lost).
+//               Owner decision 1/12/2026: up to 1 000 É a month (about 2× the 4,99 pack for a daily player); a player who stops at once gets 400, less than the pack.
+import { PACKS } from './eclats.js?v=rc9.6';
+import { dayNumber } from './pass-season.js?v=rc9.6';
 
 export const OFFERS = Object.freeze({
   BASE_RATE: 100,                     // É per euro, before any bonus
   WEEKEND_POINTS: 15,                 // +15 points of bonus on every pack during the weekend window
   WEEKEND_START: Object.freeze({ day: 5, hour: 18 }),     // Friday 18:00 local
-  PLUS: Object.freeze({ cents: 499, instant: 500, daily: 40, days: 30 }),
+  PLUS: Object.freeze({ cents: 499, instant: 400, daily: 20, days: 30 }),
 });
-export const plusMax = () => OFFERS.PLUS.instant + OFFERS.PLUS.daily * OFFERS.PLUS.days;       // 1 700
+export const plusMax = () => OFFERS.PLUS.instant + OFFERS.PLUS.daily * OFFERS.PLUS.days;       // 1 000
 
 const int = v => (Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0);
 export const baseOf = p => Math.round(p.cents / 100) * OFFERS.BASE_RATE;

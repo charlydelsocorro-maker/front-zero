@@ -84,16 +84,16 @@ export const CATS = ['assault', 'smg', 'shotgun', 'sniper', 'pistol', 'lmg'];
 export const CONTRACT_MODES = ['ffa', 'tdm', 'dom', 'bomb', 'zombie', 'zone'];
 // [eco] cr = credits paid once when the contract is completed (economy.js keeps a clock moved back from paying twice): daily 100 / 150 / 250 by difficulty, weekly 500.
 const DAILY = [
-  { k: 'done', cr: 100, metric: 'done', n: 3, xp: 200 }, { k: 'kills', cr: 100, metric: 'kills', n: 15, xp: 200 }, { k: 'heads', cr: 150, metric: 'heads', n: 5, xp: 220 },
-  { k: 'wins', cr: 150, metric: 'wins', n: 1, xp: 200 }, { k: 'min', cr: 100, metric: 'min', n: 20, xp: 200 }, { k: 'obj', cr: 150, metric: 'obj', n: 3, xp: 220 },
-  { k: 'cat', cr: 250, metric: 'cat', n: 8, xp: 220, param: 'cat' }, { k: 'map', cr: 150, metric: 'map', n: 2, xp: 220, param: 'map' }, { k: 'mode', cr: 100, metric: 'mode', n: 1, xp: 200, param: 'mode' },
+  { k: 'done', cr: 60, metric: 'done', n: 3, xp: 200 }, { k: 'kills', cr: 60, metric: 'kills', n: 15, xp: 200 }, { k: 'heads', cr: 90, metric: 'heads', n: 5, xp: 220 },
+  { k: 'wins', cr: 90, metric: 'wins', n: 1, xp: 200 }, { k: 'min', cr: 60, metric: 'min', n: 20, xp: 200 }, { k: 'obj', cr: 90, metric: 'obj', n: 3, xp: 220 },
+  { k: 'cat', cr: 150, metric: 'cat', n: 8, xp: 220, param: 'cat' }, { k: 'map', cr: 90, metric: 'map', n: 2, xp: 220, param: 'map' }, { k: 'mode', cr: 60, metric: 'mode', n: 1, xp: 200, param: 'mode' },
 ];
 const WEEKLY = [
-  { k: 'map', cr: 500, metric: 'map', n: 5, xp: 900, param: 'featured' },       // always there: the season map of the week
-  { k: 'done', cr: 500, metric: 'done', n: 15, xp: 900 }, { k: 'kills', cr: 500, metric: 'kills', n: 80, xp: 900 }, { k: 'heads', cr: 500, metric: 'heads', n: 25, xp: 900 },
-  { k: 'wins', cr: 500, metric: 'wins', n: 6, xp: 900 }, { k: 'min', cr: 500, metric: 'min', n: 90, xp: 800 }, { k: 'obj', cr: 500, metric: 'obj', n: 15, xp: 900 },
-  { k: 'cat', cr: 500, metric: 'cat', n: 30, xp: 800, param: 'cat' }, { k: 'online', cr: 500, metric: 'online', n: 4, xp: 800 }, { k: 'streak', cr: 500, metric: 'streak', n: 5, xp: 700 },
-  { k: 'waves', cr: 500, metric: 'waves', n: 15, xp: 800 }, { k: 'mode', cr: 500, metric: 'mode', n: 4, xp: 800, param: 'mode' },
+  { k: 'map', cr: 300, metric: 'map', n: 5, xp: 900, param: 'featured' },       // always there: the season map of the week
+  { k: 'done', cr: 300, metric: 'done', n: 15, xp: 900 }, { k: 'kills', cr: 300, metric: 'kills', n: 80, xp: 900 }, { k: 'heads', cr: 300, metric: 'heads', n: 25, xp: 900 },
+  { k: 'wins', cr: 300, metric: 'wins', n: 6, xp: 900 }, { k: 'min', cr: 300, metric: 'min', n: 90, xp: 800 }, { k: 'obj', cr: 300, metric: 'obj', n: 15, xp: 900 },
+  { k: 'cat', cr: 300, metric: 'cat', n: 30, xp: 800, param: 'cat' }, { k: 'online', cr: 300, metric: 'online', n: 4, xp: 800 }, { k: 'streak', cr: 300, metric: 'streak', n: 5, xp: 700 },
+  { k: 'waves', cr: 300, metric: 'waves', n: 15, xp: 800 }, { k: 'mode', cr: 300, metric: 'mode', n: 4, xp: 800, param: 'mode' },
 ];
 export const DAILY_COUNT = 3, WEEKLY_COUNT = 7;
 /** Deterministic generator: FNV-1a of the text, then mulberry32. Same numbers in every browser. */
@@ -169,6 +169,14 @@ export const EMBLEMS = [
   EMB('s1-em-fusees', 'epic', 'diamond', 'crossed', ['#181614', '#9a8f80', '#ff6a1e'], ['Fusées croisées', 'Crossed Flares', 'Bengalas cruzadas', 'Gekreuzte Fackeln', 'Sinalizadores cruzados', 'Razzi incrociati']),
   EMB('s1-em-ancre-or', 'epic', 'shield', 'anchor', ['#1a1712', '#c9a24a', '#f4dc94'], ['Ancre d’or', 'Gold Anchor', 'Ancla de oro', 'Goldanker', 'Âncora de ouro', 'Ancora d’oro']),
   EMB('s1-em-braise', 'legendary', 'diamond', 'ember', ['#120c0a', '#ff6a1e', '#ffd27a'], ['Cœur de Braise', 'Ember Heart', 'Corazón de Brasa', 'Glutherz', 'Coração de Brasa', 'Cuore di Brace']),
+  /* [no-p2w] officer track: these replace its credits (01/12: real money never buys credits) */
+  EMB('s1-em-vigie', 'rare', 'shield', 'peak', ['#1a2026', '#8fa3b0', '#e9a24a'], ['Vigie', 'Lookout', 'Vigía', 'Ausguck', 'Vigia', 'Vedetta']),
+  EMB('s1-em-convoi', 'rare', 'hex', 'chevron2', ['#22201a', '#b8a27a', '#e8692c'], ['Convoi', 'Convoy', 'Convoy', 'Konvoi', 'Comboio', 'Convoglio']),
+  EMB('s1-em-ecluse', 'rare', 'roundel', 'arch', ['#1c2428', '#6e8a94', '#3fb8a8'], ['Écluse', 'Lock Gate', 'Esclusa', 'Schleuse', 'Eclusa', 'Chiusa']),
+  EMB('s1-em-raffineur', 'epic', 'diamond', 'tanks', ['#16181a', '#c9742e', '#ffd27a'], ['Raffineur', 'Refiner', 'Refinador', 'Raffinierer', 'Refinador', 'Raffinatore']),
+  EMB('s1-em-docker', 'epic', 'tab', 'hook', ['#1f2a30', '#e9a24a', '#f4dc94'], ['Docker', 'Docker', 'Estibador', 'Hafenarbeiter', 'Estivador', 'Portuale']),
+  EMB('s1-em-soleil-noir', 'epic', 'roundel', 'sun', ['#0e0c0a', '#5a3a1a', '#ff7a1a'], ['Soleil noir', 'Black Sun', 'Sol negro', 'Schwarze Sonne', 'Sol negro', 'Sole nero']),
+  EMB('s1-em-galons-or', 'legendary', 'shield', 'bars', ['#1a1610', '#e0b65a', '#fff0c0'], ['Galons d’or', 'Gold Braid', 'Galones de oro', 'Goldene Tressen', 'Galões de ouro', 'Galloni d’oro']),
 ];
 const BAN = (id, rarity, bg, n) => ({ id, kind: 'ban', rarity, bg, n });
 export const BANNERS = [
@@ -182,20 +190,29 @@ export const BANNERS = [
   BAN('s1-bn-brasier', 'epic', 'radial-gradient(40% 90% at 30% 110%,rgba(255,180,80,.8),transparent 70%),radial-gradient(40% 90% at 70% 110%,rgba(255,106,30,.85),transparent 70%),linear-gradient(180deg,#160c08,#4a1a0c)', ['Brasier', 'Blaze', 'Hoguera', 'Flammenmeer', 'Braseiro', 'Rogo']),
   BAN('s1-bn-marees', 'epic', 'repeating-radial-gradient(ellipse at 50% 160%,rgba(255,255,255,.08) 0 3px,transparent 3px 14px),linear-gradient(180deg,#2a1a44,#1c3a4a)', ['Marée du soir', 'Evening Tide', 'Marea vespertina', 'Abendflut', 'Maré da tarde', 'Marea serale']),
   BAN('s1-bn-braise-or', 'legendary', 'linear-gradient(100deg,transparent 35%,rgba(255,230,160,.35) 48%,transparent 60%),radial-gradient(50% 120% at 50% 120%,rgba(255,120,30,.75),transparent 70%),linear-gradient(180deg,#1a120a,#5a3a12)', ['Braise d’or', 'Golden Ember', 'Brasa de oro', 'Goldglut', 'Brasa de ouro', 'Brace d’oro']),
+  /* [no-p2w] officer track: these replace its credits */
+  BAN('s1-bn-vigie', 'rare', 'repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 8px),linear-gradient(180deg,#1a2430,#3c5a6e 70%,#e9a24a)', ['Vigie', 'Lookout', 'Vigía', 'Ausguck', 'Vigia', 'Vedetta']),
+  BAN('s1-bn-convoi', 'rare', 'repeating-linear-gradient(135deg,rgba(232,105,44,.55) 0 10px,rgba(20,18,14,.9) 10px 20px),linear-gradient(180deg,#14120e,#2a241c)', ['Convoi', 'Convoy', 'Convoy', 'Konvoi', 'Comboio', 'Convoglio']),
+  BAN('s1-bn-ecluse', 'rare', 'linear-gradient(180deg,transparent 58%,rgba(63,184,168,.45) 58% 62%,transparent 62%),linear-gradient(180deg,#10161a,#24343c)', ['Écluse', 'Lock Gate', 'Esclusa', 'Schleuse', 'Eclusa', 'Chiusa']),
+  BAN('s1-bn-torchere', 'epic', 'radial-gradient(30% 70% at 50% 100%,rgba(255,180,80,.85),transparent 70%),linear-gradient(180deg,#0e0c0c,#2a1610)', ['Flamme de torchère', 'Stack Flame', 'Llama de antorcha', 'Fackelflamme', 'Chama da tocha', 'Fiamma della torcia']),
+  BAN('s1-bn-aube', 'epic', 'linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,220,160,.25) 50%,rgba(255,255,255,0) 70%),linear-gradient(180deg,#2a1a44,#c0582e 70%,#f6c26a)', ['Aube de Braise', 'Ember Dawn', 'Alba de Brasa', 'Glutmorgen', 'Aurora de Brasa', 'Alba di Brace']),
+  BAN('s1-bn-officier', 'legendary', 'linear-gradient(90deg,transparent 0 8%,#e0b65a 8% 9%,transparent 9% 91%,#e0b65a 91% 92%,transparent 92%),linear-gradient(180deg,#120e0a,#3a2a14)', ['Ligne d’officier', 'Officer’s Line', 'Línea de oficial', 'Offizierslinie', 'Linha de oficial', 'Linea d’ufficiale']),
 ];
 
 /* ---------- reward tracks ----------
    kind: cr (credits), ec (Éclats, the premium currency: [eclats] 4 x 100 on the free track, 13 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
+   [no-p2w] 01/12: the officer track (bought with Éclats) gives NO credits: its 13 credit tiers (9 200 ₡) became 7 emblems and 6 banners, so real money never
+   turns into credits. The free track keeps its credits (earned by playing).
    Free track: 25 rewards + 4 Éclats. Officer track: one per tier. */
-const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'ec', 100], [40, 'ec', 100], [1, 'emb', 's1-em-recrue'], [3, 'cr', 300], [5, 'fin', 's1_brulis'], [7, 'cr', 400], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 400], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],
-  [17, 'cr', 500], [19, 'cr', 500], [21, 'emb', 's1-em-cuves'], [23, 'cr', 600], [25, 'ban', 's1-bn-couchant'], [27, 'cr', 600], [29, 'fin', 's1_tole'], [31, 'cr', 700], [33, 'emb', 's1-em-val'],
-  [35, 'cr', 700], [37, 'cr', 800], [39, 'ban', 's1-bn-noirval'], [41, 'cr', 800], [43, 'emb', 's1-em-veteran'], [45, 'cr', 900], [47, 'cr', 1000], [50, 'ban', 's1-bn-ligne']];
+const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'ec', 100], [40, 'ec', 100], [1, 'emb', 's1-em-recrue'], [3, 'cr', 180], [5, 'fin', 's1_brulis'], [7, 'cr', 240], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 240], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],       // [eco2] credit tiers of the free track x0.6 (the pass is paid in credits too: retention); other rewards unchanged
+  [17, 'cr', 300], [19, 'cr', 300], [21, 'emb', 's1-em-cuves'], [23, 'cr', 360], [25, 'ban', 's1-bn-couchant'], [27, 'cr', 360], [29, 'fin', 's1_tole'], [31, 'cr', 420], [33, 'emb', 's1-em-val'],
+  [35, 'cr', 420], [37, 'cr', 480], [39, 'ban', 's1-bn-noirval'], [41, 'cr', 480], [43, 'emb', 's1-em-veteran'], [45, 'cr', 540], [47, 'cr', 600], [50, 'ban', 's1-bn-ligne']];
 const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'ec', 100], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'ec', 100], [7, 'emb', 's1-em-grue'],
-  [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'cr', 500], [12, 'emb', 's1-em-torche'], [13, 'ec', 100], [14, 'fit', 's1-colosse-cendre'], [15, 'cr', 500],
-  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'cr', 600], [21, 'emb', 's1-em-crepuscule'], [22, 'ec', 100], [23, 'fit', 's1-fantome-couchant'],
-  [24, 'cr', 600], [25, 'fin', 's1_noirval'], [26, 'cr', 600], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'cr', 700], [30, 'fit', 's1-as-noirval'], [31, 'ec', 100], [32, 'cr', 700],
-  [33, 'cr', 700], [34, 'emb', 's1-em-fusees'], [35, 'ec', 100], [36, 'cr', 800], [37, 'ban', 's1-bn-marees'], [38, 'cr', 800], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'cr', 800],
-  [42, 'cr', 900], [43, 'ec', 100], [44, 'fit', 's1-colosse-braise'], [45, 'ec', 100], [46, 'cr', 1000], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
+  [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'emb', 's1-em-vigie'], [12, 'emb', 's1-em-torche'], [13, 'ec', 100], [14, 'fit', 's1-colosse-cendre'], [15, 'ban', 's1-bn-vigie'],
+  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'emb', 's1-em-convoi'], [21, 'emb', 's1-em-crepuscule'], [22, 'ec', 100], [23, 'fit', 's1-fantome-couchant'],
+  [24, 'ban', 's1-bn-convoi'], [25, 'fin', 's1_noirval'], [26, 'emb', 's1-em-ecluse'], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'ban', 's1-bn-ecluse'], [30, 'fit', 's1-as-noirval'], [31, 'ec', 100], [32, 'emb', 's1-em-raffineur'],
+  [33, 'ban', 's1-bn-torchere'], [34, 'emb', 's1-em-fusees'], [35, 'ec', 100], [36, 'emb', 's1-em-docker'], [37, 'ban', 's1-bn-marees'], [38, 'ban', 's1-bn-aube'], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'emb', 's1-em-soleil-noir'],
+  [42, 'emb', 's1-em-galons-or'], [43, 'ec', 100], [44, 'fit', 's1-colosse-braise'], [45, 'ec', 100], [46, 'ban', 's1-bn-officier'], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
 const toReward = track => ([tier, kind, v]) => (kind === 'cr' ? { tier, track, kind, cr: v, id: null } : kind === 'ec' ? { tier, track, kind, ec: v, cr: 0, id: null } : { tier, track, kind, id: v, cr: 0 });
 export const REWARDS = { s1: { free: FREE.map(toReward('free')).sort((a, b) => a.tier - b.tier), premium: PREM.map(toReward('premium')) } };
 export const TRACKS = ['free', 'premium'];

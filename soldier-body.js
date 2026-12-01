@@ -6,7 +6,7 @@
 // material (rgb multiplier + weights of the camo palette's base / dark / light colours), four bone weights per vertex, dominant bone first.
 // Conventions as in outfit-kit.js: bind pose, feet at y = 0, front = -Z, the soldier's left = -X.
 import * as THREE from 'three';
-import { Mesher, BONE as B, SLOT, T, lerp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, strapAlong, beltRing, faceTo } from './outfit-kit.js?v=rc9.5';
+import { Mesher, BONE as B, SLOT, T, lerp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, strapAlong, beltRing, faceTo, HEAD_C, HEAD_R, HEAD_SHAPES, headSurf } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const g = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
@@ -51,29 +51,7 @@ function sqBox(m, c, h, o = {}) {
 // rugged (wider jaw, heavier brow and chin, broader nose). The geometry carries their difference as a per-vertex offset (aFace.xyz) and each
 // soldier's material picks lean (-1), average (0) or broad (+1); aFace.w is where a beard grows. Skin is drawn in the soldier's own tone
 // (a material uniform): the vertex colour of skin is only its shading (hollows, lips, eyelids, the shadow of a beard).
-const HC = [0, 1.668, -.012], HR = [.071, .104, .097];
-const SHAPE0 = { jaw: .9, ang: .014, chin: .014, chinW: .42, brow: .011, cheek: .009, nose: 1, noseL: 1, lip: 1 };
-const SHAPE1 = { jaw: .97, ang: .021, chin: .02, chinW: .5, brow: .015, cheek: .012, nose: 1.2, noseL: 1.06, lip: 1.15 };
-function faceRel(lon, lat, S) {
-  const al = Math.abs(lon), fr = Math.max(0, Math.cos(lon)), k = Math.min(1, Math.max(0, (-.3 - lat) / .27)), fl = .15 + .15 * k;
-  return fr * (S.brow * g(lat, .235, .065) * g(lon, 0, .6) + .003 * g(lat, .2, .06) * g(lon, 0, .12)           // brow ridge, between the brows
-      - .012 * g(lat, .075, .085) * g(al, .37, .17) - .0025 * g(lat, -.04, .05) * g(al, .32, .12)                 // eye sockets, under the eye
-      + S.cheek * g(lat, -.11, .11) * g(al, .74, .2) - .004 * g(lat, -.47, .15) * g(al, .78, .2)                    // cheekbones, the hollow below
-      - .0028 * g(al, fl + .015, .03) * g(lat, -.43, .12) + .0015 * g(al, fl + .07, .05) * g(lat, -.42, .12)        // nasolabial fold
-      + .0042 * S.nose * g(lat, -.31, .05) * g(al, .13 * S.nose, .055)                                               // wings of the nose
-      + .0048 * S.lip * g(lat, -.46, .04) * g(lon, 0, .27) - .0012 * g(lon, 0, .03) * g(lat, -.42, .035)           // upper lip, philtrum
-      - .003 * g(lat, -.528, .022) * g(lon, 0, .28) + .0058 * S.lip * g(lat, -.59, .04) * g(lon, 0, .24)          // mouth line, lower lip
-      - .003 * g(lat, -.665, .04) * g(lon, 0, .26)                                                                    // under the lip
-      + S.chin * g(lat, -.87, .13) * g(lon, 0, S.chinW) + .003 * g(lat, -.9, .09) * g(al, .2, .1)                  // chin, squared
-      - .005 * g(al, .58, .25) * g(lat, -.15, .4) + .011 * g(lon, 0, .42) * sstep(-.22, -.55, lat) * sstep(-1.12, -.92, lat))   // flatter across the cheeks; mouth and chin forward of the egg
-    + S.ang * g(lat, -.72, .16) * g(al, 1.12, .24) + .008 * g(lat, .15, .42) * g(al, Math.PI, .75) - .0045 * g(lat, .33, .15) * g(al, 1.2, .18)
-    - .012 * sstep(-.95, -1.25, lat) * (1 - .55 * g(lon, 0, .45));                                                // the underside recedes: a jawline
-}
-const noseRel = (lon, lat, S) => Math.max(0, Math.cos(lon)) * g(lon, 0, (.07 + .05 * sstep(-.05, -.3, lat)) * S.nose) * (.025 * S.noseL * sstep(.16, -.04, lat) * sstep(-.38, -.27, lat) + .0085 * g(lat, -.27, .055));
-function headPt(lon, lat, off = 0, S = SHAPE0) {
-  const al = Math.abs(lon), c = Math.cos(lat), sl = Math.sin(lat), jaw = lerp(1, S.jaw, sstep(-.2, -1.0, lat)) * (1 - .07 * g(lat, .45, .3) * g(al, 1.3, .4)), rel = faceRel(lon, lat, S);
-  return [HC[0] + (HR[0] * jaw + off + rel) * Math.sin(lon) * c, HC[1] + (HR[1] + off + rel * .5) * sl, HC[2] - (HR[2] + off + rel + noseRel(lon, lat, S)) * Math.cos(lon) * c];
-}
+const HC = HEAD_C, HR = HEAD_R, SHAPE0 = HEAD_SHAPES[0], SHAPE1 = HEAD_SHAPES[1], headPt = headSurf;      // the head itself: outfit-kit.js
 const outHead = (x, y, z) => [x - HC[0], y - HC[1] + .015, z - HC[2]];
 const lonLat = (x, y, z) => [Math.atan2(x - HC[0], -(z - HC[2])), Math.asin(Math.max(-1, Math.min(1, (y - HC[1]) / HR[1])))];
 /** Offset from the average face to the broad one at a point of the head (none on the neck below the jaw). */
@@ -105,7 +83,6 @@ function head(m) {
   const H = B.HEA;
   const lats = m.lod === 0 ? LATS : LATS.filter((_, i) => i % 3 === 0 || i === LATS.length - 1), nl = lats.length - 1, pw = m.lod === 0 ? 1.45 : 1;
   m.grid(m.seg(38, 10), nl, (u, v) => headPt(Math.PI * sp(u * 2 - 1, pw), lats[Math.round(v * nl)]), { wrapU: true, capA: true, capB: true, slot: P.SKIN, skin: H, crease: 180, out: outHead, ao: 1 });
-  neck(m);
   if (m.lod >= 2) return;
   for (const s of [-1, 1]) { eye(m, s); ear(m, s); }
   // nostrils, the line of the mouth
@@ -253,23 +230,26 @@ export const STATS = {};
  *  (same silhouette and colours, no small parts). Each is built once. */
 export function standardBody(far = false) {
   const k = far ? 1 : 0; if (cache[k]) return cache[k];
-  const m = new Mesher(far ? 2 : 0), ml = new Mesher(far ? 2 : 1), st = far ? {} : STATS; let t0 = 0;
-  const mark = k => { const t = (m.I.length + ml.I.length) / 3; st[k] = t - t0; t0 = t; };
+  const m = new Mesher(far ? 2 : 0), ml = new Mesher(far ? 2 : 1), mh = new Mesher(far ? 2 : 0), st = far ? {} : STATS; let t0 = 0;
+  const mark = k => { const t = (m.I.length + ml.I.length + mh.I.length) / 3; st[k] = t - t0; t0 = t; };
   buildSuit(m, { slot: SLOT.CLOTH, slotLegs: P.TRS, folds: .9, armSides: 14, neckline: true }); mark('suit');
-  head(m); mark('head'); helmet(m); mark('helmet'); kit(m, ml, mark); mark('pads');
-  for (const s of [-1, 1]) buildGlove(m, s, { slot: P.GLOVE, slotCuff: P.GLOVED, guard: false, cuff: false });
+  neck(mh); const neckIdx = mh.I.length; head(mh); mark('head'); helmet(m); mark('helmet'); kit(m, ml, mark); mark('pads');
+  const GL = { slot: P.GLOVE, slotCuff: P.GLOVED, guard: false, cuff: false }, g0 = m.n; buildGlove(m, -1, GL); const g1 = m.n; buildGlove(m, 1, GL);
+  // [armes-3p] a second left glove, closed on a front vertical grip: soldier.js draws one left glove or the other (the other folds away)
+  const h0 = m.n; buildGlove(m, -1, { ...GL, hold: 'LV' }); const h1 = m.n;
   mark('gloves');
   for (const s of [-1, 1]) buildBoot(ml, s, { slot: P.BOOT, slotSole: P.SOLE, slotMid: P.SOLE, slotRand: P.BOOTD, slotWelt: P.SOLE, slotToe: P.BOOTD, slotTongue: P.BOOT, slotPanel: P.BOOTD });
   mark('boots');
-  const n = m.n + ml.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), colA = new Float32Array(n * 3), pal = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), face = new Float32Array(n * 4), idx = [];
+  const n = m.n + ml.n + mh.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), colA = new Float32Array(n * 3), pal = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), face = new Float32Array(n * 4), idx = [];
   let o = 0;
-  for (const q of [m, ml]) {
+  for (const q of [m, ml, mh]) {
     for (let i = 0; i < q.n; i++) {
       const v = o + i;
       for (let k = 0; k < 3; k++) { pos[v * 3 + k] = q.P[i * 3 + k]; nor[v * 3 + k] = q.N[i * 3 + k]; }
       const slot = q.A[i * 4], paint = PAINT[slot] || PAINT[SLOT.CLOTH], ao = .55 + .45 * q.A[i * 4 + 1] / 255, x = q.P[i * 3], y = q.P[i * 3 + 1], z = q.P[i * 3 + 2];
       const sh = paint[3] < 0 ? skinShade(x, y, z, slot) : [1, 1, 1];
       colA[v * 3] = paint[0] * ao * sh[0]; colA[v * 3 + 1] = paint[1] * ao * sh[1]; colA[v * 3 + 2] = paint[2] * ao * sh[2]; pal[v * 3] = paint[3]; pal[v * 3 + 1] = paint[4]; pal[v * 3 + 2] = paint[5];
+      if (q === m && ((i >= g0 && i < g1) || (i >= h0 && i < h1))) face[v * 4 + 3] = i < g1 ? -1 : -2;       // [armes-3p] w -1: the usual left glove, -2: the vertical-grip one (not a face)
       if (HEADF.has(slot)) { const d = faceDelta(x, y, z); face[v * 4] = d[0]; face[v * 4 + 1] = d[1]; face[v * 4 + 2] = d[2]; if (slot === P.SKIN || slot === P.NECK) face[v * 4 + 3] = beardMask(x, y, z, slot); }
       const w = [0, 1, 2, 3].map(k => [q.SI[i * 4 + k], q.SW[i * 4 + k]]).filter(e => e[1] > .004).sort((a, b) => b[1] - a[1]); let t = 0; for (const e of w) t += e[1];
       for (let k = 0; k < 4; k++) { si[v * 4 + k] = w[k] ? w[k][0] : 0; sw[v * 4 + k] = w[k] ? w[k][1] / (t || 1) : 0; }
@@ -277,7 +257,8 @@ export function standardBody(far = false) {
     for (const i of q.I) idx.push(i + o);
     o += q.n;
   }
-  cache[k] = { n, pos, nor, col: colA, pal, si, sw, face, idx };
+  const headStart = m.I.length + ml.I.length + neckIdx;      // after the neck: outfits keep their own collars
+  cache[k] = { n, pos, nor, col: colA, pal, si, sw, face, idx, headStart, neckStart: m.I.length + ml.I.length };
   return cache[k];
 }
 // Built ahead in idle time (menu), so the first match load does not pay for it (about 0.1 s for the full body, 0.02 s for the far one).

@@ -4,8 +4,8 @@
 // detector bands on the upper arm and the shin, a dosimeter on the chest, a mask carrier and a decontamination pouch on the belt, laced rubber overboots.
 // No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, jacketSkirt, skirtMap, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, hipSkin } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'bunker', MAP_NAME = 'Bunker Sigma';
 // ---------------------------------------------------------------- colourways (the map's own palette first)
@@ -53,7 +53,7 @@ const SM = blouseRows(SM0, BELT[0], BELT[1], BELT[2], BELT[3].w, .0085, BELT[3])
 const PIN_SM = beltPin(BELT, .0035, { above: .0015, below: .04 }), PIN_SK = beltPin(BELT, .0015, { below: .04 }), PIN_TR = beltPin(BELT, .012, { below: .06 });       // trousers well inside the skirt: the thighs swing under it
 const smDisp = (a, y) => blouse(a, y) + .022 * Math.sin(a * 4 + y * 11) * bump(y, 1.26, .15) * Math.max(0, -Math.cos(a)) + .01 * Math.sin(a * 5 + y * 18);
 const smock = garmentMap(SM, { e: 2.5, disp: smDisp, pin: PIN_SM });
-const SKIRT = { y0: .985, y1: .86, r0: [.172, .132], r1: [.222, .164], cz: .004, fold: .04, sag: .006, backDrop: .018, sideRise: .006, vent: .05, kMax: .3, flare: .45, pin: PIN_SK }, skirt = skirtMap(SKIRT);
+const SKIRT = { y0: .985, y1: .86, r0: [.172, .132], r1: [.222, .164], cz: .004, fold: .04, sag: .006, backDrop: .018, sideRise: .006, vent: .05, kMax: .3, flare: .45, pin: PIN_SK }, skirt = skirtMap(SKIRT), skSk = jacketSkirtSkin(SKIRT);       // [proprete] what lies on the skirt moves with it
 const SLR = [[.893, .053], [.9, .059], [.95, .061], [1.0, .063], [1.06, .065], [1.12, .067], [1.16, .068], [1.2, .069], [1.26, .071], [1.34, .076], [1.4, .079], [1.43, .077], [1.455, .068], [1.474, .049], [1.486, .023]].map(r => [r[0], r[1], r[1] * 1.03, 0]);
 const slDisp = (a, y) => .03 * Math.sin(y * 80 + 1) * bump(y, 1.16, .05) * Math.max(0, Math.cos(a)) ** 1.5 + .03 * Math.sin(a * 2 + y * 16) * bump(y, 1.32, .12) + .05 * Math.sin(y * 120) * bump(y, .992, .028);       // gathered above the taped cuff, smooth under the tape
 const sleeve = s => garmentMap(SLR, { e: 2.05, cx: s * .2, disp: slDisp });
@@ -73,12 +73,12 @@ function suit(m) {
   jacketSkirt(m, { ...SKIRT, slot: S.CLOTH, lining: S.CLOTH2 });
   // zip flap with press studs, a chest pocket for the dosimeter, drawcord hem
   panel(m, (u, v, h) => smock(u, v, h + .002), -.1, .1, .99, 1.47, { t: .005, nu: 3, nv: 9, slot: S.CLOTH, skin: torsoSkin, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
-  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.1, .1, .872, .985, { t: .005, nu: 3, nv: 12, slot: S.CLOTH, skin: B.PEL, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
+  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.1, .1, .872, .985, { t: .005, nu: 3, nv: 12, slot: S.CLOTH, skin: skSk, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
   panel(m, (u, v, h) => smock(u, v, h + .003), -.78, -.32, 1.2, 1.34, { t: .008, nu: 4, nv: 4, slot: S.CLOTH, skin: torsoSkin, edge: .14, round: .4, out: (x, y, z) => [x, 0, z] });
   for (const s of [-1, 1]) {
     elbowLiner(m, s, SLR);
     garment(m, SLR, { n: 16, e: 2.05, cx: s * .2, ox: y => s * (.2 - .032 * sstep(1.38, 1.486, y)), disp: slDisp, slot: S.CLOTH, skin: sleeveSkin(s), capB: true, sub: 2, out: (x, y, z) => [x - s * .2, y > 1.48 ? .5 : y < .9 ? -.5 : 0, z], ao: foldAo(slDisp, s * .2) });
-    if (s < 0) garment(m, [[.83, .158, .122, .004], [.87, .172, .132, .004], [.92, .176, .135, .003], [.965, .168, .128, .002]], { n: 26, e: 2.3, pin: PIN_TR, slot: S.CLOTH2, skin: torsoSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });
+    if (s < 0) garment(m, [[.83, .158, .122, .004], [.87, .172, .132, .004], [.92, .176, .135, .003], [.965, .168, .128, .002]], { n: 26, e: 2.3, pin: PIN_TR, slot: S.CLOTH2, skin: hipSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });
     garment(m, LG, { n: 18, e: 2.1, cx: s * .1, disp: lgDisp, pin: PIN_TR, slot: S.CLOTH2, skin: legSkin(s), capB: true, sub: 2, out: (x, y, z) => [x - s * .1, y > .97 ? .3 : 0, z], ao: (x, y, z) => foldAo(lgDisp, s * .1)(x, y, z) * (.76 + .24 * sstep(.2, .4, y)) });
     // detector bands, team band
     bandOn(m, (a, y, h) => sleeve(s)(a, y, h), 1.35, .036, { n: 16, slot: S.ACCENT, skin: s < 0 ? B.UAL : B.UAR, out: (x, y, z) => [x - s * .2, 0, z] });
@@ -91,7 +91,7 @@ function suit(m) {
 function seals(m) {
   for (const s of [-1, 1]) {
     // butyl glove gauntlet over the cuff, tape wound over the join
-    m.revolve([[.052, .03], [.058, -.005], [.062, -.04], [.064, -.058], [.06, -.062], [.056, -.045]], { sides: m.keep(1) ? 14 : 7, slot: S.PLATE, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .905, .015), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 60 });
+    m.revolve([[.052, .03], [.058, -.005], [.062, -.04], [.064, -.058], [.06, -.062], [.056, -.045]], { sides: m.keep(1) ? 14 : 7, slot: S.PLATE, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .895, .012), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 60 });
     tapeWrap(m, (a, y, h) => sleeve(s)(a, y, h + lerp(.0075, .0025, sstep(.938, .956, y))), .925, .962, 3, s < 0 ? B.FAL : B.FAR, s * .2);
     // tape at the ankle over the overboot
     tapeWrap(m, (a, y, h) => leg(s)(a, y, h + lerp(.011, .003, sstep(.214, .232, y))), .2, .245, 3, s < 0 ? B.SHL : B.SHR, s * .1);
@@ -112,9 +112,9 @@ function kit(m) {
   const P2 = B.PEL;
   beltRing(m, ...BELT.slice(0, 3), { ...BELT[3], slot: S.PLATE2, skin: P2, buckle: 'cobra', latchSlot: S.ACCENT, keepers: [-.5, .5] });
   // mask carrier: a soft cylinder on the left hip, its lid strap
-  { const a = -1.65, F = bodyFrame(skirt(a, .93, .055), a); m.revolve([[0, .085], [.05, .085], [.058, .075], [.06, -.05], [.055, -.062], [0, -.064]], { sides: m.keep(1) ? 16 : 8, slot: S.PLATE2, skin: P2, m: F.clone().multiply(T(0, 0, 0, 0, 0, 0, 1, 1, .72)), crease: 50 }); m.box([0, .06, .036], [.026, .05, .006], .003, { slot: S.PLATE2, skin: P2, m: F }); if (m.keep(1)) m.box([0, .04, .04], [.02, .014, .004], .002, { slot: S.METAL, skin: P2, m: F }); }
+  { const a = -1.65, F = bodyFrame(skirt(a, .93, .055), a); m.revolve([[0, .085], [.05, .085], [.058, .075], [.06, -.05], [.055, -.062], [0, -.064]], { sides: m.keep(1) ? 16 : 8, slot: S.PLATE2, skin: skSk, m: F.clone().multiply(T(0, 0, 0, 0, 0, 0, 1, 1, .72)), crease: 50 }); m.box([0, .06, .036], [.026, .05, .006], .003, { slot: S.PLATE2, skin: skSk, m: F }); if (m.keep(1)) m.box([0, .04, .04], [.02, .014, .004], .002, { slot: S.METAL, skin: skSk, m: F }); }
   // decontamination kit pouch on the right hip, a small one at the back
-  for (const [a, w, h] of [[1.3, .068, .088], [2.6, .09, .07]]) softPouch(m, w, h, .034, bodyFrame(skirt(a, .945, .004), a, .1), { slot: S.PLATE2, flapSlot: S.PLATE2, skin: P2, tab: true, tabSlot: S.ACCENT });
+  for (const [a, w, h] of [[1.3, .068, .088], [2.6, .09, .07]]) softPouch(m, w, h, .034, bodyFrame(skirt(a, .945, .004), a, .1), { slot: S.PLATE2, flapSlot: S.PLATE2, skin: skSk, tab: true, tabSlot: S.ACCENT });
   // dosimeter in the chest pocket, a clip and its window
   { const F = bodyFrame(smock(-.55, 1.32, .012), -.55); m.box([0, .02, .006], [.032, .05, .014], .005, { slot: S.RUBBER, skin: C, m: F }); m.box([0, .03, .0135], [.02, .014, .0015], .001, { slot: S.GLOW, skin: C, m: F }); }
   // hazard-striped tag on the left shoulder strap of the suit
@@ -123,14 +123,14 @@ function kit(m) {
 
 // ---------------------------------------------------------------- close-range detail
 function detail(m) {
-  for (let i = 0; i < 7; i++) { const y = .9 + i * .085; stud(m, y < .99 ? skirt(0, y, .0072) : smock(0, y, .0072), [0, 0, -1], { skin: y < .99 ? B.PEL : torsoSkin, r: .0048, slot: S.PLATE2 }); }
+  for (let i = 0; i < 7; i++) { const y = .9 + i * .085; stud(m, y < .99 ? skirt(0, y, .0072) : smock(0, y, .0072), [0, 0, -1], { skin: y < .99 ? skSk : torsoSkin, r: .0048, slot: S.PLATE2 }); }
   for (const s of [-1, 1]) stitchLine(m, Array.from({ length: 10 }, (_, i) => smock(s * .09, lerp(1.0, 1.46, i / 9), .007)), { skin: torsoSkin, n: 30, slot: S.CLOTH2 });
   // taped seams: raised strips along the shoulder and side seams
   for (const s of [-1, 1]) { m.tube(Array.from({ length: 8 }, (_, i) => smock(s * lerp(1.5, 1.6, i / 7), lerp(1.0, 1.42, i / 7), .0015)), .0035, { slot: S.CLOTH2, skin: torsoSkin, sides: 3, flat: .3, n: 14, cap: false });
     m.tube(Array.from({ length: 8 }, (_, i) => leg(s)(s * 1.57, lerp(.25, .95, i / 7), .0015)), .0032, { slot: S.CLOTH, skin: legSkin(s), sides: 3, flat: .3, n: 16, cap: false }); }
   for (const s of [-1, 1]) buckleAt(m, hoodP(s * 2.4, .14, .006), [Math.sin(s * 2.4), 0, -Math.cos(s * 2.4)], { skin: H, w: .014, d: .012, t: .0024 });
 }
-const DETAIL_PARTS = [detail, m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE }); }];
+const DETAIL_PARTS = [detail, m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE, strap: false }); }];       // [proprete] the gauntlet covers the wrist
 
 // ---------------------------------------------------------------- assembly
 const PARTS = [

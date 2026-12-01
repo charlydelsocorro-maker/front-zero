@@ -3,9 +3,13 @@
 // procedural locomotion with distance-driven gait + 2-bone IK, Verlet ragdoll deaths.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc9.5';
-import { standardBody } from './soldier-body.js?v=rc9.5';
-import { fitView } from './outfit-kit.js?v=rc9.5';
+import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc9.6';
+import { standardBody } from './soldier-body.js?v=rc9.6';
+import { fitView } from './outfit-kit.js?v=rc9.6';
+import { gripSockets, pouchFrame, foregripFrame } from './soldier-grip.js?v=rc9.6';
+import { thirdPersonGun, gunReady, prepareGun, idleJob } from './gun-third.js?v=rc9.6';
+import { measureGun, attachmentGeometry } from './attachments.js?v=rc9.6';       // [armes-3p] the weapons others see, from the first-person models       // [prise] where the hands hold each weapon
+const OPTIC_IDS = new Set(['dot', 'mrd', 'holo', 'x2', 'x3', 'x4', 'x6']);       // [armes-3p] accessories that replace a gun's built-in sight
 
 // ---------------------------------------------------------------- constants
 const PEL = 0, SPI = 1, CHE = 2, NEC = 3, HEA = 4, UAL = 5, FAL = 6, HAL = 7, UAR = 8, FAR = 9, HAR = 10,
@@ -19,6 +23,13 @@ const BALL0 = [0, -.09, -.175];               // ball-of-foot pivot relative to 
 const TAU = Math.PI * 2;
 const STATIC_SLIP = .3 / 120;   // m per ragdoll substep (0.3 m/s)
 const KNEE_RATE = 24;           // rad/s: fastest a free leg (swing, air) may fold or open its knee
+// [demarche] knee bend (rad) a planted leg keeps, from h2 = squared horizontal distance ankle-hip: walking nearly straight (a little give with the
+// leg under the hips), running loaded when the leg is under the hips; standing still, a ready bend. The hips ride as high as this allows (see poseAlive).
+function kneeKeep(h2, run, move, z, side) {
+  const walk = .11 + .07 * Math.exp(-h2 / .03);       // 6 deg, 10 with the leg under the hips
+  const runK = .3 + .42 * (h2 < .1 ? 1 - h2 / .1 : 0);       // 17 deg reaching ahead or pushing off behind, 41 under the hips
+  return (z ? .5 : 0) + .24 + (walk + (runK - walk) * run - .24 + .13 * side) * move;       // standing: 14 deg; side steps keep a springy knee (+7 deg)
+}
 
 // gun-local layout: origin = top of pistol grip, barrel toward -Z
 const WEAP = {
@@ -79,6 +90,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vect
   _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3(), _v8 = new THREE.Vector3(),
   _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _pp = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+const _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _v9 = new THREE.Vector3(), _v10 = new THREE.Vector3();       // [prise]
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler();
 const _col = new THREE.Color();
@@ -124,6 +136,11 @@ const Q_GRIP_LP = qEul(new THREE.Quaternion(), 1.2, .5, -.4);
 const Q_GRIP_LH = qEul(new THREE.Quaternion(), 1.5, .2, .9);      // left hand on a side carrying grip
 const Q_GRIP_L1 = qEul(new THREE.Quaternion(), 1.2, .2, .5);      // free left hand (knife, grenade)
 const Q_RX = new THREE.Quaternion();
+// [prise] hand space: the direction the forearm runs in (elbow -> wrist) for a relaxed wrist holding a weapon: the firing hand a little toward its
+// little finger (the elbow below the grip), the support hand bent back a little (the elbow under the handguard)
+const FORE_R = new THREE.Vector3(0, -.92, -.38).normalize(), FORE_L = new THREE.Vector3(.42, -.9, .1).normalize();
+const POLE_W = .5, TWIST_W = .75, PRON = 1.3, PRON_L = 1.75;       // how far the elbow follows the hand's own forearm; how much of the hand's roll the forearm takes, at most (rad)
+const Q_FREE_L = qEul(new THREE.Quaternion(), 0, .15, .3);       // the free left hand: a little bent toward its palm, half open
 
 // ---------------------------------------------------------------- geometry builder
 function C(hex, sh = 1) { _col.set(hex); return [_col.r * sh, _col.g * sh, _col.b * sh, 0, 0, 0, 0]; }
@@ -152,6 +169,18 @@ class Builder {
     if (ix) for (let i = 0; i < ix.count; i++) this.idx.push(base + ix.array[i]);
     else for (let i = 0; i < cnt; i++) this.idx.push(base + i);
     this.n += cnt; g.dispose();
+  }
+  /** [armes-3p] a prebuilt gun level (gun-third.js) on bone `bone`, offset by o: its vertices, and its triangles unless noIdx (then returned). */
+  addGun(d, bone, o, noIdx = false) {
+    const base = this.n, nv = d.pos.length / 3;
+    for (let i = 0; i < nv; i++) {
+      this.pos.push(d.pos[i * 3] + o[0], d.pos[i * 3 + 1] + o[1], d.pos[i * 3 + 2] + o[2]); this.nor.push(d.nor[i * 3], d.nor[i * 3 + 1], d.nor[i * 3 + 2]);
+      this.col.push(d.col[i * 3], d.col[i * 3 + 1], d.col[i * 3 + 2]); this.pal.push(d.sight && d.sight[i] ? -.25 : 0, -Math.max(.001, d.mr[i * 2]), -Math.max(.001, d.mr[i * 2 + 1]));       // -.25: the built-in sight
+      this.bi.push(bone, 0, 0, 0); this.bw.push(1, 0, 0, 0); this.face.push(0, 0, 0, 0);
+    }
+    this.n += nv; const out = noIdx ? [] : this.idx;
+    for (let i = 0; i < d.idx.length; i++) out.push(base + d.idx[i]);
+    return out;
   }
   /** [humains] a prebuilt skinned body (soldier-body.js): four weights per vertex, dominant bone first. */
   addBody(b) {
@@ -353,7 +382,7 @@ function buildGunX(S, id, gx, gy, gz) {
       B([0, -.075, -.07], [.032, .11, .07], MT, .05); grip(); stock(.13, .24, PDk); scope(-.07, .05, .105, .022);
       break;
     case 'pdw':
-      B([0, .03, -.04], [.05, .078, .25], K, 0, .008); Z(-.16, -.28, .016, .016, .035, K, 10); B([0, -.12, .024], [.026, .2, .036], MT, -.06); grip();
+      B([0, .03, -.04], [.05, .078, .25], K, 0, .008); Z(-.16, -.28, .016, .016, .035, K, 10); B([0, -.12, .051], [.026, .2, .034], MT, -.3); grip();       // [prise] the magazine runs inside the grip, not through the fingers
       B([0, -.045, -.11], [.036, .04, .08], K, 0, .01); for (const y of [.045, .02]) Z(.08, .2, .006, .006, y, MT, 5); B([0, .0, .21], [.04, .1, .018], K); dot(-.03);
       break;
     case 'hsmg':
@@ -367,14 +396,14 @@ function buildGunX(S, id, gx, gy, gz) {
       break;
     case 'dbs':
       B([0, .02, 0], [.056, .07, .14], MT); for (const s of [-1, 1]) Z(-.06, -.5, .014, .013, .035, MT, 8, s * .014); B([0, .002, -.2], [.054, .036, .2], WD, 0, .012);
-      B([0, -.03, .06], [.036, .07, .08], WD, -.5, .014); B([0, -.03, .21], [.042, .095, .26], WD, -.1, .016); B([0, -.045, .34], [.046, .115, .02], K); B([0, .055, -.49], [.006, .012, .008], C(BRASSC));
+      B([0, -.03, .06], [.034, .078, .046], WD, -.5, .014); B([0, -.03, .21], [.042, .095, .26], WD, -.1, .016); B([0, -.045, .34], [.046, .115, .02], K); B([0, .055, -.49], [.006, .012, .008], C(BRASSC));       // [prise] a wrist a hand can close round
       break;
     case 'mini':
       B([0, .02, -.06], [.13, .13, .3], K, 0, .02); Z(-.2, -.3, .07, .06, .02, K, 12); Z(-.28, -.72, .042, .042, .02, MT, 6);
       for (const z of [-.4, -.56, -.7]) Z(z, z - .02, .052, .052, .02, K, 10);
-      B([0, .115, -.1], [.02, .07, .02], K); B([0, .115, 0], [.02, .07, .02], K); B([0, .15, -.05], [.026, .022, .14], K);
+      B([0, .115, -.13], [.02, .07, .02], K); B([0, .115, .03], [.02, .07, .02], K); B([0, .152, -.05], [.034, .032, .18], K);       // [prise] a carrying handle the right hand can close round
       B([-.1, .06, -.2], [.03, .03, .14], K, 0, .01); B([-.08, .05, -.14], [.05, .02, .02], K); B([-.08, .05, -.26], [.05, .02, .02], K);
-      B([0, -.13, -.03], [.12, .14, .2], F, 0, .015); grip(); B([0, .02, .12], [.07, .09, .06], K, 0, .012);
+      B([0, -.12, -.14], [.12, .14, .16], F, 0, .015); grip(); B([0, .02, .12], [.07, .09, .06], K, 0, .012);       // [prise] the ammunition box ahead of the grip, clear of the hand
       break;
     case 'dmr':
       B([0, .03, -.02], [.05, .07, .3], K); B([0, .03, -.33], [.05, .055, .32], PDk, 0, .012); Z(-.48, -.72, .012, .011, .03, MT, 8); Z(-.7, -.8, .018, .018, .03, K, 8);
@@ -382,7 +411,7 @@ function buildGunX(S, id, gx, gy, gz) {
       break;
     case 'hsr':
       B([0, .03, 0], [.058, .08, .34], MT); B([0, -.01, -.22], [.056, .06, .4], PDk, 0, .014); Z(-.17, -.98, .018, .014, .035, MT, 10); B([0, .035, -1.03], [.07, .045, .1], K, 0, .008);
-      scope(-.24, .1, .13, .028); B([.05, .045, .07], [.05, .016, .016], MT); grip(); B([0, -.07, -.05], [.034, .08, .11], K);
+      scope(-.24, .1, .13, .028); B([.05, .045, .07], [.05, .016, .016], MT); grip(); B([0, -.07, -.072], [.034, .08, .1], K);       // [prise] the magazine clear of the fingers round the grip
       B([0, .0, .28], [.05, .12, .3], PDk, 0, .016); B([0, .068, .25], [.04, .03, .16], K, 0, .01); B([0, -.01, .44], [.054, .14, .025], K); bipod(-.62, -.4);
       break;
     case 'rl':
@@ -405,7 +434,7 @@ function buildGunX(S, id, gx, gy, gz) {
       B([0, -.05, .03], [.026, .12, .032], K, -.3, .008); B([0, .012, .012], [.03, .012, .07], MT, -.3); B([0, .11, -.02], [.007, .19, .034], C(BLADE), -.3, .002);
       break;
     case 'frag':
-      ell(GUN, [gx, gy - .05, gz + .03], [.04, .048, .04], OL); B([0, .0, .02], [.02, .03, .02], MT); B([0, -.03, -.012], [.012, .07, .012], MT, -.2);
+      ell(GUN, [gx, gy - .05, gz + .03], [.0165, .044, .025], OL, -.3); B([0, .0, .02], [.016, .03, .02], MT); B([0, .004, .044], [.01, .012, .03], MT, -.2);       // [prise] a grenade that fits the closed hand (its lever along the palm)
       break;
     case 'hp':
       B([0, .04, -.07], [.034, .045, .25], ST, 0, .006); B([0, .006, -.05], [.03, .026, .19], K); B([0, -.055, .014], [.033, .115, .05], K, -.25, .008);
@@ -508,6 +537,12 @@ function buildZombieBody(S, zt) {
 
 // ---------------------------------------------------------------- assets (shared per variant)
 const assetCache = new Map();
+/** [armes-3p] The grip sockets of an asset, measured the first time they are read. Out here, so the getter keeps only what it needs alive (inside
+ *  getAsset it would hold the whole builder: a closure keeps its function's variables). */
+function lazyGrip(A, sub, W, g3) {
+  let gs; const pieces = g3.pieces, layout = g3.layout;
+  Object.defineProperty(A, 'grip', { get() { if (gs === undefined) { try { gs = gripSockets(sub, W, pieces, layout); } catch (e) { gs = null; console.warn('[soldier] grip sockets', sub, e); } } return gs; }, set(x) { gs = x; }, enumerable: true, configurable: true });
+}
 function toGeo(bd, sc) {
   const n = bd.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
@@ -529,28 +564,49 @@ function toGeo(bd, sc) {
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(-1.8, -.3, -1.8), new THREE.Vector3(1.8, 2.3, 1.8));
   return geo;
 }
-function getAsset(kind, sub) {
-  const key = kind + ':' + sub;
+function getAsset(kind, sub, box = false) {       // [armes-3p] box: the old box gun (while the weapon's own model is built)
+  const key = kind + ':' + sub + (box ? ':box' : '');
   if (assetCache.has(key)) return assetCache.get(key);
   const bd = new Builder(), S = mkShapes(bd), zk = kind === 'zombie' ? ZTYPE[sub] : null;
   const sc = zk ? zk.scale : [1, 1, 1];
-  let bodyIdx = 0, bdF = null;      // index count of the body alone: an outfit replaces it and keeps drawing the gun; bdF: the far body ([humains])
+  const gunPieces = [];       // [prise] [first vertex, end, first index, end] of each piece of the gun
+  let g3 = null, midIdx = null, bodyIdxFar = 0, hullN = 0;       // [armes-3p] hullN: vertices before the mid gun (the bone hulls skip it)
+  let bodyIdx = 0, bdF = null, headIdx = null, headIdxFar = null;      // index count of the body alone: an outfit replaces it and keeps drawing the gun; bdF: the far body ([humains])
   if (zk) buildZombieBody(S, sub);
   else {
     // [humains] the sculpted body (soldier-body.js, built once for every variant); the old primitive body stays as a fallback
     let body = null, far = null; try { body = standardBody(); far = standardBody(true); } catch (e) { body = far = null; console.warn('[soldier] body fallback', e); }
     if (body) bd.addBody(body); else buildSoldierBody(S);
-    bodyIdx = bd.idx.length; buildGun(S, sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]);
-    if (far) { bdF = new Builder(); bdF.addBody(far); buildGun(mkShapes(bdF), sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]); }
+    if (body && far) { headIdx = body.headStart; headIdxFar = far.headStart; }       // [humains] the head's index range (outfits draw it with the gun)
+    const add0 = bd.add; bd.add = function (g, bone, paint, mat) { const n0 = this.n, i0 = this.idx.length; add0.call(this, g, bone, paint, mat); gunPieces.push([n0, this.n, i0, this.idx.length]); };       // [prise] the gun's pieces, for its grip sockets
+    bodyIdx = bd.idx.length;
+    try { g3 = box ? null : thirdPersonGun(sub); } catch (e) { g3 = null; }       // [armes-3p] near level drawn, mid level stored in the same buffers (its own index)
+    if (g3) { bd.addGun(g3.near, GUN, BIND0[GUN]); hullN = bd.n; midIdx = bd.addGun(g3.mid, GUN, BIND0[GUN], true); }
+    else try { buildGun(S, sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]); } finally { delete bd.add; }
+    delete bd.add;
+    if (far) { bdF = new Builder(); bdF.addBody(far); bodyIdxFar = bdF.idx.length; if (g3) bdF.addGun(g3.far, GUN, BIND0[GUN]); else buildGun(mkShapes(bdF), sub, BIND0[GUN][0], BIND0[GUN][1], BIND0[GUN][2]); }
   }
   const geo = toGeo(bd, sc), geoFar = bdF ? toGeo(bdF, sc) : null, pos = geo.attributes.position.array, si = geo.attributes.skinIndex.array, n = bd.n;
   const B = BIND0.map(b => new THREE.Vector3(b[0] * sc[0], b[1] * sc[1], b[2] * sc[2]));
   const OFF = B.map((b, i) => PARENT[i] < 0 ? b.clone() : b.clone().sub(B[PARENT[i]]));
   const inv = B.map(b => new THREE.Matrix4().makeTranslation(-b.x, -b.y, -b.z));
   const ball = new THREE.Vector3(BALL0[0] * sc[0], BALL0[1] * sc[1], BALL0[2] * sc[2]);
-  const W = zk ? null : WEAP[sub];
-  const A = { key, kind, sub, geo, geoFar, B, OFF, inv, ball, sc, W, zk, bodyIdx, tris: bd.idx.length / 3, trisFar: bdF ? bdF.idx.length / 3 : 0,
+  // [armes-3p] the layout follows the model: where its butt, muzzle, support point and magazine are (pistols, launchers carried on the shoulder,
+  // the minigun at the hip, blades and grenades keep their hold; only their muzzle and magazine follow)
+  let W = zk ? null : WEAP[sub];
+  if (W && g3) { const L = g3.layout, keep = W.pistol || W.hold || sub === 'bow'; W = { ...W, muzzle: L.muzzle, my: L.my }; if (L.mag !== undefined) { W.mag = L.mag; W.magY = L.magY; } if (!keep) { W.butt = L.butt; W.buttY = L.buttY; if (L.fore !== undefined) { W.fore = L.fore; W.foreY = L.foreY; } } }
+  // the mid level: the same buffers, the body's triangles then the mid gun's
+  let geoMid = null;
+  if (midIdx) { geoMid = new THREE.BufferGeometry(); for (const k in geo.attributes) geoMid.setAttribute(k, geo.attributes[k]); const I = geo.index.array, all = new (I.constructor)(bodyIdx + midIdx.length); all.set(I.subarray(0, bodyIdx)); all.set(midIdx, bodyIdx); geoMid.setIndex(new THREE.BufferAttribute(all, 1)); geoMid.boundingSphere = geo.boundingSphere; geoMid.boundingBox = geo.boundingBox; }
+  const A = { key, kind, sub, geo, geoMid, geoFar, headIdx, headIdxFar, B, OFF, inv, ball, sc, W, zk, bodyIdx, bodyIdxFar, gun3: !!g3, gunTris: g3 ? g3.tris : null, tris: bd.idx.length / 3, trisFar: bdF ? bdF.idx.length / 3 : 0,
     lT: B[THL].distanceTo(B[SHL]), lS: B[SHL].distanceTo(B[FOL]), lU: B[UAL].distanceTo(B[FAL]), lF: B[FAL].distanceTo(B[HAL]) };
+  // [prise] grip sockets measured on this gun's model (gun space): the hand frames the arm IK reaches for. Without them, the old fixed holds.
+  A.grip = null;
+  if (W && g3) { lazyGrip(A, sub, W, g3); g3.near = g3.mid = g3.far = null; }       // [armes-3p] measured when a soldier first holds it; the levels are in the asset now
+  else if (W && gunPieces.length) try {
+    const g = BIND0[GUN], pieces = g3 ? g3.pieces : gunPieces.map(([v0, v1, i0, i1]) => { const v = new Float32Array((v1 - v0) * 3); for (let i = 0; i < v.length; i++) v[i] = bd.pos[v0 * 3 + i] - g[i % 3]; const t = new Uint32Array(i1 - i0); for (let i = 0; i < t.length; i++) t[i] = bd.idx[i0 + i] - v0; return { v, t }; });
+    A.grip = gripSockets(sub, W, pieces, g3 ? g3.layout : null);       // [armes-3p] with the model's own support point
+  } catch (e) { A.grip = null; console.warn('[soldier] grip sockets', sub, e); }
   // sparse hull of every bone (extreme vertices along 64 directions) for cheap ground-contact checks
   const sup = [], picked = [];
   for (let b = 0; b < NB; b++) picked.push(new Set());
@@ -558,14 +614,32 @@ function getAsset(kind, sub) {
   for (let k = 0; k < ND; k++) {
     const y = 1 - 2 * (k + .5) / ND, r = Math.sqrt(1 - y * y), ph = k * 2.399963, dx = Math.cos(ph) * r, dz = Math.sin(ph) * r;
     best.fill(-1); bv.fill(-1e9);
-    for (let i = 0; i < n; i++) { const b = si[i * 4], v = pos[i * 3] * dx + pos[i * 3 + 1] * y + pos[i * 3 + 2] * dz; if (v > bv[b]) { bv[b] = v; best[b] = i; } }
+    for (let i = 0, nh = hullN || n; i < nh; i++) { const b = si[i * 4]; if (hullN && b === GUN && (i & 3)) continue; const v = pos[i * 3] * dx + pos[i * 3 + 1] * y + pos[i * 3 + 2] * dz; if (v > bv[b]) { bv[b] = v; best[b] = i; } }       // [armes-3p] a detailed gun: one vertex in four
     for (let b = 0; b < NB; b++) if (best[b] >= 0) picked[b].add(best[b]);
   }
   for (let b = 0; b < NB; b++) for (const i of picked[b]) sup.push(b, pos[i * 3] - B[b].x, pos[i * 3 + 1] - B[b].y, pos[i * 3 + 2] - B[b].z);
   A.sup = Float32Array.from(sup);
-  A.rag = buildRagDef(A);
+  A.rag = buildRagDef(A); if (box) A.boxed = true;
   assetCache.set(key, A);
   return A;
+}
+// [armes-3p] Weapons built on demand. In a match (setGunBuild(true), game.js), a soldier whose weapon has no model yet shows the old box gun; the
+// model is then built in idle jobs (the first-person builder, the levels, the soldier asset, the hand sockets: each under about 40 ms) and the
+// soldiers waiting for it switch over. Outside a match (menus, previews) and while a match loads, a soldier in a scene gets it at once.
+// A soldier without a scene (the engine measuring a weapon, a ground model) never builds it: the box until it is built for someone.
+const gunMode = { lazy: false };
+/** true: build weapons in idle time (during play); false: at once (menus, match loading). */
+export function setGunBuild(lazy) { gunMode.lazy = !!lazy; }
+const assetWait = new Map();
+/** Calls cb in an idle job once weapon sub's own soldier asset is built (building it in idle jobs if needed). */
+export function wantGun(sub, cb) {
+  if (assetCache.has('soldier:' + sub)) { if (cb) idleJob(cb); return; }
+  let L = assetWait.get(sub); if (L) { if (cb) L.push(cb); return; }
+  assetWait.set(sub, L = cb ? [cb] : []);
+  prepareGun(sub, () => idleJob(() => {
+    const A = getAsset('soldier', sub, false);
+    idleJob(() => { try { void A.grip; } catch { /* measured at its first use */ } const cbs = assetWait.get(sub) || []; assetWait.delete(sub); for (const f of cbs) idleJob(f); });
+  }));
 }
 
 // ---------------------------------------------------------------- material (palette + camo in shader)
@@ -597,7 +671,7 @@ function getMaterial(pal, camo) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPal;\nattribute vec4 aFace;\nvarying vec3 vPal;\nvarying vec3 vBP;\nvarying vec3 vSkin;\nvarying vec4 vBeard;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPal = aPal; vBP = position;\n#ifdef USE_SKINNING\n mat4 fzL = getBoneMatrix(' + NB + '.0); vSkin = fzL[0].rgb; vBeard = vec4(fzL[1].rgb, fzL[0].w * aFace.w);\n transformed += aFace.xyz * fzL[1].w + normal * (aFace.w * fzL[2].x);\n#else\n vSkin = vec3(1.0); vBeard = vec4(0.0);\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPal = aPal; vBP = position;\n#ifdef USE_SKINNING\n mat4 fzL = getBoneMatrix(' + NB + '.0); vSkin = fzL[0].rgb; vBeard = vec4(fzL[1].rgb, fzL[0].w * aFace.w);\n if (aFace.w < -0.5) { if ((aFace.w > -1.5) == (fzL[2].z > 0.5)) transformed = vec3(0.0); }\n else transformed += aFace.xyz * fzL[1].w + normal * (aFace.w * fzL[2].x);\n if (aPal.x < -0.2 && aPal.x > -0.3 && fzL[2].y > 0.5) transformed = vec3(0.0);\n#else\n vSkin = vec3(1.0); vBeard = vec4(0.0);\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 uBase; uniform vec3 uDark; uniform vec3 uLight; uniform float uCamo;
 varying vec3 vPal; varying vec3 vBP; varying vec3 vSkin; varying vec4 vBeard;
@@ -617,9 +691,11 @@ float fzN(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 
    diffuseColor.rgb *= mix(vec3(1.0), cc, min(fzW, 1.0));
  }
  if (vPal.x < -0.5) diffuseColor.rgb *= mix(vSkin, vBeard.rgb, clamp(vBeard.a, 0.0, 1.0));       // skin: the soldier's tone, darker where his beard grows
-`);
+`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+ if (vPal.z < -0.0005) { metalnessFactor = -vPal.y; roughnessFactor = -vPal.z; }
+`);       // [armes-3p] the gun: its own finish (metalness, roughness) per vertex
   };
-  m.customProgramCacheKey = () => 'fz-soldier-v3';
+  m.customProgramCacheKey = () => 'fz-soldier-v6';       // [armes-3p] v5: a gun's built-in sight folds away under a fitted optic (look bone, fzL[2].y); v6: one of two left gloves (fzL[2].z: the vertical-grip fist)
   matCache.set(key, m);
   return m;
 }
@@ -684,7 +760,8 @@ export function createSoldier(scene, opts = {}) {
   const kind = opts.kind === 'zombie' ? 'zombie' : 'soldier';
   const sub = kind === 'zombie' ? (ZTYPE[opts.zombieType] ? opts.zombieType : 'walker') : (WEAP[opts.weaponId] ? opts.weaponId : 'ar');
   const pal = Array.isArray(opts.palette) && opts.palette.length >= 3 ? opts.palette : (kind === 'zombie' ? [0x5a5248, 0x2e2a26, 0x8a8070] : [0x4c5238, 0x2a2e22, 0x7c7a5c]);
-  const A = getAsset(kind, sub), RD = A.rag, B = A.B, OFF = A.OFF, W = A.W, zk = A.zk;
+  const boxed = kind !== 'zombie' && !gunReady(sub) && (gunMode.lazy || !scene);       // [armes-3p] the old box gun until its own model is built
+  let A = getAsset(kind, sub, boxed), W = A.W; const RD = A.rag, B = A.B, OFF = A.OFF, zk = A.zk;
   const K = zk || SOLDIER_K, isZ = kind === 'zombie', sx = A.sc[0], sy = A.sc[1];
   const look = isZ ? null : lookOf(opts.face), material = getMaterial(pal, isZ ? .35 : 1);
 
@@ -717,7 +794,10 @@ export function createSoldier(scene, opts = {}) {
 
   let time = Math.random() * 100, yawS = 0, needSnap = true, velX = 0, velZ = 0, phase = 0, gaitOn = false, back = false;
   let runS = 0, moveB = 0, crouchS = 0, airB = 0, airTime = 0, hipYaw = 0, leanF = 0, leanR = 0, turnV = 0, aimS = 0;
+  let sideW = 0, galS = 0, legYaw = 0;       // [demarche] how much the legs move across the hips (strafing): a wider stance; side-step rhythm (+ right foot leads, - left);
+  // legYaw: the frame the feet are placed in (the hips' own, or turned on along the travel when running sideways: the thighs take the last 25 deg)
   let actT = -1, actDur = 1;   // one-handed action (knife slash, grenade throw)
+  let drawT = opts.draw ? 0 : -1, gripL = null, relL = 0, gripLV = null, vgShown = false, gone = false, attIds = null;       // [armes-3p] gone: disposed; attIds: its fitted accessories       // [armes-3p] gripLV: a fitted vertical grip held with the vertical-grip fist; vgShown: that left glove drawn       // relL: a pistol's support hand lets go at a sprint (0..1)       // [prise] a weapon just taken in hand (the engine builds a new soldier on a weapon change): it comes up from low ready, both hands on it
   let recP = 0, recV = 0, relT = -1, relDur = 1, atkT = -1, flP = 0, flPV = 0, flR = 0, flRV = 0, flY = 0, flYV = 0, flH = 0, flHV = 0;
   let landY = 0, landV = 0, shuffleCd = 0, pelYPrev = B[PEL].y, seed = Math.random() * 10;
   let dead = false, pelDrop = 0, contacts = 0, groundFn = null, bodyY = 0, bodyDn = 0, airF = 0, airTuck = 1, rephN = 0, lastLift = null;
@@ -741,10 +821,10 @@ export function createSoldier(scene, opts = {}) {
   // [humains] the standard body's far version beyond about 11 m from the camera (back under 9.5 m); studios (outfitLod 0) keep the full one
   let farOn = false; const nearOnly = opts.outfitLod === 0;
   function lodCheck() {
-    const v = fitView(), g = mesh.geometry; if (g !== A.geo && g !== A.geoFar) return;
-    farOn = g === A.geoFar; let want = false;
-    if (v.set && !nearOnly) { const p = root.position, dx = p.x - v.x, dy = p.y - v.y, dz = p.z - v.z, d2 = dx * dx + dy * dy + dz * dz; want = farOn ? d2 > 90.25 : d2 > 121; }
-    if (want !== farOn) { farOn = want; mesh.geometry = want ? A.geoFar : A.geo; }
+    const v = fitView(), g = mesh.geometry; if (g !== A.geo && g !== A.geoFar && g !== A.geoMid) return;
+    const lv = g === A.geoFar ? 2 : g === A.geoMid ? 1 : 0; let want = 0;       // [armes-3p] a middle level: the near body with a lighter gun (6 to 11 m)
+    if (v.set && !nearOnly) { const p = root.position, dx = p.x - v.x, dy = p.y - v.y, dz = p.z - v.z, d2 = dx * dx + dy * dy + dz * dz; want = d2 > (lv === 2 ? 90.25 : 121) ? 2 : A.geoMid && d2 > (lv >= 1 ? 30.25 : 36) ? 1 : 0; }
+    farOn = want === 2; if (want !== lv) mesh.geometry = want === 2 ? A.geoFar : want === 1 ? A.geoMid : A.geo;
   }
   function fitUpdate(dt) { if (!fit) return; try { fit.update(dt); } catch (e) { console.warn('[outfit] update failed', e); try { fit.dispose(); } catch { /* cosmetic */ } fit = null; } }
 
@@ -759,10 +839,10 @@ export function createSoldier(scene, opts = {}) {
     out.set(root.position.x + mx * c + mz * s, root.position.y, root.position.z - mx * s + mz * c); return out;
   }
   function computeIdeal(f) {
-    const s = f.side, w = (.112 + .05 * crouchS + K.width) * sx + (isZ ? 0 : .015 * (1 - moveB));
+    const s = f.side, w = (.112 + .05 * crouchS + K.width) * sx + (isZ ? 0 : .015 * (1 - moveB) + .045 * sideW * sx);
     const stag = isZ ? s * .03 : s * .085 * (1 - moveB) * (1 - crouchS * .3);
-    const fy = hipYaw * .85 - s * (.1 + (K.heavy ? .12 : 0) + (K.limp && s > 0 ? .25 : 0));
-    const c = Math.cos(hipYaw), sn = Math.sin(hipYaw);
+    const fy = legYaw * .85 - s * (.1 + (K.heavy ? .12 : 0) + (K.limp && s > 0 ? .25 : 0));
+    const c = Math.cos(legYaw), sn = Math.sin(legYaw);       // [demarche] legYaw (= hipYaw except running sideways)
     let lx = s * w * c + stag * sn, lz = -s * w * sn + stag * c;
     lx += -Math.sin(fy) * -A.ball.z * 1; lz += -Math.cos(fy) * -A.ball.z;   // ball sits ahead of ankle
     toWorldXZ(lx, lz, f.ideal); f.idealYaw = yawS + fy;
@@ -817,28 +897,43 @@ export function createSoldier(scene, opts = {}) {
     if (!grounded) airTime += dt; else { if (airTime > .12) landV -= Math.min(1.6, airTime * 2.2); airTime = 0; }
     landV += (-120 * landY - 16 * landV) * dt; landY += landV * dt;
     const ang = Math.atan2(vR, vF);
-    if (speed > .4) { if (!back && Math.abs(ang) > 1.8) back = true; else if (back && Math.abs(ang) < 1.35) back = false; }
+    if (speed > .4) { if (!back && Math.abs(ang) > 1.95) back = true; else if (back && Math.abs(ang) < 1.75) back = false; }       // [demarche] a pure sideways move (90 deg) is never taken for walking backwards
     const haR = back ? ang - Math.PI * Math.sign(ang) : ang, hMax = lerp(1.05, 1.3, runS), ha = clamp(haR, -hMax, hMax);
-    // the hips turn toward the motion (the chest keeps aiming): a fast strafe is a run on legs turned sideways, not side steps the legs cannot reach
-    hipYaw = damp(hipYaw, -ha * lerp(.62, .95, runS) * ss(.2, 1, speed) + clamp(-turnV * .06, -.3, .3), 7, dt);
+    // [demarche] sideways, two ways blended by speed (latF): slow, real side steps (the hips barely turn, about 20 deg); from a jog up, the hips turn toward the travel
+    // (up to about 65 deg, the spine and chest keep the aim) and the legs run along it like a forward run: same cadence, the stride grows with speed, no hop
+    const latF0 = isZ ? 0 : ss(2.6, 4.4, speed) * (1 - crouchS);
+    const hT = -ha * (isZ ? lerp(.62, .95, runS) : lerp(.35, .88, latF0)) * ss(.2, 1, speed) + clamp(-turnV * .06, -.3, .3);
+    hipYaw = damp(hipYaw, hT, isZ ? 7 : lerp(7, 13, ss(.6, 1.6, Math.abs(hT - hipYaw))), dt);       // a reversal flips the hips quicker
+    const latF = latF0 * (1 - ss(.35, .9, Math.abs(hT - hipYaw)));       // while the hips swing round (a reversal) the legs side-step: no crossover, no legs through each other
+
     const lat = speed > .1 ? Math.abs(vR) / speed : 0, fwdness = speed > .1 ? Math.max(0, vF / speed) : 0;
-    const sideH = speed > .1 ? Math.min(1, Math.abs(Math.sin(haR + hipYaw))) : 0, fwdH = speed > .1 && !back ? Math.sqrt(1 - sideH * sideH) : 0;   // motion across / along the hips
-    // the legs alternate on one clock: each foot swings in its own window [duty, 1) of the cycle, half a cycle apart; duty > .5 so one foot is always down
-    const duty = lerp(.62, .5, runS);       // .5 at a run: one foot lands as the other lifts
-    // a planted foot travels duty x stride under the body: the stride stays within what the legs reach (heel off behind, knee bent ahead),
-    // otherwise every foot reaches its limit before its turn, lifts out of turn, and both legs end up swinging together
-    const reach = (1.1 + .3 * crouchS) * (1 - .35 * sideH) * (back ? .8 : 1) * sy;       // backwards no heel peels off to lengthen the reach
-    const stride = Math.max(.35, Math.min((.72 + .36 * Math.min(speed, 4.4) + .16 * clamp(speed - 4.4, 0, 3.6)) * sy * (1 - .1 * crouchS) * (1 - .15 * lat) * K.stride, reach / duty));   // short enough that a walk does not read as a lunge; crouched, about as many steps per metre as standing
+    legYaw = isZ ? hipYaw : damp(legYaw, hipYaw - clamp(wrapA(haR + hipYaw), -.7, .7) * latF * ss(.2, 1, speed), 10, dt);       // [demarche] running sideways the feet follow the travel line (the thighs turn 26 deg at most on the hips)
+    const sideH = speed > .1 ? Math.min(1, Math.abs(Math.sin(haR + legYaw))) : 0, fwdH = speed > .1 && !back ? Math.sqrt(1 - sideH * sideH) : 0;   // motion across / along the hips
+    sideW = sideH * moveB * (1 - latF);       // side steps only (running sideways is a run)
+    const sideS = sideW * (1 - crouchS);       // standing side steps (crouched ones keep their earlier rhythm)
+    // [demarche] side steps: the leading foot steps out, the trailing one follows it in a quarter of a cycle later instead of half (it never passes it)
+    if (!isZ) { const lv = vR * Math.cos(hipYaw) + vF * Math.sin(hipYaw); galS = damp(galS, (lv > 0 ? 1 : -1) * ss(.45, .85, sideH) * moveB * (back ? 0 : 1) * (1 - latF), 6, dt); }
+    // the legs alternate on one clock: each foot swings in its own window [duty, 1) of the cycle, half a cycle apart
+    // [demarche] a planted foot travels duty x stride under the body. Upright legs reach about 0.9 m of it (landing a little ahead, the heel peeling off behind):
+    // the stride sets the cadence, and the share of the cycle a foot stays down shrinks to fit that reach. Above 0.5 one foot is always down (a walk);
+    // below, both feet are briefly off the ground between steps, half a cycle apart (a run). A run no longer sinks the hips to stretch the stance.
+    const stride = Math.max(.35, lerp((.72 + .36 * Math.min(speed, 4.4) + .2 * clamp(speed - 4.4, 0, 5)) * sy * (1 - .2 * crouchS) * (1 - .15 * lat * (1 - latF) - (isZ ? 0 : .09 * sideW * crouchS)) * (back ? .8 : 1) * K.stride,
+      (.5 + .1 * Math.min(speed, 4)) * sy, isZ ? 0 : sideS));   // crouched and backwards, shorter steps; [demarche] side steps: the lead foot opens about 0.6 m, the other closes in
+
+    const dMax = (.85 + .45 * crouchS) * (1 - .3 * sideH * (1 - .6 * latF)) * (back ? .8 : 1) * sy;
+    const duty = isZ ? lerp(.62, .5, runS) : clamp(dMax / stride, lerp(.5, .27, runS) * (1 - sideS) + .55 * sideS, .62 + .1 * sideS);       // [demarche] side steps: a foot always down
+    if (!isZ) { const g = Math.abs(galS), tau = .5 - (.5 - Math.max(duty * .4, (1.02 - duty) * (1 - crouchS))) * g; feet[0].off = galS > 0 ? fract(1 - tau) : .5; feet[1].off = galS < 0 ? fract(1.5 - tau) : 0; }       // the trailing foot lands early in the leading foot's stance
     if (gaitOn && !gaitWas) {   // first step: the clock starts on the foot already lifted, else on the one that did not step last (or the one left furthest behind)
       const a = feet[0], b = feet[1], g = a.swing ? a : b.swing ? b : lastLift === a ? b : lastLift === b ? a : (((a.plant.x - a.ideal.x) - (b.plant.x - b.ideal.x)) * velX + ((a.plant.z - a.ideal.z) - (b.plant.z - b.ideal.z)) * velZ < 0 ? a : b);
       if (g.swing) { phase = fract(duty + g.t * (1 - duty) - g.off); g.span = 1 - duty; g.acc = g.t * g.span; } else phase = fract(duty - g.off + 1e-4);
     }
     const dPh = gaitOn ? dist / stride : 0; phase = fract(phase + dPh);
     const T = stride / Math.max(speed, .3);
+    const heelP = isZ ? 0 : .2 * (1 - runS) * fwdH * moveB;       // [demarche] toes up at the end of a walking swing (heel strike)
 
     // ---- feet
     shuffleCd -= dt;
-    const rX = Math.cos(yawS + hipYaw), rZ = -Math.sin(yawS + hipYaw), minW = .2 * sx;   // hips' right axis, smallest gap between the feet along it
+    const rX = Math.cos(yawS + legYaw), rZ = -Math.sin(yawS + legYaw), minW = .2 * sx;   // hips' right axis ([demarche] of the feet's frame), smallest gap between the feet along it
     const k0 = feet[1].swing && !feet[0].swing ? 1 : 0;       // a swinging foot is updated first: it lands before the other one may lift in the same frame
     for (let kk = 0; kk < 2; kk++) {
       const k = kk ^ k0, f = feet[k], o = feet[1 - k];
@@ -855,22 +950,31 @@ export function createSoldier(scene, opts = {}) {
         f.acc += dPh;       // on the clock: down by the end of its window at any frame rate, a late start included
         f.t = Math.min(1, Math.max(f.t + (gaitOn ? dt / .5 : dt / .3), gaitOn ? f.acc / f.span : 0) + (f.hurry ? dt / .06 : 0));       // hurried: the planted foot is out of reach and waits for this one to come down
         // landing target: Raibert-style lead along velocity
-        let lead = gaitOn ? (1 - f.t) * f.span * T + duty * T * .5 * lerp(1, .62, runS * fwdH) : 0;      // running forward it lands nearer: the heel lifting behind reaches further
+        // [demarche] where the hips will be when it lands (the body keeps moving during the rest of the swing), then a little ahead of them (a third of
+        // its stance), so the leg reaches it nearly straight; the heel lifting behind covers the rest. The reach limits apply to that last part only.
+        const rem = gaitOn ? (1 - f.t) * f.span * T : 0;
+        let lead = gaitOn ? duty * T * (isZ ? .5 * lerp(1, .62, runS * fwdH) : lerp(.42, .35, runS)) : 0;
         let lx = velX * lead, lz = velZ * lead; const ll = Math.hypot(lx, lz), lmax = .55 * sy * (isZ && K.limp && f.side > 0 ? .7 : 1);
         if (ll > lmax) { lx *= lmax / ll; lz *= lmax / ll; }
         if (f.probe > 0) f.dn = damp(f.dn, 1 - .6 * ss(.1, .45, bodyY - f.toYT), 12, dt);      // stepping down: the foot lands nearer under the hips, where the leg reaches the lower step
         lx *= f.dn; lz *= f.dn;
-        const e = f.t * f.t * (3 - 2 * f.t);
-        let tgx = f.ideal.x + lx, tgz = f.ideal.z + lz;
-        const oX = o.swing ? o.world.x : o.plant.x, oZ = o.swing ? o.world.z : o.plant.z;
+        const e = f.t * f.t * (3 - 2 * f.t), cx = f.ideal.x + velX * rem, cz = f.ideal.z + velZ * rem;
+        let tgx = cx + lx, tgz = cz + lz;
+        const oX = o.swing ? (o.probe > 0 ? o.lockX : o.world.x) : o.plant.x, oZ = o.swing ? (o.probe > 0 ? o.lockZ : o.world.z) : o.plant.z;       // [demarche] running, the other foot is in the air too: keep clear of where it lands, not of where it left
         { const rel = ((tgx - oX) * rX + (tgz - oZ) * rZ) * f.side; if (rel < minW) { const p = (minW - rel) * f.side; tgx += rX * p; tgz += rZ * p; } }   // lands on its own side of the other foot
-        { const ox = tgx - f.ideal.x, oz = tgz - f.ideal.z, ol = Math.hypot(ox, oz), om = .55 * sy; if (ol > om) { tgx = f.ideal.x + ox * om / ol; tgz = f.ideal.z + oz * om / ol; } }   // but within reach of its hip (a strafe turning round swings the hips past the other foot)
+        { const ox = tgx - cx, oz = tgz - cz, ol = Math.hypot(ox, oz), om = .55 * sy; if (ol > om) { tgx = cx + ox * om / ol; tgz = cz + oz * om / ol; } }   // but within reach of its hip (a strafe turning round swings the hips past the other foot)
         if (f.probe === 3) { tgx = f.lockX; tgz = f.lockZ; }       // the landing point is final: the height below stays true
         else if (f.probe === 0 || (f.probe === 1 && f.t > .45) || (f.probe === 2 && f.t > .8)) { const first = f.probe === 0; f.probe++; f.toYT = groundY(tgx, tgz); if (first) f.toY = f.toYT; f.lockX = tgx; f.lockZ = tgz; }
         f.toY = damp(f.toY, f.toYT, 22, dt);
         f.world.set(lerp(f.from.x, tgx, e), lerp(f.from.y, f.toY, e), lerp(f.from.z, tgz, e));
         { const rel = ((f.world.x - oX) * rX + (f.world.z - oZ) * rZ) * f.side; if (rel < minW) { const p = (minW - rel) * f.side * ss(0, .35, f.t); f.world.x += rX * p; f.world.z += rZ * p; } }   // and passes beside it, never through
-        if (f.t >= 1) { f.world.y = f.toYT; f.plant.copy(f.world); f.yaw = f.idealYaw; f.swing = false; f.hurry = false; f.landT = 0; f.pitch = 0; if (gaitOn) contacts++; }
+        if (!isZ) { const qx = o.swing ? o.world.x : o.plant.x, qz = o.swing ? o.world.z : o.plant.z, ex = f.world.x - qx, ez = f.world.z - qz, el = Math.hypot(ex, ez), mn = .2 * sx; if (el < mn && el > 1e-4) { const p = (mn - el) / el * ss(0, .25, f.t); f.world.x += ex * p; f.world.z += ez * p; } }       // [demarche] and never closer than 20 cm to the other foot, in the air too (reversals, crossover runs)
+        if (f.t >= 1) {
+          f.world.y = f.toYT; f.plant.copy(f.world); f.yaw = f.idealYaw; f.swing = false; f.landT = 0; f.pitch = heelP; if (gaitOn) contacts++;       // [demarche] walking, the heel lands first and the foot rolls flat
+          // [demarche] brought down early (hurried): its stance starts now on the clock, else it would stay down too long, fall out of reach and hurry the other in turn
+          if (f.hurry && gaitOn && !isZ) { const pf = fract(phase + f.off); if (pf > .5 && pf < .97) { phase = fract(1 - f.off); rephN++; } }
+          f.hurry = false;
+        }
       } else {
         // lift-off decisions
         _v4.copy(f.plant).sub(f.ideal); _v4.y = 0; const err = _v4.length();
@@ -878,9 +982,9 @@ export function createSoldier(scene, opts = {}) {
         if (gaitOn) {
           let pf = fract(phase + f.off);
           if (pf < duty) f.armed = true;
-          else if (f.armed && !o.swing) startSwing(f, 1 - pf);       // its turn: never while the other foot is up
+          else if (f.armed && (!o.swing || ((duty < .5 || galS * galS > .25) && o.t > .5 - .5 * Math.abs(galS) && !o.hurry))) startSwing(f, 1 - pf);       // its turn: never while the other foot is up, unless running (the other is past mid-swing: legs half a cycle apart)
           // out of reach (the foot would drag), or the hips turned over crossed feet: this foot steps now, out of turn
-          if (!f.swing && (err > .8 * sy || ((f.plant.x - o.plant.x) * rX + (f.plant.z - o.plant.z) * rZ) * f.side < minW * .5)) {
+          if (!f.swing && (err > .8 * sy || (!o.swing && ((f.plant.x - o.plant.x) * rX + (f.plant.z - o.plant.z) * rZ) * f.side < minW * .5))) {       // [demarche] (crossed: only against a planted foot; a swinging one lands clear of this one)
             if (o.swing) o.hurry = true;        // never both up: the other foot comes down first
             else { const g = lastLift === f ? o : f; phase = fract(duty - g.off); if (g === f) pf = duty; startSwing(g, 1 - duty); rephN++; }   // never the same foot twice in a row; the clock follows, so the next steps alternate from here
           }
@@ -909,7 +1013,7 @@ export function createSoldier(scene, opts = {}) {
         } else f.lift = 0;
         by = fl + (clr + Math.abs(f.toY - f.from.y) * .45) * arc;
         yW = f.fromYaw + wrapA(f.idealYaw - f.fromYaw) * e;
-        pit = lerp(f.fromPitch, 0, e) - .3 * arc * fwdH * (isZ && K.limp && f.side > 0 ? -1.2 : 1);
+        pit = lerp(f.fromPitch, heelP, e) - .3 * arc * fwdH * (isZ ? (K.limp && f.side > 0 ? -1.2 : 1) : .35 + .65 * runS);
         f.pitch = pit;
       } else { toModel(f.plant, _v5); bx = _v5.x; bz = _v5.z; fl = _v5.y; by = fl; yW = f.yaw; }
       if (airF > .001) {   // tucked in-air pose
@@ -936,23 +1040,38 @@ export function createSoldier(scene, opts = {}) {
     const swX = Math.cos(TAU * (phase - duty * .5)) * .022 * moveB * (1 - .6 * runS) * K.sway * sx;
     const idleX = Math.sin(time * .45 + seed) * .016 * (1 - moveB) * (isZ ? 1.5 : 1);
     const yawSw = Math.cos(TAU * phase) * .13 * moveB * (1 - .3 * runS) * (K.heavy ? 1.5 : 1);
-    leanF = damp(leanF, clamp(cF * .045 + vF * .02, -.18, .32) + crouchS * .22 + K.lean * (isZ ? (.6 + .4 * moveB + (K.frantic ? .5 * runS : 0)) : 0), 5, dt);
+    // [demarche] the trunk leans forward with speed (a run) and when speeding up, hardly at a walk; backwards it stays upright; crouch-walking the back stays straight
+    // (crouched and still, the pose is the one it was: a downed soldier in the Zone is hit on the spheres of this pose, see game.js rayLean)
+    leanF = damp(leanF, isZ ? clamp(cF * .045 + vF * .02, -.18, .32) + crouchS * .22 + K.lean * (.6 + .4 * moveB + (K.frantic ? .5 * runS : 0)) : clamp(.042 * Math.max(0, vF - 1.8) + .03 * (cF - vF), -.06, .3) + crouchS * (.22 - .15 * moveB), 5, dt);
     leanR = damp(leanR, clamp(cR * .03, -.12, .12), 5, dt);
     const roll = -swX * 2.5 * (K.limp ? 2.5 : 1) + leanR * .5;
-    let py = B[PEL].y - .027 * sy - .06 * runS * sy - (isZ ? .02 : 0) - crouchS * .33 * sy + bob + breath + landY * .12 - airF * .06;
+    // [demarche] the highest the hips go: standing height (a run carries them a little lower), crouched the crouch depth; the legs set the real height below it
+    let py = B[PEL].y - (isZ ? .047 + .06 * runS : .015 * runS + .027 * crouchS * (1 - moveB) + .045 * sideS) * sy - crouchS * .33 * sy + (isZ ? bob : 0) + breath + landY * (isZ ? .12 : .45) - airF * .06;
     if (K.heavy) py -= .04 * sy;
     P[PEL].set(swX + idleX + (isZ ? 0 : -.01), py, -.02 * moveB + leanF * .05);
     qEul(Q[PEL], -leanF * .45 - crouchS * .12 + airF * .15, hipYaw + yawSw, roll);
-    // reach clamp: pelvis drops so both planted ankles are reachable (never slide the feet)
-    const Lmax = (A.lT + A.lS) * .955;       // the knee stays bent: near full extension a tiny move of the ankle swings its angle by tens of degrees
+    // [demarche] the legs set the hip height: each planted leg, and the swinging one as it comes down to land, lets the hips go no higher than where
+    // its knee keeps the bend of this moment of its step (kneeKeep); the lowest wins. Walking, that is the rise over a straight stance leg and the
+    // dip as the legs spread; running, the give of the loaded knee mid-stance. It replaces a fixed 95.5 % reach that kept every knee bent 35 deg or more.
+    const Lg = A.lT + A.lS;
     // down stairs the root lags above the body, and a foot already stands on a lower step: the hips may come down by both, no further
     const lowY = Math.min(feet[0].swing ? 1e9 : feet[0].plant.y, feet[1].swing ? 1e9 : feet[1].plant.y);
     let minDy = 0; const dropMax = -.17 * sy - (grounded ? clamp(root.position.y - bodyY, 0, .7) + clamp(bodyY - lowY, 0, .4) : 0);
+    const cY2 = Math.cos(yawS), sY2 = Math.sin(yawS), vmx = velX * cY2 - velZ * sY2, vmz = velX * sY2 + velZ * cY2;       // velocity in model space
     for (let fi = 0; fi < 2; fi++) { const f = feet[fi];
       hipW.copy(f.side < 0 ? OFF[THL] : OFF[THR]).applyQuaternion(Q[PEL]).add(P[PEL]);
-      const hx = f.ankle.x - hipW.x, hz = f.ankle.z - hipW.z, h2 = hx * hx + hz * hz;
-      const need = f.ankle.y + Math.sqrt(Math.max(Lmax * Lmax - h2, .01)) - hipW.y;
-      if (need < dropMax && !f.swing && grounded) {       // too far to reach: the foot steps instead of pulling the hips to the floor
+      let ax = f.ankle.x, ay = f.ankle.y, az = f.ankle.z, w = 1;
+      if (f.swing) {       // where it will land, flat, seen from where the hips will be then (it weighs in from mid-swing: the hips are down in time, no drop on contact)
+        if (!gaitOn || !grounded || f.probe === 0) continue;
+        w = ss(.4, .95, f.t); if (w <= 0) continue;
+        toModel(_v6.set(f.lockX, f.toYT, f.lockZ), _v6); const qy = wrapA(f.idealYaw - yawS), rem = (1 - f.t) * f.span * T;
+        const cp = Math.cos(heelP), sp = Math.sin(heelP), bk = -A.ball.z * cp - A.ball.y * sp;       // toes up: the heel on the ground, the ankle above and behind it
+        ax = _v6.x + bk * Math.sin(qy) - vmx * rem; ay = _v6.y - A.ball.y * cp + .085 * sy * sp; az = _v6.z + bk * Math.cos(qy) - vmz * rem;
+      }
+      const hx = ax - hipW.x, hz = az - hipW.z, h2 = f.swing && !isZ ? Math.min(hx * hx + hz * hz, .144) : hx * hx + hz * hz;       // a landing further than 38 cm is retargeted before it lands (a reversal): it never drags the hips down
+      const Ld = Lg * Math.cos(kneeKeep(h2, runS, moveB, isZ, sideW) * .5);
+      const need = (ay + Math.sqrt(Math.max(Ld * Ld - h2, .01)) - hipW.y) * w;
+      if (!f.swing && grounded && ay + Math.sqrt(Math.max(Lg * Lg * .996 - h2, .01)) - hipW.y < dropMax + (isZ ? 0 : .07 * latF)) {       // [demarche] running sideways it steps a little sooner (reversals)       // too far to reach even straight: the foot steps instead of pulling the hips to the floor
         const o = feet[1 - fi];
         if (o.swing) o.hurry = true;        // but only once the other foot is down
         else { const g = gaitOn && lastLift === f ? o : f; if (gaitOn) { phase = fract(duty - g.off); rephN++; } startSwing(g, 1 - duty); }       // while walking, never the same foot twice in a row
@@ -961,8 +1080,8 @@ export function createSoldier(scene, opts = {}) {
     }
     if (minDy < dropMax) minDy = dropMax;
     minDy *= 1 - airF;
-    // follows at once when a planted foot needs it (a foot never slides), recovers smoothly when it no longer does
-    pelDrop = minDy < pelDrop ? minDy : damp(pelDrop, minDy, 11, dt);
+    // follows at once when a planted foot needs it (a foot never slides), recovers smoothly when it no longer does ([demarche] quicker: it rises over the stance leg)
+    pelDrop = minDy < pelDrop ? minDy : damp(pelDrop, minDy, isZ ? 11 : 20, dt);
     P[PEL].y += pelDrop;
     pelYPrev = P[PEL].y;
 
@@ -971,7 +1090,7 @@ export function createSoldier(scene, opts = {}) {
     const sway = isZ ? Math.sin(TAU * phase) * .12 * moveB * K.sway : 0;
     const chP = (isZ ? 0 : aim * .45) - leanF * .55 + Math.sin(time * 1.6 + seed) * .012 - recP * .04 + flP + (isZ && K.frantic ? Math.sin(time * 17) * .03 * moveB : 0);
     const chY = -yawSw * .75 + blade + flY + (isZ ? sway * .5 : 0);
-    const chR = -roll * .5 + flR + (isZ && K.limp ? -swX * 3 : 0) + sway * .3;
+    const chR = -roll * .5 + flR + (isZ && K.limp ? -swX * 3 : 0) + sway * .3 - leanR * .5 * latF;       // [demarche] running sideways, the body leans a little into the travel
     qEul(Q[CHE], chP, chY, chR);
     Q[SPI].copy(Q[PEL]).slerp(Q[CHE], .5);
     fk(SPI); fk(CHE);
@@ -1007,45 +1126,68 @@ export function createSoldier(scene, opts = {}) {
       }
       aimS = damp(aimS, aim, 14, dt);
       const bounce = Math.sin(TAU * 2 * phase) * .012 * moveB;
-      const gp = aimS * (1 - sprint * .6) - sprint * .55 + recP * .06 + rl * .22 + bounce * .5 + flP * .5 + (W.pitch || 0) * (1 - sprint * .5) + aP;
-      const gyw = Math.sin(TAU * phase) * .03 * moveB + sprint * .35 + rl * .15;
+      let drawK = 0; if (drawT >= 0) { drawT += dt; drawK = 1 - ss(0, .42, drawT); if (drawT > .42) drawT = -1; }       // [prise]
+      const gp = aimS * (1 - sprint * .6) - sprint * .55 + recP * .06 + rl * .22 + bounce * .5 + flP * .5 + (W.pitch || 0) * (1 - sprint * .5) + aP - drawK * .85;
+      const gyw = Math.sin(TAU * phase) * .03 * moveB + (one ? 0 : sprint * .35) + rl * .15;       // [armes-3p] running, a blade stays pointed ahead (not across the body)
       qEul(gq, gp, gyw + aY, rl * .55 + sprint * .3 + aR);
       if (W.pistol) _v5.set(.04, .17 - sprint * .1, -.36 + sprint * .15);
       else if (hold === 'shoulder') _v5.set(.165, .3 + aimS * .02 - sprint * .05 - rl * .06, -.02 + rl * .04);      // tube rests on the shoulder
       else if (hold === 'hip') _v5.set(.21 - sprint * .02, -.2 + aimS * .06 - rl * .03, -.08 + rl * .04);            // carried at the waist
       else if (one) _v5.set(.2 + ox, -.03 + aimS * .1 + oy - sprint * .08, -.3 + oz + sprint * .12);                  // held out in the right hand
       else _v5.set(.1 - sprint * .02, .185 + aimS * .04 - sprint * .08 - rl * .05, -.07 + rl * .05);
+      _v5.y -= drawK * .13; _v5.z -= drawK * .05;       // [prise] low ready while drawing
       _v5.applyQuaternion(Q[CHE]).add(P[CHE]);    // shoulder pocket in model space
       _v5.y += bounce;
       gunPos.set(0, W.buttY, W.butt + recP * .045).applyQuaternion(gq); gunPos.negate().add(_v5);
-      // hands on the weapon
+      // hands on the weapon ([prise] on its grip sockets, measured on the model: soldier-grip.js; the old fixed holds if they are missing)
+      const GS = A.grip;
       hqR.copy(gq).multiply(Q_GRIP_R);
       hqL.copy(gq).multiply(W.pistol ? Q_GRIP_LP : Q_GRIP_L);
-      for (let pass = 0; pass < 2; pass++) {
+      const reach = (A.lU + A.lF) * .985;
+      for (let pass = 0; pass < 2; pass++) {       // where the gun sits (a long gun comes back a little when the arms are short of it): unchanged, so the muzzle and the aim do not move
         wristR.set(0, -.045, .025).applyQuaternion(gq).add(gunPos); _v6.set(0, .05 * sy, 0).applyQuaternion(hqR); wristR.add(_v6);
         if (W.pistol) wristL.set(-.035, -.06, .015); else wristL.set(W.foreX || -.012, W.foreY - .035, W.fore);
         wristL.applyQuaternion(gq).add(gunPos); _v6.set(0, .05 * sy, 0).applyQuaternion(hqL); wristL.add(_v6);
-        const reach = (A.lU + A.lF) * .985, dL = wristL.distanceTo(P[UAL]), dR = wristR.distanceTo(P[UAR]);
+        const dL = wristL.distanceTo(P[UAL]), dR = wristR.distanceTo(P[UAR]);
         const over = Math.max(dL - reach, dR - reach);
         if (over > 0 && pass === 0) { _v6.set(0, 0, 1).applyQuaternion(gq); gunPos.addScaledVector(_v6, over * 1.05); } else break;
       }
-      if (hold === 'hip') hqL.copy(gq).multiply(Q_GRIP_LH);
+      if (GS) {       // [prise] then the hands on the grip sockets; a support hand short of its socket slides back along the handguard
+        hqR.copy(gq).multiply(GS.R.q); wristR.copy(GS.R.p).applyQuaternion(gq).add(gunPos);
+        if (one) { const dR = wristR.distanceTo(P[UAR]); if (dR > reach) { _v6.subVectors(P[UAR], wristR).normalize().multiplyScalar(dR - reach); gunPos.add(_v6); wristR.add(_v6); } }       // a knife or a grenade stays in the hand at full stretch
+        const lv = (!fit || !!fit.lv) && !!look, GSL = lv && GS.LV ? GS.LV : GS.L, GPL = lv && gripLV ? gripLV : gripL;       // [gants] an outfit with its own fist (outfit-kit.js buildPart) too       // [armes-3p] the standard soldier closes a second left glove round a vertical grip
+        let GL = GPL || GSL;       // a fitted vertical grip takes the support hand (unless it is out of reach: then the handguard)
+        if (GPL && GSL) { _v6.copy(GPL.p).applyQuaternion(gq).add(gunPos); if (_v6.distanceTo(P[UAL]) > reach) { GL = GSL; if (GPL === gripLV && gripL) { _v6.copy(gripL.p).applyQuaternion(gq).add(gunPos); if (_v6.distanceTo(P[UAL]) <= reach) GL = gripL; } } }       // [gants] a fist out of reach: the open hand on the vertical grip if it reaches it, else the handguard
+        const vg = lv && !!GL && (GL === GS.LV || GL === gripLV) && !(ru > .1 && ru < .9 && !one); if (vg !== vgShown)       // (reloading, the open hand takes the magazine)
+        { vgShown = vg; const lb = skeleton.bones[NB]; if (lb && lb.name === 'look') lb.matrixWorld.elements[10] = vg ? 1 : 0; if (fit && fit.setLV) fit.setLV(vg); }
+        if (GL) {
+          hqL.copy(gq).multiply(GL.q); wristL.copy(GL.p).applyQuaternion(gq).add(gunPos);
+          const dL = wristL.distanceTo(P[UAL]); if (dL > reach) { _v6.set(0, 0, 1).applyQuaternion(gq); wristL.addScaledVector(_v6, Math.min(.05, (dL - reach) * 1.15)); }
+        }
+      }
+      relL = GS && W.pistol ? ss(.3, .65, sprint) : 0;       // [prise] sprinting with a pistol: the support hand lets go and swings
+      if (relL > 0) { _v6.set(-.2, -.15, -.2).applyQuaternion(Q[CHE]).add(P[CHE]); wristL.lerp(_v6, relL); }
+      if (hold === 'hip' && !GS) hqL.copy(gq).multiply(Q_GRIP_LH);
       if (one) {        // free left hand held low in front of the body
-        wristL.set(-.2, -.15 + (au >= 0 ? .05 : 0), -.2).applyQuaternion(Q[CHE]).add(P[CHE]); hqL.copy(Q[CHE]).multiply(Q_GRIP_L1);
+        wristL.set(-.2, -.15 + (au >= 0 ? .05 : 0), -.2).applyQuaternion(Q[CHE]).add(P[CHE]); hqL.copy(Q[CHE]).multiply(Q_GRIP_L1);       // [prise] with grip sockets the hand then follows its forearm (arm IK)
       }
       if (ru >= 0 && !one) {    // reload: left hand to magazine -> pouch -> magazine -> handguard
-        _v6.set(-.02, W.magY === undefined ? -.1 : W.magY, W.mag).applyQuaternion(gq).add(gunPos);                          // mag well
-        _v7.set(-.1, -.1, -.19).applyQuaternion(Q[CHE]).add(P[CHE]);                        // chest mag pouch
-        let a, b, t;
-        if (ru < .15) { a = wristL; b = _v6; t = ss(0, .15, ru); }
-        else if (ru < .25) { a = _v6; b = _v6; t = 0; _v6.y -= .03 * ss(.15, .25, ru); }
-        else if (ru < .45) { a = _v6; b = _v7; t = ss(.25, .45, ru); }
-        else if (ru < .55) { a = _v7; b = _v7; t = 0; }
-        else if (ru < .72) { a = _v7; b = _v6; t = ss(.55, .72, ru); }
-        else if (ru < .8) { a = _v6; b = _v6; t = 0; _v6.y += .02 * Math.sin((ru - .72) / .08 * Math.PI); }
-        else { a = _v6; b = wristL; t = ss(.8, 1, ru); }
+        // [prise] the hand takes the magazine (its frame on the magazine socket), then one from the chest pouch, and hands back to the handguard;
+        // between two holds it swings out and down, clear of the gun
+        if (GS) { _v6.copy(GS.M.p).applyQuaternion(gq).add(gunPos); _q4.copy(gq).multiply(GS.M.q); _v7.copy(pouchFrame.p).applyQuaternion(Q[CHE]).add(P[CHE]); _q5.copy(Q[CHE]).multiply(pouchFrame.q); }
+        else { _v6.set(-.02, W.magY === undefined ? -.1 : W.magY, W.mag).applyQuaternion(gq).add(gunPos); _v7.set(-.1, -.1, -.19).applyQuaternion(Q[CHE]).add(P[CHE]); }
+        _q3.copy(hqL);
+        let a, b, t, qa = _q3, qb = _q3;
+        if (ru < .15) { a = wristL; b = _v6; t = ss(0, .15, ru); qb = _q4; }
+        else if (ru < .25) { a = _v6; b = _v6; t = 0; _v6.y -= .03 * ss(.15, .25, ru); qa = qb = _q4; }
+        else if (ru < .45) { a = _v6; b = _v7; t = ss(.25, .45, ru); qa = _q4; qb = _q5; }
+        else if (ru < .55) { a = _v7; b = _v7; t = 0; qa = qb = _q5; }
+        else if (ru < .72) { a = _v7; b = _v6; t = ss(.55, .72, ru); qa = _q5; qb = _q4; }
+        else if (ru < .8) { a = _v6; b = _v6; t = 0; _v6.y += (GS ? .006 : .02) * Math.sin((ru - .72) / .08 * Math.PI); qa = qb = _q4; }
+        else { a = _v6; b = wristL; t = ss(.8, 1, ru); qa = _q4; }
         _v8.copy(a).lerp(b, t); wristL.copy(_v8);
-        hqL.copy(gq).multiply(qEul(_q2, .6, 0, -.6));
+        if (GS) { _v9.set(-.09, -.08, .02).applyQuaternion(gq); wristL.addScaledVector(_v9, Math.sin(Math.PI * t)); hqL.copy(qa).slerp(qb, t); }
+        else hqL.copy(gq).multiply(qEul(_q2, .6, 0, -.6));
       }
       Q[GUN].copy(gq); P[GUN].copy(gunPos);
       if (hold === 'throw') bones[GUN].scale.setScalar(au > .27 && au < .86 ? .001 : 1);   // thrown: gone until the next one is in hand
@@ -1081,13 +1223,27 @@ export function createSoldier(scene, opts = {}) {
     // ---- arm IK
     for (let k = 0; k < 2; k++) {
       const s = k ? 1 : -1, ua = k ? UAR : UAL, fa = k ? FAR : FAL, hh = k ? HAR : HAL, tgt = k ? wristR : wristL, hq = k ? hqR : hqL;
-      if (isZ) pole.set(s * .55, -.75, .25); else if (k) pole.set(.75, -.55, .35); else pole.set(-.7, -.7, .12);
+      if (isZ) pole.set(s * .55, -.75, .25); else if (k) pole.set(.75, -.55, .35); else if (W.pistol && A.grip) pole.set(-.85, -.5, .1); else pole.set(-.7, -.7, .12);       // [prise] a pistol's support elbow out from the chest
       pole.applyQuaternion(Q[CHE]);
       shoulder.copy(P[ua]);
+      const free = !isZ && !!A.grip && !k && (W.hold === 'melee' || W.hold === 'throw'), grip = !isZ && !!A.grip && !free;       // [prise] the elbow goes where the hand's own forearm comes from (a natural wrist), the forearm turns with the hand; a free hand hangs relaxed from its forearm
+      if (grip) { const pw = !k && W.pistol ? .35 : POLE_W; _v9.copy(k ? FORE_R : FORE_L).applyQuaternion(hq); _v10.copy(tgt).addScaledVector(_v9, -A.lF).sub(shoulder).normalize(); pole.normalize().multiplyScalar(1 - pw).addScaledVector(_v10, pw); }
       ik2(shoulder, A.lU, A.lF, tgt, pole, elbow, wristT);
       frameQ(Q[ua], elbow.x - shoulder.x, elbow.y - shoulder.y, elbow.z - shoulder.z, pole.x, pole.y, pole.z, BT_ARM_IK);
-      frameQ(Q[fa], wristT.x - elbow.x, wristT.y - elbow.y, wristT.z - elbow.z, pole.x, pole.y, pole.z, BT_ARM_IK);
+      if (grip || free) {
+        // [prise] the forearm turns on the elbow's hinge (the upper arm's x axis), not toward the pole: past a right angle the pole flips it half a
+        // turn. Then it pronates toward the hand's roll, as far as a forearm can (the wrist takes the rest)
+        _v10.subVectors(wristT, elbow).normalize(); _v7.set(1, 0, 0).applyQuaternion(Q[ua]); _v8.crossVectors(_v7, _v10).negate();       // hinge frame: z = x × y, y = -forearm
+        if (_v8.lengthSq() < 1e-6) _v8.copy(pole); _v8.addScaledVector(_v10, -_v8.dot(_v10)).normalize();
+        if (grip) {
+          _v9.set(0, 0, 1).applyQuaternion(hq); _v9.addScaledVector(_v10, -_v9.dot(_v10));
+          if (_v9.lengthSq() > 1e-6) { _v9.normalize(); _v7.crossVectors(_v8, _v9); const lim = k ? PRON : PRON_L, a = clamp(Math.atan2(_v7.dot(_v10), _v8.dot(_v9)) * (k ? TWIST_W : 1), -lim, lim); _q5.setFromAxisAngle(_v10, a); _v8.applyQuaternion(_q5); }       // the support forearm turns all the way (palm up under a handguard or under the firing hand)
+        }
+        frameQ(Q[fa], _v10.x, _v10.y, _v10.z, _v8.x, _v8.y, _v8.z, BT_ARM_IK);
+      } else frameQ(Q[fa], wristT.x - elbow.x, wristT.y - elbow.y, wristT.z - elbow.z, pole.x, pole.y, pole.z, BT_ARM_IK);
       P[fa].copy(elbow); P[hh].copy(wristT); Q[hh].copy(hq);
+      if (free) Q[hh].copy(Q[fa]).multiply(Q_FREE_L);
+      else if (!k && relL > 0 && grip) Q[hh].slerp(_q5.copy(Q[fa]).multiply(Q_FREE_L), relL);
     }
     // ---- leg IK
     for (let k = 0; k < 2; k++) {
@@ -1096,15 +1252,17 @@ export function createSoldier(scene, opts = {}) {
       _v6.set(0, 0, -1).applyQuaternion(f.q); _v7.set(0, 0, -1).applyQuaternion(Q[PEL]);
       pole.copy(_v6).add(_v7).addScaledVector(_v7, crouchS); pole.x += f.side * .12; pole.y = 0;
       { // a free leg eases toward full reach and folds at a bounded speed: no knee snap as it comes through
-        const l1 = A.lT, l2 = A.lS, L = l1 + l2, s0 = L * .9, s1 = L * .985, l12 = l1 * l1 + l2 * l2, l3 = 2 * l1 * l2; _v4.subVectors(f.ankle, P[th]); const d = _v4.length();
+        // [demarche] late in its swing the leg reaches out nearly straight for the heel strike (it used to stay bent 37 deg or more)
+        const ext = f.swing && grounded ? ss(.55, .95, f.t) * (1 - crouchS) : 0;
+        const l1 = A.lT, l2 = A.lS, L = l1 + l2, s0 = L * (.9 + .065 * ext), s1 = L * (.985 + .012 * ext), l12 = l1 * l1 + l2 * l2, l3 = 2 * l1 * l2; _v4.subVectors(f.ankle, P[th]); const d = _v4.length();
         if ((f.swing || !grounded) && d > 1e-4) {
           let ds = d > s0 ? s0 + (s1 - s0) * (1 - Math.exp(-(d - s0) / (s1 - s0))) : d, a = Math.acos(clamp((l12 - ds * ds) / l3, -1, 1));
           if (f.kneeOk && dt > 0) { const m = KNEE_RATE * dt, e = a - f.knee; if (e > m || e < -m) { a = f.knee + (e > 0 ? m : -m); ds = Math.sqrt(Math.max(l12 - l3 * Math.cos(a), 1e-4)); } }
           f.ankle.copy(P[th]).addScaledVector(_v4, ds / d); f.knee = a;
-        } else if (f.kneeOk && dt > 0 && d > 1e-4 && (d > L * .96 || f.landT < .12)) {
+        } else if (f.kneeOk && dt > 0 && d > 1e-4 && (d > L * .99 || f.landT < .12)) {
           // a planted foot out of reach (stairs taken fast: the body lags above the steps), or one that has just touched down after a quick swing:
-          // the knee settles at a bounded speed instead of snapping straight in one frame
-          const p0 = L * .96, p1 = L * .985; let ds = d > p0 ? p0 + (p1 - p0) * (1 - Math.exp(-(d - p0) / (p1 - p0))) : d, a = Math.acos(clamp((l12 - ds * ds) / l3, -1, 1));
+          // the knee settles at a bounded speed instead of snapping straight in one frame ([demarche] from 99 %, not 96 %: a planted leg may stand straight)
+          const p0 = L * .99, p1 = L * .9985; let ds = d > p0 ? p0 + (p1 - p0) * (1 - Math.exp(-(d - p0) / (p1 - p0))) : d, a = Math.acos(clamp((l12 - ds * ds) / l3, -1, 1));
           const m = KNEE_RATE * (d > p0 ? 1 : 2) * dt, e = a - f.knee; if (e > m || e < -m) { a = f.knee + (e > 0 ? m : -m); ds = Math.sqrt(Math.max(l12 - l3 * Math.cos(a), 1e-4)); }
           if (ds !== d) f.ankle.copy(P[th]).addScaledVector(_v4, ds / d);
           f.knee = a; f.landT += dt;
@@ -1433,7 +1591,7 @@ export function createSoldier(scene, opts = {}) {
     },
     /** Cosmetic outfit by id (null = the standard uniform). Never touches hitboxes or stats; a failure leaves the standard uniform on. */
     setOutfit(id, o) {
-      try { if (fit) { fit.dispose(); fit = null; } if (id && outfitHook.attach) fit = outfitHook.attach(s, id, o || {}) || null; }
+      try { if (fit) { fit.dispose(); fit = null; } if (id && outfitHook.attach) fit = outfitHook.attach(s, id, o || {}) || null; vgShown = false; const lb0 = skeleton.bones[NB]; if (lb0 && lb0.name === 'look') lb0.matrixWorld.elements[10] = 0; }       // [gants] the next frame sets the new outfit's hand (and the body's)
       catch (e) { fit = null; console.warn('[outfit] attach failed', e); }
       return !!fit;
     },
@@ -1494,12 +1652,18 @@ export function createSoldier(scene, opts = {}) {
     respawn() {
       dead = false; s.dead = false; sleeping = false; needSnap = true;
       recP = recV = flP = flPV = flR = flRV = flY = flYV = flH = flHV = landY = landV = 0; relT = -1; atkT = -1; actT = -1;
-      velX = velZ = 0; phase = 0; airB = 0; airF = 0; airTuck = 1; airTime = 0; hipYaw = 0; leanF = leanR = 0;
+      velX = velZ = 0; phase = 0; airB = 0; airF = 0; airTuck = 1; airTime = 0; hipYaw = 0; legYaw = 0; leanF = leanR = 0;       // [demarche] legYaw
       yawS = lst.yaw; root.rotation.set(0, yawS, 0);
       poseAlive(1 / 60, 0, lst);
       if (fit) fit.reset();
     },
     setVisible(v) { root.visible = !!v; if (!v) needSnap = true; },
+    /** [prise] Accessories on the gun (ids, attachments.js measureGun info): a vertical or short grip takes the support hand. */
+    setForegrip(ids, info) {
+      attIds = Array.isArray(ids) ? ids.slice() : null;
+      try { gripL = foregripFrame(A.grip, info, ids); gripLV = foregripFrame(A.grip, info, ids, 'LV'); } catch (e) { gripL = gripLV = null; }
+      const lb = skeleton.bones[NB]; if (lb && lb.name === 'look') lb.matrixWorld.elements[9] = Array.isArray(ids) && ids.some(i => OPTIC_IDS.has(i)) ? 1 : 0;       // [armes-3p] a fitted optic replaces the built-in sight
+    },
     setColliders(arr) { colliders = Array.isArray(arr) ? arr : null; if (dead && !sleeping) gatherColliders(); },
     muzzle(target) {
       target = target || new THREE.Vector3();
@@ -1508,12 +1672,21 @@ export function createSoldier(scene, opts = {}) {
       root.updateWorldMatrix(true, false);
       return target.applyMatrix4(root.matrixWorld);
     },
-    dispose() { if (fit) { try { fit.dispose(); } catch { /* cosmetic */ } fit = null; } if (root.parent) root.parent.remove(root); skeleton.dispose(); },
+    dispose() { gone = true; if (fit) { try { fit.dispose(); } catch { /* cosmetic */ } fit = null; } if (root.parent) root.parent.remove(root); skeleton.dispose(); },
     // debug/test hooks (read-only use)
     _dbg: { P, Q, feet, rp, RD, A, isSleeping: () => sleeping, ragTime: () => rT, rephases: () => rephN, phase: () => phase },
   };
   Object.defineProperty(s, 'dead', { get: () => dead, set: () => { }, enumerable: true });
   poseAlive(1 / 60, 0, lst);
+  // [armes-3p] the weapon's own model, once built: the soldier switches from the box (same skeleton and bones; the gun's place follows the model)
+  if (boxed && scene) wantGun(sub, () => {
+    if (gone || !A.boxed) return;
+    const NA = getAsset(kind, sub, false); if (!NA || NA.boxed) return;
+    const g = mesh.geometry, lv = g === A.geoFar ? 2 : g === A.geoMid ? 1 : 0;
+    A = NA; W = NA.W; s._dbg.A = NA; gripL = gripLV = null;
+    if (fit && fit.regun) fit.regun(); else if (!fit) mesh.geometry = lv === 2 ? (NA.geoFar || NA.geo) : lv === 1 ? (NA.geoMid || NA.geo) : NA.geo;
+    if (s.attMesh && attIds) idleJob(() => { if (gone) return; try { const info = measureGun(s, sub), ids = attIds; s.attMesh.geometry = attachmentGeometry(THREE, sub, ids, info); s.setForegrip(ids, info); } catch (e) { console.warn('[soldier] accessories', e); } });
+  });
   if (opts.outfit && !isZ) s.setOutfit(opts.outfit, { team: opts.outfitTeam, lod: opts.outfitLod });
   else if (isZ && outfitHook.zombie) { try { fit = outfitHook.zombie(s, sub, { lod: opts.outfitLod }) || null; } catch (e) { fit = null; console.warn('[outfit] zombie look failed', e); } }      // visual only (outfit-mutant.js)
   return s;

@@ -312,7 +312,7 @@ module.exports = function createLive(api) {
   }
   function info(room) {
     const A = accounts(), g = room.match, t = now();
-    const pl = [...room.players.values()].map(q => ({ id: q.id, name: q.name, ...(q.acct ? { acct: q.acct } : null), ...(q.bot ? { bot: 1 } : null), team: q.team || null, status: q.status, kills: q.kills | 0, deaths: q.deaths | 0, ...(q.frozen ? { frozen: 1 } : null), ...(q.muted ? { muted: 1 } : null), ...(q.spec ? { spec: 1 } : null), ...(q.acct && A && A.isOwner && A.isOwner(q.acct) ? { owner: 1 } : null), ...(q.id === room.hostId ? { host: 1 } : null) }));
+    const pl = [...room.players.values()].map(q => ({ id: q.id, name: q.name, ...(q.acct ? { acct: q.acct } : null), ...(!q.acct && q.gh ? { gh: q.gh } : null), ...(q.bot ? { bot: 1 } : null), team: q.team || null, status: q.status, kills: q.kills | 0, deaths: q.deaths | 0, ...(q.frozen ? { frozen: 1 } : null), ...(q.muted ? { muted: 1 } : null), ...(q.spec ? { spec: 1 } : null), ...(q.acct && A && A.isOwner && A.isOwner(q.acct) ? { owner: 1 } : null), ...(q.id === room.hostId ? { host: 1 } : null) }));
     const left = g ? Math.max(0, Math.round(((room.mode === 'bomb' || room.mode === 'zombie') ? g.phaseEnds : g.endsAt) - (room.paused ? room.paused.at : t))) : 0;
     return { pl, max: capOf(room), watchers: room.watchers ? room.watchers.size : 0, paused: room.paused ? { reason: room.paused.reason, at: room.paused.at } : null, join: joinable(room), teams: g && g.teamScore ? { ...g.teamScore } : null, left: Number.isFinite(left) ? left : 0, flow: room.flow ? room.flow.phase : null, big: bigZone(room) ? 1 : 0 };
   }

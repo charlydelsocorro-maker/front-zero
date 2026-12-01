@@ -21,6 +21,7 @@ const TX = {
   offline: ['Compte · hors ligne', 'Account · offline', 'Cuenta · sin conexión', 'Konto · offline', 'Conta · offline', 'Account · offline'],
   privacy: ['Confidentialité', 'Privacy', 'Privacidad', 'Datenschutz', 'Privacidade', 'Privacy'],
   legal: ['Mentions légales', 'Legal notice', 'Aviso legal', 'Impressum', 'Aviso legal', 'Note legali'],
+  bug: ['Signaler un bug', 'Report a bug', 'Informar de un error', 'Fehler melden', 'Comunicar um erro', 'Segnala un bug'],       // [bugs] bug-report.js, on demand
   nameLocked: ['Ton pseudo de compte (les autres joueurs voient celui-ci)', 'Your account nickname (this is what other players see)', 'Tu apodo de cuenta (es el que ven los demás)', 'Dein Kontoname (den sehen die anderen)', 'O nome da tua conta (é o que os outros veem)', 'Il nickname del tuo account (è quello che vedono gli altri)'],
   openLabel: ['Ouvrir le compte', 'Open the account', 'Abrir la cuenta', 'Konto öffnen', 'Abrir a conta', 'Apri l’account'],
 };
@@ -90,11 +91,11 @@ export function install(deps = {}) {
   }
   const ctx = () => ({ net, engine, i18n, profile, menuRoot, base, readAccount, writeAccount, googleClientId, setCaps, changed, setStatus: s => { if (s !== status) { status = s; draw(); } }, api });
   function loadSync() {
-    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.5').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
+    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.6').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
     return syncLoad;
   }
   function open(focus) {
-    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.5').catch(e => { panelLoad = null; throw e; });
+    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.6').catch(e => { panelLoad = null; throw e; });
     return Promise.all([panelLoad, loadSync()]).then(([m, s]) => m.open({ ...ctx(), sync: s, focus })).catch(e => console.warn('[account] panel unavailable', e));
   }
 
@@ -128,10 +129,11 @@ export function install(deps = {}) {
       const a = el('a', null, { href: href + (li() ? '#en' : ''), target: '_blank', rel: 'noopener', 'data-fid': 'legal:' + k }); a.textContent = L(k); f.append(a);
     }
     const dc = el('a', null, { href: DISCORD, target: '_blank', rel: 'noopener', 'data-fid': 'legal:discord' }); dc.textContent = 'Discord'; f.append(dc);       // the game's official server
+    const bg = el('a', null, { href: '#bug', role: 'button', 'data-fid': 'legal:bug' }); bg.textContent = L('bug'); bg.addEventListener('click', e => { e.preventDefault(); import('./bug-report.js?v=rc9.6').then(b => b.open()).catch(x => console.warn('[bug] form unavailable', x)); }); f.append(bg);       // [bugs] « Signaler un bug »
     return f;
   }
   const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0, acc.tok && AVM && profile ? AVM.current(profile) : ''].join('|');
-  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.5').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
+  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.6').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
   function fill(slot, make, k) {
     if (!slot || slot.dataset.k === k) return;
     slot.dataset.k = k; slot.textContent = ''; const n = make(); if (n) slot.append(n);

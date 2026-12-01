@@ -79,8 +79,9 @@ const CLASSES = {
   assaut:    { hp: 100, armor: 60 },
   eclaireur: { hp: 90,  armor: 15 },
   lourd:     { hp: 130, armor: 70 },
-  medic:     { hp: 100, armor: 30, regen: 2.5 },
+  medic:     { hp: 100, armor: 30 },       // [medic] its perk (faster medical use, +1 carried) lives in gear-data.js CLASS_PERK, read by gear-referee.js from p.cls
 };
+const HP_REGEN = false;       // [no-regen] owner 1/12/2026: health never regenerates by itself in any mode; only items bring it back
 const MODES = new Set(['ffa', 'tdm', 'dom', 'bomb', 'zombie']);
 const TEAM_MODES = new Set(['tdm', 'dom', 'bomb']);
 const MODE_RULES = {
@@ -191,6 +192,9 @@ function resolveStatic(rawUrl) {
 
 const server = http.createServer((req, res) => {
   try { if (Maint && Maint.http(req, res)) return; } catch (e) { console.error('maintenance http', e); }       // /api/maint and /api/maint/live (maint-server.js)
+  try { if (MapNotes && MapNotes.http(req, res)) return; } catch (e) { console.error('map notes http', e); }       // /api/admin/mapnotes, /api/mapnotes/* (mapnotes-server.js)       // /api/maint and /api/maint/live (maint-server.js)
+  try { if (Stats && Stats.http(req, res)) return; } catch (e) { console.error('stats http', e); }       // /api/stats/*, /api/admin/stats (stats-server.js)
+  try { if (Bugs && Bugs.http(req, res)) return; } catch (e) { console.error('bug reports http', e); }       // /api/bug, /api/bug/mine, /api/admin/bugs, /api/bugs/* (bugs-server.js)
   try { if (Online && Online.http(req, res)) return; } catch (e) { console.error('room list http', e); }       // /api/ping and /api/rooms (room-list.js)
   try { if (Front && Front.http(req, res)) return; } catch (e) { console.error('front http', e); }       // /api/front and /api/front/me (front-war.js)
   try { if (Accounts && Accounts.http(req, res)) return; } catch (e) { console.error('accounts http', e); }       // /api/auth/*, /api/me, /api/account (account-server.js)
@@ -411,7 +415,7 @@ function addDrops(room, list, x, y, z) {
   if (!m || !m.drops || !list.length) return;
   const now = Date.now(), items = [], gone = [];
   for (const o of list) {
-    const d = { id: ++m.lootId, k: o.k, w: o.w, a: o.a, r: o.r, x: r2(x), y: r2(y), z: r2(z), exp: now + T(LOOT.ttl), att: o.att || null, fin: finOk(o.fin) ? o.fin : null };
+    const d = { id: ++m.lootId, k: o.k, w: o.w, a: o.a, r: o.r, x: r2(x), y: r2(y), z: r2(z), exp: now + T(LOOT.ttl), att: o.att || null, fin: finOk(o.fin) || (o.w === 'knife' && melOk(o.fin)) ? o.fin : null };       // [armes-1p] a knife keeps its melee cosmetic on the ground
     m.drops.set(d.id, d); items.push(lootView(d, now));
   }
   while (m.drops.size > LOOT.cap) { const id = m.drops.keys().next().value; m.drops.delete(id); gone.push(id); }      // oldest first
@@ -423,7 +427,7 @@ function dropLoot(room, v) {
   v.inv = null;
   if (!inv || !v.hasPos || !room.match || room.mode === 'zombie') return;
   const list = [];
-  for (const e of inv.w) if (WEAPONS[e.id].life === Infinity || lootLeft(e) > 0) list.push({ k: 'w', w: e.id, a: e.a, r: e.r, att: e.att, fin: v.fin && v.fin[e.id] });
+  for (const e of inv.w) if (WEAPONS[e.id].life === Infinity || lootLeft(e) > 0) list.push({ k: 'w', w: e.id, a: e.a, r: e.r, att: e.att, fin: v.fin && (e.id === 'knife' && v.fin.mel ? v.fin.mel : v.fin[e.id]) });
   if (inv.g && inv.g.a > 0) list.push({ k: 'g', w: inv.g.id, a: inv.g.a, r: 0 });
   addDrops(room, list, v.x, v.y, v.z);
 }
@@ -514,7 +518,7 @@ function onTake(p, m) {
   const slot = slotOf(d.w), i = p.inv.w.findIndex(e => slotOf(e.id) === slot), out = i >= 0 ? p.inv.w[i] : null, item = { id: d.w, a: d.a, r: d.r, att: d.att || [] };
   if (i >= 0) p.inv.w[i] = item; else p.inv.w.push(item);
   gone();
-  if (out && (WEAPONS[out.id].life === Infinity || lootLeft(out) > 0)) addDrops(room, [{ k: 'w', w: out.id, a: out.a, r: out.r, att: out.att, fin: p.fin && p.fin[out.id] }], p.x, p.y, p.z);
+  if (out && (WEAPONS[out.id].life === Infinity || lootLeft(out) > 0)) addDrops(room, [{ k: 'w', w: out.id, a: out.a, r: out.r, att: out.att, fin: p.fin && (out.id === 'knife' && p.fin.mel ? p.fin.mel : p.fin[out.id]) }], p.x, p.y, p.z);
   send(p, { t: 'loot', op: 'got', id: d.id, k: 'w', w: d.w, a: d.a, r: d.r, ...(d.att && d.att.length ? { att: d.att } : null) });
   publishAtt(p, room);
 }
@@ -525,11 +529,18 @@ const FIN_IDS = new Set(('ecl_jaune ecl_rouge ecl_blanc ecl_arctique ecl_desert 
   + ' map_barrage map_marais map_cite').split(' '));
 // Season-pass finishes ('s1_signal'...) are accepted by their pattern, so a new season needs no server change. Still purely visual; unknown to a client = factory look.
 const FIN_PASS = /^s\d+_[a-z0-9_]{1,24}$/;
-const finOk = id => typeof id === 'string' && (FIN_IDS.has(id) || FIN_PASS.test(id));
+const finOk = id => typeof id === 'string' && (FIN_IDS.has(id) || FIN_PASS.test(id) || !!(Accounts && Accounts.isExcl(id)));       // [front-classement] + exclusive finishes (exclusive-data.js), owner checked in onFin
+/* [armes-1p] Melee cosmetics: looks of the base knife only. The weapon stays 'knife', so damage, rate, reach and the melee checks below always use the
+   knife's numbers whatever is worn. Sent in the finish map under the key 'mel'; an unknown id is ignored (never a strike). Must stay in sync with
+   MELEE_SKINS in melee-skins.js (a test compares them). */
+const MEL_IDS = new Set(('mel_vigie_acier mel_vigie_brunie mel_vigie_damas mel_croc_sable mel_croc_nuit mel_croc_corail mel_taillis_chantier mel_taillis_braise mel_taillis_givre'
+  + ' mel_corbeau_fer mel_corbeau_cendre mel_corbeau_aube mel_liane_jungle mel_liane_rouille mel_liane_laque mel_billot_acier mel_billot_carbone mel_billot_ornoir'
+  + ' mel_aurore_aurore mel_aurore_braise mel_aurore_spectre').split(' '));
+const melOk = id => typeof id === 'string' && MEL_IDS.has(id);
 function onFin(p, m) {
   const room = p.room; if (!room || !isObj(m.w)) return;
   const out = {}; let n = 0;
-  for (const id of Object.keys(m.w)) { if (++n > 80) break; if (Object.hasOwn(WEAPONS, id) && finOk(m.w[id]) && (!Front || Front.finOk(p, m.w[id]))) out[id] = m.w[id]; }       // a front season finish only for who earned it
+  for (const id of Object.keys(m.w)) { if (++n > 80) break; if (id === 'mel') { if (melOk(m.w[id])) out.mel = m.w[id]; continue; } if (Object.hasOwn(WEAPONS, id) && finOk(m.w[id]) && (!Front || Front.finOk(p, m.w[id])) && (!Accounts || Accounts.exclOk(p, m.w[id]))) out[id] = m.w[id]; }       // a front season finish only for who earned it; an exclusive one only for its owner's account
   const first = !p.finAware; p.finAware = true; p.fin = Object.keys(out).length ? out : null;
   const s = JSON.stringify({ t: 'fin', id: p.id, w: out });
   for (const q of room.players.values()) {
@@ -558,10 +569,14 @@ const FIT_IDS = new Set(('eclipse-noir-jaune eclipse-noir-rouge eclipse-noir-bla
   ' serre-frein-valferrade serre-frein-wagonnet serre-frein-minerai serre-frein-houille' +
   ' descendeur-aiguenoire descendeur-conduite descendeur-turbine descendeur-embrun' +
   ' roselier-saulnes roselier-vasiere roselier-heron roselier-tourbe' +
-  ' ecarteur-verriere ecarteur-gravats ecarteur-suie ecarteur-signal').split(' '));       // map outfits (outfit-map-<map>.js)
+  ' ecarteur-verriere ecarteur-gravats ecarteur-suie ecarteur-signal' +       // map outfits (outfit-map-<map>.js)
+  ' aerostier-cuir aerostier-nuit aerostier-givre enclume-magma enclume-cobalt enclume-cendre grand-duc-fauve grand-duc-harfang grand-duc-cendre' +       // [premium] Prestige outfits
+  ' tempete-orage tempete-violet tempete-blanc cristal-quartz cristal-amethyste cristal-fume' +       // [prestige-2] Prestige outfits
+  ' chacal-lapis chacal-obsidienne chacal-albatre dragon-braise dragon-jade dragon-givre' +       // [prestige-3] Prestige outfits
+  ' jaquemart-ceramique jaquemart-arc jaquemart-onyx').split(' '));       // [robot] Prestige outfit
 function onFit(p, m) {
   const room = p.room; if (!room) return;
-  const first = !p.fitAware; p.fitAware = true; p.fit = typeof m.o === 'string' && (FIT_IDS.has(m.o) || FIT_EXTRA.test(m.o)) ? m.o : null;
+  const first = !p.fitAware; p.fitAware = true; p.fit = typeof m.o === 'string' && (FIT_IDS.has(m.o) || FIT_EXTRA.test(m.o) || !!(Accounts && Accounts.isExcl(m.o))) && (!Accounts || Accounts.exclOk(p, m.o)) ? m.o : null;       // [front-classement] an exclusive outfit only for its owner's account (anybody else: the standard uniform)
   const s = JSON.stringify({ t: 'fit', id: p.id, o: p.fit });
   for (const q of room.players.values()) {
     if (q === p) continue;
@@ -925,7 +940,7 @@ function tickRoom(room, now, dt) {
   if (MODE_RULES[m.mode] && now >= m.endsAt) return endMatch(room, timeUpWinner(room), 'time');
   for (const q of room.players.values()) {
     if (q.status === 'dead' && q.respawnAt && now >= q.respawnAt && !q.spec) respawn(room, q);
-    if (q.status === 'alive' && q.regenAt && now >= q.regenAt && q.hp < q.maxHp && m.mode !== 'zone') {
+    if (HP_REGEN && q.status === 'alive' && q.regenAt && now >= q.regenAt && q.hp < q.maxHp && m.mode !== 'zone') {       // [no-regen] off: owner 1/12, health never comes back by itself
       const c = CLASSES[q.cls];
       q.hp = Math.min(q.maxHp, q.hp + dt / 1000 * (c.regen ? 34 : 17));
       if (now - q.hpSent >= 250 || q.hp >= q.maxHp) { q.hpSent = now; send(q, { t: 'action', type: 'hp', data: { hp: r2(q.hp), armor: q.armor }, from: null }); }
@@ -1505,7 +1520,7 @@ try { Front = require('../front-war.js')({ rooms, T, ORIGINS, TRUST_PROXY, LIMIT
 catch (e) { Front = null; console.warn('living front unavailable:', e.message); }
 /* ---------- player accounts (account-server.js, auth-google.js, account-store.js at the root): Google sign-in, profile sync. Without them: guests only. ---------- */
 let Accounts = null;
-try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY, rooms, send, take, leave: leaveRoom, sockets: () => wss.clients, live: () => Live, maint: () => Maint }); }       // rooms, sockets, leave: admin tools (admin-server.js: online view, kick, ban)
+try { Accounts = require('../account-server.js')({ ORIGINS, TRUST_PROXY, rooms, send, take, leave: leaveRoom, sockets: () => wss.clients, live: () => Live, maint: () => Maint, front: () => Front, bugs: () => Bugs, sendRoom, sendScore }); if (Accounts && Accounts.handlers) Object.assign(HANDLERS, Accounts.handlers); }       // rooms, sockets, leave: admin tools (admin-server.js: online view, kick, ban); front: the season ranking (front-rank.js)
 catch (e) { Accounts = null; console.warn('player accounts unavailable:', e.message); }
 
 /* ---------- [admin-live] live admin control (admin-live.js) and maintenance mode (maint-server.js) at the root. Without them: as before. ---------- */
@@ -1522,6 +1537,18 @@ try {
     broadcast(msg) { const s = JSON.stringify(msg); for (const ws of wss.clients) if (ws.player) raw(ws.player, s); },
     onZero() { for (const room of [...rooms.values()]) { if (!room.match) continue; room.paused = null; try { endMatch(room, Live ? null : null, 'maintenance'); } catch (e) { console.error('maintenance end', room.code, e); } } } });
 } catch (e) { Maint = null; console.warn('maintenance mode unavailable:', e.message); }
+/* map notes of the admin map inspector (mapnotes-server.js at the root). Without it: no notes. */
+let MapNotes = null;
+try { const AS = require('../account-store.js'); MapNotes = require('../mapnotes-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }
+catch (e) { MapNotes = null; console.warn('map notes unavailable:', e.message); }
+/* [stats] match statistics for the admins (stats-server.js at the root). Without it: no statistics. */
+let Stats = null;
+try { const AS = require('../account-store.js'); Stats = require('../stats-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }
+catch (e) { Stats = null; console.warn('stats unavailable:', e.message); }
+/* bug reports (« SIGNALER UN BUG », bugs-server.js at the root). Without it: no reports. */
+let Bugs = null;
+try { const AS = require('../account-store.js'); Bugs = require('../bugs-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }
+catch (e) { Bugs = null; console.warn('bug reports unavailable:', e.message); }
 
 /* ---------- connection lifecycle ---------- */
 function leaveRoom(p) {

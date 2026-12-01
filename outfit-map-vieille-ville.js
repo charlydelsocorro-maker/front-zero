@@ -4,8 +4,8 @@
 // cuff straps, back vent; its skirt follows the thighs), a cloth armband in the team colour, a canvas satchel on a strap across the chest,
 // leather magazine pouches on the belt, straight trousers and high lace-up boots. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, shoulderSkin } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'vieille-ville', MAP_NAME = 'Vieille Ville';
 // ---------------------------------------------------------------- colourways (the map's own palette first; a dark rim and a low lift: on the old town's
@@ -91,7 +91,7 @@ function coatBody(m) {
     elbowLiner(m, s, SLR);
     garment(m, SLR, { n: 16, e: 2.05, cx: s * .2, ox: y => s * (.2 - .032 * sstep(1.38, 1.486, y)), disp: slDisp, slot: S.CLOTH, skin: sleeveSkin(s), capB: true, sub: 2, out: (x, y, z) => [x - s * .2, y > 1.48 ? .5 : y < .9 ? -.5 : 0, z], ao: foldAo(slDisp, s * .2) });
     bandOn(m, (a, y, h) => sleeve(s)(a, y, h), .93, .024, { a0: -1.2, a1: 1.6, n: 10, h0: .001, t: .003, slot: S.CLOTH, skin: s < 0 ? B.FAL : B.FAR, out: (x, y, z) => [x - s * .2, 0, z] });
-    panel(m, (u, v, h) => coat(s * u, v, h + .003), 1.15, 1.95, u => 1.455 - .02 * Math.sin((u - 1.15) / .8 * Math.PI) * 0, u => 1.49 - .03 * sstep(1.15, 1.95, u), { t: .004, nu: 6, nv: 2, slot: S.CLOTH, skin: torsoSkin, edge: .2, round: .35, out: (x, y, z) => [x, 1, z] });
+    panel(m, (u, v, h) => coat(s * u, v, h + .003), 1.15, 1.95, u => 1.455 - .02 * Math.sin((u - 1.15) / .8 * Math.PI) * 0, u => 1.49 - .03 * sstep(1.15, 1.95, u), { t: .004, nu: 6, nv: 2, slot: S.CLOTH, skin: shoulderSkin, edge: .2, round: .35, out: (x, y, z) => [x, 1, z] });
   }
   // armband in the team colour on the left upper arm
   bandOn(m, (a, y, h) => sleeve(-1)(a, y, h), 1.28, .06, { n: 18, h0: .002, t: .002, slot: S.TEAM, skin: B.UAL, out: (x, y, z) => [x + .2, 0, z] });

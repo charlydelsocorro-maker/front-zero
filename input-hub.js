@@ -4,7 +4,7 @@
 // first visit from a phone, fullscreen and orientation, and the "turn your phone" prompt. input-touch.js (on-screen controls, layout editor)
 // and input-pad.js (Gamepad API, menu navigation) are imported only when a touch screen or a gamepad is actually there.
 // Engine hooks used (game.js): E.input.axis (analog move), E.input.set/held, E.on('input') (before the player moves), E.internals.P / camera.
-import { installMobileUi } from './mobile-ui.js?v=rc9.5';
+import { installMobileUi } from './mobile-ui.js?v=rc9.6';
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const KEY = 'frontzero.input';
@@ -112,7 +112,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
   let touchLoad = null;
   function applyTouch() {
     const on = touchWanted();
-    if (on && !ctx.touch && !touchLoad) touchLoad = import('./input-touch.js?v=rc9.5').then(m => { ctx.touch = m.createTouch(ctx); applyTouch(); }).catch(e => { console.warn('[input] touch controls unavailable', e); });
+    if (on && !ctx.touch && !touchLoad) touchLoad = import('./input-touch.js?v=rc9.6').then(m => { ctx.touch = m.createTouch(ctx); applyTouch(); }).catch(e => { console.warn('[input] touch controls unavailable', e); });
     if (ctx.touchOn === on) return;
     ctx.touchOn = on; html.classList.toggle('fzin-touch', on); suppressLock(); glyphsChanged(); changed('touch');
     if (ctx.touch) ctx.touch.refresh();
@@ -125,7 +125,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
   let padLoad = null;
   function loadPad() {
     if (ctx.pad || padLoad) return padLoad;
-    padLoad = import('./input-pad.js?v=rc9.5').then(m => { ctx.pad = m.createPad(ctx); changed('pad'); return ctx.pad; }).catch(e => { console.warn('[input] gamepad unavailable', e); padLoad = null; return null; });
+    padLoad = import('./input-pad.js?v=rc9.6').then(m => { ctx.pad = m.createPad(ctx); changed('pad'); return ctx.pad; }).catch(e => { console.warn('[input] gamepad unavailable', e); padLoad = null; return null; });
     return padLoad;
   }
   ctx.loadPad = loadPad;
@@ -391,7 +391,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
     settings.addPart('keys', o => (ctx.touchOn || ctx.padActive ? [] : sections(o)));
   }
   async function openEditor() {
-    try { if (!ctx.touch) { const m = await import('./input-touch.js?v=rc9.5'); ctx.touch = m.createTouch(ctx); } ctx.touch.openEditor(); } catch (e) { console.warn('[input] layout editor', e); }
+    try { if (!ctx.touch) { const m = await import('./input-touch.js?v=rc9.6'); ctx.touch = m.createTouch(ctx); } ctx.touch.openEditor(); } catch (e) { console.warn('[input] layout editor', e); }
   }
   ctx.openEditor = openEditor;
 
@@ -409,12 +409,12 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
 @keyframes fzr-turn{0%,30%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media(prefers-reduced-motion:reduce){#fzin-rotate .fzr-ph{animation:none;transform:rotate(-90deg)}}
 html.fzin-touch #hud [data-h="lock"],html.fzin-pad #hud [data-h="lock"]{display:none!important}
-#fzin-fs{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid rgba(232,166,40,.55);border-radius:10px;background:rgba(13,15,11,.8);color:#e8a628;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#fzin-fs{position:fixed;left:calc(10px + var(--sai-l,env(safe-area-inset-left,0px)));bottom:calc(10px + var(--sai-b,env(safe-area-inset-bottom,0px)));z-index:60;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid rgba(232,166,40,.55);border-radius:10px;background:rgba(13,15,11,.8);color:#e8a628;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #fzin-fs[hidden],#fzin-fstip[hidden]{display:none}
 #fzin-fs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #fzin-fs:active{transform:scale(.94)}
 #fzin-fs.in-top{position:static;flex:none;width:44px;height:44px;margin-left:2px}
-#fzin-fstip{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:61;max-width:min(320px,calc(100vw - 20px));padding:12px 40px 12px 14px;border:1px solid rgba(232,166,40,.55);border-radius:10px;background:rgba(13,15,11,.95);color:#f4ecd8;font:16px/1.35 'Barlow Condensed','Arial Narrow',Arial,sans-serif}
+#fzin-fstip{position:fixed;left:calc(10px + var(--sai-l,env(safe-area-inset-left,0px)));bottom:calc(62px + var(--sai-b,env(safe-area-inset-bottom,0px)));z-index:61;max-width:min(320px,calc(100vw - 20px));padding:12px 40px 12px 14px;border:1px solid rgba(232,166,40,.55);border-radius:10px;background:rgba(13,15,11,.95);color:#f4ecd8;font:16px/1.35 'Barlow Condensed','Arial Narrow',Arial,sans-serif}
 #fzin-fstip b{display:block;margin-bottom:4px;color:#e8a628;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
 #fzin-fstip .fzin-fsx{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;background:none;color:#f4ecd8;font-size:24px;line-height:1;cursor:pointer}
 html.fzin-pad #hud kbd.fz2-k{border-radius:999px;min-width:1.7em;background:linear-gradient(180deg,#f8d27a,#e2a43a);color:#16130a}

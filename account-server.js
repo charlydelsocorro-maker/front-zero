@@ -40,13 +40,37 @@
    Total ban (total-ban.js, admin-server.js « Bannissement total »): every refusal about that account carries total: 1 and the ban's key, so the page
    marks the device; Google sign-in and account creation with its Google identity are refused; its recent addresses (salted hashes, recorded here
    by noteIp on authenticated calls, sign-in and the game socket) are refused on the API and for online play ({ipban: 1}, no reason, no mark), except
-   for admin sessions. The contact form and /api/bans/check stay open. */
+   for admin sessions. The contact form and /api/bans/check stay open.
+   [admin-live] Google sign-in from such an address checks the address after the token: only the Google identity of an admin account signs in there
+   (« même box »: the owner keeps his network); new accounts are refused there. Guests (guest-admin.js): create / join / quick without a session read
+   m.gid (a random device id); a banned guest device is refused with total + key (the page marks it), then the address is checked as before.
+   [front-classement] Exclusive items (exclusive-data.js): PUT /api/me and a new account's guest profile lose every exclusive id the account was
+   not granted (account-store.js excl): owned lists, worn outfit, worn finishes, picture; stripped, never refused (a device keeps its copy, the
+   game server shows the default to others anyway: exclOk). GET /api/me adds excl (granted ids) and title. The season ranking, the front
+   identity link, the titles and the admin Front tab are front-rank.js routes (api.front: the living front of server.js). */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
 const { createAccountStore, dataDir, checkPseudo, writeAtomic, PSEUDO_RE } = require('./account-store.js');
 let AVATARS = new Set();       // avatar-data.js: the only profile pictures a profile may hold (without the file: none is accepted)
 try { AVATARS = new Set(require('./avatar-data.js').IDS); } catch (e) { console.warn('[accounts] avatar list unavailable, profile pictures refused:', e.message); }
+let EX = null; try { EX = require('./exclusive-data.js'); } catch (e) { console.warn('[accounts] exclusive items list unavailable:', e.message); }
+/** [front-classement] The profile without the exclusive ids this account does not own (has(id) -> owned). A new object; the rest untouched. */
+function stripExcl(p, has) {
+  if (!EX || !isObjP(p)) return p;
+  const bad = id => typeof id === 'string' && EX.isExclusive(id) && !has(id), out = { ...p };
+  for (const k of ['outfits', 'avOwned']) if (Array.isArray(out[k])) out[k] = out[k].filter(x => !bad(x));
+  for (const k of ['outfit', 'av']) if (bad(out[k])) delete out[k];
+  if (isObjP(out.cos)) {
+    const c = { ...out.cos };
+    for (const k of ['fin', 'out']) if (Array.isArray(c[k])) c[k] = c[k].filter(x => !bad(x));
+    if (bad(c.outfit)) c.outfit = null;
+    if (isObjP(c.w)) { const w = {}; for (const k of Object.keys(c.w)) if (!bad(c.w[k])) w[k] = c.w[k]; c.w = w; }
+    out.cos = c;
+  }
+  return out;
+}
+function isObjP(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -64,6 +88,7 @@ const SCHEMA = {
   att: { t: 'map', max: 120, of: ids(8) },
   wstats: { t: 'map', max: 120, of: { t: 'obj', fields: { xp: int(0, 1e10), kills: int(0, 1e9), heads: int(0, 1e9), wins: int(0, 1e9) } } },
   seenLevel: int(1, 1e6),
+  nb: int(0, 10),                                                        // [eco2] new-recruit boost: completed boosted matches (x2 credits for the first 10)
   gx: { t: 'obj', fields: { L: { t: 'id' }, T: { t: 'id' }, M: { t: 'id' } } },
   gxOwned: ids(100),
   cos: { t: 'obj', fields: { fin: ids(400), out: ids(200), w: { t: 'map', max: 120, of: { t: 'id' } }, outfit: { t: 'id', nullable: true }, tx: { t: 'strs', max: 24, len: 40 } } },
@@ -174,10 +199,10 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars') && !url.startsWith('/api/bans/')) return false;
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars') && !url.startsWith('/api/bans/') && !url.startsWith('/api/front/rank') && !url.startsWith('/api/front/link') && !url.startsWith('/api/titles')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
-    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/account', '/api/account/export', '/api/contact', '/api/avatars', '/api/bans/check'].includes(route)) {
+    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/me/titles', '/api/account', '/api/account/export', '/api/contact', '/api/avatars', '/api/bans/check', '/api/front/rank', '/api/front/rank/me', '/api/front/link', '/api/titles'].includes(route)) {
       if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/') && !route.startsWith('/api/pay/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
@@ -196,12 +221,14 @@ function createAccounts(api = {}) {
       'DELETE /api/account': ['write', del], 'GET /api/account/export': ['read', exportData], 'POST /api/contact': ['contact', contact], 'GET /api/avatars': ['read', avatars], 'GET /api/bans/check': ['read', banCheck],
       ...(Admin ? Admin.routes : null),       // /api/admin/* (admin-server.js)
       ...(Pay ? Pay.routes : null),       // /api/pay/* (pay-server.js: Stripe Checkout, Éclats)
+      ...(Rank ? Rank.routes : null),       // [front-classement] /api/front/rank, /api/front/link, titles, /api/admin/front (front-rank.js)
+      ...(Guests ? Guests.routes : null),       // [admin-live] /api/admin/guests, /api/admin/guest/*, /api/admin/bans (guest-admin.js)
     };
     const r = routes[req.method + ' ' + route];
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
     if (r[1] !== contact && (!store || (r[1] !== pseudoFree && auth.mode === 'off' && (route === '/api/auth/google' || route === '/api/auth/pseudo')))) { req.resume(); end(503, { err: 'accounts_off' }); return true; }
     if (!allow(ip, r[0])) { req.resume(); end(429, { err: 'rate_limited' }, { 'Retry-After': '5' }); return true; }
-    if (r[1] !== contact && r[1] !== banCheck) { const e = ipBan(ip); if (e && !adminTok(bearer(req))) { req.resume(); end(403, { v: 1, err: 'banned', until: e.until, reason: '', ipban: 1 }); return true; } }       // an address of a total ban
+    if (r[1] !== contact && r[1] !== banCheck && r[1] !== authGoogle) { const e = ipBan(ip); if (e && !adminTok(bearer(req))) { req.resume(); end(403, { v: 1, err: 'banned', until: e.until, reason: '', ipban: 1 }); return true; } }       // an address of a total ban
     Promise.resolve().then(() => r[1]({ req, res, ip, u, end })).catch(e => { console.error('[accounts] route error', route, e && e.message); end(500, { err: 'server_error' }); });
     return true;
   }
@@ -223,10 +250,16 @@ function createAccounts(api = {}) {
 
   /* ---------- admin (admin-server.js; FZ_ADMINS). Without the file: no admin, bans already set are still enforced here. ---------- */
   let Admin = null;
-  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban), bans: Bans, live: api.live, maint: api.maint }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  if (store) { try { Admin = require('./admin-server.js').createAdmin({ env, store, now, rooms: api.rooms, sockets: api.sockets, send: api.send, leave: api.leave, shape, bearer, withSession, body, allowAcct, checkProfile, AVATARS, wake: (id, ban) => wake(id, ban), bans: Bans, live: api.live, maint: api.maint, revoked: (id, ids) => revoked(id, ids) }); } catch (e) { Admin = null; console.warn('[accounts] admin tools unavailable:', e.message); } }
+  /* ---------- [admin-live] guests (guest-admin.js): the players without an account, for the admins (INVITÉS). Without it: guests as before. ---------- */
+  let Guests = null;
+  if (store && Admin) { try { Guests = require('./guest-admin.js').createGuests({ env, store, now, bans: Bans, sockets: api.sockets, send: api.send, leave: api.leave, sendRoom: api.sendRoom, sendScore: api.sendScore, gate: Admin.gate, logAs: Admin.logAs, pseudoOf: Admin.pseudoOf, isAdmin: id => Admin.isAdmin(id), body, shape, allowAcct, writeAtomic }); } catch (e) { Guests = null; console.warn('[accounts] guests unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
   if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
+  /* ---------- [front-classement] season ranking, top-3 rewards, titles (front-rank.js; api.front: the living front). Without it: no ranking. ---------- */
+  let Rank = null;
+  if (store && api.front) { try { Rank = require('./front-rank.js').createRank({ env, store, now, front: api.front, Admin, withSession, body, shape, allowAcct, writeAtomic }); } catch (e) { Rank = null; console.warn('[accounts] front ranking unavailable:', e.message); } }
 
   /* ---------- routes ---------- */
   async function authGoogle(ctx) {
@@ -237,6 +270,7 @@ function createAccounts(api = {}) {
     const sh = store.subHash(claims.sub);
     { const tb = Bans && Bans.bySub(sh); if (tb) return ctx.end(403, banned({ until: tb.until, reason: tb.reason, total: true, key: tb.key })); }       // total ban: this Google identity, even with its account deleted
     { const ban = banOfSub(sh); if (ban) return ctx.end(403, banned(ban)); }       // suspended account: no new session
+    { const ib = ipBan(ctx.ip), mine = ib ? store.findBySub(sh) : null; if (ib && !(mine && Admin && Admin.isAdmin(mine))) return ctx.end(403, { v: 1, err: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // [admin-live] an address of a total ban: only an admin's own Google identity signs in there
     const s = store.signIn(sh);
     if (s) { try { store.noteIp(s.rec.id, ctx.ip); } catch { /* a nicety */ } await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
     const ticket = crypto.randomBytes(32).toString('base64url'), exp = now() + 10 * 60e3;
@@ -258,7 +292,7 @@ function createAccounts(api = {}) {
     const why = checkPseudo(b.pseudo); if (why) return ctx.end(400, { err: 'pseudo', why });
     if (store.pseudoTaken(b.pseudo)) return ctx.end(409, { err: 'pseudo', why: 'taken' });
     let profile = null;
-    if (own(b, 'profile') && b.profile !== null) { const c = checkProfile(b.profile); if (c.path) return ctx.end(400, { err: 'schema', path: c.path }); profile = c.value; }
+    if (own(b, 'profile') && b.profile !== null) { const c = checkProfile(b.profile); if (c.path) return ctx.end(400, { err: 'schema', path: c.path }); profile = stripExcl(c.value, () => false); }       // a guest owns no exclusive item
     const existing = store.signIn(tk.sh);       // signed up meanwhile (another tab): just sign in
     if (existing) { tickets.delete(sha256(b.ticket)); await existing.saved; return ctx.end(200, { v: 1, tok: existing.session.tok, exp: existing.session.exp, pseudo: existing.rec.pseudo, rev: existing.rec.rev }); }
     const day = newPerIp.get(ctx.ip); if (day && day.n >= PER_IP_DAY && now() - day.at < 864e5) return ctx.end(429, { err: 'too_many_accounts' });
@@ -278,7 +312,7 @@ function createAccounts(api = {}) {
   /** The adjustments as a device sees them (never who made them). */
   const pubAdj = list => (Array.isArray(list) ? list.filter(isObj).map(a => ({ id: a.id, kind: a.kind, field: a.field, value: a.value, rev: a.rev, at: a.at, ...(typeof a.ref === 'string' ? { ref: a.ref } : null) })) : []);
   function getMe(ctx) {
-    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, created: s.rec.created, profile: s.rec.profile, adj: pubAdj(s.rec.adj), ...(Admin && Admin.isAdmin(s.id) ? { admin: true } : null), ...extra }); });       // admin: only for FZ_ADMINS accounts, absent for everyone else
+    return withSession(ctx, (s, extra) => { ctx.req.resume(); ctx.end(200, { v: 1, pseudo: s.rec.pseudo, rev: s.rec.rev, updated: s.rec.updated, created: s.rec.created, profile: s.rec.profile, adj: pubAdj(s.rec.adj), ...(store.exclOf ? { excl: [...store.exclOf(s.id)], title: store.titleOf(s.id) } : null), ...(Admin && Admin.isAdmin(s.id) ? { admin: true } : null), ...extra }); });       // admin: only for FZ_ADMINS accounts, absent for everyone else
   }
   /* ---------- live: one waiting request per signed-in page ---------- */
   const waiting = new Map();       // account id -> Set of { end, timer }
@@ -334,7 +368,7 @@ function createAccounts(api = {}) {
       const bad = shape(b, ['base', 'profile']); if (bad) return ctx.end(400, { err: 'schema', path: bad });
       if (!Number.isInteger(b.base) || b.base < 0) return ctx.end(400, { err: 'schema', path: 'base' });
       const c = checkProfile(b.profile); if (c.path) return ctx.end(400, { err: 'schema', path: c.path });
-      const r = store.saveProfile(s.id, c.value, b.base);
+      const r = store.saveProfile(s.id, stripExcl(c.value, x => !!store.hasExcl && store.hasExcl(s.id, x)), b.base);       // [front-classement] exclusive ids not granted: stripped
       if (!r) return ctx.end(401, { err: 'auth' });       // deleted meanwhile
       if (r.conflict) return ctx.end(409, { v: 1, err: 'conflict', rev: r.rev, profile: r.profile, adj: pubAdj(r.adj), pseudo: r.pseudo, ...extra });
       await r.saved;
@@ -356,6 +390,7 @@ function createAccounts(api = {}) {
         profile: rec.profile,
         recent_addresses: { stored_as: 'salted HMAC-SHA256 of the address, never the address itself; the last 6, kept 30 days; used only to enforce a total ban', count: Array.isArray(rec.ips) ? rec.ips.length : 0 },
         wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at) })) } : null,
+        bug_reports: (() => { try { const B = api.bugs && api.bugs(); return B && B.exportFor ? B.exportFor(rec.id) : []; } catch { return []; } })(),       // [bugs] bugs-server.js: number, date, category, text, steps, status, reply, screenshot attached
         adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
       };
@@ -395,6 +430,7 @@ function createAccounts(api = {}) {
     const s = typeof tok === 'string' ? store.peekSession(tok) : null;
     const tell = msg => { if (api.send && (!api.take || api.take(p, 'err'))) api.send(p, msg); return false; };
     if (s) {
+      if (own(m, 'gid')) delete m.gid; if (own(m, 'gp')) delete m.gp; p.gh = null;       // [admin-live] the guest id: read only without a valid session (guest-admin.js)
       const ban = store.banOf(s.id);
       if (ban) { p.acct = null; return tell({ t: 'error', code: 'banned', until: ban.until, reason: ban.reason, ...(ban.total ? { total: 1, key: ban.key } : null) }); }
       const ib = Admin && Admin.isAdmin(s.id) ? null : ipBan(p.ip); if (ib) { p.acct = null; return tell({ t: 'error', code: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // an address of a total ban
@@ -402,10 +438,31 @@ function createAccounts(api = {}) {
       p.acct = s.id; m.name = s.pseudo; return true;
     }
     p.acct = null;
+    if (Guests) { if (Guests.onJoin(p, m, tell, ipBan) === false) return false; } else { delete m.gid; delete m.gp; }       // [admin-live] a banned guest device, then the address (guest-admin.js; m.gid read and removed there)
     { const ib = ipBan(p.ip); if (ib) return tell({ t: 'error', code: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // guests too
     const n = typeof m.name === 'string' ? m.name.trim() : '';
     if (n && store.pseudoTaken(n)) m.name = '~' + n.slice(0, 15);       // a guest cannot pass for a registered player
     return true;
+  }
+
+  /* ---------- [front-classement] exclusive items in the game ---------- */
+  /** May this player show this item to the others? Any item that is not exclusive: yes. An exclusive one: only an account (session checked on
+      create / join / quick) that was granted it and is not suspended. Memory only (the game loop). */
+  function exclOk(p, id) {
+    if (!EX || !EX.isExclusive(id)) return true;
+    return !!(store && p && typeof p.acct === 'string' && store.hasExcl(p.acct, id) && !store.banOf(p.acct));
+  }
+  /** Items taken back by an admin: a socket of that account wearing one goes back to the default for everyone in its room, now. -> how many */
+  function revoked(id, ids) {
+    if (!api.sockets || !api.send) return 0;
+    const gone = new Set(ids); let n = 0;
+    for (const ws of api.sockets()) {
+      const p = ws && ws.player; if (!p || p.acct !== id || !p.room) continue;
+      const room = p.room, tell = msg => { for (const q of room.players.values()) if (q !== p && !q.bot) { try { api.send(q, msg); } catch { /* closing */ } } };
+      if (typeof p.fit === 'string' && gone.has(p.fit)) { p.fit = null; tell({ t: 'fit', id: p.id, o: null }); n++; }
+      if (p.fin && typeof p.fin === 'object') { let ch = false; for (const k of Object.keys(p.fin)) if (gone.has(p.fin[k])) { delete p.fin[k]; ch = true; } if (ch) { if (!Object.keys(p.fin).length) p.fin = null; tell({ t: 'fin', id: p.id, w: p.fin || {} }); n++; } }
+    }
+    return n;
   }
 
   /** [admin-live] The account of an admin session that may act (valid, not suspended, owner or named admin), else null. Never rotates the session. */
@@ -414,7 +471,7 @@ function createAccounts(api = {}) {
     const pk = store.peekSession(tok); if (!pk || store.banOf(pk.id) || !(Admin && Admin.isAdmin(pk.id))) return null;
     return pk.id;
   }
-  return { http, onJoinMsg, adminOf, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
+  return { http, onJoinMsg, adminOf, exclOk, isExcl: id => !!EX && EX.isExclusive(id), excl: EX, rank: () => Rank, revoked, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, handlers: Guests ? Guests.handlers : {}, guests: Guests, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;

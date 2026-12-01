@@ -12,12 +12,15 @@
 // 4. [admin-2] Account changed by the server (admin edit, reward): account-sync.js fires 'fz:account-adjusted' once applied; a short notice says
 //    « Ton compte a été mis à jour » with what changed, never who changed it. Also starts the lobby pictures (avatars.js), for guests too.
 // 5. [admin-2] Total ban (« Bannissement total »): any refusal carrying total + key (an API 403, the live request, the game socket) marks THIS
-//    DEVICE (localStorage 'frontzero.bx' and IndexedDB 'frontzero-bx', each restoring the other) and shows a blocking « Tu es banni du jeu » screen
+//    DEVICE (localStorage 'frontzero.bx', IndexedDB 'frontzero-bx' and [admin-live] a first-party cookie 'fzbx' (until the ban's end, 400 days at most):
+//    the three are read at start and each restores the others, so clearing one is not enough) and shows a blocking « Tu es banni du jeu » screen
 //    with the end date and the reason, even later as a guest or offline. The device asks GET /api/bans/check?key= at start and every minute while
 //    blocked: when the ban is lifted (or past its end) the mark goes and the screen closes. Clearing the browser data removes the mark: the account,
 //    its Google identity and its addresses stay banned on the server (honest limit). A refusal only because of the address ({ipban}) shows a short
 //    notice, never a mark (other people may share that address).
 // 6. [admin-live] server-notice.js, for every page (guests too): maintenance banner and screen, reload onto a new version, admin messages.
+//    And guest-link.js: this device's random guest id on create / join / quick, and what an admin sends a guest (progress edits, forced pseudo).
+//    And [stats] match-stats.js: at the end of a match, its mode, length and payout lines (and shop purchases) for ADMIN › STATS.
 //    It is told when this page belongs to an admin (the « MODE MAINTENANCE » marker instead of the screen).
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
@@ -136,12 +139,22 @@ export function install(deps = {}) {
     });
   }
   const readLs = () => { try { return markOk(JSON.parse(localStorage.getItem(MARK) || 'null')); } catch { return null; } };
+  /* [admin-live] the third copy: a first-party cookie, never sent anywhere useful (the game server is another origin); it only survives a cleared storage */
+  const readCk = () => { try { const c = document.cookie.split('; ').find(x => x.startsWith('fzbx=')); return c ? markOk(JSON.parse(decodeURIComponent(c.slice(5)))) : null; } catch { return null; } };
+  function writeCk(v) {
+    try {
+      const age = v.until === null ? 400 * 864e2 : Math.max(60, Math.min(400 * 864e2, Math.ceil((v.until - Date.now()) / 1000) + 3600));
+      document.cookie = 'fzbx=' + encodeURIComponent(JSON.stringify(v)) + '; path=/; max-age=' + age + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch { /* cookies off */ }
+  }
+  const clearCk = () => { try { document.cookie = 'fzbx=; path=/; max-age=0; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch { /* cookies off */ } };
   async function setMark(m) {
     const v = markOk({ ...m, at: Date.now() }); if (!v) return;
     try { localStorage.setItem(MARK, JSON.stringify(v)); } catch { /* private mode */ }
+    writeCk(v);
     await idb('readwrite', st => st.put(v, 'bx'));
   }
-  async function clearMark() { try { localStorage.removeItem(MARK); } catch { /* storage */ } await idb('readwrite', st => st.delete('bx')); }
+  async function clearMark() { try { localStorage.removeItem(MARK); } catch { /* storage */ } clearCk(); await idb('readwrite', st => st.delete('bx')); }
   let block = null, blockT = 0, blockKey = null;
   const swallow = e => { if (!block) return; if (e.key === 'Tab' && typeof Node === 'function' && e.target instanceof Node && block.contains(e.target)) { e.preventDefault(); return; } e.stopImmediatePropagation(); e.preventDefault(); };
   function showBlock(m) {
@@ -184,22 +197,28 @@ export function install(deps = {}) {
     if (!force && (dismissed || layer || block)) return;
     card('ban', L('ipTitle'), Number.isFinite(j.until) ? L('ipUntil', { d: fmtDate(j.until) }) : L('ipPerm'), '');
   }
-  (async () => {       // at start: this device marked? (localStorage, else IndexedDB; each restores the other)
-    let m = readLs(); const d = markOk(await idb('readonly', st => st.get('bx')));
-    if (!m && d) { m = d; try { localStorage.setItem(MARK, JSON.stringify(d)); } catch { /* storage */ } }
-    else if (m && !d) await idb('readwrite', st => st.put(m, 'bx'));
+  (async () => {       // at start: this device marked? (localStorage, IndexedDB, cookie: the first found restores the others)
+    const ls = readLs(), d = markOk(await idb('readonly', st => st.get('bx'))), ck = readCk();
+    const m = ls || d || ck;
     if (!m) return;
+    if (!ls) { try { localStorage.setItem(MARK, JSON.stringify(m)); } catch { /* storage */ } }
+    if (!d) await idb('readwrite', st => st.put(m, 'bx'));
+    if (!ck) writeCk(m);
     if (!markLive(m)) { clearMark(); return; }
     showBlock(m); check(m);
   })().catch(() => { /* a mark is best effort */ });
 
   /* ---------- reading the account answers as they pass ---------- */
   let meSeen = false, adminMod = null, adminLoad = null, notice = null, noticeAdmin = false;
-  import('./server-notice.js?v=rc9.5').then(m => { notice = m.install({ net, i18n, base: () => acc && acc.base }); if (noticeAdmin) notice.setAdmin(true); }).catch(e => console.warn('[notice] unavailable', e));
+  import('./server-notice.js?v=rc9.6').then(m => { notice = m.install({ net, i18n, base: () => acc && acc.base }); if (noticeAdmin) notice.setAdmin(true); }).catch(e => console.warn('[notice] unavailable', e));
+  let guest = null;       // [admin-live] guest-link.js: the guest id of this device, admin edits and forced pseudo for a guest
+  import('./guest-link.js?v=rc9.6').then(m => { guest = m.install({ net, i18n, profile: deps.profile, signedIn }); }).catch(e => console.warn('[guest] unavailable', e));
+  let stats = null;       // [stats] match-stats.js: end-of-match statistics and shop purchases for ADMIN › STATS (no address, no device detail)
+  import('./match-stats.js?v=rc9.6').then(m => { stats = m.install({ profile: deps.profile, base: () => (acc && acc.base) || location.origin, engine: deps.engine }); }).catch(e => console.warn('[stats] unavailable', e));
   function setAdmin(on) {
     noticeAdmin = !!on; if (notice) notice.setAdmin(!!on);
     if (on) {
-      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc9.5').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
+      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc9.6').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
     } else if (adminLoad) {
       const p = adminLoad; adminLoad = null;
       p.then(m => { try { if (m) m.destroy(); } catch { /* gone */ } }); adminMod = null;
@@ -259,7 +278,7 @@ export function install(deps = {}) {
   window.addEventListener('fz:account-adjusted', e => updated(e && e.detail && e.detail.fields));
 
   /* ---------- lobby pictures (avatars.js): the small picture before each name, for guests too ---------- */
-  setTimeout(() => { import('./avatars.js?v=rc9.5').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
+  setTimeout(() => { import('./avatars.js?v=rc9.6').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
 
   /* ---------- sign-in, sign-out ---------- */
   let wasIn = signedIn();
@@ -268,7 +287,7 @@ export function install(deps = {}) {
   setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
 
   // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
-  if (signedIn() && acc) import('./eclats-pay.js?v=rc9.5').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
+  if (signedIn() && acc) import('./eclats-pay.js?v=rc9.6').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
 
-  return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get admin() { return adminMod; }, get banned() { return lastBan; }, get notice() { return notice; } };
+  return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get guest() { return guest; }, get admin() { return adminMod; }, get banned() { return lastBan; }, get notice() { return notice; } };
 }

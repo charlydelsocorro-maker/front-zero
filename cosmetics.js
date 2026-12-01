@@ -18,16 +18,31 @@ export const RARITIES = [
   { id: 'rare', color: '#58a6e8', rank: 2, n: ['Rare', 'Rare', 'Raro', 'Selten', 'Raro', 'Raro'] },
   { id: 'epic', color: '#b57bee', rank: 3, n: ['Épique', 'Epic', 'Épico', 'Episch', 'Épico', 'Epico'] },
   { id: 'legendary', color: '#e8a628', rank: 4, n: ['Légendaire', 'Legendary', 'Legendario', 'Legendär', 'Lendário', 'Leggendario'] },
+  /* [premium] above legendary, below the exclusive tier: the most detailed outfits, sold for Éclats at the price their data carries (OUTFIT_ECLATS.prestige is the floor) */
+  { id: 'prestige', color: '#d6e6f5', color2: '#8fd0ff', rank: 4.5, n: ['Prestige', 'Prestige', 'Prestigio', 'Prestige', 'Prestígio', 'Prestigio'] },
+  /* [champion-s1] the top tier, used only by the exclusive rewards of the living front's season ranking (never sold, never in the weekly shop) */
+  { id: 'front', color: '#ff3f5f', color2: '#e8bf5a', rank: 5, exclusive: true, n: ['Légende du Front', 'Front Legend', 'Leyenda del Frente', 'Legende der Front', 'Lenda da Frente', 'Leggenda del Fronte'] },
 ];
 export const rarityOf = id => RARITIES.find(r => r.id === id) || RARITIES[0];
 export const FINISH_PRICE = { common: 800, uncommon: 1500, rare: 3000 };       // credits. [eclats] epic and legendary are no longer sold for credits: see FINISH_ECLATS
-export const OUTFIT_PRICE = { common: 1000, uncommon: 2000, rare: 3500 };
+export const OUTFIT_PRICE = { common: 1500, uncommon: 2000, rare: 3500 };       // credits. Owner (1/12/2026): commons stay in credits « mais il faut pas que ce soit trop facile à acheter » -> 1 500 (was 1 000): about 7 matches, or one day of play with the daily bonuses
 /* [eclats] EPIC and LEGENDARY cosmetics (finishes, outfits, sets) are sold for Éclats, the premium currency (eclats.js). Common, uncommon and rare stay in credits.
    Prices sit just above a pack size on purpose (packs: 500 / 1 100 / 2 800 / 6 000): an epic finish (600) needs the 1 100 pack, a legendary finish (1 200)
    or an epic outfit (1 200) too, a legendary outfit (2 000) leaves the 2 800 pack with change; a set is its Éclats parts less SET_DISCOUNT, rounded down to 50.
    Whatever a player already owns stays owned: ownership never depends on the price. */
 export const FINISH_ECLATS = { epic: 600, legendary: 1200 };
-export const OUTFIT_ECLATS = { epic: 1200, legendary: 2000 };
+/* Owner decision (1/12/2026): legendary outfits lowered from 2 000 to 1 500 Éclats (« oui baisse les légendaires à 1500 ») so that Prestige (2 000) stays the top
+   price; 1 500 = the 1 100 pack plus a small top-up, or the 2 800 pack with change. */
+export const OUTFIT_ECLATS = { epic: 1200, legendary: 1500, prestige: 2000 };       // [premium] prestige: the floor; each Prestige outfit carries its own price, set from its measured detail
+/* Owner decision (1/12/2026): « pour les tenues premium ce sera 2000 éclats max ». Every Prestige outfit sells for at most 2 000 Éclats, whatever its module's PRICE
+   (the PRICE lines stay as the measured detail value). With the floor above at 2 000 too, every Prestige outfit costs exactly 2 000 today. */
+export const PRESTIGE_MAX = 2000;
+/* [armes-1p] MELEE COSMETICS (melee-skins.js): knives, axes and blades that only change the look of the base knife (same damage, speed, reach
+   and timing, client and server). Owner (1/12/2026): « on fait payer aussi les couteaux ». Same ladder as the outfits: common in credits
+   (1 500, like a common outfit), epic 1 200 Éclats, legendary 1 500 Éclats, Prestige 2 000 Éclats (PRESTIGE_MAX). */
+export const MELEE_PRICE = { common: { credits: 1500 }, epic: { credits: 0, eclats: 1200 }, legendary: { credits: 0, eclats: 1500 }, prestige: { credits: 0, eclats: PRESTIGE_MAX } };
+/** Melee cosmetic ids: their own namespace, so a save, an account and the server can tell them from finishes. */
+export const MELEE_ID = /^mel_[a-z0-9_]{2,30}$/;
 /** Set price: the sum of its parts, less this share, rounded down to 50 credits. */
 export const SET_DISCOUNT = 0.15;
 export const setPrice = sum => Math.floor(sum * (1 - SET_DISCOUNT) / 50) * 50;
@@ -109,7 +124,34 @@ export const FINISH_IDS = FINISHES.map(f => f.id);       // grows with registerF
 /** The shop's own ids, fixed: server/server.js copies exactly these into FIN_IDS (a test compares them); season ids pass there by PASS_ID. */
 export const SHOP_FINISH_IDS = Object.freeze(FINISH_IDS.slice());
 /** Every pattern weapon-skins.js can draw. */
-export const FINISH_PATTERNS = ['digital', 'woodland', 'tiger', 'splinter', 'carbon', 'brushed', 'gilded', 'heat', 'veined', 'eclipse', 'mottle', 'cobble', 'patchwork', 'concrete', 'facet', 'asphalt', 'crackle', 'topo', 'spillway', 'reeds', 'shatter'];
+export const FINISH_PATTERNS = ['digital', 'woodland', 'tiger', 'splinter', 'carbon', 'brushed', 'gilded', 'heat', 'veined', 'eclipse', 'mottle', 'cobble', 'patchwork', 'concrete', 'facet', 'asphalt', 'crackle', 'topo', 'spillway', 'reeds', 'shatter', 'etatmajor'];
+
+/* ---------- [champion-s1] exclusive rewards of the living front's season ranking ----------
+   Never sold (price null), never in the weekly shop, never dealt to bots, and NOT unlocked by TEST_UNLOCK_ALL: only a player who really owns one
+   (granted by the ranking: profile.grant(kind, id, 'front')) can wear or apply it. Shown locked in TENUES and REVÊTEMENTS until then.
+   The ids are fixed: the ranking and the server list them too (exclusive-data.js). Outfit: outfit-champion.js. Titles: titles-data.js. */
+export const EXCLUSIVE_IDS = Object.freeze({ outfits: Object.freeze(['front-s1-champion']), finishes: Object.freeze(['fin-front-s1-vice']), titles: Object.freeze(['champion-s1', 'vice-champion-s1', 'podium-s1']) });
+const EXCL = new Set([...EXCLUSIVE_IDS.outfits, ...EXCLUSIVE_IDS.finishes]);
+/** True for an exclusive reward id (outfit or finish), even before its module is loaded. */
+export const isExclusiveId = id => typeof id === 'string' && EXCL.has(id);
+/** True for an exclusive catalogue entry (outfit or finish definition). */
+export const isExclusive = x => !!x && (x.exclusive === true || isExclusiveId(x.id));
+export const EXCLUSIVE_TEXT = {
+  mark: ['Exclusif', 'Exclusive', 'Exclusivo', 'Exklusiv', 'Exclusivo', 'Esclusivo'],
+  label: ['Exclusif — récompense du Front vivant, saison {n}', 'Exclusive — Living front reward, season {n}', 'Exclusivo — recompensa del Frente vivo, temporada {n}', 'Exklusiv — Belohnung der Lebenden Front, Saison {n}', 'Exclusivo — recompensa da Frente viva, temporada {n}', 'Esclusivo — ricompensa del Fronte vivo, stagione {n}'],
+  locked: ['Verrouillé : seul le joueur qui l’a gagné peut le porter. Il ne se vend pas.', 'Locked: only the player who earned it can use it. Not for sale.', 'Bloqueado: solo el jugador que lo ganó puede usarlo. No se vende.', 'Gesperrt: nur wer es gewonnen hat, kann es nutzen. Nicht käuflich.', 'Bloqueado: só o jogador que o ganhou o pode usar. Não se vende.', 'Bloccato: solo chi l’ha vinto può usarlo. Non si vende.'],
+  group: ['Exclusif · Front vivant', 'Exclusive · Living front', 'Exclusivo · Frente vivo', 'Exklusiv · Lebende Front', 'Exclusivo · Frente viva', 'Esclusivo · Fronte vivo'],
+};
+/** « Exclusif — récompense du Front vivant, saison 1 » for an item (its season, 1 by default). */
+export function exclusiveLabel(item, lang) { const n = item && /^s(\d+)$/.test(item.season || '') ? +item.season.slice(1) : 1; return pickLang(EXCLUSIVE_TEXT.label, lang).replace('{n}', n); }
+export const EXCLUSIVE_FINISHES = [
+  /* runner-up of season 1: a general staff map, contour lines picked out in gold leaf, the two sides' front lines, a cartouche with the season number.
+     sides: the two factions' colours (front-factions.js), drawn by the pattern. */
+  { id: 'fin-front-s1-vice', pattern: 'etatmajor', rarity: 'front', c: [0x0a1113, 0x142023, 0x22332f, 0x3d4b3f], accent: 0xe0b65a, sides: [0x3cc9a6, 0xe57a3a], seasonN: 1,
+    n: ['Carte d’état-major · S1', 'General Staff Map · S1', 'Mapa de Estado Mayor · T1', 'Generalstabskarte · S1', 'Mapa de Estado-Maior · T1', 'Carta di Stato Maggiore · S1'],
+    level: 1, source: 'front', season: 's1', family: 'front', exclusive: true, price: null, picture: true },
+];
+for (const e of EXCLUSIVE_FINISHES) if (!FIN_MAP.has(e.id)) { FINISHES.push(e); FIN_MAP.set(e.id, e); FINISH_IDS.push(e.id); }       // after SHOP_FINISH_IDS: the server's shop list is unchanged
 
 /* filter groups shown in the shop */
 export const FINISH_GROUPS = [
@@ -118,6 +160,7 @@ export const FINISH_GROUPS = [
   { id: 'material', n: ['Matières', 'Materials', 'Materiales', 'Materialien', 'Materiais', 'Materiali'], test: f => !f.source && f.family !== 'map' && ['carbon', 'brushed', 'veined', 'heat', 'gilded'].includes(f.pattern) },
   { id: 'map', n: ['Cartes', 'Maps', 'Mapas', 'Karten', 'Mapas', 'Mappe'], test: f => f.family === 'map' && !f.source },
   { id: 'pass', n: ['Passe', 'Pass', 'Pase', 'Pass', 'Passe', 'Pass'], test: f => f.source === 'pass' },
+  { id: 'exclusive', n: EXCLUSIVE_TEXT.group, test: f => isExclusive(f) },       // [champion-s1]
 ];
 
 /* ---------- outfits ---------- */
@@ -140,6 +183,7 @@ export function finishForColorway(colorway) {
     (a free outfit, price 0, and a pass colourway, price null, are left alone). */
 export function outfitPrice(o) {
   const ec = OUTFIT_ECLATS[outfitRarity(o)];
+  if (outfitRarity(o) === 'prestige' && o.price && typeof o.price === 'object' && eclatsOf(o.price) > 0) return cleanPrice({ eclats: Math.min(PRESTIGE_MAX, Math.max(ec, eclatsOf(o.price))), real: o.price.real }, 'outfit');       // [premium] its own price, capped by the owner (PRESTIGE_MAX)
   if (o && o.price && typeof o.price === 'object') return ec && (creditsOf(o.price) > 0 || eclatsOf(o.price) > 0) ? cleanPrice({ eclats: ec, real: o.price.real }, 'outfit') : cleanPrice(o.price, 'outfit');
   if (o && Number.isFinite(o.price)) return ec && o.price > 0 ? { credits: 0, eclats: ec } : { credits: o.price };
   return ec ? { credits: 0, eclats: ec } : { credits: OUTFIT_PRICE[outfitRarity(o)] };
@@ -184,7 +228,7 @@ export function setQuote(set, ownsOutfit, ownsFinish, outfitOf) {
 /** A clean copy of the cosmetics part of a save, whatever it held. A finish id that is not known yet is kept when it is a season id
     (PASS_ID: its module may register it after the profile loads); it stays inert until then (not owned, not shown, never applied). Outfit ids are kept likewise. */
 export const PASS_ID = /^s\d+_[a-z0-9_]{1,24}$/;
-const keepFin = x => isFinish(x) || PASS_ID.test(x);
+const keepFin = x => isFinish(x) || PASS_ID.test(x) || MELEE_ID.test(x);       // [armes-1p] owned melee cosmetics ride in fin (synced like the finishes), the worn one in w.mel
 export function cleanCos(raw) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, ids = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
   const w = {}; if (o.w && typeof o.w === 'object' && !Array.isArray(o.w)) for (const k of Object.keys(o.w).slice(0, 120)) { if (k.length < 16 && typeof o.w[k] === 'string' && keepFin(o.w[k])) w[k] = o.w[k]; }
@@ -212,8 +256,8 @@ export function registerFinishes(list) {
   }
   return added;
 }
-/** Not for sale: a price of null, or a season-pass item. */
-export const notSold = f => !!f && (f.price === null || f.source === 'pass');
+/** Not for sale: a price of null, a season-pass item, or an exclusive reward ([champion-s1]). */
+export const notSold = f => !!f && (f.price === null || f.source === 'pass' || isExclusive(f));
 
 /* ---------- weekly rotation: same selection for everyone, without a server ----------
    Changes every Monday at 00:00 local time. Seeded by the week number, so two players on the same version and time zone see the same shop. */
@@ -232,19 +276,32 @@ export function weeklyRotation(pool, date = new Date()) {
   const count = Math.min(list.length, 6 + Math.floor(R() * 3));
   if (!count) return { week, start, end, featured: null, keys: [] };
   // featured: an epic or legendary finish first (it has a real picture for the large slot), then any epic or legendary item
-  const featured = list.find(x => x.kind === 'finish' && rarityOf(x.rarity).rank >= 3) || list.find(x => rarityOf(x.rarity).rank >= 3) || list[0], out = [featured], fam = {};
-  const capOf = f => (f === 'eclipse' || f === 'map' ? 2 : 9);
+  // [premium] a Prestige outfit (its own picture in outfit-shots/) may take the large slot too; a Prestige item is only ever the featured one (at most one a week)
+  const isP = x => x.rarity === 'prestige';
+  const featured = list.find(x => (x.kind === 'finish' && rarityOf(x.rarity).rank >= 3) || isP(x)) || list.find(x => rarityOf(x.rarity).rank >= 3) || list[0], out = [featured], fam = {};
+  const capOf = x => (isP(x) ? 0 : x.family === 'eclipse' || x.family === 'map' ? 2 : 9);
   fam[featured.family] = 1;
-  for (const x of list) { if (out.length >= count) break; if (x === featured || (fam[x.family] || 0) >= capOf(x.family)) continue; out.push(x); fam[x.family] = (fam[x.family] || 0) + 1; }
-  for (const x of list) { if (out.length >= count) break; if (!out.includes(x)) out.push(x); }        // small pools: fill without the family caps
-  if (!out.some(x => x.kind === 'outfit')) { const o = list.find(x => x.kind === 'outfit'); if (o && out.length > 1) out[out.length - 1] = o; }       // at least one outfit when there is one
+  for (const x of list) { if (out.length >= count) break; if (x === featured || (fam[x.family] || 0) >= capOf(x)) continue; out.push(x); fam[x.family] = (fam[x.family] || 0) + 1; }
+  for (const x of list) { if (out.length >= count) break; if (!out.includes(x) && !isP(x)) out.push(x); }        // small pools: fill without the family caps
+  if (!out.some(x => x.kind === 'outfit')) { const o = list.find(x => x.kind === 'outfit' && !isP(x)); if (o && out.length > 1) out[out.length - 1] = o; }       // at least one outfit when there is one
   // [eclats] the premium items (epic, legendary: sold for Éclats) are the point of the week: at least 4 of the selection when the pool has them, replacing the last cheap ones
   const prem = x => rarityOf(x.rarity).rank >= 3, MINP = Math.min(4, count);
   for (const x of list) {
     if (out.filter(prem).length >= MINP) break;
-    if (!prem(x) || out.includes(x)) continue;
+    if (!prem(x) || out.includes(x) || isP(x)) continue;
     let i = out.length - 1; while (i > 0 && (prem(out[i]) || out[i].kind === 'outfit' && out.filter(y => y.kind === 'outfit').length < 2)) i--;
     if (i > 0) out[i] = x;
+  }
+  // [premium] every week a free player finds something too: at least 2 credit items (common to rare) and 1 weapon finish, keeping the premium share
+  // (at least 4, or what the count leaves after the 2 credit items) and at least one outfit; each guarantee only when the pool can give it
+  const cheap = x => rarityOf(x.rarity).rank <= 2, isFin = x => x.kind === 'finish', isOut = x => x.kind === 'outfit';
+  const REQ = [[cheap, Math.min(2, count)], [isFin, 1], [prem, Math.min(MINP, count - Math.min(2, count))], [isOut, 1]].map(([f, n]) => [f, Math.min(n, list.filter(x => f(x) && !isP(x)).length + (f(featured) ? 1 : 0))]);
+  const holds = arr => REQ.map(([f, n]) => arr.filter(f).length >= n);
+  for (const [f, n] of REQ.slice(0, 2)) for (const x of list) {
+    if (out.filter(f).length >= n) break;
+    if (!f(x) || out.includes(x) || isP(x)) continue;
+    const before = holds(out);
+    for (let i = out.length - 1; i > 0; i--) { if (f(out[i])) continue; const t = out.slice(); t[i] = x; const after = holds(t); if (REQ.every((r, k) => r[0] === f || !before[k] || after[k])) { out[i] = x; break; } }
   }
   return { week, start, end, featured: featured.key, keys: out.map(x => x.key) };
 }

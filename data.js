@@ -1,6 +1,7 @@
 // FRONT ZÉRO — static game data shared by every module. Display names are French defaults; prefer i18n keys when they exist.
 // Every weapon is an original fictional design (archetypes only, no real brand or model name).
-import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc9.5';
+import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc9.6';
+import './gear-data.js?v=rc9.6';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
 //
 // Weapon fields
 //  slot   0 primary, 1 secondary, 2 gear (thrown, own key)
@@ -81,7 +82,7 @@ export const CLASSES=[
  {id:'assaut',name:'Assaut',d:'Polyvalent. Commence avec plus de blindage.',hp:100,armor:60,spd:1},
  {id:'eclaireur',name:'Éclaireur',d:'Le plus rapide du front, glissades plus longues.',hp:90,armor:15,spd:1.14},
  {id:'lourd',name:'Lourd',d:'Encaisse énormément, mais se déplace moins vite.',hp:130,armor:70,spd:.88},
- {id:'medic',name:'Médic',d:'Sa santé remonte plus tôt et bien plus vite.',hp:100,armor:30,spd:1.03,regen:2.5},
+ {id:'medic',name:'Médic',d:'Pose ses soins et ses plaques 40 % plus vite et porte un objet médical de plus.',hp:100,armor:30,spd:1.03,...(globalThis.FZGearData?globalThis.FZGearData.CLASS_PERK.medic:{medUse:0.6,medCarry:1})},       // [medic]
 ];
 export const RANKS=['Recrue','Soldat','Caporal','Sergent','Adjudant','Lieutenant','Capitaine','Commandant','Colonel','Général'];
 // Mode ids match server/server.js. solo = playable offline with bots, online = playable through the server.

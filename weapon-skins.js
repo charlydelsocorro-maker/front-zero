@@ -3,7 +3,7 @@
 // (body, furniture, metal, accent, blade), never by mesh. A material this file has never seen is classified from its own properties, so new and remodelled weapons work.
 // Third person and ground drops: one shader patch keyed on the gun bone. Textures are generated once, shared, 256 px, one per task.
 import * as THREE from 'three';
-import { finishById, isFinish } from './cosmetics.js?v=rc9.5';
+import { finishById, isFinish } from './cosmetics.js?v=rc9.6';
 
 /* ---------- tileable noise ---------- */
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -328,9 +328,61 @@ function* genShatter(f, n, d) {
     put(d, (y * n + x) * 4, T, .97 + K.vn(u * 220, v * 220, 220) * .04);
   }
 }
+/* [champion-s1] « carte d'état-major »: the living front's staff map on lacquer. Relief in dark slate and olive with hill shading, thin ink contours,
+   every fourth contour laid in gold leaf, a faint graticule, the front line drawn with the two sides' teeth (VIGIE teal on one side, FOURNAISE orange on
+   the other), and a cartouche with a laurel and the season number in gold. f.sides: the two sides' colours; f.seasonN: the number. Tiles both ways. */
+const GLYPH = {       // strokes on a 10 x 14 grid
+  S: [[8, 2.5, 6.5, 1.6], [6.5, 1.6, 3.5, 1.6], [3.5, 1.6, 2, 3], [2, 3, 2, 5.2], [2, 5.2, 3.6, 6.8], [3.6, 6.8, 6.4, 7.2], [6.4, 7.2, 8, 8.8], [8, 8.8, 8, 11], [8, 11, 6.5, 12.4], [6.5, 12.4, 3.5, 12.4], [3.5, 12.4, 2, 11.5]],
+  1: [[3.2, 3.6, 6, 1.6], [6, 1.6, 6, 12.4], [3.2, 12.4, 8.8, 12.4]], 2: [[2.2, 3.4, 4, 1.6], [4, 1.6, 7, 1.6], [7, 1.6, 8.2, 3.4], [8.2, 3.4, 8, 5.6], [8, 5.6, 2.2, 12.4], [2.2, 12.4, 8.4, 12.4]],
+  3: [[2.2, 2.6, 4, 1.6], [4, 1.6, 7, 1.6], [7, 1.6, 8.2, 3.2], [8.2, 3.2, 7.2, 6.4], [7.2, 6.4, 4.4, 6.8], [7.2, 6.4, 8.4, 9], [8.4, 9, 7.6, 11.8], [7.6, 11.8, 4.6, 12.4], [4.6, 12.4, 2, 11.2]],
+};
+function* genEtatMajor(f, n, d) {
+  const C = f.c.map(rgb), A = rgb(f.accent), [SA, SB] = (f.sides || [0x3cc9a6, 0xe57a3a]).map(rgb), K = noiseKit(2026 + (f.seasonN | 0)), T = [0, 0, 0], H = new Float32Array(n * n), px = 1 / n, STEP = 17;
+  for (let y = 0; y < n; y++) for (let x = 0, _p = (y & 31) || (yield 0); x < n; x++) { const u = x / n, v = y / n, w = K.fbm(u, v, 2, 2) - .5; H[y * n + x] = K.fbm(u + w * .3, v - w * .3, 2, 5); }
+  const front = u => .6 + .085 * Math.sin(u * 6.2832 + .7) + .035 * Math.sin(u * 18.85 + 2.1);       // the front line, periodic in u
+  const cu = .25, cv = .26, ra = .118, rb = .075;       // cartouche: centre, half axes (tile units)
+  const glyphs = ['S', String(Math.max(1, Math.min(3, f.seasonN | 0 || 1)))], gs = .0105, segs = [];
+  glyphs.forEach((g, k) => { for (const s of GLYPH[g] || GLYPH[1]) segs.push([cu + (k - .5) * 11 * gs + (s[0] - 5) * gs, cv + (s[1] - 7) * gs * .92, cu + (k - .5) * 11 * gs + (s[2] - 5) * gs, cv + (s[3] - 7) * gs * .92]); });
+  const segD = (u, v, s) => { const vx = s[2] - s[0], vy = s[3] - s[1], t = sat(((u - s[0]) * vx + (v - s[1]) * vy) / (vx * vx + vy * vy || 1)), dx = u - s[0] - vx * t, dy = v - s[1] - vy * t; return Math.sqrt(dx * dx + dy * dy); };
+  const wrap = t => t - Math.round(t);
+  for (let y = 0; y < n; y++) for (let x = 0, _p = (y & 31) || (yield 0); x < n; x++) {
+    const i = y * n + x, u = x / n, v = y / n, h = H[i];
+    const gx = (H[y * n + (x + 1) % n] - H[y * n + (x + n - 1) % n]) * .5, gy = (H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x]) * .5, g = Math.max(1e-5, Math.hypot(gx, gy) * STEP);
+    const t = sat((h - .3) / .42); if (t < .55) mixInto(T, C[1], C[2], t / .55); else mixInto(T, C[2], C[3], (t - .55) / .45);
+    const shade = sat(.95 + (gx - gy) * n * .34); T[0] *= shade; T[1] *= shade; T[2] *= shade;       // hill shading from the north-west
+    const f2 = h * STEP, dd = Math.abs(f2 - Math.round(f2)) / g, major = Math.round(f2) % 4 === 0;
+    if (!major) mixInto(T, T, C[0], (1 - smooth(.45, 1.1, dd)) * .62);
+    // graticule and its ticks
+    const gu = Math.abs(wrap(u * 4)) / 4, gv = Math.abs(wrap(v * 4)) / 4, gl = Math.min(gu, gv);
+    mixInto(T, T, C[3], (1 - smooth(px * .4, px * 1.1, gl)) * .38);
+    // the front line: a dark line with the two sides' teeth, teal above, orange below
+    const fy = front(u), dv = wrap(v - fy), slope = (front(u + px) - front(u - px)) / (2 * px), dist = Math.abs(dv) / Math.sqrt(1 + slope * slope);
+    const tooth = Math.abs(wrap(u * 22)) < .22;
+    if (dv < 0 && dv > -.022 && tooth) mixInto(T, T, SA, .92 * (1 - smooth(.016, .022, -dv)));
+    if (dv > 0 && dv < .022 && tooth) mixInto(T, T, SB, .92 * (1 - smooth(.016, .022, dv)));
+    mixInto(T, T, C[0], 1 - smooth(px * .8, px * 2.2, dist));
+    // gold leaf on every fifth contour: a leaf of uneven brightness with fine cracks
+    if (major) { const leaf = .82 + .32 * K.vn(u * 60, v * 60, 60) - .18 * smooth(.86, .93, K.vn(u * 140 + 3, v * 140, 140)); const k = 1 - smooth(.85, 1.85, dd); if (k > 0) { const G = [A[0] * leaf, A[1] * leaf, A[2] * leaf]; mixInto(T, T, G, k); } }
+    // cartouche: dark ink oval, double gold rim, laurel sprigs, the season number
+    const eu = wrap(u - cu) / ra, ev = wrap(v - cv) / rb, er = Math.hypot(eu, ev);
+    if (er < 1.45) {
+      const edge = Math.abs(er - 1) * rb;
+      if (er < 1) mixInto(T, T, C[0], .9);
+      const rim = Math.max(1 - smooth(px * .9, px * 1.9, edge), (1 - smooth(px * .5, px * 1.2, Math.abs(er - .86) * rb)) * .8);
+      // laurel: leaves along the lower outside of the rim, both sides
+      const a = Math.atan2(ev, eu); let lf = 0;
+      if (er > 1.02 && er < 1.4 && Math.sin(a) > -.05) { const k = (a * 7 / Math.PI) % 1, lr = Math.abs(k - .5) * 2, lw = Math.abs(er - 1.2) / .19; lf = smooth(1, .7, Math.hypot(lr * .9, lw)); }
+      let gl2 = 9; for (const s of segs) { const q = segD(u, v, s); if (q < gl2) gl2 = q; }
+      const glyph = er < 1 ? 1 - smooth(px * .9, px * 2.1, gl2) : 0;
+      const leaf = .85 + .3 * K.vn(u * 60, v * 60, 60), G = [A[0] * leaf, A[1] * leaf, A[2] * leaf];
+      mixInto(T, T, G, Math.min(1, Math.max(rim, lf * .95, glyph)));
+    }
+    put(d, i * 4, T, .96 + K.vn(u * 210, v * 210, 210) * .07);
+  }
+}
 const GEN = { digital: genDigital, woodland: genWoodland, tiger: genTiger, splinter: genSplinter, carbon: genCarbon, brushed: genBrushed, gilded: genGilded, heat: genHeat, veined: genVeined, eclipse: genEclipse,
   mottle: genMottle, cobble: genCobble, patchwork: genPatchwork, concrete: genConcrete, facet: genFacet, asphalt: genAsphalt, crackle: genCrackle, topo: genTopo,
-  spillway: genSpillway, reeds: genReeds, shatter: genShatter };
+  spillway: genSpillway, reeds: genReeds, shatter: genShatter, etatmajor: genEtatMajor };
 
 /* ---------- shared textures ---------- */
 const TEX = new Map(), TEX_SIZE = 256, TILE = 4.2;       // one tile covers about 24 cm of weapon
@@ -387,6 +439,7 @@ const STYLES = {
   brushed: { body: { tex: 1, m: .96, r: .34, k: 1.5 }, furniture: { col: 0x1d1f22, m: .05, r: .82 }, metal: { tex: 1, m: 1, r: .3, k: 1.15 }, accent: { acc: 1, m: .9, r: .36 }, blade: { tex: 1, m: 1, r: .24 } },
   gilded: METALLIC, heat: { ...METALLIC, body: { tex: 1, m: .92, r: .36 }, metal: { tex: 1, m: .95, r: .32, k: .8 } },
   eclipse: { body: { tex: 1, m: .06, r: .62 }, furniture: { tex: 1, m: .03, r: .74 }, metal: { col: 0x101216, m: .5, r: .52 }, accent: { acc: 1, m: .25, r: .42 }, blade: { tex: 1, m: .55, r: .4 } },
+  etatmajor: { body: { tex: 1, m: .16, r: .4 }, furniture: { tex: 1, m: .1, r: .48 }, metal: { col: 0x2b2414, m: .86, r: .34 }, accent: { acc: 1, m: .95, r: .28 }, blade: { tex: 1, m: .5, r: .36 } },       // [champion-s1] lacquered map, dark bronze steel, gold fittings
 };
 function classify(key, m) {
   if (NO_ROLE.has(key)) return null;

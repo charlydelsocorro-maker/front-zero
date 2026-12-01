@@ -5,9 +5,13 @@
    - Every map of the game is a territory of a theatre with fixed adjacency. Server-validated online matches give "front points" to the
      side of each player who announced a signed front identity; points push the control bar of the territory played, thresholds flip
      it, and a side can only push a territory it owns or one adjacent to a territory it owns. Solo offline matches never reach the server.
-   - Weekly offensive (1-2 objective territories, double points, one special rule), 8-week seasons aligned with the season pass, an
-     exclusive cosmetic for the side that holds more territory at the end, then a reset with a twist.
-   - Anonymous identity: a random id made by the client, signed here (HMAC, secret FZ_FRONT_SECRET); no account.
+   - Offensives of 7 days (1-2 objective territories, double points, one special rule), [front-classement] 20-day seasons (season 1: Monday
+     23 Nov 2026 00:00 Paris -> Sunday 13 Dec 24:00 Paris, then every 20 days; the season pass keeps its own 8 weeks), an exclusive cosmetic
+     for the side that holds more territory at the end, then a reset with a twist. A season has ceil(length / 7 days) offensives (7/7/6 days).
+   - Anonymous identity: a random id made by the client, signed here (HMAC, secret FZ_FRONT_SECRET). [front-classement] A Google account
+     links ONE identity (st.acct: account id -> identity; link(), or at the end of a match played with the account's session): the season
+     ranking of accounts (front-rank.js) reads its points; such an identity only scores in matches its own account plays. At a season end the
+     standings of the linked identities are kept in the season's history entry (rank) for front-rank.js, which grants the top 3.
    - Persistence behind front-store.js (memory, json-file, external adapter slot). ON RENDER FREE THE DISK IS WIPED AT EVERY RESTART:
      the front then lives only while the instance is awake (see the dev notes).
    Protocol (additions only; older clients never send these and never receive anything from this module):
@@ -60,9 +64,11 @@ const R = {
 const RULE_IDS = ['fog', 'dark', 'respawn', 'ammo'];
 const TWISTS = ['revanche', 'brulee', 'inverse'];
 const COUNT_REASONS = new Set(['score', 'time', 'rounds', 'survived', 'wiped', 'last', 'draw']);
-/* Season 1 starts with the season pass (pass-season.js, s1): Monday 23 Nov 2026 00:00 Paris (UTC+1), 8 weeks. Later seasons follow every
-   8 weeks unless FZ_FRONT_START / FZ_FRONT_WEEKS say otherwise (keep them in step with pass-season.js when it adds a season). */
-const S1_START = Date.UTC(2026, 10, 22, 23, 0, 0), SEASON_WEEKS = 8;
+/* [front-classement] Seasons of 20 days (the owner, 1/12: « saison de 20 jours »). Season 1 started with the season pass on Monday 23 Nov 2026
+   00:00 Paris (UTC+1) and ends Sunday 13 Dec 2026 at 24:00 Paris (14 Dec 00:00, so 21 days: three full offensives of 7 days); then a season
+   every 20 days (FZ_FRONT_DAYS, 1..60). Tests: FZ_FRONT_START makes a plain chain of FZ_FRONT_DAYS-day seasons from that time.
+   The season pass (pass-season.js) keeps its own 8 weeks: the two calendars are no longer aligned. */
+const S1_START = Date.UTC(2026, 10, 22, 23, 0, 0), S1_END = Date.UTC(2026, 11, 13, 23, 0, 0), SEASON_DAYS = 20, CAL = 2;
 const DEV_SECRET = 'fz-front-dev-secret-not-for-production';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -72,11 +78,20 @@ const r1 = v => Math.round(v * 10) / 10;
 const isSide = s => s === 'A' || s === 'B';
 
 /* ---------- pure rules (exported for the tests) ---------- */
+/** cfg: { start, days, s1End? } (or the older { start, weeks }). Season 1 = [start, s1End) (s1End defaults to start + days), then `days`-day seasons.
+    -> { id, n, start, end, days, offs (offensives: one per started 7 days), weeks (= offs, older clients) } */
 function seasonAt(t, cfg) {
-  const len = cfg.weeks * WEEK, n = t < cfg.start ? 1 : Math.floor((t - cfg.start) / len) + 1, start = cfg.start + (n - 1) * len;
-  return { id: 's' + n, n, start, end: start + len, weeks: cfg.weeks };
+  const len = (cfg.days || (cfg.weeks || 8) * 7) * DAY, s1End = cfg.s1End || cfg.start + len;
+  let n, start, end;
+  if (t < s1End) { n = 1; start = cfg.start; end = s1End; }
+  else { const k = Math.floor((t - s1End) / len); n = k + 2; start = s1End + k * len; end = start + len; }
+  const offs = Math.max(1, Math.ceil((end - start) / WEEK - 1e-9));
+  return { id: 's' + n, n, start, end, days: Math.round((end - start) / DAY * 100) / 100, offs, weeks: offs };
 }
-const weekIdx = (st, t) => clamp(Math.floor((t - st.sStart) / WEEK), 0, st.sWeeks - 1);
+/** Season n of the calendar (n >= 1). */
+function seasonByN(n, cfg) { const len = (cfg.days || (cfg.weeks || 8) * 7) * DAY, s1End = cfg.s1End || cfg.start + len; return seasonAt(n <= 1 ? cfg.start : s1End + (n - 2) * len, cfg); }
+const offsOf = st => st.nOff || st.sWeeks || 1;
+const weekIdx = (st, t) => clamp(Math.floor((t - st.sStart) / WEEK), 0, offsOf(st) - 1);
 function seededInts(text, n) { const h = crypto.createHash('sha256').update(text).digest(); const out = []; for (let i = 0; i < n; i++) out.push(h.readUInt32BE((i * 4) % 28)); return out; }
 
 function newTerritories(twist, loser) {
@@ -105,10 +120,11 @@ function freshState(t, cfg, prev) {
   const s = seasonAt(t, cfg), last = prev && prev.hist && prev.hist.length ? prev.hist[prev.hist.length - 1] : null;
   const twist = prev ? pickTwist(s.n, last ? last.winner : null) : 'none', loser = last && isSide(last.winner) ? other(last.winner) : null;
   const st = {
-    v: 1, rev: 1, season: s.id, sn: s.n, sStart: s.start, sEnd: s.end, sWeeks: s.weeks, twist,
+    v: 1, rev: 1, cal: CAL, season: s.id, sn: s.n, sStart: s.start, sEnd: s.end, sDays: s.days, nOff: s.offs, sWeeks: s.offs, twist,
     week: -1, wStart: 0, wEnd: 0, off: [], terr: newTerritories(twist, loser),
     tot: { A: 0, B: 0 }, h24: [], hourAt: Math.floor(t / H) * H, pop: 0, ctr: { A: t, B: t },
     players: prev ? prev.players : {}, ev: [], hist: prev ? prev.hist : [],
+    acct: prev && prev.acct ? prev.acct : {}, rx: prev && prev.rx ? prev.rx : {}, fame: prev && Array.isArray(prev.fame) ? prev.fame : [],       // [front-classement] links, ranking exclusions, hall of fame: kept across seasons
   };
   rollWeek(st, t);
   pushEv(st, { t, k: 'season', season: s.id, twist });
@@ -170,7 +186,34 @@ function matchPoints(x) {
 const weightOf = (enemies, humanEnemies) => (enemies > 0 ? R.botWeight + (1 - R.botWeight) * Math.min(1, humanEnemies / enemies) : 0);
 function underdog(st, side) { const d = countOf(st, other(side)) - countOf(st, side); return d > 0 ? Math.min(R.underdogMax, 1 + R.underdogStep * d) : 1; }
 
-/** Monday roll: 1-2 objective territories on the front line, each with a special rule (seeded by season and week). */
+/** [front-classement] The season ranking of the linked identities (accounts): points, then who reached them first (pa: time of the last
+    points; older identities: their last counted match). -> [{ acct, fid, side, pts, at, m }] best first, only identities with points. */
+function standingsOf(st) {
+  const out = [], links = st.acct || {};
+  for (const acct of Object.keys(links)) {
+    const fid = links[acct], pl = st.players[fid];
+    if (!pl || !(pl.pts > 0) || !isSide(pl.s)) continue;
+    out.push({ acct, fid, side: pl.s, pts: Math.round(pl.pts), at: Number(pl.pa) || Number(pl.last) || 0, m: pl.m | 0 });
+  }
+  out.sort((a, b) => b.pts - a.pts || a.at - b.at || (a.acct < b.acct ? -1 : a.acct > b.acct ? 1 : 0));
+  return out;
+}
+/** [front-classement] A state saved by an older version (8-week calendar): its season keeps its number, points, territories, players and
+    history, and takes its dates from the 20-day calendar; the running offensive keeps its maps and rules and ends with the new calendar. */
+function migrateCal(st, cfg) {
+  if (st.cal === CAL) return false;
+  const s = seasonByN(st.sn || 1, cfg);
+  st.season = s.id; st.sn = s.n; st.sStart = s.start; st.sEnd = s.end; st.sDays = s.days; st.nOff = s.offs; st.sWeeks = s.offs;
+  if (Number.isInteger(st.week) && st.week >= 0) { st.week = Math.min(st.week, s.offs - 1); st.wStart = st.sStart + st.week * WEEK; st.wEnd = Math.min(st.sEnd, st.wStart + WEEK); }
+  if (!st.acct || typeof st.acct !== 'object') st.acct = {};
+  if (!st.rx || typeof st.rx !== 'object') st.rx = {};
+  if (!Array.isArray(st.fame)) st.fame = [];
+  st.cal = CAL;
+  return true;
+}
+
+/** Offensive roll, every 7 days from the season start (the last one ends with the season: 7/7/6 days in a 20-day season): 1-2 objective
+    territories on the front line, each with a special rule (seeded by season and offensive). */
 function rollWeek(st, t) {
   const w = weekIdx(st, t);
   if (w === st.week) return false;
@@ -220,12 +263,13 @@ function hourly(st, t) {
 function endSeason(st, t, cfg) {
   const a = countOf(st, 'A'), b = countOf(st, 'B');
   const winner = a > b ? 'A' : b > a ? 'B' : st.tot.A > st.tot.B ? 'A' : st.tot.B > st.tot.A ? 'B' : null;
-  st.hist.push({ id: st.season, n: st.sn, winner, A: a, B: b, pA: Math.round(st.tot.A), pB: Math.round(st.tot.B), end: st.sEnd });
+  const rank = standingsOf(st).slice(0, 200);       // [front-classement] the accounts' final standings, for the top 3 (front-rank.js)
+  st.hist.push({ id: st.season, n: st.sn, winner, A: a, B: b, pA: Math.round(st.tot.A), pB: Math.round(st.tot.B), end: st.sEnd, rank });
   if (st.hist.length > 20) st.hist.splice(0, st.hist.length - 20);
   for (const id in st.players) {
     const pl = st.players[id];
     if (winner && pl.ps && (pl.ps[winner] || 0) >= R.rewardMin) (pl.rw = pl.rw || []).push(st.season);
-    pl.pts = 0; pl.ps = {}; pl.sw = 0; pl.m = 0;
+    pl.pts = 0; pl.ps = {}; pl.sw = 0; pl.m = 0; delete pl.pa;
   }
   const next = freshState(Math.max(t, st.sEnd), cfg, st);
   return next;
@@ -259,12 +303,14 @@ function publicView(st, t) {
   const sideStat = s => { let n = 0; for (const id in st.players) { const pl = st.players[id]; if (pl.s === s && pl.pts > 0) n++; } return { terr: countOf(st, s), pts: Math.round(st.tot[s]), n, mult: underdog(st, s) }; };
   return {
     v: 1, t, rev: st.rev,
-    season: { id: st.season, n: st.sn, start: st.sStart, end: st.sEnd, weeks: st.sWeeks, week: st.week, wStart: st.wStart, wEnd: st.wEnd, twist: st.twist },
+    season: { id: st.season, n: st.sn, start: st.sStart, end: st.sEnd, days: st.sDays, offs: offsOf(st), weeks: offsOf(st), week: st.week, wStart: st.wStart, wEnd: st.wEnd, twist: st.twist },
     sides: { A: sideStat('A'), B: sideStat('B') }, terr, adj: ADJ, off: st.off, pop: st.pop,
-    ev: st.ev.slice(-12), hist: st.hist.slice(-3).map(h => ({ id: h.id, winner: h.winner, A: h.A, B: h.B })),
+    ev: st.ev.slice(-12), hist: st.hist.slice(-3).map(h => ({ id: h.id, n: h.n, end: h.end, winner: h.winner, A: h.A, B: h.B, ...(Array.isArray(h.pod) ? { pod: h.pod.map(podPublic) } : null) })),       // pod: the season's top 3 once granted (front-rank.js), never an account id
     rules: { flip: R.flip, objMult: R.objMult, botWeight: R.botWeight, cap: R.capHour },
   };
 }
+/** A podium entry as anybody may see it (front-rank.js writes h.pod): rank, pseudo, picture, side, points, title. */
+const podPublic = e => ({ r: e.r, p: e.pseudo, av: e.av || null, s: e.side, pts: e.pts, ...(e.ti ? { ti: e.ti } : null), ...(e.gone ? { gone: 1 } : null) });
 function meView(st, pl, t) {
   if (!pl) return { side: null };
   const sinceOk = (pl.swAt || pl.at || 0) + R.switchCooldownMs, lock = st.sEnd - R.switchLockMs;
@@ -289,9 +335,14 @@ function createFrontWar(api) {
   hookExit();
   const { rooms, ORIGINS, TRUST_PROXY, send, LIMITS } = api;
   const T = typeof api.T === 'function' ? api.T : (ms => ms);
-  const now = typeof api.now === 'function' ? api.now : Date.now;
   const env = process.env;
-  const cfg = { start: Number(env.FZ_FRONT_START) || S1_START, weeks: clamp(Number(env.FZ_FRONT_WEEKS) || SEASON_WEEKS, 1, 16) };
+  /* [front-classement] the front's clock: the real time, plus a shift that only a test server can have (FZ_FRONT_CLOCK_SHIFT, ms, and the
+     test-mode season close of front-rank.js, forceClose below). Never set on Render. */
+  const baseNow = typeof api.now === 'function' ? api.now : Date.now;
+  let shift = Number(env.FZ_FRONT_CLOCK_SHIFT) || 0;
+  const now = () => baseNow() + shift;
+  const days = clamp(Number(env.FZ_FRONT_DAYS) || (Number(env.FZ_FRONT_WEEKS) ? Number(env.FZ_FRONT_WEEKS) * 7 : SEASON_DAYS), 1, 60);
+  const cfg = env.FZ_FRONT_START ? { start: Number(env.FZ_FRONT_START) || S1_START, days } : { start: S1_START, s1End: S1_END, days };
   if (!env.FZ_FRONT_SECRET) console.warn('[front] FZ_FRONT_SECRET is not set: using the development secret (anyone could forge identities). Set it on a public server.');
   const ids = signer(env.FZ_FRONT_SECRET || DEV_SECRET);
   let store;
@@ -303,8 +354,12 @@ function createFrontWar(api) {
   let st = freshState(now(), cfg, null), ready = false, dirty = false, saveTimer = 0, saving = false, failAt = 0;
   const waiting = [];
   store.load().then(o => {
-    if (o && o.v === 1 && o.terr && o.players && IDS.every(id => o.terr[id])) { st = o; st.ev = st.ev || []; st.hist = st.hist || []; }
+    if (o && o.v === 1 && o.terr && o.players && IDS.every(id => o.terr[id])) {
+      st = o; st.ev = st.ev || []; st.hist = st.hist || [];
+      if (migrateCal(st, cfg)) { console.log(`[front] calendar: season ${st.sn} now ends ${new Date(st.sEnd).toISOString()} (${st.sDays} days, ${st.nOff} offensives); points, territories and history kept`); dirty = true; if (!saveTimer) saveTimer = setTimeout(flush, 3000); }
+    }
     else if (o) console.warn('[front] saved state not understood, starting a new front');
+    reindex();
     ready = true; tick(); for (const f of waiting.splice(0)) { try { f(); } catch (e) { console.error('[front] deferred', e); } }
   }).catch(e => { console.error('[front] load failed, starting a new front:', e.message); ready = true; for (const f of waiting.splice(0)) { try { f(); } catch { /* ignore */ } } });
   const whenReady = f => (ready ? f() : waiting.push(f));
@@ -354,6 +409,30 @@ function createFrontWar(api) {
       pl.s = side; pl.sw = (pl.sw | 0) + 1; pl.swAt = t; touch();
     }
     return { id, sig, me: meView(st, pl, t) };
+  }
+
+  /* ---------- [front-classement] one front identity per Google account ---------- */
+  const ACCT_RE = /^[a-f0-9]{32}$/;
+  let byFid = new Map();       // identity -> account (the reverse of st.acct)
+  function reindex() {
+    byFid = new Map();
+    if (!st.acct || typeof st.acct !== 'object') st.acct = {};
+    for (const a of Object.keys(st.acct)) { const f = st.acct[a]; if (ACCT_RE.test(a) && typeof f === 'string' && ID_RE.test(f) && !byFid.has(f)) byFid.set(f, a); else delete st.acct[a]; }
+  }
+  /** The account of a session (checked by account-server.js, never by the page) takes a front identity: the one it already has, else the
+      page's own identity when it is valid and nobody else's, else a new one made here (no side yet: the page asks for one).
+      body: { id?, sig? } -> { id, sig, me, linked: 1, fresh?: 1 } | { code: 'bad_acct' } */
+  function link(acct, body) {
+    if (typeof acct !== 'string' || !ACCT_RE.test(acct)) return { code: 'bad_acct' };
+    const t = now(), have = st.acct[acct];
+    if (have) return { id: have, sig: ids.sign(have), me: { ...meView(st, st.players[have] || null, t), ln: 1 }, linked: 1 };
+    let id = body && body.id; const sig = body && body.sig;
+    let ok = typeof id === 'string' && ID_RE.test(id) && !byFid.has(id);
+    if (ok) ok = sig === undefined || sig === null ? !st.players[id] : typeof sig === 'string' && ids.verify(id, sig);       // an unsigned id only when nobody uses it yet
+    let fresh = 0;
+    if (!ok) { fresh = 1; do id = crypto.randomBytes(16).toString('base64url'); while (st.players[id] || byFid.has(id)); }
+    st.acct[acct] = id; byFid.set(id, acct); touch();
+    return { id, sig: ids.sign(id), me: { ...meView(st, st.players[id] || null, t), ln: 1 }, linked: 1, ...(fresh ? { fresh: 1 } : null) };
   }
 
   /* ---------- WebSocket ---------- */
@@ -425,6 +504,9 @@ function createFrontWar(api) {
         if (!q.fc || !q.front || !q.front.id) continue;
         const pl = st.players[q.front.id]; if (!pl) continue;
         const side = pl.s, res = { map, mode, side, pts: 0, raw: 0, weight: 0, mult: 1, why: null, rule: fr.rule };
+        const owner = byFid.get(q.front.id);       // [front-classement] an account's identity scores only in its account's matches (q.acct: the session checked on join)
+        if (owner && q.acct !== owner) res.why = 'account';
+        else if (ready && !owner && q.acct && ACCT_RE.test(q.acct) && !st.acct[q.acct]) link(q.acct, { id: q.front.id, sig: ids.sign(q.front.id) });       // the account's first identity, linked by the server
         const present = t - (fr.seen.get(q.id) || t), obj = fr.obj.get(q.id) || 0;
         let enemies = 0, humanEnemies = 0;
         if (mode === 'ffa' || mode === 'zone') {
@@ -470,7 +552,7 @@ function createFrontWar(api) {
             res.pts = eff;
             if (eff > 0) {
               Object.assign(res, applyPoints(st, res.side, map, eff, t));
-              pl.pts = (pl.pts || 0) + eff; pl.ps = pl.ps || {}; pl.ps[res.side] = (pl.ps[res.side] || 0) + eff; pl.tot = (pl.tot || 0) + eff;
+              pl.pts = (pl.pts || 0) + eff; pl.ps = pl.ps || {}; pl.ps[res.side] = (pl.ps[res.side] || 0) + eff; pl.tot = (pl.tot || 0) + eff; pl.pa = t;       // pa: when this score was reached (ranking ties)
             }
             pl.m = (pl.m | 0) + 1; pl.last = t;
             touch();
@@ -552,12 +634,28 @@ function createFrontWar(api) {
     } catch { return false; }
   }
 
+  /** [front-classement] Test servers only (front-rank.js checks FZ_FRONT_TEST_CLOSE and that this is not Render): moves the front's clock to just
+      after the season end, so the season closes now through the normal path (the shift stays for this process). -> the closed season id */
+  function forceClose() {
+    if (!ready) return null;
+    const id = st.season, ahead = st.sEnd - now() + 1000;
+    if (ahead > 0) shift += ahead;
+    tick();
+    return id;
+  }
+
   return {
     caps: { front: 1 }, handlers: { fid: ['front', onFid] },
     http, onStart, onEnd, respawnMs, finOk,
     get state() { return st; }, flushNow: () => (dirty ? store.save(st) : Promise.resolve()), store, tick,
+    // [front-classement] for front-rank.js (account side): links, standings, changes to the saved state, the clock
+    get ready() { return ready; }, link, standings: () => standingsOf(st), acctOf: fid => byFid.get(fid) || null, fidOf: acct => (st.acct && st.acct[acct]) || null,
+    touch, forceClose, now, cfg, sign: id => ids.sign(id), publicView: () => publicView(st, now()),
+    /** Test servers only (front-rank.js checks the test flag): points of a side on a map, as a match would bring them. -> what happened */
+    testPush(side, map, pts) { if (!ready || !isSide(side) || !st.terr[map] || !(pts > 0)) return null; const r = applyPoints(st, side, map, Math.min(1000, pts), now()); touch(); return r; },
+    whenReady,
   };
 }
 
 module.exports = createFrontWar;
-module.exports.core = { IDS, ADJ, CAPITAL, START, R, RULE_IDS, TWISTS, S1_START, SEASON_WEEKS, H, DAY, WEEK, seasonAt, freshState, relation, applyPoints, matchPoints, weightOf, underdog, rollWeek, hourly, endSeason, advance, publicView, meView, contested, dmgOf, countOf, kOf, signer, pickTwist };
+module.exports.core = { IDS, ADJ, CAPITAL, START, R, RULE_IDS, TWISTS, S1_START, S1_END, SEASON_DAYS, CAL, H, DAY, WEEK, seasonAt, seasonByN, migrateCal, standingsOf, freshState, relation, applyPoints, matchPoints, weightOf, underdog, rollWeek, hourly, endSeason, advance, publicView, meView, contested, dmgOf, countOf, kOf, signer, pickTwist };

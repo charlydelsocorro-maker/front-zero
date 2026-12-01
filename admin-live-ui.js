@@ -92,6 +92,29 @@ export function create(ctx) {
   const game = () => globalThis.FZGame || null;
   const st = { open: null, ask: null, arm: null, mNotice: 5, mDur: 15, mMsg: '', watchCode: null, info: null, sel: null };
   let ui = null, uiT = 0;
+  /* Text fields are made once per purpose and reused by every redraw (EN LIGNE every 4 s, the spectator panel every 2 s, respawns, scores):
+     the typed draft, the focus and the caret survive. Keys typed in them stay in them: the game, the spectator keys and the panel shortcuts
+     never see them (Tab still moves the focus); Escape closes the form it belongs to. */
+  const fields = new Map();
+  function field(key, attrs, keys) {
+    let inp = fields.get(key);
+    if (inp) return inp;
+    inp = h('input', attrs);
+    const mark = () => { inp._sel = [inp.selectionStart, inp.selectionEnd]; };
+    for (const ev of ['input', 'keyup', 'select', 'click']) inp.addEventListener(ev, mark);
+    inp.addEventListener('focus', () => { if (inp._sel) { try { inp.setSelectionRange(inp._sel[0], inp._sel[1]); } catch { /* number field */ } } });       // back after a redraw: the caret where it was (a click places it again right after)
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Tab' || (e.key === 'Escape' && !(keys && keys.escape))) return;       // Tab moves on; Escape of a field without a form of its own closes the panel as before
+      e.stopPropagation();
+      if (keys && keys.enter && e.key === 'Enter') { e.preventDefault(); keys.enter(); }
+      else if (keys && keys.escape && e.key === 'Escape') { e.preventDefault(); keys.escape(); }
+    });
+    for (const ev of ['keyup', 'keypress']) inp.addEventListener(ev, e => { if (e.key !== 'Tab') e.stopPropagation(); });
+    fields.set(key, inp);
+    return inp;
+  }
+  const dropField = key => { const f = fields.get(key); fields.delete(key); if (f && f.isConnected) f.remove(); };
+
 
   /* ---------- orders ---------- */
   function errText(r) {
@@ -126,11 +149,12 @@ export function create(ctx) {
 
   /* ---------- EN LIGNE ---------- */
   function askRow(code, kind) {
-    const inp = h('input', { type: 'text', maxlength: '200', placeholder: L(kind === 'pause' ? 'reasonPh' : 'msgPh'), 'data-fid': 'live:ask:' + kind, 'aria-label': L(kind === 'pause' ? 'reasonPh' : 'msgPh') });
-    const go = () => { const v = inp.value.trim(); if (kind === 'msg' && !v) { inp.focus(); return; } st.ask = null; cmd(kind === 'pause' ? { op: 'pause', code, reason: v } : kind === 'all' ? { op: 'msg', all: true, text: v } : { op: 'msg', code, text: v }); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    setTimeout(() => { try { inp.focus(); } catch { /* gone */ } }, 0);
-    return h('div', { class: 'fzlv-ask' }, inp, B(kind === 'pause' ? L('confirmPause') : L('send'), 'live:ask-ok:' + kind, go, 'is-pri'), B(L('cancel'), 'live:ask-no', () => { st.ask = null; ctx.render(); }));
+    const key = 'ask:' + code + ':' + kind, fresh = !fields.has(key);
+    const close = () => { st.ask = null; dropField(key); ctx.render(); };
+    const go = () => { const v = inp.value.trim(); if (kind === 'msg' && !v) { inp.focus(); return; } st.ask = null; dropField(key); cmd(kind === 'pause' ? { op: 'pause', code, reason: v } : kind === 'all' ? { op: 'msg', all: true, text: v } : { op: 'msg', code, text: v }); };
+    const inp = field(key, { type: 'text', maxlength: '200', placeholder: L(kind === 'pause' ? 'reasonPh' : 'msgPh'), 'data-fid': 'live:ask:' + kind, 'aria-label': L(kind === 'pause' ? 'reasonPh' : 'msgPh') }, { enter: () => go(), escape: () => close() });
+    if (fresh) setTimeout(() => { try { inp.focus(); } catch { /* gone */ } }, 0);
+    return h('div', { class: 'fzlv-ask' }, inp, B(kind === 'pause' ? L('confirmPause') : L('send'), 'live:ask-ok:' + kind, go, 'is-pri'), B(L('cancel'), 'live:ask-no', close));
   }
   function roomCard(room) {
     const lv = room.live || null, code = room.code, team = /^(tdm|dom|bomb)$/.test(room.mode);
@@ -157,7 +181,9 @@ export function create(ctx) {
         const li2 = h('li', { class: q.status === 'alive' || !room.match ? '' : 'is-dead', 'data-fid': 'live:player:' + q.name });
         const tags = h('span', { class: 'fzlv-tags' }, q.owner ? h('i', { class: 'o', text: L('bOwner') }) : null, q.host ? h('i', { text: L('bHost') }) : null, q.bot ? h('i', { text: L('bBot') }) : null,
           q.frozen ? h('i', { text: L('bFrozen') }) : null, q.muted ? h('i', { class: 's', text: L('bMuted') }) : null, q.spec ? h('i', { class: 's', text: L('bSpec') }) : null, room.match && q.status !== 'alive' && !q.spec ? h('i', { class: 's', text: L('dead') }) : null);
-        const name = q.acct ? h('button', { type: 'button', class: 'fzadm-p', 'data-fid': 'admin:player:' + q.name, text: q.name, onclick: () => selectAccount(q.acct) }) : h('b', { text: q.name + (q.bot ? '' : ' · ' + ctx.L('guest')) });
+        const name = q.acct ? h('button', { type: 'button', class: 'fzadm-p', 'data-fid': 'admin:player:' + q.name, text: q.name, onclick: () => selectAccount(q.acct) })
+          : q.gh ? h('button', { type: 'button', class: 'fzadm-p', 'data-fid': 'admin:guest:' + q.gh.slice(0, 6), text: q.name + ' · ' + ctx.L('guest'), onclick: () => { try { window.dispatchEvent(new CustomEvent('fz:admin-guest', { detail: q.gh })); } catch { /* old browser */ } } })       // the guest card (guest-admin-ui.js, INVITÉS)
+          : h('b', { text: q.name + (q.bot ? '' : ' · ' + ctx.L('guest')) });
         const open2 = st.open === code + ':' + q.id;
         li2.append(h('div', { class: 'fzlv-ph' }, h('i', { class: 'fzlv-t' + (q.team ? ' t' + q.team : '') }), name, tags, room.match ? h('small', { text: `${q.kills}/${q.deaths}` }) : null,
           room.match && !q.owner || (room.match && q.owner && q.acct === ctx.you()) ? B(L('pActs'), 'live:more:' + q.name, () => { st.open = open2 ? null : code + ':' + q.id; ctx.render(); }, 'fzlv-more', { 'aria-expanded': open2 ? 'true' : 'false' }) : null));
@@ -179,11 +205,11 @@ export function create(ctx) {
       box.append(h('p', { class: 'fzlv-st is-off', 'data-fid': 'live:maint-state', text: L('mOff') }));
       const seg = h('div', { class: 'fzlv-row', role: 'group', 'aria-label': L('mNoticeLbl') }, h('span', { class: 'fzadm-lbl', text: L('mNoticeLbl') }));
       for (const n of [0, 2, 5, 10]) seg.append(B(n ? L('mMin', { n }) : L('mNow'), 'live:maint-notice:' + n, () => { st.mNotice = n; ctx.render(); }, '', { 'aria-pressed': st.mNotice === n ? 'true' : 'false' }));
-      const dur = h('input', { type: 'number', min: '1', max: '480', value: String(st.mDur), 'data-fid': 'live:maint-dur', 'aria-label': L('mDur') }); dur.addEventListener('input', () => { st.mDur = Math.max(1, Math.min(480, Math.round(+dur.value || 1))); });
-      const msg = h('input', { type: 'text', maxlength: '200', value: st.mMsg, placeholder: L('mMsgPh'), 'data-fid': 'live:maint-msg', 'aria-label': L('mMsgPh') }); msg.addEventListener('input', () => { st.mMsg = msg.value; });
+      const dur = field('maint:dur', { type: 'number', min: '1', max: '480', value: String(st.mDur), 'data-fid': 'live:maint-dur', 'aria-label': L('mDur') }); if (!dur._w) { dur._w = 1; dur.addEventListener('input', () => { st.mDur = Math.max(1, Math.min(480, Math.round(+dur.value || 1))); }); }
+      const msg = field('maint:msg', { type: 'text', maxlength: '200', value: st.mMsg, placeholder: L('mMsgPh'), 'data-fid': 'live:maint-msg', 'aria-label': L('mMsgPh') }); if (!msg._w) { msg._w = 1; msg.addEventListener('input', () => { st.mMsg = msg.value; }); }
       const arm = st.arm === 'maint:start';
       box.append(seg, h('div', { class: 'fzlv-row' }, h('span', { class: 'fzadm-lbl', text: L('mDur') }), dur, msg),
-        h('div', { class: 'fzlv-row' }, B(arm ? L('mStartSure') : L('mStart'), 'live:maint-start', () => { if (armed('maint:start')) maintCmd({ op: 'start', notice: st.mNotice, dur: st.mDur, msg: st.mMsg.trim() }); }, 'is-red' + (arm ? ' is-arm' : ''))),
+        h('div', { class: 'fzlv-row' }, B(arm ? L('mStartSure') : L('mStart'), 'live:maint-start', () => { if (armed('maint:start')) { maintCmd({ op: 'start', notice: st.mNotice, dur: st.mDur, msg: st.mMsg.trim() }); st.mMsg = ''; dropField('maint:msg'); } }, 'is-red' + (arm ? ' is-arm' : ''))),
         h('p', { class: 'fzadm-hint', text: L('mNote') }));
     } else {
       box.append(h('p', { class: 'fzlv-st', 'data-fid': 'live:maint-state', text: m.phase === 'notice' ? L('mNotice', { t: mmss(m.zeroAt - t) }) : L('mOn', { t: mmss(m.until - t) }) }));
@@ -244,13 +270,15 @@ export function create(ctx) {
     const msgEl = h('p', { class: 'fzlv-msg', role: 'status', 'aria-live': 'polite' });
     say = t => { msgEl.textContent = t || ''; };
     ui._msg = msgEl; st.info = null; st.sel = null; st.room = room;
+    ui._top = h('div', { class: 'fzlv-sec' }); ui._room = h('div', { class: 'fzlv-sec' }); ui._ask = h('div', { class: 'fzlv-sec', 'data-fid': 'spec:form' }); ui._list = h('div', { class: 'fzlv-sec' }); ui._askKey = '';
+    ui.append(ui._top, msgEl, ui._room, ui._ask, ui._list);
     const g = game();
     const offs = [g.on('watchEnd', e => { endUi(e && e.why); }), g.on('quit', () => endUi('quit')), g.on('watchEsc', () => { try { const b = ui && ui.querySelector('button'); if (b) b.focus(); } catch { /* gone */ } })];
     ui._offs = offs;
     drawUi(); pollInfo();
     uiT = setInterval(() => { if (ui && !document.hidden) { pollInfo(); drawUi(); } }, 2000);
   }
-  function hideUi() { clearInterval(uiT); uiT = 0; if (ui) { for (const f of ui._offs || []) { try { f(); } catch { /* gone */ } } ui.remove(); ui = null; } say = () => {}; }
+  function hideUi() { clearInterval(uiT); uiT = 0; for (const k of [...fields.keys()]) if (k.startsWith('spec:')) dropField(k); if (ui) { for (const f of ui._offs || []) { try { f(); } catch { /* gone */ } } ui.remove(); ui = null; } say = () => {}; }
   function endUi(why) {
     if (!ui) return;
     const code = st.watchCode; hideUi(); st.watchCode = null;
@@ -261,26 +289,37 @@ export function create(ctx) {
     const r = await api('GET', '/api/admin/online');
     if (r.status === 200 && ui) { const rm = (r.j.rooms || []).find(x => x.code === st.watchCode); st.info = rm || null; st.you = r.j.you || null; drawUi(); }
   }
+  /** The form of the spectator panel (pause reason, room message): built when it opens, left alone by every redraw while it is open. */
+  function drawAsk(code) {
+    const want = st.ask && st.ask.code === code && (st.ask.kind === 'spause' || st.ask.kind === 'smsg') ? 'spec:' + st.ask.kind : '';
+    if (want === ui._askKey) return;
+    const old = ui._askKey; ui._askKey = want; ui._ask.textContent = ''; if (old) dropField(old);
+    if (!want) return;
+    const kind = st.ask.kind === 'spause' ? 'pause' : 'msg';
+    const close = () => { st.ask = null; drawUi(); const b = ui && ui.querySelector(kind === 'pause' ? '[data-fid="spec:pause"]' : '[data-fid="spec:msg"]'); if (b) b.focus(); };
+    const go = () => { const v = inp.value.trim(); if (kind === 'msg' && !v) { inp.focus(); return; } st.ask = null; drawUi(); cmd(kind === 'pause' ? { op: 'pause', code, reason: v } : { op: 'msg', code, text: v }); };
+    const inp = field(want, { type: 'text', maxlength: '200', placeholder: L(kind === 'pause' ? 'reasonPh' : 'msgPh'), 'aria-label': L(kind === 'pause' ? 'reasonPh' : 'msgPh'), 'data-fid': 'spec:ask' }, { enter: go, escape: close });
+    ui._ask.append(inp, h('div', { class: 'fzlv-row' }, B(kind === 'pause' ? L('confirmPause') : L('send'), 'spec:ask-ok', go, 'is-pri'), B(L('cancel'), 'spec:ask-no', close)));
+    setTimeout(() => { try { inp.focus(); } catch { /* gone */ } }, 0);
+  }
+  /** Redraws the buttons and the players only; the form (if open) and the focus in it are left alone. */
   function drawUi() {
     if (!ui) return;
-    const g = game(), sp = g && g.spectator, code = st.watchCode, rm = st.info, lv = rm && rm.live, keep = document.activeElement && ui.contains(document.activeElement) ? document.activeElement.dataset.fid : null;
-    const msgEl = ui._msg; ui.textContent = '';
-    ui.append(h('h3', null, L('sTitle'), h('small', { text: code || '' })), h('p', { text: L('sInvisible') }));
-    ui.append(h('div', { class: 'fzlv-row' }, B(L('sPrev'), 'spec:prev', () => { sp.next(-1); drawUi(); }), B(L('sNext'), 'spec:next', () => { sp.next(1); drawUi(); }),
-      B(L('sFree'), 'spec:free', () => { sp.setFree(!sp.free); drawUi(); }, '', { 'aria-pressed': sp && sp.free ? 'true' : 'false' }), B(L('sQuit'), 'spec:quit', () => { if (g) g.quit(); }, 'is-red')));
-    ui.append(h('p', { text: L('sHint') }), msgEl);
+    const g = game(), sp = g && g.spectator, code = st.watchCode, rm = st.info, lv = rm && rm.live;
+    const a = document.activeElement, keep = a && ui.contains(a) && !ui._ask.contains(a) ? a.dataset.fid : null;
+    ui._top.textContent = ''; ui._room.textContent = ''; ui._list.textContent = '';
+    ui._top.append(h('h3', null, L('sTitle'), h('small', { text: code || '' })), h('p', { text: L('sInvisible') }),
+      h('div', { class: 'fzlv-row' }, B(L('sPrev'), 'spec:prev', () => { sp.next(-1); drawUi(); }), B(L('sNext'), 'spec:next', () => { sp.next(1); drawUi(); }),
+        B(L('sFree'), 'spec:free', () => { sp.setFree(!sp.free); drawUi(); }, '', { 'aria-pressed': sp && sp.free ? 'true' : 'false' }), B(L('sQuit'), 'spec:quit', () => { if (g) g.quit(); }, 'is-red')),
+      h('p', { text: L('sHint') }));
     if (lv) {
-      ui.append(h('h4', { text: L('sRoom') + (lv.paused ? ' · ' + L('paused') : '') + (lv.left > 0 ? ' · ' + L('left', { t: mmss(lv.left) }) : '') }));
-      ui.append(h('div', { class: 'fzlv-row' }, lv.paused ? B(L('resume'), 'spec:resume', () => cmd({ op: 'resume', code }), 'is-pri') : B(L('pause'), 'spec:pause', () => { st.ask = { code, kind: 'spause' }; drawUi(); }),
-        B(L('msg'), 'spec:msg', () => { st.ask = { code, kind: 'smsg' }; drawUi(); }), B(st.arm === code + ':end' ? L('sure') : L('end'), 'spec:end', () => { if (armed(code + ':end')) cmd({ op: 'end', code }); }, 'is-red' + (st.arm === code + ':end' ? ' is-arm' : ''))));
-      if (st.ask && st.ask.code === code && (st.ask.kind === 'spause' || st.ask.kind === 'smsg')) {
-        const kind = st.ask.kind === 'spause' ? 'pause' : 'msg', inp = h('input', { type: 'text', maxlength: '200', placeholder: L(kind === 'pause' ? 'reasonPh' : 'msgPh'), 'data-fid': 'spec:ask' });
-        const go = () => { const v = inp.value.trim(); if (kind === 'msg' && !v) return; st.ask = null; cmd(kind === 'pause' ? { op: 'pause', code, reason: v } : { op: 'msg', code, text: v }); };
-        inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
-        ui.append(inp, h('div', { class: 'fzlv-row' }, B(kind === 'pause' ? L('confirmPause') : L('send'), 'spec:ask-ok', go, 'is-pri'), B(L('cancel'), 'spec:ask-no', () => { st.ask = null; drawUi(); })));
-        setTimeout(() => { try { inp.focus(); } catch { /* gone */ } }, 0);
-      }
-      ui.append(h('h4', { text: L('sPlayers') }));
+      ui._room.append(h('h4', { text: L('sRoom') + (lv.paused ? ' · ' + L('paused') : '') + (lv.left > 0 ? ' · ' + L('left', { t: mmss(lv.left) }) : '') }),
+        h('div', { class: 'fzlv-row' }, lv.paused ? B(L('resume'), 'spec:resume', () => cmd({ op: 'resume', code }), 'is-pri') : B(L('pause'), 'spec:pause', () => { st.ask = { code, kind: 'spause' }; drawUi(); }),
+          B(L('msg'), 'spec:msg', () => { st.ask = { code, kind: 'smsg' }; drawUi(); }), B(st.arm === code + ':end' ? L('sure') : L('end'), 'spec:end', () => { if (armed(code + ':end')) cmd({ op: 'end', code }); }, 'is-red' + (st.arm === code + ':end' ? ' is-arm' : ''))));
+    }
+    drawAsk(code);
+    if (lv) {
+      ui._list.append(h('h4', { text: L('sPlayers') }));
       const ul = h('ul'), cur = sp && sp.target ? sp.target.id : null;
       for (const q of lv.pl || []) {
         const li2 = h('li', { class: (q.id === cur ? 'is-cur' : '') + (q.status !== 'alive' ? ' is-dead' : ''), 'data-fid': 'spec:player:' + q.name });
@@ -290,7 +329,7 @@ export function create(ctx) {
         else li2.firstChild.append(B('…', 'spec:sel:' + q.name, () => { st.sel = q.id; drawUi(); }));
         ul.append(li2);
       }
-      ui.append(ul);
+      ui._list.append(ul);
     }
     if (keep) { const k = ui.querySelector(`[data-fid="${keep}"]`); if (k) k.focus(); }
   }

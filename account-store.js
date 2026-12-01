@@ -17,6 +17,11 @@
      [{ id, kind: 'set' | 'add' | 'del', field (whitelisted path, admin-server.js FIELDS), value, rev, at, by?, ack? }]
      rev = the sync revision the change made (a device that merged from a revision >= rev has it); ack = when a device first saved from such a
      revision. Kept 120 days, at most 40 entries (a device offline longer gets the synced part of the change through the profile anyway).
+   [front-classement] excl: the authoritative list of the exclusive items this account was granted (exclusive-data.js ids: season podium outfit,
+     finish and titles, exclusive pictures): [{ id, kind, at, by, season?, rank?, pending? }]. pending: a « récompense à venir » (the item is not
+     in the game yet; front-rank.js gives it when it ships): not owned until then. A record without the field (older than this) owns the
+     exclusive pictures its profile already holds (avOwned, given by an admin before), nothing else. title: the title shown next to the pseudo
+     (one of the granted titles, or absent). Both live only here: PUT /api/me strips what is not granted, the game server checks meta.ex.
    Never stored: email, name, picture, the raw Google id, raw session tokens (only their SHA-256).
    Sessions: 32 random bytes (base64url) given to the client once; 90 days; a session used more than 7 days after it was made is
    replaced by a new one (the old one keeps working 60 s for requests already on their way); at most 8 per account.
@@ -93,6 +98,18 @@ const banLive = (b, t) => !!b && (b.until === null || b.until > t);
 const ADJ_KEEP = 120 * DAY, ADJ_MAX = 40;
 /** Adjustments kept: the last 40 of the last 120 days. */
 const trimAdj = (list, t) => list.filter(a => isObj(a) && Number.isFinite(a.at) && t - a.at < ADJ_KEEP).slice(-ADJ_MAX);
+/* [front-classement] exclusive grants (exclusive-data.js). Without that file nothing is exclusive and nothing changes. */
+let EX = null; try { EX = require('./exclusive-data.js'); } catch { EX = null; }
+const EXCL_MAX = 200;
+/** The grant entries of a record: its excl list, or (older record) the exclusive pictures its profile holds. */
+function exclEntries(rec) {
+  if (Array.isArray(rec.excl)) return rec.excl.filter(e => isObj(e) && typeof e.id === 'string');
+  if (!EX || !isObj(rec.profile)) return [];
+  const p = rec.profile, out = [];
+  for (const id of new Set([...(Array.isArray(p.avOwned) ? p.avOwned : []), ...(typeof p.av === 'string' ? [p.av] : [])])) if (EX.kindOf(id) === 'avatar' && Array.isArray(p.avOwned) && p.avOwned.includes(id)) out.push({ id, kind: 'avatar', at: rec.updated || rec.created || 0, by: 'before' });
+  return out;
+}
+const exclIds = rec => new Set(exclEntries(rec).filter(e => !e.pending).map(e => e.id));
 
 /* ---------- the store ---------- */
 const EXITS = new Set(); let exitHooked = false;
@@ -123,6 +140,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   const index = rec => {
     const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, created: rec.created, seen: rec.seen || rec.updated || rec.created, ban: banShape(rec.ban), ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })),
       av: isObj(rec.profile) && typeof rec.profile.av === 'string' ? rec.profile.av.slice(0, 48) : null };       // the profile picture, for lists and the lobby (no disk read)
+    m.ex = exclIds(rec); m.ti = typeof rec.title === 'string' && m.ex.has(rec.title) ? rec.title : null;       // [front-classement] exclusive items owned and the title shown (the game loop reads these, never the disk)
     const old = meta.get(rec.id); if (old) for (const s of old.ses) if (bySession.get(s.h) === rec.id) bySession.delete(s.h);
     meta.set(rec.id, m); bySub.set(m.sub, rec.id); byPseudo.set(m.pk, rec.id); for (const s of m.ses) bySession.set(s.h, rec.id);
   };
@@ -234,6 +252,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
   function saveProfile(id, profile, base) {
     const rec = get(id); if (!rec) return null;
     if (base !== rec.rev) return { conflict: true, rev: rec.rev, profile: rec.profile, adj: rec.adj, pseudo: rec.pseudo };
+    if (!Array.isArray(rec.excl)) rec.excl = exclEntries(rec);       // [front-classement] an older record's grants are fixed before its profile changes
     const t = now(); rec.profile = profile; rec.rev += 1; rec.updated = t; rec.seen = t;
     if (Array.isArray(rec.adj)) for (const a of rec.adj) if (isObj(a) && !a.ack && Number.isInteger(a.rev) && base >= a.rev) a.ack = t;       // a device merged from a revision that carried it
     return { ok: true, rev: rec.rev, updated: t, saved: persist(rec) };
@@ -271,6 +290,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
       merges (and gets the adjustments) at its next sync. -> { rec, saved } | { err: 'format' | 'reserved' | 'blocked' | 'taken' } | null (no account). */
   function serverUpdate(id, u = {}) {
     const rec = get(id); if (!rec) return null;
+    if (!Array.isArray(rec.excl)) rec.excl = exclEntries(rec);       // [front-classement] an older record's grants are fixed before its profile changes
     if (u.pseudo !== undefined && u.pseudo !== rec.pseudo) {
       const why = checkPseudo(u.pseudo); if (why) return { err: why };
       const k = pseudoKey(u.pseudo), owner = byPseudo.get(k); if (owner && owner !== id) return { err: 'taken' };
@@ -285,6 +305,45 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     }
     const t = now(); rec.rev += 1; rec.updated = t;
     if (Array.isArray(u.adj) && u.adj.length) rec.adj = trimAdj([...(Array.isArray(rec.adj) ? rec.adj.filter(isObj) : []), ...u.adj.map(a => ({ ...a, rev: rec.rev, at: t }))], t);
+    if (isObj(u.excl)) applyExcl(rec, u.excl, t);       // [front-classement] in the same write as the items and Éclats they come with
+    if (u.title !== undefined) setTitleOn(rec, u.title);
+    return { rec, saved: persist(rec) };
+  }
+  /* ---------- [front-classement] exclusive grants and the title ---------- */
+  /** x: { add: [{ id, kind?, season?, rank?, pending?, by? }], del: [ids] }. An added id already granted is left as it is (a pending one becomes
+      owned when added again without pending). A removed title that was shown is taken off. */
+  function applyExcl(rec, x, t) {
+    const list = exclEntries(rec).map(e => ({ ...e }));
+    for (const id of Array.isArray(x.del) ? x.del : []) { for (let i = list.length - 1; i >= 0; i--) if (list[i].id === id) list.splice(i, 1); if (rec.title === id) delete rec.title; }
+    for (const a of Array.isArray(x.add) ? x.add : []) {
+      if (!isObj(a) || typeof a.id !== 'string' || (EX && !EX.isExclusive(a.id))) continue;
+      const had = list.find(e => e.id === a.id);
+      if (had) { if (had.pending && !a.pending) { delete had.pending; had.done = t; } continue; }
+      list.push({ id: a.id, kind: EX ? EX.kindOf(a.id) : String(a.kind || ''), at: t, by: String(a.by || '').slice(0, 40), ...(Number.isInteger(a.season) ? { season: a.season } : null), ...(Number.isInteger(a.rank) ? { rank: a.rank } : null), ...(a.pending ? { pending: true } : null) });
+    }
+    rec.excl = list.slice(-EXCL_MAX);
+  }
+  function setTitleOn(rec, title) { if (title === null) delete rec.title; else if (typeof title === 'string' && exclIds(rec).has(title) && EX && EX.kindOf(title) === 'title') rec.title = title; }
+  /** The exclusive items this account owns (memory). */
+  const exclOf = id => { const m = typeof id === 'string' ? meta.get(id) : null; return m && m.ex ? m.ex : new Set(); };
+  /** Does this account own this exclusive item (memory, safe on the game loop)? */
+  const hasExcl = (id, item) => exclOf(id).has(item);
+  /** The title shown next to the pseudo, or null (memory). */
+  const titleOf = id => { const m = typeof id === 'string' ? meta.get(id) : null; return m && m.ti && !banLive(m.ban, now()) ? m.ti : null; };
+  /** Titles shown by registered pseudos (memory): { pseudo: title id | null } for the pseudos that are accounts (lobby, scoreboard). */
+  function titlesOf(pseudos) {
+    const out = {};
+    for (const p of pseudos) { const id = typeof p === 'string' ? byPseudo.get(pseudoKey(p)) : null; if (id && meta.has(id) && !gone.has(id)) out[p] = titleOf(id); }
+    return out;
+  }
+  /** The grant entries (record), pending ones included. */
+  function exclList(id) { const rec = get(id); return rec ? exclEntries(rec).map(e => ({ ...e })) : []; }
+  /** The player chooses the title shown (a granted title, or null for none). -> { rec, saved } | { err: 'not_owned' } | null */
+  function setTitle(id, title) {
+    const rec = get(id); if (!rec) return null;
+    if (title !== null && !(typeof title === 'string' && exclIds(rec).has(title) && EX && EX.kindOf(title) === 'title')) return { err: 'not_owned' };
+    if (!Array.isArray(rec.excl)) rec.excl = exclEntries(rec);
+    setTitleOn(rec, title);
     return { rec, saved: persist(rec) };
   }
   /** A device that merged from revision `rev` has every adjustment up to it: acknowledged (account-server.js live). -> how many newly acknowledged. */
@@ -338,6 +397,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
     get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj, ipHash, noteIp, recentIps,
+    exclOf, hasExcl, titleOf, titlesOf, exclList, setTitle, metaOf: id => { const m = typeof id === 'string' ? meta.get(id) : null; return m && !gone.has(id) ? { pseudo: m.pseudo, av: m.av, ban: banLive(m.ban, now()), ti: titleOf(id) } : null; },       // [front-classement]
     get pendingWrites() { return pending.size + writing.size; },
   };
 }

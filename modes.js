@@ -1,8 +1,8 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc9.5';
-import { DICTS, LANGS } from './i18n.js?v=rc9.5';
-import { matchPay, endPay } from './economy.js?v=rc9.5';       // [eco] one place for the pay of every mode (economy.js)
+import { WEAPONS } from './data.js?v=rc9.6';
+import { DICTS, LANGS } from './i18n.js?v=rc9.6';
+import { matchPay } from './economy.js?v=rc9.6';       // [eco] one place for the pay of every mode (economy.js)
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -139,7 +139,7 @@ function makeCtx(E, cfg) {
     msg(text, kind) { E.hud.message(text, kind === 'good' ? MSG_GOOD : kind === 'bad' ? MSG_BAD : MSG_INFO); },
     // [eco] Economy: every in-match credit reward of every mode (kill, streak, objective, online score gain) goes through here and is scaled by
     // economy.js (was x3, players got far too many credits; now x0.3). The end bonus is scaled apart, in finish().
-    reward(n, reason) { n = matchPay(n); if (n > 0) { c.earned += n; E.reward(n, reason); } },
+    reward(n, reason) { n = matchPay(n); if (n > 0) { c.earned += n; E.reward(n, reason); } },       // [eco2] c.earned = performance points only; no credit is shown or paid during the match (payout.js, at the end)
     // Player kill bookkeeping shared by every offline mode. Returns true when the local player scored the kill.
     trackKill(e, credits, streaks) {
       const P = E.player, st = c.st;
@@ -161,9 +161,9 @@ function makeCtx(E, cfg) {
       if (c.ended) return;
       c.ended = true;
       c.prompt(null); c.progress(null);
-      { const b = endPay(bonus); if (b > 0) { c.earned += b; E.reward(b, title); } }       // [eco] end bonus: win / draw / loss, scaled by economy.js
+      // [eco2] the per-mode end bonus is gone: victory / participation are paid by payout.js from won (the `bonus` argument is kept for the callers)
       const xp = Math.round(c.st.score * 0.5) + (won === true ? 300 : won === null ? 180 : 100);
-      E.endMatch({ won, title, stats, credits: c.earned, xp });
+      E.endMatch({ won, title, stats, perf: c.earned, xp });
     },
     cleanup() {
       for (let i = 0; i < subs.length; i++) { try { subs[i](); } catch { /* listener already gone */ } }
@@ -207,7 +207,7 @@ function setOrder(a, type, x, z, radius, actor) {
 }
 function setRules(E, autoRespawn, regen) {
   const r = E.rules || (E.rules = {});
-  r.friendlyFire = false; r.autoRespawn = autoRespawn; r.respawnDelay = 3; r.regen = regen; r.playerLoadout = true; r.frozen = false;
+  r.friendlyFire = false; r.autoRespawn = autoRespawn; r.respawnDelay = 3; r.regen = false && regen; r.playerLoadout = true; r.frozen = false;       // [no-regen] owner 1/12: never in any mode (health comes back only from items)
 }
 function board(c, teams) {
   const E = c.E, A = E.actors, rows = [];
@@ -1419,7 +1419,7 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc9.5'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc9.6'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));

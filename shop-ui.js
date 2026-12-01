@@ -1,16 +1,22 @@
 // FRONT ZÉRO — the shop: weapons, equipment, finishes, outfits and sets, each sold separately for credits, with one large 3D preview.
 // Loaded on demand from menu.js. The preview draws with the game's WebGL context into an offscreen target (no second context) and is released on close or when a match loads.
 // No payment code, provider, link or real-money button exists here. No random boxes.
+// [no-p2w] NO PAY-TO-WIN (owner, 01/12): the shop sells cosmetics only (finishes, outfits, their sets). The weapons and equipment tabs are gone: every weapon is
+// free for everyone, equipment and accessories are earned by level (ARSENAL in the menu). The legend says so on every tab.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc9.5';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold } from './cosmetics.js?v=rc9.5';
-import * as EC from './eclats.js?v=rc9.5';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc9.5';
-import { createWeaponPreview } from './guns.js?v=rc9.5';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc9.5';
-import { createSoldier, outfitHook } from './soldier.js?v=rc9.5';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc9.5';
-import './gear-data.js?v=rc9.5';
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc9.6';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc9.6';
+import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc9.6';       // [armes-1p] the « Mêlée » tab: looks for the base knife
+/* [champion-s1] exclusive rewards of the living front (never sold): a lock and « Exclusif — récompense du Front vivant, saison N » until owned */
+const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
+const lockEl = () => { const s = document.createElement('span'); s.style.display = 'inline-flex'; s.innerHTML = LOCK_SVG; return s.firstChild; };
+import * as EC from './eclats.js?v=rc9.6';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc9.6';
+import { createWeaponPreview } from './guns.js?v=rc9.6';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc9.6';
+import { createSoldier, outfitHook } from './soldier.js?v=rc9.6';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc9.6';
+import './gear-data.js?v=rc9.6';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -112,6 +118,7 @@ const CSS2 = `
 .fzs-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 0;font-size:13.5px;color:var(--dim)}
 .fzs-legend span{display:inline-flex;align-items:center;gap:5px}
 .fzs-legend .fz-ec{font-size:15px}
+.fzs-legend .fzs-fair{flex:1 1 100%;display:flex;align-items:center;gap:7px;color:var(--green);font-weight:600}.fzs-fair::before{content:"";flex:none;width:8px;height:8px;background:currentColor;transform:rotate(45deg)}
 .fzs-lg-cr{font-size:16px;color:var(--amber)}
 .fzs-lg-pass{padding:0 5px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9fc0e8;border:1px solid #9fc0e8}
 .fzs-intro{display:grid;gap:5px;margin:0 0 12px;padding:9px 12px;border-left:3px solid var(--line2);background:rgba(255,255,255,.03)}
@@ -124,6 +131,12 @@ const CSS2 = `
 .fzs-passmark{position:absolute;right:6px;top:6px;z-index:2;padding:0 6px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0f1a26;background:#9fc0e8}
 .fzs-ownmark{position:absolute;right:6px;top:6px;z-index:2;display:grid;place-items:center;width:22px;height:22px;font-size:14px;font-weight:800;line-height:1;color:#10190a;background:var(--green);border-radius:50%}
 .fzs-card.is-pass{border-left-color:#9fc0e8}
+.fzs-sec.is-excl .fzs-sech,.fzs-excl{color:#ff8a9c}
+.fzs-exclmark{position:absolute;right:6px;top:6px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:0 6px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff3d2;background:linear-gradient(90deg,#ff3f5f,#a8183a);box-shadow:inset 0 -1px 0 #e8bf5a}
+.fzs-exclmark svg,.fzs-excl svg{width:11px;height:11px;flex:none}
+.fzs-card.is-excl{border-left-color:#ff3f5f}
+.fzs-card.is-excl.is-locked .fzs-pic img{filter:saturate(.7) brightness(.72)}
+.fzs-desc.fzs-excl{display:flex;gap:7px;align-items:flex-start}
 .fzs-kind{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
 .fzs-kind>b{font-size:13.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--sand)}
 .fzs-mine{font-size:20px;color:var(--green)}
@@ -197,7 +210,7 @@ void main(){vec4 c=texture2D(t,vUv);vec3 bg;
  if(uStage>.5)bg=backdrop(vUv);else{vec2 p=vUv-.5;float r=dot(p,p);bg=mix(vec3(.105,.115,.095),vec3(.018,.02,.02),clamp(r*3.,0.,1.));}
  vec3 col=aces(c.rgb*1.05)+bg*(1.-clamp(c.a,0.,1.));gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);}`;
 /** Neon colour of a rarity: its own colour, brightened (common's grey would look dead as a light). */
-export const ringColorOf = rarity => ({ common: 0x9fe7e0, uncommon: 0x7be07a, rare: 0x5cb2ff, epic: 0xc187ff, legendary: 0xffb43a })[rarity] || 0x9fe7e0;
+export const ringColorOf = rarity => ({ common: 0x9fe7e0, uncommon: 0x7be07a, rare: 0x5cb2ff, epic: 0xc187ff, legendary: 0xffb43a, prestige: 0xbfe4ff, front: 0xff3f5f })[rarity] || 0x9fe7e0;
 export function createStudio(renderer, canvas, opts = {}) {
   const gl = renderer.getContext(); if (!gl || gl.isContextLost()) throw new Error('no WebGL context');
   const ctx2d = canvas.getContext('2d', { alpha: false }), W = canvas.width, H = canvas.height, scene = new THREE.Scene(), pivot = new THREE.Group(); scene.add(pivot);
@@ -320,7 +333,7 @@ export const zoomHint = T => { let coarse = false; try { coarse = matchMedia('(p
 export function attachZoom(view, canvas, get, T, o) { return attachShotControls(view, canvas, get, T, o); }
 
 /* ---------- the screen ---------- */
-const TABS = [['weekly', 'store.tab.weekly'], ['weapons', 'store.tab.weapons'], ['gear', 'store.tab.gear'], ['finishes', 'store.tab.finishes'], ['outfits', 'store.tab.outfits'], ['sets', 'store.tab.sets']];
+const TABS = [['weekly', 'store.tab.weekly'], ['finishes', 'store.tab.finishes'], ['outfits', 'store.tab.outfits'], ['melee', 'store.tab.melee'], ['sets', 'store.tab.sets']];       // [armes-1p] melee: cosmetics of the base knife       // [no-p2w] no ARMES / ÉQUIPEMENTS: nothing that changes a fight is sold
 const SLOT_ORDER = ['L', 'T', 'M'];
 const gearPic = id => new URL('map-shots/gear-' + id + '.webp', import.meta.url).href;
 const shotUrl = id => new URL(`weapon-shots/${encodeURIComponent(id)}.webp`, import.meta.url).href;
@@ -334,7 +347,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc9.5'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc9.6'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -375,8 +388,11 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js?v=rc9.5'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc9.6'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
+  let gvMod = null, gv = null;       // [shop-groups] TENUES and REVÊTEMENTS: one card per model, its page with every variant (shop-groups-ui.js); without it, the flat list
+  try { gvMod = await import('./shop-groups-ui.js?v=rc9.6'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
+  const gvSafe = (fn, fb) => { try { return fn(); } catch (e) { console.warn('[shop] models', e); return fb; } };
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;
   const outLabel = o => (o.colorway ? (T('outfit.' + o.id) !== 'outfit.' + o.id ? T('outfit.' + o.id) : `${o.name} ${o.colorway}`) : outfitName(o));       // a colourway with its own i18n label uses it
@@ -386,7 +402,7 @@ export async function openShop(deps) {
   let week = null, fresh = new Set();
   const refreshWeek = () => { week = weeklyRotation(pool); const prev = weeklyRotation(pool, new Date(week.start.getTime() - 864e5)); fresh = new Set(week.keys.filter(k => !prev.keys.includes(k))); };
   refreshWeek();
-  const st = { tab: 'weekly', filter: 'all', status: 'all', sel: { weapons: profile.data.primary, gear: gearIds[0] || null, finishes: 'ecl_jaune', outfits: profile.data.outfit, sets: sets[0]?.id || null, weekly: week.featured }, target: profile.data.primary };
+  const st = { tab: 'weekly', filter: 'all', status: 'all', sel: { weapons: profile.data.primary, gear: gearIds[0] || null, finishes: 'ecl_jaune', outfits: profile.data.outfit, melee: (profile.meleeOf && profile.meleeOf()) || MELEE_IDS[0], sets: sets[0]?.id || null, weekly: week.featured }, target: profile.data.primary };
   const root = el('div', { class: 'fzs' + (document.querySelector('[data-fid="pass:screen"]') ? ' is-sub' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': T('store.title'), 'data-fid': 'shop:screen' });       // [menus-0112] is-sub: opened from the pass, RETOUR (back to the pass) stays
   const glCanvas = engine && engine.internals && engine.internals.renderer ? engine.internals.renderer.domElement : null;
   let closed = false, cur = null, curKey = '', load = 0, dlg = null, toastT = 0, offLoad = null, previewTimer = 0;
@@ -406,6 +422,7 @@ export async function openShop(deps) {
     if (it.kind === 'weapon') return { type: 'weapon', id: it.id, fin: profile.finOf(it.id) };
     if (it.kind === 'finish') return { type: 'weapon', id: st.target, fin: it.id };
     if (it.kind === 'gear') return { type: 'gear', id: it.id };
+    if (it.kind === 'melee') return { type: 'weapon', id: MELEE_BASE, melee: it.id };       // [armes-1p]
     if (it.kind === 'outfit') return { type: 'soldier', outfit: it.id, weaponId: profile.data.primary, fin: profile.finOf(profile.data.primary) };
     const s = it.set; return { type: 'soldier', outfit: s.outfit, weaponId: profile.data.primary, fin: s.finishes[0] };
   }
@@ -419,8 +436,8 @@ export async function openShop(deps) {
   async function applyPreview() {
     if (closed || !glCanvas || engine.running || engine.loading) return;
     const w = wanted(); if (!w) return;
-    const key = w.type === 'weapon' ? `w:${w.id}` : w.type === 'gear' ? `g:${w.id}` : `s:${w.outfit}:${w.weaponId}:${w.fin || ''}`;
-    fallback.src = w.type === 'weapon' ? shotUrl(w.id) : w.type === 'gear' ? gearPic(w.id) : shotUrl(w.weaponId);
+    const key = w.type === 'weapon' ? `w:${w.id}${w.melee ? ':' + w.melee : ''}` : w.type === 'gear' ? `g:${w.id}` : `s:${w.outfit}:${w.weaponId}:${w.fin || ''}`;
+    fallback.src = w.type === 'weapon' ? shotUrl(w.melee || w.id) : w.type === 'gear' ? gearPic(w.id) : shotUrl(w.weaponId);
     if (key === curKey && cur) { if (w.type === 'weapon') { if (w.fin) await prepareFinishes([w.fin]); if (!closed && cur && curKey === key) cur.obj.setFinish(w.fin); } return; }
     const tok = ++load; dropPreview(); curKey = key;
     try {
@@ -429,7 +446,7 @@ export async function openShop(deps) {
       let p;
       if (w.type === 'weapon') {
         const def = WEAPONS.find(x => x.id === w.id); if (!def) return;
-        p = { obj: createWeaponPreview(R, canvas, profile.armed ? profile.armed(def) : def, shotOpts(!stillFx())) }; cur = p; held(p);
+        p = { obj: createWeaponPreview(R, canvas, profile.armed ? profile.armed(def) : def, shotOpts(!stillFx(), w.melee ? { melee: w.melee } : undefined)) }; cur = p; held(p);
         p.obj.setFinish('ecl_rouge');         // both kinds of finished material exist while the shaders link: changing finish later compiles nothing
         finishTexture('ecl_rouge');
         if (!(await p.obj.start(profile.armed ? profile.armed(def) : def)) || tok !== load) { if (cur === p) dropPreview(); return; }
@@ -460,26 +477,28 @@ export async function openShop(deps) {
     if (tab === 'gear') { const g = GX && GX.ITEMS[id]; return g ? { kind: 'gear', id, g, name: GX.nameOf(id, lang()), sub: GX.slotName(g.slot, lang()), rarity: null, q: profile.quote('gear', id) } : null; }
     if (tab === 'finishes') { const f = finishById(id); return f ? { kind: 'finish', id, f, name: finishName(f, lang()), sub: pickLang(rarityOf(f.rarity).n, lang()), rarity: f.rarity, q: profile.quote('finish', id) } : null; }
     if (tab === 'outfits') { const o = outfitById(id); return o ? { kind: 'outfit', id, o, name: outLabel(o), sub: pickLang(rarityOf(outfitRarity(o)).n, lang()) + (o.mapName ? ' · ' + o.mapName : ''), rarity: outfitRarity(o), q: profile.quote('outfit', id) } : null; }
+    if (tab === 'melee') { const m = meleeById(id); return m ? { kind: 'melee', id, m, name: meleeName(id, lang()), sub: pickLang(rarityOf(m.rarity).n, lang()), rarity: m.rarity, q: profile.quote('melee', id) } : null; }       // [armes-1p]
     const s = sets.find(x => x.id === id); if (!s) return null;
     const o = outfitById(s.outfit); return { kind: 'set', id, set: s, o, name: pickLang(s.n, lang()), sub: T('store.setParts', { n: 1 + s.finishes.length }), rarity: outfitRarity(o), q: profile.quote('set', id, s) };
   };
   const selected = () => itemOf(st.tab, st.sel[st.tab]);
-  const tabIds = () => (st.tab === 'weekly' ? week.keys : st.tab === 'weapons' ? weaponList().map(w => w.id) : st.tab === 'gear' ? gearIds : st.tab === 'finishes' ? FINISHES.map(f => f.id) : st.tab === 'outfits' ? allOutfits().map(o => o.id) : sets.map(s => s.id));
+  const tabIds = () => (st.tab === 'weekly' ? week.keys : st.tab === 'weapons' ? weaponList().map(w => w.id) : st.tab === 'gear' ? gearIds : st.tab === 'finishes' ? FINISHES.map(f => f.id) : st.tab === 'outfits' ? allOutfits().map(o => o.id) : st.tab === 'melee' ? MELEE_IDS.slice() : sets.map(s => s.id));
   const filters = () => {
-    if (st.tab === 'weekly') return [];
+    if (st.tab === 'weekly' || st.tab === 'melee') return [];
     if (st.tab === 'weapons') { const cats = WEAPON_CATS.filter(c => weaponList().some(w => w.cat === c.id)); return cats.map(c => [c.id, T('weaponCat.' + c.id) === 'weaponCat.' + c.id ? c.name : T('weaponCat.' + c.id), it => it.w.cat === c.id]); }
     if (st.tab === 'gear') return SLOT_ORDER.map(s => [s, GX.slotName(s, lang()), it => it.g.slot === s]);
     if (st.tab === 'finishes') return FINISH_GROUPS.map(g => [g.id, pickLang(g.n, lang()), it => g.test(it.f)]);
+    if (st.tab === 'outfits' && gv) return [['base', T('store.fBase'), it => !it.o.colorway], ['coll', gv.label('fColl'), it => !!it.o.colorway && typeof it.o.map !== 'string' && !it.q.exclusive], ['maps', T('store.fMaps'), it => !!it.o.colorway && typeof it.o.map === 'string']];       // [shop-groups] one card per set already: the per-set chips became the search
     if (st.tab === 'outfits') return [['base', T('store.fBase'), it => !it.o.colorway], ...fitSets.filter(f => !f.map).map(f => [f.id, f.name, it => !!it.o.colorway && (it.o.setId || 'eclipse') === f.id]),       // one filter per set (COLOSSE is the outfit, never the Colosse H-50 pistol)
       ...(fitSets.some(f => f.map) ? [['maps', T('store.fMaps'), it => !!it.o.colorway && typeof it.o.map === 'string']] : [])];       // the map-themed sets (outfit-map-*.js) share one filter; each shows its map under its name
     return [['eclipse', 'ÉCLIPSE', it => it.set.family === 'eclipse'], ['base', T('store.fBase'), it => it.set.family !== 'eclipse']];
   };
-  const isOn = it => it.kind === 'weapon' ? [profile.data.primary, profile.data.secondary].includes(it.id) : it.kind === 'gear' ? profile.data.gx[it.g.slot] === it.id : it.kind === 'finish' ? profile.data.cos.w[st.target] === it.id : it.kind === 'outfit' ? profile.outfitWorn(it.id) : profile.outfitWorn(it.set.outfit) && it.set.finishes.includes(profile.data.cos.w[profile.data.primary]);
+  const isOn = it => it.kind === 'melee' ? !!profile.meleeOf && profile.meleeOf() === it.id : it.kind === 'weapon' ? [profile.data.primary, profile.data.secondary].includes(it.id) : it.kind === 'gear' ? profile.data.gx[it.g.slot] === it.id : it.kind === 'finish' ? profile.data.cos.w[st.target] === it.id : it.kind === 'outfit' ? profile.outfitWorn(it.id) : profile.outfitWorn(it.set.outfit) && it.set.finishes.includes(profile.data.cos.w[profile.data.primary]);
   // rc8: « Possédé » (label and filter) = really owned; the TEST_UNLOCK_ALL unlocks are not « owned » (q.mine from shop-ledger.js)
   const mine = q => (q.mine === undefined ? q.owned && !q.test : !!q.mine);
   const buyable = q => !mine(q) && !q.notSold && q.known !== false && q.levelOk && q.missing === 0;
   const inCat = () => { const all = tabIds().map(id => itemOf(st.tab, id)).filter(Boolean), f = filters().find(x => x[0] === st.filter); return f ? all.filter(it => f[2](it)) : all; };
-  const visible = () => inCat().filter(it => st.status === 'owned' ? mine(it.q) : st.status === 'buy' ? buyable(it.q) : true);
+  const visible = () => inCat().filter(it => st.status === 'owned' ? mine(it.q) : st.status === 'buy' ? buyable(it.q) : true).filter(it => !gv || gvSafe(() => gv.match(it), true));       // [shop-groups] the search
   /** Why the list is empty, and the way out (Tout afficher). */
   function emptyWhy() {
     const items = inCat();
@@ -499,7 +518,7 @@ export async function openShop(deps) {
   const swatchJobs = [];
   let swatchRun = false;
   const pumpSwatches = () => { if (swatchRun) return; swatchRun = true; const step = () => { if (closed || !swatchJobs.length) { swatchRun = false; return; } const j = swatchJobs.shift(); if (j.c.isConnected) { try { drawSwatch(j.c, j.id); } catch { /* the card keeps its colour */ } } setTimeout(step, 0); }; setTimeout(step, 0); };
-  const priceText = q => (q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
+  const priceText = q => (q.exclusive ? pickLang(EXCLUSIVE_TEXT.mark, lang()) : q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
   const priceNode = q => (q.notSold || q.cost === 0 ? priceText(q) : EC.amountEl(q.cur, q.cost, lang()));       // [eclats] Éclats: number + shard icon, credits: number + ₡
   const premium = q => q.cur === 'eclats' && !q.notSold;
   const limitedText = () => { const ms = Math.max(0, week.end - Date.now()), h = Math.floor(ms / 36e5); return h >= 24 ? EC.tx('limited', lang(), { d: Math.floor(h / 24) }) : EC.tx('limitedH', lang(), { h: Math.max(1, h) }); };       // « Part dans 3 j »
@@ -514,6 +533,7 @@ export async function openShop(deps) {
     const box = el('span', { class: 'fzs-pic' });
     if (it.kind === 'weapon') box.append(el('img', { alt: '', loading: 'lazy', src: shotUrl(it.id), onerror: e => e.target.remove() }));
     else if (it.kind === 'gear') box.append(el('img', { alt: '', loading: 'lazy', src: gearPic(it.id), onerror: e => e.target.remove() }));
+    else if (it.kind === 'melee') { box.append(el('span', { class: 'fzs-sw' }, [it.m.pal.blade, it.m.pal.handle, it.m.pal.accent].map(c => el('i', { style: `background:${hex(c)}` })))); box.append(el('img', { class: 'fzs-fin', alt: '', loading: 'lazy', decoding: 'async', src: shotUrl(it.id), onerror: e => e.target.remove() })); }       // [armes-1p] its studio picture over its colours
     else if (it.kind === 'finish') { finishPic(box, it.id, ''); if (it.f.family === 'eclipse') box.append(el('i', { class: 'fzs-acc', style: `background:${hex(it.f.accent)}` })); }       // the eight ÉCLIPSE differ by their accent colour
     else {
       const o = it.o, cols = o && Array.isArray(o.c) ? o.c : o && o.palette ? [o.palette.cloth, o.palette.plate, o.palette.accent] : [0x444444, 0x333333, 0x222222], sw = el('span', { class: 'fzs-sw' }, cols.map(c => el('i', { style: `background:${hex(c)}` })));
@@ -529,20 +549,22 @@ export async function openShop(deps) {
     const stateEl = on ? el('span', { class: 'fzs-state on', text: T('store.equipped') }) : mine(q) ? el('span', { class: 'fzs-state own', text: T('store.owned') }) : !q.levelOk ? el('span', { class: 'fzs-state lock', text: T('store.lvlShort', { n: q.level }) }) : q.level > 1 ? el('span', { class: 'fzs-state', text: T('store.lvlShort', { n: q.level }) }) : null;
     const pic = picture(it); if (st.tab === 'weekly' && fresh.has(key)) pic.append(el('span', { class: 'fzs-new', text: T('store.new') }));
     if (st.tab === 'weekly' && premium(q) && !mine(q)) pic.append(el('span', { class: 'fzs-lim', 'data-fid': 'shop:limited', text: limitedText() }));       // [eclats] limited time: the countdown of the week
-    if (q.notSold) pic.append(el('span', { class: 'fzs-passmark', text: T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
+    if (q.exclusive && !mine(q)) pic.append(el('span', { class: 'fzs-exclmark', 'data-fid': 'shop:exclusive' }, lockEl(), pickLang(EXCLUSIVE_TEXT.mark, lang())));       // [champion-s1] locked until owned
+    else if (q.notSold && !q.exclusive) pic.append(el('span', { class: 'fzs-passmark', text: T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
     else if (mine(q)) pic.append(el('span', { class: 'fzs-ownmark', 'aria-hidden': 'true', text: '✓' }));
     const sub = st.tab === 'weekly' ? `${kindName(it)} · ${it.sub}` : it.sub;       // [menus-0112] the week mixes kinds: say what each one is
-    return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}${q.notSold ? ' is-pass' : premium(q) ? ' is-ec' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
+    return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}${q.exclusive ? ' is-excl' + (mine(q) ? '' : ' is-locked') : q.notSold ? ' is-pass' : premium(q) ? ' is-ec' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
       feat ? el('span', { class: 'fzs-flag', text: T('store.featured') }) : null, q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('span', { class: 'fzs-mark', text: T('store.testMark') }) : null, pic,
       el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: it.name }), el('span', { class: 'fzs-sub', text: sub }),
-        el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}` }, q.notSold ? priceText(q) : mine(q) ? '' : priceNode(q)), stateEl)));
+        el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.exclusive ? ' fzs-excl' : q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}` }, q.notSold ? priceText(q) : mine(q) ? '' : priceNode(q)), stateEl)));
   }
   /* [menus-0112] what an item is, its currency in words, the week's end as a date */
   const kindName = it => T('store.kind.' + it.kind);
   const curWord = q => (q.cur === 'eclats' ? EC.tx('name', lang()) : T('store.cur.credits'));
   const weekDate = () => { try { return new Intl.DateTimeFormat(lang(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(week.end - 60000)); } catch { return new Date(week.end - 60000).toLocaleString(); } };
   const legend = () => el('p', { class: 'fzs-legend', 'data-fid': 'shop:legend' },
-    el('span', null, el('b', { class: 'fzs-lg-cr', text: '₡' }), ' ', T('store.legendCr')), el('span', null, EC.iconEl(), ' ', T('store.legendEc')), el('span', null, el('b', { class: 'fzs-lg-pass', text: T('store.passMark') }), ' ', T('store.legendPass')));
+    el('span', null, el('b', { class: 'fzs-lg-cr', text: '₡' }), ' ', T('store.legendCr')), el('span', null, EC.iconEl(), ' ', T('store.legendEc')), el('span', null, el('b', { class: 'fzs-lg-pass', text: T('store.passMark') }), ' ', T('store.legendPass')),
+    el('span', { class: 'fzs-fair', 'data-fid': 'shop:fair', text: T('store.fair') }));       // [no-p2w] « Toutes les armes sont disponibles pour tout le monde. La boutique ne vend que de l'apparence. »
   function drawTabs() {
     tabsEl.replaceChildren(...TABS.map(([id, key]) => el('button', { type: 'button', class: 'fzs-tab', role: 'tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': `shop:tab:${id}`, onclick: () => { if (st.tab !== id) { st.tab = id; st.filter = 'all'; st.status = 'all'; sfx('ui'); draw(); syncPreview(); } } }, T(key))));
     tabsEl.onkeydown = e => { const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return; e.preventDefault(); const i = TABS.findIndex(t => t[0] === st.tab), nx = TABS[(i + step + TABS.length) % TABS.length][0]; st.tab = nx; st.filter = 'all'; st.status = 'all'; draw(); syncPreview(); tabsEl.querySelector(`[data-fid="shop:tab:${nx}"]`)?.focus(); };
@@ -551,36 +573,47 @@ export async function openShop(deps) {
     balEl.replaceChildren(el('span', { class: 'fzs-lvl', text: T('store.level', { n: profile.level }) }), el('span', { class: 'fzs-cr', 'data-fid': 'shop:credits' }, el('small', { text: T('store.balance') }), el('b', { text: `${num(profile.data.cr)} ₡` })),
       el('span', { class: 'fzs-ec', 'data-fid': 'shop:eclats', 'aria-label': EC.tx('balAria', lang(), { n: num(EC.balanceOf(profile)) }) }, el('small', { text: EC.tx('name', lang()) }), el('b', null, EC.amountEl('eclats', EC.balanceOf(profile), lang()), el('button', { type: 'button', class: 'fzs-ecplus', 'data-fid': 'shop:eclats-plus', 'aria-label': EC.tx('get', lang()), title: EC.tx('get', lang()), onclick: getEclats }, '+'))));
   }
+  let countEl = null;
+  const resultsEl = el('div', { class: 'fzs-results' });       // [shop-groups] the sections under the controls: redrawn alone by the sort and the search (the search box keeps the focus)
   function drawList() {
+    if (gv && gvSafe(() => gv.drawPage(), false)) return;       // [shop-groups] a model's page: all its variants
     // rc8: two labelled controls (Catégorie: chips | Afficher: a segmented switch with the count) and an empty state that says why, with Tout afficher
     const top = listEl.scrollTop, cats = filters(), sx = listEl.querySelector('.is-cat .fzs-chips')?.scrollLeft || 0;
     const again = fid => { drawList(); listEl.querySelector(`[data-fid="${fid}"]`)?.focus({ preventScroll: true }); };       // the pressed control keeps the focus (keyboard, pad)
     const chip = (group, id, label) => el('button', { type: 'button', class: 'fzs-chip', 'aria-pressed': st[group] === id ? 'true' : 'false', 'data-fid': `shop:${group}:${id}`, onclick: () => { st[group] = id; sfx('ui'); again(`shop:${group}:${id}`); } }, label);
     const seg = (id, label) => el('button', { type: 'button', 'aria-pressed': st.status === id ? 'true' : 'false', 'data-fid': `shop:status:${id}`, onclick: () => { st.status = id; sfx('ui'); again(`shop:status:${id}`); } }, label);
-    const items = visible(), reset = () => { st.filter = 'all'; st.status = 'all'; sfx('ui'); drawList(); listEl.querySelector('[data-fid="shop:status:all"]')?.focus({ preventScroll: true }); };
     const bar = el('div', { class: 'fzs-filters' },
       ...(cats.length ? [el('div', { class: 'fzs-frow is-cat', role: 'group', 'aria-label': T('store.catLabel') }, el('span', { class: 'fzs-flabel', text: T('store.catLabel') }), el('div', { class: 'fzs-chips' }, chip('filter', 'all', T('store.catAll')), ...cats.map(c => chip('filter', c[0], c[1]))))] : []),
       el('div', { class: 'fzs-frow' }, el('span', { class: 'fzs-flabel', text: T('store.showLabel') }),
         el('div', { class: 'fzs-chips' }, el('div', { class: 'fzs-seg', role: 'group', 'aria-label': T('store.showLabel') }, seg('all', T('store.statusAll')), seg('buy', T('store.statusBuy')), seg('owned', T('store.statusOwned'))),
-          el('span', { class: 'fzs-count', 'data-fid': 'shop:count', 'aria-live': 'polite', text: !items.length ? '' : items.length === 1 ? T('store.count1') : T('store.count', { n: items.length }) }))));
+          countEl = el('span', { class: 'fzs-count', 'data-fid': 'shop:count', 'aria-live': 'polite' }))));
+    if (gv && gv.on(st.tab)) { const tb = gvSafe(() => gv.toolbar(), null); if (tb) bar.append(tb); }       // [shop-groups] Trier (Rareté / Prix / Nom / Nouveautés) + the search
+    fillResults();
+    listEl.replaceChildren(
+      ...(st.tab !== 'weekly' ? [el('div', { class: 'fzs-intro' }, el('p', { 'data-fid': 'shop:intro', text: T('store.intro.' + st.tab) }), legend())] : []),       // replaceChildren would print a null
+      bar, resultsEl);
+    listEl.scrollTop = top; if (sx) { const sc = bar.querySelector('.is-cat .fzs-chips'); if (sc) sc.scrollLeft = sx; }       // phone: the category strip stays where it was
+  }
+  /** The list's sections (or its empty state) for the tab, its filters and the search, and the count. */
+  function fillResults() {
+    const items = visible(), grouped = !!(gv && gv.on(st.tab)), reset = () => { st.filter = 'all'; st.status = 'all'; sfx('ui'); drawList(); listEl.querySelector('[data-fid="shop:status:all"]')?.focus({ preventScroll: true }); };
     const empty = () => el('div', { class: 'fzs-empty', 'data-fid': 'shop:empty' }, el('p', { text: emptyWhy() }),
       st.filter !== 'all' || st.status !== 'all' ? el('button', { type: 'button', class: 'fzs-reset', 'data-fid': 'shop:showall', onclick: reset }, T('store.showAll')) : null);
     // [menus-0112] clear sections: the week = À la une, then one section per kind; finishes, outfits and sets = on sale, then the season pass's (not for sale)
     const section = (title, list, fid, extra) => el('section', { class: `fzs-sec${extra ? ' ' + extra : ''}`, 'data-fid': fid }, el('h4', { class: 'fzs-sech' }, el('span', { text: title }), el('small', { text: list.length === 1 ? T('store.count1') : T('store.count', { n: list.length }) })), el('div', { class: 'fzs-grid' }, list.map(card)));
+    const saleOf = (title, list) => (grouped ? gvSafe(() => gv.grid(title, list), null) : null) || (title ? section(title, list, 'shop:sec:sale') : el('div', { class: 'fzs-grid' }, list.map(card)));       // [shop-groups] one card per model
     let body;
-    if (!items.length) body = [empty()];
+    if (!items.length) body = [grouped && gv.query() ? gv.noMatch() : empty()];
     else if (st.tab === 'weekly') {
       const feat = items.filter(it => it.key === week.featured), rest = items.filter(it => it.key !== week.featured);
       body = [feat.length ? section(T('store.featured'), feat, 'shop:sec:featured', 'is-feat') : null,
         ...['outfit', 'finish', 'set'].map(k => { const l = rest.filter(it => it.kind === k); return l.length ? section(T('store.tab.' + (k === 'finish' ? 'finishes' : k + 's')), l, 'shop:sec:' + k) : null; })].filter(Boolean);
     } else {
-      const sale = items.filter(it => !it.q.notSold), pass = items.filter(it => it.q.notSold);
-      body = pass.length ? [sale.length ? section(T('store.secSale'), sale, 'shop:sec:sale') : null, section(T('store.secPass'), pass, 'shop:sec:pass', 'is-pass')].filter(Boolean) : [el('div', { class: 'fzs-grid' }, items.map(card))];
+      const sale = items.filter(it => !it.q.notSold), pass = items.filter(it => it.q.notSold && !it.q.exclusive), excl = items.filter(it => it.q.exclusive);       // [champion-s1] exclusives: their own section, last
+      body = pass.length || excl.length ? [sale.length ? saleOf(T('store.secSale'), sale) : null, pass.length ? section(T('store.secPass'), pass, 'shop:sec:pass', 'is-pass') : null, excl.length ? section(pickLang(EXCLUSIVE_TEXT.group, lang()), excl, 'shop:sec:exclusive', 'is-excl') : null].filter(Boolean) : [saleOf(null, items)];
     }
-    listEl.replaceChildren(
-      ...(st.tab !== 'weekly' ? [el('div', { class: 'fzs-intro' }, el('p', { 'data-fid': 'shop:intro', text: T('store.intro.' + st.tab) }), legend())] : []),       // replaceChildren would print a null
-      bar, ...body);
-    listEl.scrollTop = top; if (sx) { const sc = bar.querySelector('.is-cat .fzs-chips'); if (sc) sc.scrollLeft = sx; }       // phone: the category strip stays where it was
+    resultsEl.replaceChildren(...body);
+    if (countEl) countEl.textContent = !items.length ? '' : grouped ? gvSafe(() => gv.countText(items), '') : items.length === 1 ? T('store.count1') : T('store.count', { n: items.length });
   }
   function action(it) {
     const q = it.q, out = [];
@@ -589,11 +622,17 @@ export async function openShop(deps) {
     if (owned) {
       if (it.kind === 'weapon') out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equip'), () => profile.equip('weapon', it.id)));
       else if (it.kind === 'gear') out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equip'), () => profile.gxEquip(it.id)));
+      else if (it.kind === 'melee') {       // [armes-1p] worn on the knife; RETIRER goes back to the Lame K-1
+        out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equip'), () => profile.equipMelee(it.id)));
+        if (profile.meleeOf && profile.meleeOf()) out.push(el('button', { type: 'button', class: 'fzs-btn', 'data-fid': 'shop:remove', onclick: () => { if (profile.equipMelee(null)) { sfx('ui'); changed(); } } }, T('store.remove')));
+      }
       else if (it.kind === 'finish') {
         out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.applyOn'), () => profile.equipFin(st.target, it.id)));
         if (profile.data.cos.w[st.target]) out.push(el('button', { type: 'button', class: 'fzs-btn', 'data-fid': 'shop:remove', onclick: () => { if (profile.equipFin(st.target, null)) { sfx('ui'); changed(); } } }, T('store.remove')));
       } else if (it.kind === 'outfit') out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.wear'), () => profile.wearOutfit(it.id)));
       else out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equipSet'), () => { const ok = profile.wearOutfit(it.set.outfit); profile.equipFin(profile.data.primary, it.set.finishes[0]); const sec = it.set.finishes[1] || it.set.finishes[0]; profile.equipFin(profile.data.secondary, sec); return ok; }));
+    } else if (q.exclusive) {       // [champion-s1] never sold: where it comes from, locked
+      out.push(el('p', { class: 'fzs-desc fzs-excl', 'data-fid': 'shop:exclusive-only' }, lockEl(), el('span', { text: `${exclusiveLabel(it.f || it.o, lang())}. ${pickLang(EXCLUSIVE_TEXT.locked, lang())}` })));
     } else if (q.notSold) {       // [menus-0112] a pass item: where it comes from, and the way to the pass
       out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
       const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass')));
@@ -601,7 +640,7 @@ export async function openShop(deps) {
     else if (!q.levelOk) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.levelReq', { n: q.level })));
     else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, q.cur === 'eclats' ? EC.tx('missingShort', lang(), { n: num(q.missing) }) : T('store.missing', { n: num(q.missing) }))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
     else out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-buy', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, el('span', { text: T('store.buy') }), el('span', { class: 'fzs-buyp' }, ' · ', priceNode(q))));       // [menus-0112] the price on the button: ACHETER · 3 000 ₡
-    if (owned && q.notSold && !mine(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
+    if (owned && q.notSold && !q.exclusive && !mine(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
     return out;
   }
   /** [menus-0112] « Voir le passe »: the menu's pass tab (deps.openPass), or back to the pass this shop was opened from. */
@@ -614,11 +653,13 @@ export async function openShop(deps) {
     kids.push(el('div', { class: 'fzs-dhead' },
       el('div', null, el('span', { class: 'fzs-kind', 'data-fid': 'shop:kind' }, el('b', { text: kindName(it) }), r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : null), el('h3', { text: it.name })),
       el('div', { class: 'fzs-dprice', 'data-fid': 'shop:price' }, q.set && q.set.saved > 0 ? el('s', null, EC.amountEl(q.cur, q.set.left, lang())) : null,
-        q.notSold ? el('span', { class: 'fzs-pass', text: priceText(q) }) : mine(q) ? el('span', { class: 'fzs-mine', text: '✓ ' + T('store.youOwn') }) : priceNode(q),
+        q.notSold ? el('span', { class: q.exclusive ? 'fzs-excl' : 'fzs-pass', text: priceText(q) }) : mine(q) ? el('span', { class: 'fzs-mine', text: '✓ ' + T('store.youOwn') }) : priceNode(q),
         !q.notSold && !mine(q) && q.cost > 0 ? el('small', { class: 'fzs-curw', text: curWord(q) }) : null,
         q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
-    kids.push(el('p', { class: 'fzs-what', 'data-fid': 'shop:what', text: q.notSold && Number.isInteger(q.passTier) ? `${T('store.what.' + it.kind)} ${T('store.passWhere', { n: q.passTier })}` : T('store.what.' + it.kind) }));
+    kids.push(el('p', { class: 'fzs-what', 'data-fid': 'shop:what', text: q.exclusive ? exclusiveLabel(it.f || it.o, lang()) : q.notSold && Number.isInteger(q.passTier) ? `${T('store.what.' + it.kind)} ${T('store.passWhere', { n: q.passTier })}` : T('store.what.' + it.kind) }));
     if (st.tab === 'weekly') kids.push(el('p', { class: 'fzs-inweek', 'data-fid': 'shop:inweek' }, el('i', { 'aria-hidden': 'true' }), T('store.inWeek', { date: weekDate() })));
+    if (gv) { const vl = gvSafe(() => gv.variantsLink(it), null); if (vl) kids.push(vl); }       // [shop-groups] « Voir les 4 variantes » of its model
+    if (gv && it.kind === 'outfit' && typeof deps.openWardrobe === 'function') kids.push(el('button', { type: 'button', class: 'fzg-wrl', 'data-fid': 'shop:wardrobe', onclick: () => { sfx('ui'); const id = it.id; close(); deps.openWardrobe(id); } }, gv.label('wardrobe')));       // [shop-groups] « Voir dans la garde-robe » (TENUES, on this outfit)
     if (it.kind === 'weapon') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })}` }));
     if (it.kind === 'gear') kids.push(el('p', { class: 'fzs-desc', text: `${it.sub} · ${T('store.lvlShort', { n: q.level })} · ${GX.t('carry', lang())} ${it.g.carry}` }));
     if (it.kind === 'finish') {
@@ -702,8 +743,8 @@ export async function openShop(deps) {
   }
 
   /* ---------- open and close ---------- */
-  const close = () => { if (closed) return; closed = true; live = null; offShape(); clearInterval(cdTimer); clearTimeout(previewTimer); clearTimeout(toastT); load++; dropPreview(); if (offLoad) offLoad(); if (offProfile) offProfile(); if (glCanvas) { glCanvas.removeEventListener('webglcontextlost', onLost); glCanvas.removeEventListener('webglcontextrestored', onBack); } document.removeEventListener('keydown', onKey, true); root.remove(); if (onClose) onClose(); };
-  const onKey = e => { if (e.key !== 'Escape' || document.querySelector('.fz-ecs')) return; e.stopPropagation(); e.preventDefault(); if (dlg) closeDlg(); else close(); };
+  const close = () => { if (closed) return; closed = true; live = null; offShape(); clearInterval(cdTimer); clearTimeout(previewTimer); clearTimeout(toastT); load++; dropPreview(); if (offLoad) offLoad(); if (offProfile) offProfile(); if (glCanvas) { glCanvas.removeEventListener('webglcontextlost', onLost); glCanvas.removeEventListener('webglcontextrestored', onBack); } document.removeEventListener('keydown', onKey, true); if (gv) gvSafe(() => gv.dispose()); root.remove(); if (onClose) onClose(); };
+  const onKey = e => { if (e.key !== 'Escape' || document.querySelector('.fz-ecs')) return; e.stopPropagation(); e.preventDefault(); if (dlg) closeDlg(); else if (gv && gvSafe(() => gv.escape(), false)) { /* [shop-groups] the search cleared, or back from a model's page */ } else close(); };
   document.addEventListener('keydown', onKey, true);
   if (engine && engine.on) { try { offLoad = engine.on('loading', ev => { if (ev && ev.active) close(); }); } catch { /* optional */ } }
   const offProfile = profile.on(() => { if (!closed && !dlg) { drawBalance(); } });
@@ -716,20 +757,28 @@ export async function openShop(deps) {
     if (Date.now() >= week.end) { refreshWeek(); drawWeek(); if (st.tab === 'weekly') { st.sel.weekly = week.featured; drawList(); drawDetail(); syncPreview(); } return; }
     if (st.tab === 'weekly' && !document.hidden) tickClock();
   }, 1000);
-  const KIND = { finishes: 'finish', outfits: 'outfit', sets: 'set', gear: 'gear', weapons: 'weapon', weekly: 'weekly' };
+  const KIND = { finishes: 'finish', outfits: 'outfit', sets: 'set', weekly: 'weekly', melee: 'melee' };       // [no-p2w] weapons and gear are not shop tabs any more
   /** Opens a tab on one item (the season pass uses it to show its rewards in the 3D preview). Returns false for an unknown tab or item. */
   function focusOn(fo) {
     if (closed || !fo || !KIND[fo.tab] || !itemOf(fo.tab, fo.id)) return false;
     if (fo.tab === 'weekly' && !week.keys.includes(fo.id)) return false;       // [vitrine] the home tile: this week's item, in the weekly tab
-    st.tab = fo.tab; st.filter = 'all'; st.status = 'all'; st.sel[fo.tab] = fo.id; draw(); syncPreview(true);
+    st.tab = fo.tab; st.filter = 'all'; st.status = 'all'; st.sel[fo.tab] = fo.id; if (gv) gvSafe(() => gv.reveal(fo.tab, fo.id, !fo.inShop)); draw(); syncPreview(true);       // [shop-groups] an outfit or a finish: its model's page
     const it = itemOf(fo.tab, fo.id);
     listEl.querySelector('[data-fid="shop:item:' + it.kind + ':' + CSS_ESC(it.id) + '"]')?.scrollIntoView({ block: 'nearest' });
     return true;
   }
-  if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id) && (deps.focus.tab !== 'weekly' || week.keys.includes(deps.focus.id))) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; }
+  /* [shop-groups] the models of TENUES and REVÊTEMENTS (shop-groups-ui.js), lent what they draw with; any failure leaves the flat list */
+  if (gvMod) gv = gvSafe(() => gvMod.createGroupView({ el, T, lang, st, root, listEl, sfx, EC, scopeCss, rarityOf, pickLang,
+    outfits: allOutfits, finishes: () => FINISHES, melee: () => meleeCatalogue(lang()), outfitName, outLabel, finishLabel: f => finishName(f, lang()), outfitRarity,
+    quote: (kind, id) => profile.quote(kind, id), mine, isOn, itemOf, card, picture, priceNode, pick, focus: focusOn, sets: () => sets, week: () => week, fresh: () => fresh,
+    hasPicture: (kind, x) => (kind === 'outfit' ? outfitShots.has(x.id) : !(x.source && !x.picture)), weapons: () => weaponList().map(w => ({ id: w.id, name: w.name })), weaponPic: shotUrl,
+    target: () => st.target, primary: () => profile.data.primary, secondary: () => profile.data.secondary, setTarget: id => { st.target = id; drawList(); drawDetail(); syncPreview(); },
+    drawList, drawDetail, syncPreview, redrawResults: fillResults }), null);
+  if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id) && (deps.focus.tab !== 'weekly' || week.keys.includes(deps.focus.id))) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; if (gv) gvSafe(() => gv.reveal(st.tab, deps.focus.id)); }
   document.body.append(root); draw();
   { const b = root.querySelector('[data-fid="shop:close"]'); if (b && b.offsetParent !== null) b.focus({ preventScroll: true }); else root.querySelector('.fzs-tab[aria-selected=true]')?.focus({ preventScroll: true }); }       // [menus-0112] RETOUR is hidden under the menu's bar: the open tab gets the focus
   syncPreview(true);
-  live = { close, focus: focusOn, get state() { return st; }, get week() { return week; }, get poolKeys() { return pool.map(x => x.key).sort(); }, redraw: draw, get previewKey() { return curKey; }, get previewStats() { return cur && cur.obj.stats ? cur.obj.stats : null; }, get previewShape() { return cur ? { canvas: [canvas.width, canvas.height], aspect: typeof cur.obj.aspect === 'number' ? cur.obj.aspect : canvas.width / canvas.height } : null; }, gearIds: () => GEAR_MODEL_IDS.slice() };
+  live = { close, focus: focusOn, get state() { return st; }, get week() { return week; }, get poolKeys() { return pool.map(x => x.key).sort(); }, redraw: draw, get previewKey() { return curKey; }, get previewStats() { return cur && cur.obj.stats ? cur.obj.stats : null; }, get previewShape() { return cur ? { canvas: [canvas.width, canvas.height], aspect: typeof cur.obj.aspect === 'number' ? cur.obj.aspect : canvas.width / canvas.height } : null; }, gearIds: () => GEAR_MODEL_IDS.slice(),
+    /* [shop-groups] tests and tools: the models of a tab in the shown order, the open model's page */ models: tab => (gv ? gvSafe(() => gv.models(tab), null) : null), get modelPage() { return gv ? gv.page : null; } };
   return live;
 }

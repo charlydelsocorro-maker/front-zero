@@ -3,7 +3,7 @@
 // cuirass over segmented abdominal lames, a back power core in a cage between two finned cells, exposed actuators and their lines on arms and legs.
 // It looks massive but stays inside the soldier's real hitbox (0.34 m around the body axis, under 1.82 m): never bigger to hit, never smaller.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, faceTo, panel, planeMap, strapAlong, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, faceTo, panel, planeMap, strapAlong, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 
@@ -160,7 +160,8 @@ function waist(m) {
 function pauldrons(m) {
   for (const s of [-1, 1]) {
     const U = s < 0 ? B.UAL : B.UAR, x0 = s * .205;
-    const sk = k0 => (px, py) => { const k = clamp(k0 + (1.47 - py) * 2.2, 0, 1); return k >= 1 ? [U, 1] : [B.CHE, 1 - k, U, k]; };
+    // [proprete] one chest -> arm gradient for every layer (it used to change from lame to lame): overlapping lames, rims and the rolled edges move as one
+    const kP = py => clamp(.55 + (1.47 - py) * 2.2, 0, 1), sk = () => (px, py) => { const k = kP(py); return k >= 1 ? [U, 1] : [B.CHE, 1 - k, U, k]; };
     const out = (x, y, z) => [x - x0, y - PCEN + .02, z];
     // lower lames first (inside), the main shell over them
     panel(m, capMap(s, .108), -1.46, 1.46, -1.0, -.5, { t: .01, nu: 10, nv: 2, slot: S.PLATE2, skin: sk(.85), out });
@@ -168,7 +169,7 @@ function pauldrons(m) {
     panel(m, capMap(s, .118), -1.3, 1.3, -.17, u => 1.34 - .4 * (u / 1.3) ** 2, { t: .015, nu: 11, nv: 5, slot: S.PLATE, skin: sk(.4), out, dome: .004, edge: .06 });
     // second layer on top of the shell, then a raised ridge along its inner edge: the shoulder builds up, not out
     panel(m, capMap(s, .1345), -1.02, 1.02, .5, u => 1.28 - .3 * (u / 1.02) ** 2, { t: .011, nu: 9, nv: 3, slot: S.PLATE2, skin: sk(.3), out, edge: .08 });
-    { const rm = planeMap([s * .213, 0, -.004], [0, 0, 1], [0, 1, 0], -s), rk = (x, y) => [B.CHE, .75, U, .25];
+    { const rm = planeMap([s * .213, 0, -.004], [0, 0, 1], [0, 1, 0], -s), rk = sk();
       panel(m, rm, -.112, .112, u => 1.505 + .012 * (u / .112) ** 2, u => 1.592 - .05 * (u / .112) ** 2 + .006 * (u / .112), { t: .012, nu: 6, nv: 2, slot: S.PLATE, skin: rk, edge: .12, round: .25 });
       if (m.keep(1)) panel(m, (u, v, h) => rm(u, v, h + .012), -.075, .075, u => 1.568 - .05 * (u / .112) ** 2, u => 1.58 - .05 * (u / .112) ** 2, { t: .0016, nu: 4, nv: 1, slot: S.ACCENT, skin: rk, edge: .05, round: 0 }); }
     // rolled edges
@@ -176,7 +177,7 @@ function pauldrons(m) {
     roll(.124, -.15, -1.28, 1.28, .4);
     if (m.keep(1)) roll(.118, -.6, -1.38, 1.38, .6);
     // a power feed from the back cell to the shell
-    buildHose(m, [[s * .1, 1.455, .2], [s * .15, 1.5, .16], [s * .205, 1.53, .1], [s * .25, 1.515, .06]], .0115, B.CHE, U, { ribs: m.keep(0) ? 5 : 0, ribDepth: .22, sides: m.keep(1) ? 6 : 4, t0: .55, t1: .95 });
+    buildHose(m, [[s * .1, 1.455, .2], [s * .15, 1.5, .16], [s * .205, 1.53, .1], [s * .25, 1.515, .06]], .0115, B.CHE, U, { ribs: m.keep(0) ? 5 : 0, ribDepth: .22, sides: m.keep(1) ? 6 : 4, tube: { skin: (x, y, z) => { const a = [s * .1, 1.455, .2], d = [s * .15, .06, -.14], t = clamp(((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 0, 1), k = sstep(.45, .95, t) * kP(y); return k < .004 ? [B.CHE, 1] : [B.CHE, 1 - k, U, k]; } } });
   }
 }
 

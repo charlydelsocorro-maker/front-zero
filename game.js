@@ -1,27 +1,28 @@
 // FRONT ZÉRO — game engine (CONTRACT.md "Engine API"). Owns rendering, world, input, player physics,
 // shooting, actors, bot AI + navigation, HUD and audio hookup. Modes own rules; menus own everything else.
 import * as THREE from 'three';
-import './engine-lightcull.js?v=rc9.5';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
-import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.5';
-import { EXTRA_IDS } from './weapons-extra.js?v=rc9.5';
-import { createFire } from './engine-fire.js?v=rc9.5';
-import { createWorld } from './maps.js?v=rc9.5';
-import { createViewModel } from './guns.js?v=rc9.5';
-import { createSoldier, outfitHook } from './soldier.js?v=rc9.5';
-import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc9.5';
-import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc9.5';       // [mouvement] speed curves, exact jump arc, camera effects
-import { createNav } from './engine-nav.js?v=rc9.5';
-import { createFx, createPost } from './engine-fx.js?v=rc9.5';
-import { createHud, makeT } from './engine-hud.js?v=rc9.5';
-import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc9.5';
-import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc9.5';
-import { createLoot } from './engine-loot.js?v=rc9.5';
-import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc9.5';
-import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc9.5';
-import { createProps } from './engine-props.js?v=rc9.5';
-import { createGear } from './engine-gear.js?v=rc9.5';
-import { takeFirstWin, matchPay, endPay } from './economy.js?v=rc9.5';       // [eco] first win of the day, pay scale
-import * as DEV from './device-profile.js?v=rc9.5';       // [appareil] hardware profile (tier, starting quality)
+import './engine-lightcull.js?v=rc9.6';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
+import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.6';
+import { EXTRA_IDS } from './weapons-extra.js?v=rc9.6';
+import { createFire } from './engine-fire.js?v=rc9.6';
+import { createWorld } from './maps.js?v=rc9.6';
+import { createViewModel } from './guns.js?v=rc9.6';
+import { createSoldier, outfitHook, setGunBuild } from './soldier.js?v=rc9.6';
+import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc9.6';
+import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc9.6';       // [mouvement] speed curves, exact jump arc, camera effects
+import { createNav } from './engine-nav.js?v=rc9.6';
+import { createFx, createPost } from './engine-fx.js?v=rc9.6';
+import { createHud, makeT } from './engine-hud.js?v=rc9.6';
+import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc9.6';
+import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc9.6';
+import { createLoot } from './engine-loot.js?v=rc9.6';
+import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc9.6';
+import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc9.6';
+import { createProps } from './engine-props.js?v=rc9.6';
+import { createGear } from './engine-gear.js?v=rc9.6';
+import { matchPay } from './economy.js?v=rc9.6';       // [eco] pay scale of the performance points
+import { beginMatch, leaveMatch, settleMatch } from './payout.js?v=rc9.6';       // [eco2] end-of-match payout (no credit during a match)
+import * as DEV from './device-profile.js?v=rc9.6';       // [appareil] hardware profile (tier, starting quality)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -39,7 +40,7 @@ const WA = id => byId(ALL_WEAPONS, id) || GX_BLAST[id] || W(id);     // network 
 const newSlot = d => ({ def: d, ammo: d.mag, res: d.reserve === undefined ? -1 : d.reserve });      // res -1 = unlimited spare rounds
 
 let modesPromise = null;
-const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc9.5').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
+const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc9.6').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
 
 export function createEngine(opts) {
   const { canvas, hudRoot, settings, i18n, profile, audio } = opts;
@@ -68,13 +69,13 @@ export function createEngine(opts) {
   const evShot = { actor: null, weaponId: '' }, evDamage = { attacker: null, victim: null, amount: 0, head: false };
 
   /* ---------- state ---------- */
-  const rules = { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: true, playerLoadout: true, frozen: false, killFeed: true };
+  const rules = { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: false, playerLoadout: true, frozen: false, killFeed: true };       // [no-regen] owner 1/12: health never regenerates by itself in a match
   const actors = [], held = Object.create(null), keyTurn = { l: false, r: false, u: false, d: false };
   const inAxis = { f: 0, s: 0 };      // analog move (touch stick, gamepad: input-*.js), length <= 1; used only while no movement key is held
   const budget = { path: 1, cover: 1, far2: 0, cx: 0, cz: 0 }, stats = { unstuck: 0 };       // far2, cx, cz [cinquante]: in a crowd, bots farther than that from the camera repath half as often (engine-ai.js)
   let cfg = null, mode = null, online = false, net = null, netOff = [], netT = 0, myId = 'player';
   let guard = null;       // spawn protection (engine-guard.js, loaded below): null = the match runs as before
-  let running = false, paused = false, menuOpen = false, loading = false, earned = 0, idSeq = 0, botSeq = 0;
+  let matchSeq = 0, running = false, paused = false, menuOpen = false, loading = false, earned = 0, idSeq = 0, botSeq = 0;
   let loadP = null, solQ = null;   // chunked loading (see startMatch)
   let vw = 1280, vh = 720;   // cached viewport: reading layout sizes every frame forces a reflow whenever the HUD changed
   let locked = false, noLock = false, tipUntil = 0, mouseIn = false, mx0 = 0, my0 = 0, muted = false, focused = true;
@@ -82,6 +83,9 @@ export function createEngine(opts) {
   // [admin-live] watching: an admin's invisible spectator of an online match (no soldier of its own); admPause: the match paused by an admin
   // (everything stands still, input blocked); admFrozen: this player frozen by an admin (no move, no shot). Orders come from the server only ('adm').
   let watching = false, admPause = null, admFrozen = false;
+  // [admin-live] inspecting: the admin map inspector (map-inspector.js): the map alone, no room, no bot, no damage, no clock; walk (collisions)
+  // or fly (the free camera, through walls); inspFrozen: the view held still while a note is written.
+  let inspecting = false, inspFrozen = false;
   const freeCam = { on: false, x: 0, y: 0, z: 0, speed: 9 };
   const specS = { on: false, x: 0, y: 0, z: 0, d: 3.4, of: null, sw: 0 };       // [spectateur] smoothed follow point and distance of the spectator camera
 
@@ -98,12 +102,12 @@ export function createEngine(opts) {
   const wNow = () => P.ws[P.cur];
 
   /* ---------- HUD ---------- */
-  const hud = createHud(hudRoot, { settings, i18n, onResume: () => { setPause(false); lock(); }, onQuit: () => E.quit() });
+  const hud = createHud(hudRoot, { settings, i18n, onResume: () => { setPause(false); lock(); }, onQuit: () => { const left = !!admPause && online && !watching; E.quit(); if (left) emit('adminQuit', null); } });       // [admin-live] adminQuit: quitting an admin-paused match also leaves its room (match-flow.js)
   hud.show(false);
 
   /* ---------- world / map ---------- */
   /* [meubles] meubles des pièces vides (map-furnish.js) : collisions ajoutées après portes, vitres et barils, avant la grille et la navigation */
-  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc9.5').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
+  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc9.6').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
   const furnish = id => { if (!furnMod) return; try { furnMod.furnish({ world, scene, id }); } catch (e) { console.warn('[meubles]', e); } };
   const furnishSliced = async (id, slice) => { if (!furnMod) return; try { await furnMod.furnishAsync({ world, scene, id }, slice); } catch (e) { if (e === LOAD_ABORT) throw e; console.warn('[meubles]', e); } };   // [meubles] loading screen: room scan in 6 ms slices
   function loadMap(id) {
@@ -134,24 +138,29 @@ export function createEngine(opts) {
   const actorById = id => { if (id === myId || id === 'player') return player; for (let i = 0; i < actors.length; i++) if (actors[i].id === id) return actors[i]; return null; };
   /* premium outfits (outfits.js: ÉCLIPSE, COLOSSE, FANTÔME, AS...): loaded on demand, purely visual; if the module fails the standard uniform stays on */
   let fitMod = null, fitLoading = null, fitSent;
-  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc9.5').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
+  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc9.6').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
   const wornFit = () => { try { const o = profile.specialOutfit && profile.specialOutfit(); return o && fitMod && fitMod.outfitById(o.id) ? o.id : null; } catch { return null; } };
   const wornOutfit = base => { try { const id = wornFit(), fp = id ? fitMod.fpArms(id) : null; return fp ? { ...base, fp, fitId: id } : base; } catch { return base; } };
   function syncFit() { if (!online || !net || !net.sendFit || !net.fitOk) return; const id = wornFit(); if (id === fitSent) return; fitSent = id; try { net.sendFit(id); } catch (e) { console.warn('[outfit] send', e); } }
   /* bot outfits (bot-outfits.js): each match deals a few outfits of the catalogue to its bots, built behind the loading screen; without the module the bots keep the standard uniform */
   let botFit = null;
-  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc9.5'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
+  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc9.6'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
   const botFitFor = a => { try { return botFit ? botFit.forBot(a, actors, online ? net : null) : null; } catch (e) { console.warn('[bot-outfit]', e); return null; } };
   const remoteFit = id => { try { return net && net.fitOf ? net.fitOf(id) : null; } catch { return null; } };
   function buildSoldier(a) {
     if (a.isPlayer) return;
+    const swap = !!(a.sol && !a.sol.dead && a.sol.type !== a.weaponId);       // [prise] a weapon change: the new weapon comes up from low ready
     if (a.sol) { a.sol.dispose(); a.sol = null; }
     if (!world.id) return;
     if (solQ) { if (solQ.indexOf(a) < 0) solQ.push(a); return; }       // loading: the loader builds them one per slice
     a.pal = a.kind === 'zombie' ? null : a.team === 0 || a.team === 1 ? PAL_TEAM[a.team] : PAL_FFA[Math.abs(a.palI | 0) % PAL_FFA.length];
-    a.sol = createSoldier(scene, { palette: a.pal || undefined, weaponId: a.weaponId, kind: a.kind, zombieType: a.zType || undefined, outfit: a.fit || undefined, outfitTeam: a.team, face: (a.id || '') + '|' + (a.name || '') });       // [humains] face: the seed of his skin tone, face and beard a.sol.setGround(groundAt); a.ctN = 0;
-    a.sol.root.position.copy(a.pos); a.shadow = true; attSoldier(a); finSoldier(a);
+    a.sol = createSoldier(scene, { palette: a.pal || undefined, weaponId: a.weaponId, kind: a.kind, zombieType: a.zType || undefined, outfit: a.fit || undefined, outfitTeam: a.team, face: (a.id || '') + '|' + (a.name || ''), draw: swap });       // [humains] face: the seed of his skin tone, face and beard a.sol.setGround(groundAt); a.ctN = 0;
+    a.sol.root.position.copy(a.pos); a.shadow = true; attSoldier(a); finSoldier(a); melSoldier(a);
   }
+  /* [armes-1p] the melee cosmetic a remote player wears on the base knife (melee-third.js, loaded on its own): a look only, the weapon stays 'knife' */
+  let melTP = null; import('./melee-third.js?v=rc9.6').then(m => { melTP = m; try { for (const a of actors) melSoldier(a); } catch { /* none yet */ } }).catch(e => { console.warn('[melee] third person unavailable', e && e.message); });
+  const melWorn = () => { try { return profile.meleeOf ? profile.meleeOf() : null; } catch { return null; } };
+  function melSoldier(a) { try { if (!melTP || !a || !a.sol || a.kind !== 'soldier' || !a.isRemote || !net || !net.finOf) return; melTP.applyMelee(a.sol, a.weaponId === 'knife' ? net.finOf(a.id, 'mel') : null); } catch (e) { console.warn('[melee] third person', e); } }
   /* weapon finishes on third-person soldiers (weapon-skins.js): a material swap on the gun bone. A failure here never touches the match. */
   function finSoldier(a) {
     try {
@@ -164,7 +173,7 @@ export function createEngine(opts) {
   /** Load: the local player's finishes on the viewmodels, every texture needed, and the two finish programs linked behind the loading screen. */
   async function finLoad(temps, brk) {
     try {
-      const map = profile.finishMap ? profile.finishMap() : {}; vm.setFinishes(map);
+      const map = profile.finishMap ? profile.finishMap() : {}; vm.setFinishes(map); if (vm.setMelee) vm.setMelee(melWorn());
       const ids = [...Object.values(map), ...(cfg.online && cfg.net && cfg.net.finIds ? cfg.net.finIds() : [])];
       if (!ids.length && !cfg.online) return;
       const warmId = ids[0] || 'ecl_rouge'; await prepareFinishes([...ids, warmId]); await brk();
@@ -180,7 +189,7 @@ export function createEngine(opts) {
       const old = a.sol.attMesh; if (old) { old.removeFromParent(); a.sol.attMesh = null; }
       const ids = remoteAtt(a); if (!ids.length) return;
       const bone = a.sol.mesh.skeleton.getBoneByName('gun'), info = bone && measureGun(a.sol, a.weaponId); if (!info) return;
-      const m = new THREE.Mesh(attachmentGeometry(THREE, a.weaponId, ids, info), attachmentMaterial(THREE)); m.castShadow = true; m.frustumCulled = false; m.name = 'att'; bone.add(m); a.sol.attMesh = m;
+      const m = new THREE.Mesh(attachmentGeometry(THREE, a.weaponId, ids, info), attachmentMaterial(THREE)); m.castShadow = true; m.frustumCulled = false; m.name = 'att'; bone.add(m); a.sol.attMesh = m; if (a.sol.setForegrip) a.sol.setForegrip(ids, info);       // [prise] the support hand on a vertical grip
     } catch (e) { console.warn('[engine] attachments', e); }
   }
   function place(a, at) {
@@ -551,6 +560,7 @@ export function createEngine(opts) {
   /* ---------- player ---------- */
   function updatePlayer(dt) {
     const a = player, b = a.body, p = a.pos;
+    if (inspecting && (freeCam.on || inspFrozen)) return;       // [admin-live] flying or holding the view: the body waits where it is
     if (!a.alive) {
       P.eye += (0.4 - P.eye) * Math.min(1, dt * 5); P.ads = 0; P.adsOn = false;
       if (a.respawnT >= 0) { a.respawnT -= dt; const s = Math.max(0, Math.ceil(a.respawnT)); if (s !== P.hintS) { P.hintS = s; hud.hint(t('hud.respawnIn', { s })); } if (a.respawnT < 0) respawn(a, { at: a.respawnAt }); }
@@ -614,7 +624,7 @@ export function createEngine(opts) {
       if (D.id === 'sg') { if (!vm.reloading) { if (w.ammo < D.mag) vm.reload(1.45, false); else P.reload = 0; } }
       else { P.reload -= dt; if (P.reload <= 0) { P.reload = 0; invDirty = true; if (w.res >= 0) { const n = Math.min(D.mag - w.ammo, w.res); w.ammo += n; w.res -= n; } else w.ammo = D.mag; } }
     }
-    const fire = held.fire && !rules.frozen && !admFrozen;
+    const fire = held.fire && !rules.frozen && !admFrozen && !inspecting;       // [admin-live] the inspector never fires
     if (vm.setAmmo && P.reload <= 0) vm.setAmmo(w.ammo);       // rocket / bolt shown to match the magazine (respawn or resupply right after a shot)
     if (D.spin) { const want = (fire || (P.aim && !rules.frozen)) && P.reload <= 0 && w.ammo > 0; P.spin = clamp(P.spin + (want ? dt / D.spin : -dt / (D.spin * 1.5)), 0, 1); if (vm.spin) vm.spin(P.spin, dt); }       // barrels must be up to speed before the first round
     else if (P.spin > 0) { P.spin = 0; if (vm.spin) vm.spin(0, dt); }
@@ -640,6 +650,7 @@ export function createEngine(opts) {
   readFx(); settings.on('change', path => { if (path === 'gameplay.cameraFx' || path === 'gameplay.reducedMotion') readFx(); });
   function updateCamera(dt) {
     const a = player, b = a.body, p = a.pos, D = wNow().def, sp = Math.hypot(P.v.x, P.v.z);
+    if (inspecting && (freeCam.on || inspFrozen)) { if (!inspFrozen) freeCamStep(dt); vm.group.visible = false; return; }       // [admin-live] the inspector flies (or holds its view)
     if (!a.alive && !rules.autoRespawn && a.respawnT < 0) { spectateCam(dt); return; }
     const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw), side = P.v.x * cy - P.v.z * sy;       // speed along the view's right
     camIn.k = fxK; camIn.ads = P.ads; camIn.crouched = P.crouched; camIn.sliding = P.slide > 0; camIn.sprintK = (P.sprintK || 0) * clamp((sp - 3) / 4.5, 0, 1); camIn.bobA = P.bobA || 0; camIn.phase = P.bob; camIn.parity = P.bobPar ? 1 : 0; camIn.side = side; camIn.impact = P.impact || 0;
@@ -659,7 +670,8 @@ export function createEngine(opts) {
     vmSt.ads = P.ads; vmSt.speed = sp; vmSt.grounded = b.grounded; vmSt.sliding = P.slide > 0; vmSt.yawDelta = wrap(a.yaw - P.yawPrev); vmSt.pitchDelta = a.pitch - P.pitchPrev; vmSt.blocked = P.vmBlock; vmSt.dead = !a.alive;
     vmSt.gait = fx.gait; vmSt.gaitA = fx.gaitA; vmSt.side = side; vmSt.vy = b.vy; vmSt.fx = fxK; vmSt.impact = P.impact || 0;       // [mouvement] the weapon steps with the camera, lags behind strafes and jumps
     P.yawPrev = a.yaw; P.pitchPrev = a.pitch;
-    vm.update(dt, vmSt); hud.scope(vm.scoped && a.alive, vm.scopeKind); if (dt > 0) P.impact = 0;       // [attach2] scopeKind: the reticle of the mounted optic
+    vm.update(dt, vmSt); hud.scope(vm.scoped && a.alive, vm.scopeKind); if (dt > 0) P.impact = 0;
+    if (inspecting) vm.group.visible = false;       // [admin-live] no weapon in front of the inspector's eye       // [attach2] scopeKind: the reticle of the mounted optic
   }
   function spectateCam(dt) {
     if (watching && freeCam.on) { freeCamStep(dt); return; }
@@ -699,13 +711,14 @@ export function createEngine(opts) {
   }
   /** [admin-live] Free camera of the spectator: mouse to look, move keys to fly (jump up, crouch down, sprint faster); it goes through walls. */
   function specFree(on) {
-    on = !!on && watching;
+    on = !!on && (watching || inspecting);
+    if (inspecting && !on && freeCam.on) { const q = player.pos; place(player, [camera.position.x, camera.position.z, Math.max(nav.levelY(camera.position.x, camera.position.z), camera.position.y - P.eye)]); P.v.set(0, 0, 0); }       // [admin-live] back to walking where the camera is
     if (on && !freeCam.on) { freeCam.x = camera.position.x; freeCam.y = camera.position.y; freeCam.z = camera.position.z; camera.getWorldDirection(v1); player.yaw = Math.atan2(-v1.x, -v1.z); player.pitch = clamp(Math.asin(clamp(v1.y, -1, 1)), -1.5, 1.5); }
     freeCam.on = on; specS.on = false; specLine();
   }
   function freeCamStep(dt) {
     const a = player, kf = (held.forward ? 1 : 0) - (held.back ? 1 : 0), ks = (held.right ? 1 : 0) - (held.left ? 1 : 0), ku = (held.jump ? 1 : 0) - (held.crouch ? 1 : 0);
-    const f = kf || inAxis.f, sd = ks || inAxis.s, sp = freeCam.speed * (held.sprint ? 2.6 : 1) * dt, cp = Math.cos(a.pitch), sn = Math.sin(a.yaw), cs = Math.cos(a.yaw);
+    const f = kf || inAxis.f, sd = ks || inAxis.s, sp = freeCam.speed * (held.sprint || held.slide ? 2.6 : 1) * dt, cp = Math.cos(a.pitch), sn = Math.sin(a.yaw), cs = Math.cos(a.yaw);
     freeCam.x += (-sn * cp * f + cs * sd) * sp; freeCam.z += (-cs * cp * f - sn * sd) * sp; freeCam.y = clamp(freeCam.y + (Math.sin(a.pitch) * f + ku) * sp, -50, 400);
     vm.group.visible = false; hud.scope(false);
     camera.position.set(freeCam.x, freeCam.y, freeCam.z); camera.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
@@ -722,10 +735,15 @@ export function createEngine(opts) {
     if (m.op === 'tp' && [m.x, m.y, m.z].every(v => typeof v === 'number' && Number.isFinite(v))) { if (player.alive) { place(player, [m.x, m.z, m.y]); P.v.set(0, 0, 0); P.slide = 0; netT = 1; } return; }
     if (m.op === 'note') { const k = { kill: 'admKill', respawn: 'admRespawn', spec: 'admSpec', team: 'admTeam', mute: 'admMute', unmute: 'admUnmute', tp: 'admTp' }[m.k]; if (k) hud.api.message(t(k), { kind: m.k === 'kill' || m.k === 'spec' || m.k === 'mute' ? 'bad' : 'info', dur: 3 }); }
   }
+  let admMenu = false;       // [admin-live] the pause menu was opened by the admin pause (closed again on resume)
   function setAdmPause(v) {
     const was = !!admPause; admPause = v;
     if (v) { for (const k in held) held[k] = false; P.aim = false; if (!watching && document.pointerLockElement === canvas) document.exitPointerLock(); }
     hud.adminPause(v ? v.reason : null, !!v);
+    // A player can always leave an admin-paused match: the pause menu stays open under the notice (QUITTER LA PARTIE, no REPRENDRE) until the resume.
+    if (v && !watching && running && !loading && !isPaused()) { admMenu = true; setPause(true); }
+    else if (!v && was && admMenu) { admMenu = false; admPause = null; setPause(false); }
+    if (!v) admMenu = false;
     if (!v && was) last = performance.now();
     emit('adminPause', !!v);
   }
@@ -783,7 +801,7 @@ export function createEngine(opts) {
     }
     lasers.end();
   }
-  const loot = createLoot({ finOf: id => { try { return profile.finOf ? profile.finOf(id) : null; } catch { return null; } }, scene, grid, mover, camera, player, P, rules, hud, t, settings, audio, vm, i18n, defOf: id => byId(WEAPONS, id) || gxLootDef(id), gearItem: { wants: id => gear.wantsItem(id), gain: (id, n) => gear.gainItem(id, n), drops: () => gear.deathItems() }, now: () => E.time, online: () => online, sendInv,
+  const loot = createLoot({ finOf: id => { try { return id === 'knife' && melWorn() ? melWorn() : profile.finOf ? profile.finOf(id) : null; } catch { return null; } }, melDrop: fin => { try { return melTP && melTP.dropGeometry ? melTP.dropGeometry(fin) : null; } catch { return null; } }, /* [armes-1p] a dropped knife keeps its cosmetic */ scene, grid, mover, camera, player, P, rules, hud, t, settings, audio, vm, i18n, defOf: id => byId(WEAPONS, id) || gxLootDef(id), gearItem: { wants: id => gear.wantsItem(id), gain: (id, n) => gear.gainItem(id, n), drops: () => gear.deathItems() }, now: () => E.time, online: () => online, sendInv,
     sendTake(id, swap) { if (net) { try { net.sendTake(id, swap); } catch (e) { console.warn('[engine] net send', e); } } }, invChanged() { invDirty = true; } });
   /* ---------- world props (engine-props.js): doors, glass, explosive drums, bullet penetration ---------- */
   const props = createProps({ scene, grid, fx, audio, actors, player, hud, t, settings, camera, i18n, rules, world, net: () => net, isHost: () => !!(net && net.room && net.room.hostId === myId),
@@ -799,7 +817,7 @@ export function createEngine(opts) {
   const bkCall = (f, ...a) => { if (!breach) return undefined; try { return breach[f](...a); } catch (e) { console.warn('[breach] ' + f, e); return undefined; } };
   async function bkLoad() {
     if (breach || bkTried) return; bkTried = true;
-    try { const m = await import('./engine-breach.js?v=rc9.5'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
+    try { const m = await import('./engine-breach.js?v=rc9.6'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
   }
   const gxPress = s => { try { return gear.press(s); } catch (e) { console.warn('[gear] press', e); return false; } }, gxCancel = () => { try { return gear.cancelUse(); } catch { return false; } };
   let gxWarned = false;
@@ -959,6 +977,7 @@ export function createEngine(opts) {
   const blocked = () => !running || paused || menuOpen || loading || (!!admPause && !watching);
   function lock(force) {
     if (!running && force !== true) return;
+    if (admPause && !watching) return;       // [admin-live] paused by an admin: the cursor stays free for the pause menu
     if (E.lockNeedsFocus && (document.hidden || !document.hasFocus())) return;      // a match started by the end-of-match flow, with no click: never grab the cursor of a window in the background (a click on the canvas locks it)
     try {
       const raw = settings.get('mouse.rawInput') !== false; let r;
@@ -971,6 +990,7 @@ export function createEngine(opts) {
   }
   function setPause(v) {
     if (!running || loading) return; v = !!v;
+    if (!v && admPause && !watching) { hud.focusQuit(); return; }       // [admin-live] an admin pause cannot be resumed by the player: Escape, the pad or the pause button lead to QUITTER LA PARTIE
     if (online) { if (menuOpen === v) return; menuOpen = v; } else { if (paused === v) return; paused = v; }
     for (const k in held) held[k] = false; P.aim = false; keyTurn.l = keyTurn.r = keyTurn.u = keyTurn.d = false;
     hud.pause(v); if (v) hud.lockTip(null); if (v && document.pointerLockElement === canvas) document.exitPointerLock();
@@ -985,6 +1005,7 @@ export function createEngine(opts) {
       case 'toggleFps': settings.set('graphics.showFps', !settings.get('graphics.showFps')); return;
     }
     if (blocked()) return;
+    if (inspecting) { if (name === 'flashlight') specFree(!freeCam.on); else if (name === 'interact') { try { props.press(); } catch { /* none */ } } return; }       // [admin-live] the inspector: F walks / flies, E opens doors, nothing else (no shot, no gear)
     if (watching) { if (name === 'fire') nextSpectate(1); else if (name === 'aim') nextSpectate(-1); else if (name === 'flashlight' || name === 'interact') specFree(!freeCam.on); return; }       // [admin-live] spectator keys
     if (admFrozen && (DOWN_BLOCK.has(name) || name === 'interact' || name === 'fire')) return;       // [admin-live] frozen: no jump, gear, pickup, plant
     if (DOWN_BLOCK.has(name) && player.data && player.data.down) return;       // Zone in squads, downed (zone-squads.js): no gear, weapon or jump whatever the input (keyboard, mouse, gamepad, touch all end here)
@@ -1013,7 +1034,10 @@ export function createEngine(opts) {
   const typing = e => { const tg = e.target; return tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable); };
   addEventListener('keydown', e => {
     if (!running) return;
-    if (e.code === 'Escape') { if (hud.settingsOpen) return; if (watching) { emit('watchEsc', null); return; } if (isPaused()) { setPause(false); lock(); } else if (!locked) setPause(true); return; }       // [admin-live] the spectator panel handles Escape
+    if (typing(e)) return;       // [admin-live] an editable field keeps every key (its own Escape closes it): no move, no free camera, no menu key while typing
+    if (inspecting && e.code === 'KeyF' && !e.repeat) { specFree(!freeCam.on); e.preventDefault(); return; }       // [admin-live] the inspector: F walks / flies, whatever F is bound to in play
+    if (e.code === 'Escape' && inspecting) { if (document.pointerLockElement) document.exitPointerLock(); emit('inspectEsc', null); return; }       // [admin-live] Escape gives the mouse back to the inspector's buttons
+    if (e.code === 'Escape') { if (hud.settingsOpen) return; if (watching) { if (document.pointerLockElement) document.exitPointerLock(); emit('watchEsc', null); return; } if (isPaused()) { setPause(false); lock(); } else if (!locked) setPause(true); return; }       // [admin-live] the spectator panel handles Escape
     if (isPaused() && (typing(e) || hud.settingsOpen)) return;
     if (e.repeat) { if (!isPaused() && settings.action(e.code)) e.preventDefault(); return; }
     const name = act(e.code, true);
@@ -1041,7 +1065,7 @@ export function createEngine(opts) {
   canvas.addEventListener('mousedown', e => { if (blocked()) return; if (document.pointerLockElement !== canvas) lock(); act('Mouse' + e.button, true); e.preventDefault(); });
   addEventListener('mouseup', e => { act('Mouse' + e.button, false); });
   addEventListener('contextmenu', e => { if (running && !isPaused()) e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === canvas; if (locked && !l && running && !isPaused() && !loading && !watching && !admPause) setPause(true); locked = l; });       // [admin-live] the admin pause card stands alone
+  document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === canvas; if (locked && !l && running && !isPaused() && !loading && !watching && !admPause && !inspecting) setPause(true); locked = l; });       // [admin-live] the admin pause card stands alone
   addEventListener('wheel', e => { if (blocked()) return; const code = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; if (act(code, true)) act(code, false); }, { passive: true });
   addEventListener('resize', resize);
 
@@ -1097,8 +1121,8 @@ export function createEngine(opts) {
       feedback(tg, from, m.amount, !!m.head); emitDamage(from, tg, m.amount, !!m.head);
     });
     on('att', m => { attSoldier(actorById(m.id)); });
-    on('fin', m => { finSoldier(actorById(m.id)); });
-    try { if (net.sendFin && !watching) net.sendFin(profile.finishMap ? profile.finishMap() : {}); } catch (e) { console.warn('[engine] finish', e); }
+    on('fin', m => { const a = actorById(m.id); finSoldier(a); melSoldier(a); });
+    try { if (net.sendFin && !watching) { const fm = profile.finishMap ? profile.finishMap() : {}, mk = melWorn(); net.sendFin(mk ? { ...fm, mel: mk } : fm); } } catch (e) { console.warn('[engine] finish', e); }       // [armes-1p] mel: the knife's cosmetic (a server that does not know it ignores it)
     on('gx', m => { gear.onNet(m); });
     on('adm', onAdm);       // [admin-live] pause, freeze, teleport, notices (server.js / admin-live.js)
     if (net.admPause) setAdmPause({ reason: net.admPause.reason || '' });       // paused while this page was loading
@@ -1247,7 +1271,7 @@ export function createEngine(opts) {
     const pause = async ms => { await wait(ms); gate(); sliceT = performance.now(); };
     const h = { slice, brk, pause, gate };
     cfg = Object.assign({ mode: 'ffa', map: 'depot', online: false, bots: 7, difficulty: 'normal' }, c || {}); E.cfg = cfg; reloadCfg = null;
-    loading = true; hud.show(true); hud.reset(); hud.pause(false); hud.loading(true);
+    loading = true; hud.show(true); hud.reset(); hud.pause(false); hud.loading(true); setGunBuild(false);       // [armes-3p] loading: the weapons in this match are built as their soldiers are
     try { if (qPending !== null) { qLevel = clamp(qPending, 0, QL.length - 1); qPending = null; try { localStorage.setItem('frontzero.q', qLevel); } catch { /* storage unavailable */ } } loadedG = null; applyGraphics(); loadedG = stageSnap(); } catch (e) { console.warn('[engine] graphics at load', e); }       // the load applies the quality asked for; a match then keeps these stages
     loadEv.active = true; loadEv.done = false; loadEv.progress = 0; loadEv.phase = 'init'; loadEv.map = cfg.map; loadEv.mode = cfg.mode; loadEv.online = !!cfg.online; emit('loading', loadEv);
     try { audio.unlock(); } catch { /* optional */ }
@@ -1258,11 +1282,12 @@ export function createEngine(opts) {
       const createMode = cfg.fallback ? null : (opts.createMode || await loadModes()); gate(); sliceT = performance.now();
       await fitLoad(); gate(); sliceT = performance.now();
       for (let i = actors.length - 1; i >= 0; i--) if (actors[i] !== player) removeActor(actors[i]);
-      Object.assign(rules, { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: true, playerLoadout: true, frozen: false, killFeed: true });
+      Object.assign(rules, { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: false, playerLoadout: true, frozen: false, killFeed: true });       // [no-regen]
+      inspecting = !!cfg.inspect && !cfg.online; inspFrozen = false;       // [admin-live] map inspector
       watching = !!(cfg.online && cfg.net && (cfg.watch || (cfg.room && cfg.room.watch === 1))); freeCam.on = false; admFrozen = false; admPause = null; hud.adminPause(null, false); hud.adminFrozen(false); hud.watchMode(watching);       // [admin-live]
       online = !!(cfg.online && cfg.net); earned = 0; idSeq = 0; botSeq = 0; E.time = 0; paused = false; menuOpen = false; stats.unstuck = 0;
       player.team = null; player.kills = player.deaths = 0; player.data = {}; player.alive = false; player.respawnT = -1; P.ws = []; playerLoadout(true);
-      try { vm.setFinishes(profile.finishMap ? profile.finishMap() : null); } catch (e) { console.warn('[engine] finish', e); }
+      try { vm.setFinishes(profile.finishMap ? profile.finishMap() : null); if (vm.setMelee) vm.setMelee(melWorn()); } catch (e) { console.warn('[engine] finish', e); }       // [armes-1p] the knife's cosmetic, read before the viewmodels are built
       for (let i = P.ws.length - 1; i >= 0; i--) { await brk(); vm.equip(P.ws[i].def, P.outfit); }        // one viewmodel per slice, the current weapon last
       loadProgress(0.04, 'map'); await brk();
       temps.push(createSoldier(scene, {}));                 // stands in for every soldier and ragdoll until the mode has created its own
@@ -1299,9 +1324,10 @@ export function createEngine(opts) {
       try { gear.begin(online, cfg.net, myId); } catch (e) { console.warn('[gear] begin', e); }
       try { props.begin(online); } catch (e) { console.warn('[props] begin', e); }
       bkCall('begin', online, cfg.net, myId);       // breachable panels whole, their nav strips cut; online it asks the server for the state       // after netStart: the answer to its sync request needs the listener
-      running = true; E.running = true;
+      running = true; E.running = true; try { beginMatch(profile, Date.now(), Date.now().toString(36) + (++matchSeq)); } catch (e) { console.warn('[eco2] begin', e); }       // [eco2] the match is on: the session streak is at stake
       mode = null; solQ = [];                               // soldiers asked for while the mode starts are built below, one per slice
-      if (createMode) { try { mode = createMode(cfg.mode, E, cfg); mode.start(); } catch (e) { console.error('[engine] mode failed to start, using the built-in FFA', e); try { mode && mode.stop && mode.stop(); } catch { /* ignore */ } for (let i = actors.length - 1; i >= 0; i--) if (actors[i] !== player) removeActor(actors[i]); mode = null; } }
+      if (inspecting) { mode = { id: 'inspect', start() { Object.assign(rules, { autoRespawn: false, regen: false, killFeed: false, friendlyFire: false, playerLoadout: true }); E.respawn(player, { at: null, delay: 0 }); E.hud.set({ timer: null, objective: null, center: '' }); }, update() {}, stop() {} }; mode.start(); }       // [admin-live] the map alone: no bot, no clock, no score
+      else if (createMode) { try { mode = createMode(cfg.mode, E, cfg); mode.start(); } catch (e) { console.error('[engine] mode failed to start, using the built-in FFA', e); try { mode && mode.stop && mode.stop(); } catch { /* ignore */ } for (let i = actors.length - 1; i >= 0; i--) if (actors[i] !== player) removeActor(actors[i]); mode = null; } }
       if (!mode && running && tok === startGen) { mode = fallbackMode(E, cfg, t); mode.start(); }
       if (!running || tok !== startGen) throw LOAD_ABORT;   // the mode ended the match while starting
       { const q = solQ; solQ = null;
@@ -1334,9 +1360,10 @@ export function createEngine(opts) {
       }
     } finally { solQ = null; for (const s of temps) { try { s.dispose(); } catch { /* ignore */ } } }
     if (!ok || tok !== startGen) { if (!loading && loadEv.active) { loadEv.active = false; loadEv.done = false; emit('loading', loadEv); } return; }   // abandoned: whoever stopped it put the rest back
-    loading = false; hud.loading(false); loadStats.ms = Math.round(performance.now() - tStart);
+    loading = false; hud.loading(false); loadStats.ms = Math.round(performance.now() - tStart); setGunBuild(true);       // [armes-3p] playing: any other weapon is built in idle time
     loadEv.active = false; loadEv.done = true; loadEv.progress = 1; last = performance.now();
     emit('matchStart', cfg); emit('loading', loadEv);
+    if (admPause && !watching && !isPaused()) { admMenu = true; setPause(true); }       // [admin-live] paused while this page loaded: the pause menu (QUITTER LA PARTIE) at once
     if (vmLater.length) { const my = tok; setTimeout(() => idleBuild(my), 3000); }
     if (document.pointerLockElement !== canvas) lock();
   }
@@ -1374,6 +1401,7 @@ export function createEngine(opts) {
     } catch (e) { console.warn('[engine] warm-up skipped', e); }
   }
   function stopMatch() {
+    setGunBuild(false);       // [armes-3p] back in the menus: a preview builds its weapon at once
     if (loading) { startGen++; loading = false; solQ = null; hud.loading(false); loadEv.active = false; loadEv.done = false; emit('loading', loadEv); }   // a load in flight stops at its next step
     running = false; E.running = false; paused = false; menuOpen = false; E.paused = false;
     if (admPause) setAdmPause(null); admFrozen = false; hud.adminFrozen(false); freeCam.on = false;       // [admin-live]
@@ -1389,7 +1417,7 @@ export function createEngine(opts) {
     if (!running) return; const r = result || {};
     if (watching) { stopMatch(); emit('watchEnd', { why: 'end' }); emit('quit', null); return; }       // [admin-live] an admin watched: no result, no reward, back to the panel
     stopMatch();
-    try { const fw = takeFirstWin(profile, r.won); if (fw > 0) { r.credits = Math.max(0, Math.floor(+r.credits || 0)) + fw; r.firstWin = fw; } } catch (e) { console.warn('[eco] first win', e); }       // [eco] +200 once per local day, shown in the end screens (result.firstWin)
+    try { const pay = settleMatch(profile, r, { online }); r.perf = Math.max(0, +r.perf || 0); r.payout = pay; r.credits = pay.total; r.firstWin = pay.firstWin; if (!pay.dup) { const ev = { total: pay.total, parts: pay.lines.map(l => ({ k: l.k, v: l.v })), mode: cfg && cfg.mode || null, online, won: pay.won, boost: pay.boostN, streak: pay.n, left: false }; emit('payout', ev); try { globalThis.dispatchEvent(new CustomEvent('fz:payout', { detail: ev })); } catch { /* no window */ } } } catch (e) { r.credits = 0; r.payout = null; console.warn('[eco2] payout', e); }       // [eco2] hook for the admin stats: E.on('payout', f) or window 'fz:payout' (nothing is sent anywhere here). Every credit is paid HERE, once, at the end: participation + victory + performance + streak + first win, solo x0.5 (payout.js)
     try { profile.award(r.credits || 0, r.xp || 0); } catch (e) { console.error('[engine] profile.award', e); }
     emit('matchEnd', r);
   }
@@ -1478,7 +1506,7 @@ export function createEngine(opts) {
     startMatch, endMatch,
     /** End-of-match flow: drop a load that belongs to a match already over, so the next 'start' is not swallowed by it. */
     stopLoad() { if (loading) stopMatch(); },
-    quit() { if (!running) return; stopMatch(); emit('quit', null); },
+    quit() { if (!running) return; try { leaveMatch(profile); emit('payout', { total: 0, parts: [], mode: cfg && cfg.mode || null, online, won: null, boost: 0, streak: 0, left: true }); } catch { /* the streak just stays */ } stopMatch(); emit('quit', null); },       // [eco2] leaving = 0 credits and the session streak is gone
     on(evt, fn) { let s = subs.get(evt); if (!s) subs.set(evt, s = new Set()); s.add(fn); return () => s.delete(fn); },
     addBot(o = {}) {
       const a = makeActor({ id: o.id || 'bot' + (++idSeq), name: o.name || CALL[botSeq % CALL.length], team: o.team, weaponId: byId(WEAPONS, o.weaponId) ? o.weaponId : 'ar', hp: o.hp || 100 });
@@ -1512,6 +1540,16 @@ export function createEngine(opts) {
       list() { return actors.filter(b => b !== player && b.kind !== 'zombie' && !b.ghost).map(b => ({ id: b.id, name: b.name, team: b.team, alive: b.alive, hp: Math.max(0, Math.round(b.hp || 0)) })); },
     },
     /** [admin-live] This page's admin states, for tests and tools (orders arrive from the server only). */
+    /** [admin-live] The map inspector (map-inspector.js): walk / fly, the view held for a note, the camera pose, a photo of the view. */
+    inspector: {
+      get on() { return inspecting && running; }, get fly() { return freeCam.on; }, setFly(v) { specFree(!!v); }, get frozen() { return inspFrozen; }, freeze(v) { inspFrozen = !!v; if (inspFrozen) for (const k in held) held[k] = false; },
+      pose() { const c = camera; c.updateMatrixWorld(); c.getWorldDirection(v1); return { x: c.position.x, y: c.position.y, z: c.position.z, yaw: Math.atan2(-v1.x, -v1.z), pitch: Math.asin(clamp(v1.y, -1, 1)), fov: c.fov }; },
+      goTo(p) { if (!inspecting || !p) return false; inspFrozen = false; if (!freeCam.on) specFree(true); freeCam.x = p.x; freeCam.y = p.y; freeCam.z = p.z; player.yaw = p.yaw; player.pitch = clamp(p.pitch, -1.5, 1.5); freeCamStep(0); return true; },
+      capture(w, q) { post.render(0, 0); const src = renderer.domElement, ww = Math.min(w || 1280, src.width), hh = Math.round(ww * src.height / src.width), o = document.createElement('canvas'); o.width = ww; o.height = hh; o.getContext('2d').drawImage(src, 0, 0, ww, hh); let qq = q || 0.72, url = o.toDataURL('image/jpeg', qq); while (url.length * 0.75 > 150 * 1024 && qq > 0.35) { qq -= 0.08; url = o.toDataURL('image/jpeg', qq); } return url; },
+    },
+    /** [bugs] bug-report.js: the match as the player sees it, one JPEG data URL of about w px and at most 185 KB (null without a running match). Asked by a click, never per frame. */
+    snapshot(w) { if (!running || loading) return null; try { post.render(0, 0); const src = renderer.domElement; let ww = Math.min(w || 1280, src.width), url = ''; for (let k = 0; k < 3; k++, ww = Math.round(ww * 0.8)) { const hh = Math.round(ww * src.height / src.width), o = document.createElement('canvas'); o.width = ww; o.height = hh; o.getContext('2d').drawImage(src, 0, 0, ww, hh); let qq = 0.72; url = o.toDataURL('image/jpeg', qq); while (url.length * 0.75 > 185 * 1024 && qq > 0.35) { qq -= 0.08; url = o.toDataURL('image/jpeg', qq); } if (url.length * 0.75 <= 185 * 1024) break; } return url; } catch { return null; } },
+    get inMatch() { return running && !loading; },
     get admin() { return { paused: !!admPause, reason: admPause ? admPause.reason : null, frozen: admFrozen, watching }; },
     /** Blast at a point: radial falloff, cover attenuation, knockback, FX and sound. o = {radius, damage, by, weaponId, self (factor on `by` itself, default 1)}. */
     explode(x, y, z, o) { const q = o || {}; proj.explode(x, y, z, { radius: q.radius, damage: q.damage, by: q.by || null, weaponId: q.weaponId || null, self: q.self, mul: 1 }); },
@@ -1528,7 +1566,7 @@ export function createEngine(opts) {
     los: (ax, ay, az, bx, by, bz) => grid.los(ax, ay, az, bx, by, bz),
     hud: hud.api,
     input: { axis: inAxis, held: name => !!held[name], set(name, on) { if (on) { if (!held[name]) { held[name] = true; if (name === 'aim') P.aim = true; onPress(name); } } else { held[name] = false; if (name === 'aim') P.aim = false; } } },
-    reward(credits, reason) { const n = Math.round(credits || 0); if (!(n > 0)) return; earned += n; hud.earn(earned, n, reason); },
+    reward(credits, reason) { const n = Math.round(credits || 0); if (!(n > 0)) return; earned += n; },       // [eco2] performance points only: nothing is shown or paid during the match (payout.js pays at the end)
     get earned() { return earned; },
     /** Dev/test: advance one frame by `ms` with a virtual clock (stops the rAF loop from stepping). Returns the frame cost in ms. */
     debugFrame(ms = 1000 / 60, finish, noRender) { manual = true; vclock += ms; skipRender = !!noRender; const t0 = performance.now(); frame(vclock, ms / 1000); skipRender = false; if (finish) renderer.getContext().finish(); return performance.now() - t0; },
@@ -1544,7 +1582,7 @@ export function createEngine(opts) {
   E.on('damage', e => { try { gear.onDamage(e.victim); } catch { /* optional */ } });
   E.on('shot', e => { gear.onShot(e); });
   // spawn protection after a respawn (engine-guard.js, rules in spawn-guard.js shared with the server); without it nothing changes
-  import('./engine-guard.js?v=rc9.5').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
+  import('./engine-guard.js?v=rc9.6').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
   { // per-weapon record: kills and headshots of the match, saved once at its end
     let tally = {};
     E.on('matchStart', () => { tally = {}; });
@@ -1560,19 +1598,19 @@ export function createEngine(opts) {
 function fallbackMode(E, cfg, t) {
   const LIMIT = 20, off = [], guns = ['ar', 'smg', 'ar', 'sg', 'lmg', 'ar', 'sr', 'smg', 'p9'];
   let time = 240, sec = -1, kills = 0, deaths = 0, heads = 0, credits = 0, done = false;
-  const finish = won => { if (done) return; done = true; const bonus = endPay(won ? 150 : 40); E.reward(bonus, t(won ? 'end.win' : 'end.timeUp')); credits += bonus; E.endMatch({ won, title: t(won ? 'end.win' : 'end.timeUp'), stats: [{ label: t('end.kills'), value: kills }, { label: t('end.deaths'), value: deaths }, { label: t('end.headshots'), value: heads }], credits, xp: kills * 90 + (won ? 500 : 120) }); };
+  const finish = won => { if (done) return; done = true; E.endMatch({ won, title: t(won ? 'end.win' : 'end.timeUp'), stats: [{ label: t('end.kills'), value: kills }, { label: t('end.deaths'), value: deaths }, { label: t('end.headshots'), value: heads }], perf: credits, xp: kills * 90 + (won ? 500 : 120) }); };       // [eco2]
   const score = () => E.hud.set({ left: { label: t('eliminations'), value: kills + ' / ' + LIMIT, color: '#fff' } });
   return {
     id: 'fallback-ffa',
     start() {
-      Object.assign(E.rules, { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: true, playerLoadout: true });
+      Object.assign(E.rules, { friendlyFire: false, autoRespawn: true, respawnDelay: 3, regen: false, playerLoadout: true });       // [no-regen]
       const n = Math.max(0, Math.min(12, Number.isFinite(+cfg.bots) ? Math.round(+cfg.bots) : 7));
       for (let i = 0; i < n; i++) E.addBot({ team: null, weaponId: guns[i % guns.length], difficulty: cfg.difficulty || 'normal', hp: 100 });
       E.respawn(E.player, { at: null, delay: 0 });
       off.push(E.on('kill', e => {
         if (e.victim === E.player) deaths++;
         if (e.killer !== E.player || e.victim === E.player) return;
-        kills++; if (e.head) heads++; const c = Math.max(1, matchPay(25 + (e.head ? 10 : 0))); credits += c; E.reward(c, t(e.head ? 'headReward' : 'killReward')); score();
+        kills++; if (e.head) heads++; const c = Math.max(1, matchPay(25 + (e.head ? 10 : 0))); credits += c; score();       // [eco2] points, no popup
         if (kills >= LIMIT) setTimeout(() => finish(true), 350);
       }));
       score(); E.hud.set({ timer: time, objective: null, center: '' });

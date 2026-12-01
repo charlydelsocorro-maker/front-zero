@@ -4,8 +4,8 @@
 // sheet, a radio), a hydration bladder on the back with its drinking tube over the shoulder; loose cargo trousers bloused into suede desert boots,
 // a rigger belt with a canteen in its cover and a rolled cargo strap with its ratchet. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, beltRing, beltMap, blouseRows, blouseDisp, softPouch, canteen, radio, clipboard, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, beltRing, beltMap, blouseRows, blouseDisp, softPouch, canteen, radio, clipboard, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'depot', MAP_NAME = 'Dépôt 7';
 // ---------------------------------------------------------------- colourways (the map's own palette first; dark enough to stand out on sand)
@@ -100,15 +100,15 @@ function rig(m) {
   // H harness: up from the panel, over the shoulder, down to the pack
   for (const s of [-1, 1]) strapAlong(m, [shirt(s * .55, 1.29, .012), shirt(s * .52, 1.38, .008), shirt(s * .62, 1.45, .006), shirt(s * 1.45, 1.5, .012), shirt(s * 2.35, 1.46, .01), shirt(s * 2.6, 1.38, .03)], .04, .004, (x, y, z) => [x, y > 1.46 ? 1 : 0, z], { slot: S.ACCENT, skin: (x, y) => torsoSkin(x, y), n: m.seg(20, 6) });
   // three magazine pouches, the radio on the right, the clipboard with its load sheet on the left
-  for (let i = 0; i < 3; i++) { const a = (i - .6) * .3 + .1; softPouch(m, .06, .098, .032, bodyFrame(shirt(a, 1.205, .014), a), { slot: S.ACCENT, flapSlot: S.ACCENT, skin: C, tab: true, tabSlot: S.RUBBER }); }
-  { const a = .98; softPouch(m, .052, .07, .034, bodyFrame(shirt(a, 1.19, .012), a), { slot: S.ACCENT, flapSlot: S.ACCENT, skin: C, flap: .14, tab: false }); radio(m, bodyFrame(shirt(a, 1.235, .016), a), { w: .046, h: .082, d: .026, skin: C, aerial: .06 }); }
-  clipboard(m, bodyFrame(shirt(-.62, 1.245, .03), -.62, -.08), { w: .1, h: .135, skin: C, slot: S.RUBBER, sheetSlot: S.PLATE2, lineSlot: S.RUBBER });
+  for (let i = 0; i < 3; i++) { const a = (i - .6) * .3 + .1; softPouch(m, .06, .098, .032, bodyFrame(shirt(a, 1.205, .014), a), { slot: S.ACCENT, flapSlot: S.ACCENT, skin: torsoSkin, tab: true, tabSlot: S.RUBBER }); }
+  { const a = .98; softPouch(m, .052, .07, .034, bodyFrame(shirt(a, 1.19, .012), a), { slot: S.ACCENT, flapSlot: S.ACCENT, skin: torsoSkin, flap: .14, tab: false }); radio(m, bodyFrame(shirt(a, 1.235, .016), a), { w: .046, h: .082, d: .026, skin: torsoSkin, aerial: .06 }); }
+  clipboard(m, bodyFrame(shirt(-.62, 1.245, .03), -.62, -.08), { w: .1, h: .135, skin: torsoSkin, slot: S.RUBBER, sheetSlot: S.PLATE2, lineSlot: S.RUBBER });
   // hydration bladder on the back, its tube over the right shoulder, clipped to the strap, bite valve at the chest
   const back = (u, v, h) => shirt(Math.PI + u, v, h + .006);
-  panel(m, back, -.62, .62, 1.07, 1.42, { t: .026, nu: 10, nv: 8, slot: S.ACCENT, skin: C, edge: .14, round: .65, dome: .012, out: (x, y, z) => [x * .3, 0, z] });
-  if (m.keep(1)) panel(m, (u, v, h) => back(u, v, h + .03), -.4, .4, 1.11, 1.2, { t: .008, nu: 6, nv: 3, slot: S.ACCENT, skin: C, edge: .15, round: .5, out: (x, y, z) => [0, 0, 1] });
+  panel(m, back, -.62, .62, 1.07, 1.42, { t: .026, nu: 10, nv: 8, slot: S.ACCENT, skin: torsoSkin, edge: .14, round: .65, dome: .012, out: (x, y, z) => [x * .3, 0, z] });
+  if (m.keep(1)) panel(m, (u, v, h) => back(u, v, h + .03), -.4, .4, 1.11, 1.2, { t: .008, nu: 6, nv: 3, slot: S.ACCENT, skin: torsoSkin, edge: .15, round: .5, out: (x, y, z) => [0, 0, 1] });
   m.tube([shirt(Math.PI + .2, 1.425, .03), shirt(2.75, 1.47, .016), shirt(2.1, 1.5, .012), shirt(1.3, 1.508, .012), shirt(.75, 1.465, .016), shirt(.56, 1.4, .018), shirt(.5, 1.34, .026)], .0058, { slot: S.RUBBER, skin: (x, y) => torsoSkin(x, y), sides: m.keep(1) ? 6 : 4, n: m.seg(20, 7) });
-  m.revolve([[.002, .012], [.0072, .012], [.0082, .004], [.0075, -.01]], { sides: m.keep(1) ? 8 : 5, slot: S.RUBBER, skin: C, m: T(...shirt(.47, 1.315, .03), .15, 0, 0), crease: 40 });
+  m.revolve([[.002, .012], [.0072, .012], [.0082, .004], [.0075, -.01]], { sides: m.keep(1) ? 8 : 5, slot: S.RUBBER, skin: torsoSkin, m: T(...shirt(.47, 1.315, .03), .15, 0, 0), crease: 40 });
 }
 
 // ---------------------------------------------------------------- trousers, belt, canteen, cargo strap

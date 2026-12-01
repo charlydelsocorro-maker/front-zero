@@ -4,8 +4,8 @@
 // coiled across the body; softshell trousers with articulated knees, gaiters over stiff mountaineering boots; a slim alpine pack with an ice axe and a
 // pair of crampons strapped to it. No insignia, name, number or text anywhere. Colourways stay darker than snow, so the player reads on the pass.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, beltPin } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, beltPin, hipSkin, shoulderSkin } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'col-blanc', MAP_NAME = 'Col Blanc';
 // ---------------------------------------------------------------- colourways (the map's own palette first)
@@ -101,13 +101,13 @@ function harness(m) {
 /** The rope coiled across the body: tilted loops over the right shoulder and under the left arm, each a little proud of the last. */
 function rope(m) {
   const loop = (k, n) => { const pts = []; for (let i = 0; i <= n; i++) { const a = i / n * TAU, t = Math.sin(a - .2 + k * .025), y = 1.2 + .25 * t + .0105 * k - .015, side = Math.sin(a), h = .016 + k * .0045 + .022 * sstep(1.38, 1.48, y); const p = jacket(a, Math.min(y, 1.49), h); if (y > 1.49) p[1] += (y - 1.49) * .55; p[0] += side > 0 ? .018 * sstep(1.38, 1.46, y) : 0; pts.push(p); } return pts; };
-  for (let k = 0; k < (m.keep(1) ? 4 : 2); k++) m.tube(loop(k, 40), .0074, { slot: S.ACCENT, skin: torsoSkin, sides: m.keep(0) ? 9 : 4, n: m.seg(64, 20), cap: false });
+  for (let k = 0; k < (m.keep(1) ? 4 : 2); k++) m.tube(loop(k, 40), .0074, { slot: S.ACCENT, skin: shoulderSkin, sides: m.keep(0) ? 9 : 4, n: m.seg(64, 20), cap: false });
 }
 
 // ---------------------------------------------------------------- pack with ice axe and crampons
 function pack(m) {
   const back = (u, v, h) => jacket(Math.PI + u, v, h + .006);
-  panel(m, back, -.58, .58, 1.04, 1.44, { t: .06, nu: 10, nv: 8, slot: S.CLOTH2, skin: C, edge: .12, round: .55, dome: .012, out: (x, y, z) => [x * .3, 0, z] });
+  panel(m, back, -.58, .58, 1.04, 1.44, { t: .06, nu: 10, nv: 8, slot: S.CLOTH2, skin: torsoSkin, edge: .12, round: .55, dome: .012, out: (x, y, z) => [x * .3, 0, z] });
   panel(m, (u, v, h) => back(u, v, h + .066), -.5, .5, 1.36, 1.47, { t: .02, nu: 8, nv: 3, slot: S.CLOTH2, skin: C, edge: .15, round: .6, out: (x, y, z) => [x * .3, .4, z] });       // lid
   for (const s of [-1, 1]) strapAlong(m, [back(s * .45, 1.42, .03), jacket(s * 2.2, 1.49, .012), jacket(s * 1.1, 1.505, .012), jacket(s * .6, 1.44, .01), jacket(s * .55, 1.3, .012), jacket(s * .62, 1.18, .014), jacket(s * 1.05, 1.12, .02), back(s * .52, 1.08, .03)], .036, .006, (x, y, z) => [x, y > 1.47 ? 1 : 0, z], { slot: S.CLOTH2, skin: torsoSkin, n: m.seg(30, 9) });
   if (m.keep(1)) strapAlong(m, [jacket(-.6, 1.33, .02), jacket(0, 1.35, .024), jacket(.6, 1.33, .02)], .018, .004, (x, y, z) => [x, 0, z], { slot: S.RUBBER, skin: C, n: 8 });
@@ -131,7 +131,7 @@ const leg = s => garmentMap(LG, { e: 2.1, cx: s * .1, disp: lgDisp });
 const GT = [[.17, .072], [.2, .078], [.26, .08], [.33, .084], [.4, .086], [.44, .084]].map(r => [r[0], r[1], r[1] * 1.08, .008]);
 const gaiter = s => garmentMap(GT, { e: 2.2, cx: s * .1 });
 function legs(m) {
-  garment(m, [[.83, .15, .118, .004], [.87, .16, .124, .004], [.92, .162, .125, .003], [.965, .158, .12, .002]], { n: 26, e: 2.15, pin: PIN_TR, slot: S.CLOTH2, skin: torsoSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });      // seat, under the jacket
+  garment(m, [[.83, .15, .118, .004], [.87, .16, .124, .004], [.92, .162, .125, .003], [.965, .158, .12, .002]], { n: 26, e: 2.15, pin: PIN_TR, slot: S.CLOTH2, skin: hipSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });      // seat, under the jacket
   for (const s of [-1, 1]) {
     const SH = s < 0 ? B.SHL : B.SHR, TH = s < 0 ? B.THL : B.THR;
     garment(m, LG, { n: 16, e: 2.1, cx: s * .1, disp: lgDisp, pin: PIN_TR, slot: S.CLOTH2, skin: legSkin(s), capB: true, sub: 2, out: (x, y, z) => [x - s * .1, y > .97 ? .3 : 0, z], ao: foldAo(lgDisp, s * .1) });

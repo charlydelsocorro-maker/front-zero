@@ -6,8 +6,8 @@
 // work gloves, hobnailed boots. Not a caver, not a bomb-disposal suit. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, panel, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, legsFromHips, lensFrame } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, panel, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, legsFromHips, lensFrame } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'valferrade', MAP_NAME = 'Valferrade';
 // ---------------------------------------------------------------- colourways (the map's own palette first: weathered timber, slate, rust, snow; dark rims
@@ -72,7 +72,7 @@ const PIN_JK = beltPin(BELT, .0035, { above: .0015, below: .04 }), PIN_SK = belt
 const jkDisp = (a, y) => blouse(a, y) + .024 * Math.sin(a * 4 + y * 10) * bump(y, 1.25, .16) * Math.max(0, -Math.cos(a)) + .01 * Math.sin(a * 5 + y * 18) + .012 * Math.sin(a * 7 + 1) * bump(y, 1.14, .05);
 const jacket = garmentMap(JK, { e: 2.5, disp: jkDisp, pin: PIN_JK });
 const SKIRT = { y0: .985, y1: .84, r0: [.174, .134], r1: [.228, .17], cz: .004, fold: .036, sag: .006, backDrop: .016, sideRise: .006, vent: .05, kMax: .3, flare: .45, pin: PIN_SK };
-const skirt = skirtMap(SKIRT);
+const skirt = skirtMap(SKIRT), skSk = jacketSkirtSkin(SKIRT);       // [proprete] what lies on the skirt moves with it
 const SL = [[.9, .06], [.93, .062], [.98, .063], [1.05, .065], [1.12, .067], [1.16, .068], [1.2, .069], [1.26, .072], [1.34, .077], [1.4, .08], [1.43, .078], [1.455, .069], [1.474, .05], [1.486, .023]].map(r => [r[0], r[1], r[1] * 1.03, 0]);
 const slDisp = (a, y) => .03 * Math.sin(y * 80 + 1) * bump(y, 1.16, .05) * Math.max(0, Math.cos(a)) ** 1.5 + .026 * Math.sin(a * 2 + y * 16) * bump(y, 1.32, .12) + .045 * Math.sin(y * 120) * bump(y, .99, .04);
 const sleeve = s => garmentMap(SL, { e: 2.05, cx: s * .2, disp: slDisp });
@@ -96,7 +96,7 @@ function jacketBody(m) {
   for (const s of [-1, 1]) panel(m, (u, v, h) => jacket(s * u, v, h + .006), .085, .42, u => lerp(1.27, 1.36, sstep(.085, .42, u)), u => lerp(1.47, 1.43, sstep(.2, .42, u)), { t: .014, nu: m.seg(7, 3), nv: m.seg(7, 3), slot: S.CLOTH2, skin: torsoSkin, edge: .3, round: .65, dome: .004, out: (x, y, z) => [x, .2, z] });
   // front closure: a placket down the chest and the skirt, wooden toggles on cord loops
   panel(m, (u, v, h) => jacket(u, v, h + .002), -.08, .08, .99, 1.3, { t: .0045, nu: 3, nv: 8, slot: S.CLOTH, skin: torsoSkin, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
-  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.08, .08, .852, .985, { t: .0045, nu: 3, nv: 12, slot: S.CLOTH, skin: B.PEL, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
+  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.08, .08, .852, .985, { t: .0045, nu: 3, nv: 12, slot: S.CLOTH, skin: skSk, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
   for (const y of [1.06, 1.15, 1.24]) {
     const c = jacket(0, y, .0075), F = bodyFrame(c, 0);
     m.tube([xf(F, [-.016, 0, .002]), xf(F, [0, .0006, .004]), xf(F, [.016, 0, .002])], .0052, { slot: S.PLATE2, skin: torsoSkin, sides: m.keep(1) ? 8 : 4, n: 4, cap: true });
@@ -105,8 +105,8 @@ function jacketBody(m) {
   // two big patch pockets with flaps on the skirt, a chest pocket on the left
   if (m.keep(1)) for (const s of [-1, 1]) {       // (not at LOD2: its few rows would stand out of the flare and cast blotches)
     const pm = (u, v, h) => skirt(s * u, v, h + .003);
-    panel(m, pm, .32, .86, .862, .955, { t: .005, nu: 6, nv: 8, slot: S.CLOTH, skin: B.PEL, edge: .15, round: .45, out: (x, y, z) => [x, 0, z] });
-    panel(m, (u, v, h) => skirt(s * u, v, h + .0095), .3, .88, .935, .968, { t: .0055, nu: 6, nv: 2, slot: S.CLOTH, skin: B.PEL, edge: .2, round: .55, out: (x, y, z) => [x, .3, z] });
+    panel(m, pm, .32, .86, .862, .955, { t: .005, nu: 6, nv: 8, slot: S.CLOTH, skin: skSk, edge: .15, round: .45, out: (x, y, z) => [x, 0, z] });
+    panel(m, (u, v, h) => skirt(s * u, v, h + .0095), .3, .88, .935, .968, { t: .0055, nu: 6, nv: 2, slot: S.CLOTH, skin: skSk, edge: .2, round: .55, out: (x, y, z) => [x, .3, z] });
   }
   panel(m, (u, v, h) => jacket(-u, v, h + .004), .22, .52, 1.2, 1.29, { t: .004, nu: 4, nv: 3, slot: S.CLOTH, skin: torsoSkin, edge: .15, round: .45, out: (x, y, z) => [x, 0, z] });
   // a leather yoke across the shoulders
@@ -150,7 +150,7 @@ function kit(m) {
   if (m.keep(1)) m.revolve([[.0, .012], [.012, .01], [.017, 0], [.012, -.01], [0, -.012]], { sides: 9, slot: S.PLATE2, skin: P2, m: T(top[0], top[1] + .012, top[2]) });
   padSweep(m, Array.from({ length: 13 }, (_, i) => { const t = i / 12 * TAU; return [top[0] + .019 * Math.cos(t), top[1] - .03 + .004 * Math.sin(t * 2), top[2] + .019 * Math.sin(t)]; }), .018, .003, (x, y, z) => [x - top[0], 0, z - top[2]], { slot: S.RUBBER, skin: P2, e: 3, k: 6, ends: false, step: .01 });
   // waybill pouch on the left front of the belt
-  softPouch(m, .085, .07, .03, bodyFrame(skirt(-.75, .942, .004), -.75, .1), { slot: S.PLATE2, flapSlot: S.PLATE2, skin: P2, flap: .45, tabSlot: S.METAL });
+  softPouch(m, .085, .07, .03, bodyFrame(skirt(-.75, .942, .004), -.75, .1), { slot: S.PLATE2, flapSlot: S.PLATE2, skin: skSk, flap: .45, tabSlot: S.METAL });
 }
 
 // ---------------------------------------------------------------- close-range detail
@@ -160,9 +160,9 @@ function detail(m) {
   // jacket: stitching down the placket, round the patch pockets, on the elbow patches
   for (const s of [-1, 1]) {
     stitchLine(m, Array.from({ length: 10 }, (_, i) => jacket(s * .07, lerp(1.0, 1.29, i / 9), .0072)), { skin: torsoSkin, n: 28, slot: S.PLATE2 });
-    stitchLine(m, [[.34, .955], [.33, .9], [.36, .866], [.6, .862], [.84, .866], [.86, .9], [.85, .955]].map(([u, v]) => skirt(s * u, v, .0084)), { skin: B.PEL, n: 40, slot: S.PLATE2 });
+    stitchLine(m, [[.34, .955], [.33, .9], [.36, .866], [.6, .862], [.84, .866], [.86, .9], [.85, .955]].map(([u, v]) => skirt(s * u, v, .0084)), { skin: skSk, n: 40, slot: S.PLATE2 });
     const sl = sleeve(s); stitchLine(m, Array.from({ length: 21 }, (_, i) => { const t = i / 20 * TAU; return sl(Math.PI + Math.sin(t) * .84, 1.165 + Math.cos(t) * .06, .0062); }), { skin: sleeveSkin(s), n: 44, slot: S.PLATE2 });
-    stud(m, skirt(s * .59, .945, .015), [Math.sin(s * .59), 0, -Math.cos(s * .59)], { skin: B.PEL, r: .0045, slot: S.PLATE2 });
+    stud(m, skirt(s * .59, .945, .015), [Math.sin(s * .59), 0, -Math.cos(s * .59)], { skin: skSk, r: .0045, slot: S.PLATE2 });
   }
   // trousers: a side seam to the puttee
   for (const s of [-1, 1]) stitchLine(m, Array.from({ length: 9 }, (_, i) => leg(s)(s * Math.PI / 2, lerp(.74, .44, i / 8), .0012)), { skin: (x, y) => legSkin(s)(x, y), n: 24, slot: S.PLATE });

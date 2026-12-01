@@ -1,7 +1,7 @@
 /* FRONT ZÉRO : cartes à relief. Roquesèche : village en terrasses au-dessus d'une rivière à sec, trois niveaux reliés (toits et remparts, rues, souterrains).
    Le sol du moteur est y=0 : c'est le niveau des souterrains et du lit de la rivière ; les rues sont portées par un terrain plein (4,8 et 8,4 m).
    Le plan est peint sur une grille de 50 cm : H = dessus du terrain, V = plafond du vide creusé dessous, B = occupation. Tout le reste (collisions, parements, sols, lumière) en découle. */
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.5';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.6';
 
 const S = 64, G = .5, N = 256, L1 = 4.8, L2 = 8.4, L3 = 12, ROOF = 11.4, TREAD = .42, RISE = .24;
 const run = (dy, t = TREAD, r = RISE) => Math.ceil(dy / r - 1e-6) * t;

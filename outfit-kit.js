@@ -42,7 +42,7 @@ export function torsoSkin(x, y) {
 export const armSkin = s => { const U = s < 0 ? BONE.UAL : BONE.UAR, F = s < 0 ? BONE.FAL : BONE.FAR, H = s < 0 ? BONE.HAL : BONE.HAR;
   return (x, y) => { if (y > 1.4) { const c = .42 * sstep(1.4, 1.5, y); return c > .004 ? [U, 1 - c, BONE.CHE, c] : [U, 1]; } return y > 1.0 ? blend2(F, U, y, 1.155, .05) : blend2(H, F, y, .895, .012); }; };
 export const legSkin = s => { const TH = s < 0 ? BONE.THL : BONE.THR, SH = s < 0 ? BONE.SHL : BONE.SHR, FO = s < 0 ? BONE.FOL : BONE.FOR;
-  return (x, y) => y > .75 ? blend2(TH, BONE.PEL, y, .95, .025) : y > .25 ? blend2(SH, TH, y, .505, .05) : blend2(FO, SH, y, .15, .035); };
+  return (x, y) => y > .75 ? blend2(TH, BONE.PEL, y, .95, .025) : y > .25 ? blend2(SH, TH, y, .505, .05) : blend2(FO, SH, y, .17, .03); };       // [proprete] the boot shaft's blend: trousers inside the boot follow it
 
 // ---------------------------------------------------------------- mesher
 export class Mesher {
@@ -206,6 +206,11 @@ export class Mesher {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
     g.setAttribute('aFit', new THREE.BufferAttribute(new Uint8Array(this.A), 4));
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I), 1));
+    if (this._fist && this._fist.length) {       // [gants] the same vertices, the left hand's triangles swapped for its fist's (buildPart)
+      const op = new Uint8Array(this.I.length / 3); for (const k of this._open) op[k] = 1; const I2 = [];
+      for (let k = 0; k < op.length; k++) if (!op[k]) I2.push(this.I[k * 3], this.I[k * 3 + 1], this.I[k * 3 + 2]);
+      for (const v of this._fist) I2.push(v); g.userData.fistIndex = new THREE.BufferAttribute(n > 65535 ? new Uint32Array(I2) : new Uint16Array(I2), 1);
+    }
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.55);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(-1.2, -.3, -1.2), new THREE.Vector3(1.2, 2.3, 1.2));
     this.P = this.N = this.SI = this.SW = this.A = this.I = null;
@@ -276,6 +281,106 @@ export function legJoin(p, s, c, r, g, gap = .0016) {
   const t = Math.min(1, -s * dx / r), xi = c - s * (Math.abs(c) - gap) * t ** .3;
   return [lerp(p[0], xi, g), p[1], p[2]];
 }
+// ---------------------------------------------------------------- [humains] the human head (shared: the standard soldier, every outfit's headgear)
+// Head centre and half-sizes; lon 0 = face, + toward his right; lat 0 = eyes, + up. Two face shapes: HEAD_SHAPES[0] the average, [1] broader and
+// more rugged (wider jaw, heavier brow and chin, broader nose). soldier-body.js draws this head; outfits fit their helmets, hoods and masks over it.
+export const HEAD_C = [0, 1.668, -.012], HEAD_R = [.071, .104, .097];
+const gq = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+export const HEAD_SHAPES = [{ jaw: .9, ang: .014, chin: .014, chinW: .42, brow: .011, cheek: .009, nose: 1, noseL: 1, lip: 1 }, { jaw: .97, ang: .021, chin: .02, chinW: .5, brow: .015, cheek: .012, nose: 1.2, noseL: 1.06, lip: 1.15 }];
+/** Relief of the face over the egg (radial, m) for a face shape S. */
+export function faceRelief(lon, lat, S) {
+  const g = gq, al = Math.abs(lon), fr = Math.max(0, Math.cos(lon)), k = Math.min(1, Math.max(0, (-.3 - lat) / .27)), fl = .15 + .15 * k;
+  return fr * (S.brow * g(lat, .235, .065) * g(lon, 0, .6) + .003 * g(lat, .2, .06) * g(lon, 0, .12)
+      - .012 * g(lat, .075, .085) * g(al, .37, .17) - .0025 * g(lat, -.04, .05) * g(al, .32, .12)
+      + S.cheek * g(lat, -.11, .11) * g(al, .74, .2) - .004 * g(lat, -.47, .15) * g(al, .78, .2)
+      - .0028 * g(al, fl + .015, .03) * g(lat, -.43, .12) + .0015 * g(al, fl + .07, .05) * g(lat, -.42, .12)
+      + .0042 * S.nose * g(lat, -.31, .05) * g(al, .13 * S.nose, .055)
+      + .0048 * S.lip * g(lat, -.46, .04) * g(lon, 0, .27) - .0012 * g(lon, 0, .03) * g(lat, -.42, .035)
+      - .003 * g(lat, -.528, .022) * g(lon, 0, .28) + .0058 * S.lip * g(lat, -.59, .04) * g(lon, 0, .24)
+      - .003 * g(lat, -.665, .04) * g(lon, 0, .26)
+      + S.chin * g(lat, -.87, .13) * g(lon, 0, S.chinW) + .003 * g(lat, -.9, .09) * g(al, .2, .1)
+      - .005 * g(al, .58, .25) * g(lat, -.15, .4) + .011 * g(lon, 0, .42) * sstep(-.22, -.55, lat) * sstep(-1.12, -.92, lat))
+    + S.ang * g(lat, -.72, .16) * g(al, 1.12, .24) + .008 * g(lat, .15, .42) * g(al, Math.PI, .75) - .0045 * g(lat, .33, .15) * g(al, 1.2, .18)
+    - .012 * sstep(-.95, -1.25, lat) * (1 - .55 * g(lon, 0, .45));
+}
+export const noseRelief = (lon, lat, S) => Math.max(0, Math.cos(lon)) * gq(lon, 0, (.07 + .05 * sstep(-.05, -.3, lat)) * S.nose) * (.025 * S.noseL * sstep(.16, -.04, lat) * sstep(-.38, -.27, lat) + .0085 * gq(lat, -.27, .055));
+/** Point of the head at (lon, lat), off metres above the skin, for face shape S (default the average one). */
+export function headSurf(lon, lat, off = 0, S = HEAD_SHAPES[0]) {
+  const al = Math.abs(lon), c = Math.cos(lat), sl = Math.sin(lat), jaw = lerp(1, S.jaw, sstep(-.2, -1.0, lat)) * (1 - .07 * gq(lat, .45, .3) * gq(al, 1.3, .4)), rel = faceRelief(lon, lat, S);
+  return [HEAD_C[0] + (HEAD_R[0] * jaw + off + rel) * Math.sin(lon) * c, HEAD_C[1] + (HEAD_R[1] + off + rel * .5) * sl, HEAD_C[2] - (HEAD_R[2] + off + rel + noseRelief(lon, lat, S)) * Math.cos(lon) * c];
+}
+
+// ---------------------------------------------------------------- [humains] refit of the outfits' headgear to the head above
+// The outfits made before this head were drawn around an older, larger head. At build time every vertex that follows the head bone is moved
+// radially (from a common centre) so that its height above the old head becomes the same height above the new one, the part of it beyond 1 cm
+// shrunk by k (no oversized helmet), and anything inside the old head scaled into the new one. Below the jaw the move fades out (necks and
+// collars keep their place). The ears are part of the new head: what covers them is pushed out over them. Opt-in per set (REFIT): sets drawn
+// for this head (the champion's, the new premium sets) are left as they are.
+const RC = [0, 1.666, -.01];
+function dirTable(fn, NU = 96, NV = 48) {
+  const T = new Float32Array(NU * NV), H = new Uint8Array(NU * NV);
+  for (let i = 0; i < NU * 4; i++) for (let j = 0; j <= NV * 4; j++) {
+    const p = fn(-Math.PI + TAU * i / (NU * 4), -Math.PI / 2 + Math.PI * j / (NV * 4)), dx = p[0] - RC[0], dy = p[1] - RC[1], dz = p[2] - RC[2], r = Math.hypot(dx, dy, dz);
+    if (r < 1e-6) continue;
+    const lo = Math.atan2(dx, -dz), la = Math.asin(clamp(dy / r, -1, 1)), bi = Math.min(NU - 1, Math.floor((lo + Math.PI) / TAU * NU)), bj = Math.min(NV - 1, Math.floor((la + Math.PI / 2) / Math.PI * NV)), q = bj * NU + bi;
+    if (!H[q] || r > T[q]) { T[q] = r; H[q] = 1; }
+  }
+  for (let it = 0; it < 4; it++) for (let q = 0; q < NU * NV; q++) if (!H[q]) { const i = q % NU, j = (q / NU) | 0; let s = 0, n = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jj = j + b; if (jj < 0 || jj >= NV) continue; const qq = jj * NU + (i + a + NU) % NU; if (H[qq]) { s += T[qq]; n++; } } if (n) { T[q] = s / n; H[q] = 2; } }
+  return (lo, la) => { const u = (lo + Math.PI) / TAU * NU - .5, v = clamp((la + Math.PI / 2) / Math.PI * NV - .5, 0, NV - 1), i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, j1 = Math.min(NV - 1, j0 + 1), a = (i0 % NU + NU) % NU, b = (a + 1) % NU;
+    return lerp(lerp(T[j0 * NU + a], T[j0 * NU + b], fu), lerp(T[j1 * NU + a], T[j1 * NU + b], fu), fv); };
+}
+const SKULL = { jaw: .97, ang: .021, chin: 0, chinW: .5, brow: .015, cheek: 0, nose: 0, noseL: 0, lip: 0 };
+const earBump = (lon, lat) => .02 * gq(Math.abs(lon), 1.62, .24) * gq(lat, -.12, .3);
+let refTables = null;
+function refitTables() {
+  if (refTables) return refTables;
+  const oldStd = (lon, lat) => { const c = Math.cos(lat); return [Math.sin(lon) * c * .085, 1.668 + Math.sin(lat) * .105, -.01 - Math.cos(lon) * c * .098]; };
+  const oldMaps = (lon, lat) => { const HC = [0, 1.664, -.006], HR = [.082, .101, .099], jaw = lerp(1, .84, sstep(-.3, -1.15, lat)), f = Math.max(0, Math.cos(lon)), c = Math.cos(lat);
+    const nose = .017 * Math.exp(-((lon / .17) ** 2) - (((lat + .2) / .2) ** 2)) * (lat < .05 ? 1 : Math.exp(-(((lat - .05) / .05) ** 2))), chin = .008 * Math.exp(-((lon / .35) ** 2) - (((lat + .78) / .18) ** 2));
+    return [HC[0] + HR[0] * jaw * Math.sin(lon) * c, HC[1] + HR[1] * Math.sin(lat), HC[2] - (HR[2] + (nose + chin) * f) * Math.cos(lon) * c]; };
+  const withEars = fn => (lon, lat) => { const p = fn(lon, lat), e = earBump(lon, lat); return [p[0] + Math.sign(p[0]) * e, p[1], p[2]]; };
+  refTables = { std: dirTable(oldStd), maps: dirTable(oldMaps), skull: dirTable((lon, lat) => headSurf(lon, lat, 0, SKULL)), face: dirTable(withEars((lon, lat) => headSurf(lon, lat, 0, HEAD_SHAPES[1]))) };      // a closed helmet hides the ears: no room kept for them
+  return refTables;
+}
+/** Sets refitted to this head: ref = the head they were drawn on ('std': the old soldier, 'maps': the map sets' head), k = how much of the
+ *  headgear's height above the head beyond 1 cm is kept, face = the soldier's own face shows through the openings (drawn by soldier.js). */
+export const REFIT = {
+  eclipse: { ref: 'std', k: .32 }, colosse: { ref: 'std', k: .3 }, fantome: { ref: 'std', k: .42 }, as: { ref: 'std', k: .3 }, demineur: { ref: 'std', k: .32 },
+  abysse: { ref: 'std', k: .32 }, blizzard: { ref: 'std', k: .45, face: true }, ronin: { ref: 'std', k: .32 }, sentinelle: { ref: 'std', k: .32 },
+  lamaneur: { ref: 'maps', k: .7, face: true }, caravanier: { ref: 'maps', k: .7, face: true }, faubourg: { ref: 'maps', k: .7, face: true }, sourcier: { ref: 'maps', k: .7, face: true },
+  cordee: { ref: 'maps', k: .7, face: true }, ecluse: { ref: 'maps', k: .7 }, baliseur: { ref: 'maps', k: .7, face: true }, torchere: { ref: 'maps', k: .7 },
+  brulis: { ref: 'maps', k: .7, face: true }, 'serre-frein': { ref: 'maps', k: .7, face: true }, descendeur: { ref: 'maps', k: .7 }, roselier: { ref: 'maps', k: .7, face: true }, ecarteur: { ref: 'maps', k: .7 },
+};
+/** Moves a built Mesher's head vertices onto the new head (see above). */
+export function refitMesher(m, cfg) {
+  if (!cfg || !m.P || cfg.warp === false) return;       // { face: true, warp: false }: a set drawn for this head that only wants the face shown
+  const T = refitTables(), Rold = T[cfg.ref] || T.std, Rnew = cfg.face ? T.face : T.skull, k = cfg.k ?? .55, s0 = cfg.s0 ?? .01, s1 = cfg.s1 ?? .015, P = m.P, n = m.n;
+  // 1. per direction, the height of the headgear's innermost shell above the old head (what is closer than s1 is padding, liners, the skin)
+  const NU = 48, NV = 24, base = new Float32Array(NU * NV).fill(1e9), W = new Float32Array(n), LO = new Float32Array(n), LA = new Float32Array(n), S = new Float32Array(n), RN = new Float32Array(n), RO = new Float32Array(n);
+  const bin = (lo, la) => Math.min(NV - 1, Math.max(0, Math.floor((la + Math.PI / 2) / Math.PI * NV))) * NU + Math.min(NU - 1, Math.floor((lo + Math.PI) / TAU * NU));
+  for (let i = 0; i < n; i++) {
+    let w = 0; for (let j = 0; j < 4; j++) if (m.SI[i * 4 + j] === BONE.HEA) w += m.SW[i * 4 + j];
+    W[i] = w; if (w < .002) continue;
+    const dx = P[i * 3] - RC[0], dy = P[i * 3 + 1] - RC[1], dz = P[i * 3 + 2] - RC[2], r = Math.hypot(dx, dy, dz); if (r < 1e-5) { W[i] = 0; continue; }
+    const lo = Math.atan2(dx, -dz), la = Math.asin(clamp(dy / r, -1, 1)), ro = Rold(lo, la); LO[i] = lo; LA[i] = la; RO[i] = ro; RN[i] = Rnew(lo, la); S[i] = r - ro;
+    if (w > .5 && S[i] > s1) { const q = bin(lo, la); if (S[i] < base[q]) base[q] = S[i]; }
+  }
+  // 2. how far each direction comes in: the shell's height beyond s0 shrunk by k; smoothed so neighbouring directions move together
+  let D = new Float32Array(NU * NV); for (let q = 0; q < NU * NV; q++) D[q] = base[q] < 1e8 ? (1 - k) * Math.max(0, base[q] - s0) : -1;
+  for (let it = 0; it < 6; it++) { const E = new Float32Array(NU * NV); for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const jj = j + b; if (jj < 0 || jj >= NV) continue; const v = D[jj * NU + (i + a + NU) % NU]; if (v >= 0) { s += v; c++; } } E[j * NU + i] = c ? s / c : -1; } D = E; }
+  const shift = (lo, la) => { const u = (lo + Math.PI) / TAU * NU - .5, v = clamp((la + Math.PI / 2) / Math.PI * NV - .5, 0, NV - 1), i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, j1 = Math.min(NV - 1, j0 + 1), a = (i0 % NU + NU) % NU, b = (a + 1) % NU;
+    const g = q => Math.max(0, D[q]); return lerp(lerp(g(j0 * NU + a), g(j0 * NU + b), fu), lerp(g(j1 * NU + a), g(j1 * NU + b), fu), fv); };
+  // 3. move: inside the old head -> scaled into the new one; above it -> the same height above the new head, less the shell's shift (layers keep their spacing)
+  for (let i = 0; i < n; i++) {
+    const w = W[i]; if (w < .002) continue;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], dx = x - RC[0], dy = y - RC[1], dz = z - RC[2], r = Math.hypot(dx, dy, dz), s = S[i], rn = RN[i];
+    let r2 = s <= 0 ? r * rn / RO[i] : rn + (s <= s0 ? s : Math.max(s0, s - shift(LO[i], LA[i])));
+    if (cfg.face && s > -.003) r2 = Math.max(r2, rn + (cfg.floor ?? .004));       // over an open face: never on the skin
+    const f = w * sstep(-1.25, -.95, LA[i]) * (r2 / r - 1);
+    P[i * 3] = x + dx * f; P[i * 3 + 1] = y + dy * f; P[i * 3 + 2] = z + dz * f;
+  }
+}
+
 // [humains] the body under the clothes: anatomy shared by the kit's suit, the standard soldier and the sets that lay tapes on the suit.
 const bumpK = (x, c, w) => { const t = (x - c) / w; return t <= -1 || t >= 1 ? 0 : (1 - t * t) ** 2; };
 /** Torso relief, relative to the radius (a: 0 = front, + toward his right): chest and shoulder blades, a breastbone and a spine groove, the
@@ -306,6 +411,9 @@ export function legAnat(s, a, y) {
 }
 /** The suit's own sleeve fold (unchanged), for sets that rebuild its surface. */
 export const armFold = s => (a, y) => .04 * Math.sin(a * 2 + y * 14 + s * 2) * Math.exp(-(((y - 1.16) / .12) ** 2)) + .018 * Math.sin(a * 2 - y * 10) * sstep(1.45, 1.3, y);
+/** The suit's torso weights: torsoSkin, and the outer end of the shoulder line follows the arm a little (the cap of the sleeve sits on it).
+ *  [proprete] exported: what lies on the shoulder of a suit or a jacket (tapes, straps) moves with it. */
+export const suitTorsoSkin = (x, y) => { const w = .28 * sstep(.13, .19, Math.abs(x)) * sstep(1.38, 1.44, y) * sstep(1.52, 1.47, y); if (w < .01) return torsoSkin(x, y); const b = torsoSkin(x, y), out = []; for (let i = 0; i < b.length; i += 2) out.push(b[i], b[i + 1] * (1 - w)); out.push(x < 0 ? BONE.UAL : BONE.UAR, w); return out; };
 export function buildSuit(m, o = {}) {
   const folds = (o.folds ?? 1) * (m.lod === 0 ? 1 : m.lod === 1 ? .5 : 0), slot = o.slot ?? SLOT.CLOTH;
   const nT = m.seg(22, 9);
@@ -314,8 +422,7 @@ export function buildSuit(m, o = {}) {
   // o.neckline: an open collar instead of the closed neck (the standard soldier's own neck comes out of it), lower at the front
   const torsoN = o.neckline ? [...torso.filter(r => r[0] < 1.47), [1.488, .1, .08, .004], [1.502, .078, .068, .005]] : torso;
   const rows = m.lod === 2 ? torsoN.filter((_, i) => i % 2 === 0 || i === torsoN.length - 1) : torsoN;
-  // the outer end of the shoulder line follows the arm a little (the cap of the sleeve sits on it)
-  const tSkin = (x, y, z) => { const w = .28 * sstep(.13, .19, Math.abs(x)) * sstep(1.38, 1.44, y) * sstep(1.52, 1.47, y); if (w < .01) return torsoSkin(x, y); const b = torsoSkin(x, y), out = []; for (let i = 0; i < b.length; i += 2) out.push(b[i], b[i + 1] * (1 - w)); out.push(x < 0 ? BONE.UAL : BONE.UAR, w); return out; };
+  const tSkin = suitTorsoSkin;
   const tilt = o.neckline ? (ring, y) => y > 1.48 ? ring.map(p => { const f = Math.max(0, -p[2] / .08); return [p[0], p[1] - .024 * f * f * sstep(1.48, 1.5, y), p[2]]; }) : ring : (ring) => ring;
   m.loft(rows.map(r => tilt(superRing(nT, 0, r[0], r[3], r[1], r[2], 2.5, dT), r[0])), { slot, skin: tSkin, crease: 180, capA: true, capB: !o.neckline, out: (x, y, z) => [x, y > 1.53 ? .4 : y < .86 ? -.4 : 0, z], ao: (x, y) => .72 + .28 * sstep(.86, 1.0, y) });
   // legs: one garment with the torso. Toward the top each leg widens and deepens into the hip (their union meets the torso ring at 1.03), their inner
@@ -346,18 +453,53 @@ export function knuckleGuard(m, place, ks, o = {}) {
   const ridge = u => { let r = 0; for (const k of ks) r = Math.max(r, Math.cos(Math.min(Math.abs(u - k) / (o.w ?? .24), 1) * Math.PI / 2) ** 2); return r; };
   m.grid(nu, nv, (a, b) => { const u = a * 2 - 1, edge = Math.min(1, (1 - Math.abs(u)) * 7) ** .5 * Math.sin(b * Math.PI) ** .6; return place(u, b, (t + bump * ridge(u) * Math.sin(b * Math.PI)) * edge + .0004); }, { slot: o.slot ?? SLOT.PLATE, skin: o.skin ?? 0, crease: 70, out: o.out, noEdge: !!o.noEdge });
 }
-// [humains] fingers curled round a grip (the hand holds a weapon in every pose): three phalanges bending toward the palm (-s), the little finger
-// shorter and more bent; the thumb closes over the other side. Shared by the glove, its close-range stitching and the standard soldier's hand.
-const FINGER_Z = [-.035, -.0155, .0045, .0225], FINGER_L = [.062, .068, .065, .052], FINGER_R = [.0102, .0105, .0099, .0089], FINGER_C = [[.5, 1.12, .72], [.54, 1.14, .74], [.58, 1.16, .76], [.64, 1.2, .8]];
-export const THUMB = [[-.008, .866, -.03], [-.016, .846, -.05], [-.024, .823, -.063], [-.034, .803, -.068], [-.046, .79, -.062], [-.054, .785, -.052]];
+// [prise] the hands hold the weapon for real: each finger wraps a hole shaped like what that hand holds (a rounded rectangle across the hand),
+// the right hand a pistol grip, the left hand a handguard; the thumb lies forward along the frame (right) or up the side of the handguard (left).
+// Rigid poses (no finger bones): the third-person IK (soldier-grip.js) puts the weapon's grip and handguard in these holes.
+// Hand space, from the wrist joint (the hand bone): u toward the palm side (x = s * .2 - s * u), v along the hand (negative toward the fingers),
+// w across it (= z, index side negative). uc, vc: centre of the hole at w = 0; hu, hv: half sizes; rc: corner radius; tilt: dv/dw (a pistol grip
+// runs diagonally across the palm, from the index's root to the heel of the hand); root: u where the fingers leave the palm.
+export const HAND_HOLD = {
+  R: { uc: .0435, vc: -.063, hu: .0165, hv: .025, rc: .009, tilt: .55, root: .012 },
+  L: { uc: .0595, vc: -.06, hu: .0325, hv: .0305, rc: .021, tilt: .3, root: .012 },
+  // [armes-3p] the support hand on a front vertical grip: a closed fist like the firing hand's on its pistol grip (fingers round the grip's front,
+  // thumb round its rear), a little shallower (vertical grips are 3 to 4.6 cm deep). Drawn by morphing the left glove (soldier-body.js).
+  LV: { uc: .0435, vc: -.063, hu: .0165, hv: .021, rc: .009, tilt: .55, root: .012 },
+};
+const FINGER_Z = [-.035, -.0155, .0045, .0225], FINGER_L = [.074, .081, .077, .062], FINGER_R = [.0102, .0105, .0099, .0089];
+const THUMB_UVW = {
+  R: [[.008, -.019, -.03], [.002, -.036, -.046], [-.004, -.054, -.054], [-.006, -.072, -.057], [-.006, -.088, -.057], [-.005, -.1, -.055]],
+  L: [[.008, -.016, -.03], [.024, -.0175, -.038], [.04, -.018, -.044], [.054, -.0185, -.048], [.066, -.019, -.05], [.074, -.02, -.05]],
+};
+THUMB_UVW.LV = THUMB_UVW.R;       // [armes-3p] on a vertical grip the thumb wraps the rear, as on a pistol grip
+/** The thumb of hand s (bind pose, model space): a path from its root in the palm to its tip. key: a HAND_HOLD shape ([armes-3p] 'LV'). */
+// [gants] while an outfit's second left hand is built (buildPart), a left hand built with no shape named takes HOLD_CTX: gloves, gauntlets, claws and
+// whatever is laid on the fingers with fingerPath / thumbPath follow the fist
+let HOLD_CTX = null;
+const holdKey = (s, key) => key || (s < 0 && HOLD_CTX) || (s < 0 ? 'L' : 'R');
+export const thumbPath = (s, key) => THUMB_UVW[holdKey(s, key)].map(p => [s * .2 - s * p[0], .885 + p[1], p[2]]);
+/** Old layout ([dx, y, z], x = s * .2 + s * dx): the right hand's thumb. Prefer thumbPath(s), which differs per hand. */
+export const THUMB = THUMB_UVW.R.map(p => [-p[0], .885 + p[1], p[2]]);
+// the hole inflated by d (the finger's radius): from the near side of its front corner, across its front, round its far side
+function holeEdge(h, d, w) {
+  const vc = h.vc + h.tilt * w, R = h.rc + d, a = h.hu - h.rc, b = h.hv - h.rc, segs = [];
+  const arc = (cu, cv, t0) => ({ L: R * Math.PI / 2, at: t => { const th = t0 + t / R; return [cu + R * Math.cos(th), cv + R * Math.sin(th), Math.cos(th), Math.sin(th)]; } });
+  segs.push(arc(h.uc - a, vc - b, Math.PI), { L: 2 * a, at: t => [h.uc - a + t, vc - h.hv - d, 0, -1] }, arc(h.uc + a, vc - b, -Math.PI / 2), { L: 2 * b, at: t => [h.uc + h.hu + d, vc - b + t, 1, 0] }, arc(h.uc + a, vc + b, 0));
+  const tot = segs.reduce((q, g) => q + g.L, 0);
+  return { tot, at: q => { for (const g of segs) { if (q <= g.L) return g.at(q); q -= g.L; } const g = segs[segs.length - 1]; return g.at(g.L); } };
+}
 /** Finger i (0 index .. 3 little; -1: the mitten of far LODs) of hand s: { pts, back } (path from inside the palm to the tip, outward normals on the back). */
-export function fingerPath(s, i) {
-  const x = s * .2, z = i < 0 ? -.006 : FINGER_Z[i], L = i < 0 ? .06 : FINGER_L[i], c = i < 0 ? [.4, 1.1, .7] : FINGER_C[i], seg = [.47, .31, .22];
-  const pts = [[x + s * .006, .814, z + .002], [x + s * .005, .8, z]], back = [[s, 0, 0], [s, 0, 0]];
-  let u = .005, y = .8, th = 0;
-  for (let k = 0; k < 3; k++) {
-    th += c[k]; const l = L * seg[k], du = -Math.sin(th) * l * .5, dy = -Math.cos(th) * l * .5;
-    for (let f = 0; f < 2; f++) { u += du; y += dy; pts.push([x + s * u, y, z - .0008 * (2 * k + f + 1)]); back.push([s * Math.cos(th), -Math.sin(th), 0]); }
+export function fingerPath(s, i, key) {       // [armes-3p] key: another HAND_HOLD shape ('LV')
+  const h = HAND_HOLD[holdKey(s, key)], w = i < 0 ? -.006 : FINGER_Z[i], L = i < 0 ? .072 : FINGER_L[i], d = (i < 0 ? .011 : FINGER_R[i]) + .0012, E = holeEdge(h, d, w);
+  const P = (u, v) => [s * .2 - s * u, .885 + v, w], N = (nu, nv) => [-s * nu, nv, 0];
+  const p1 = [h.root, -.084];
+  const arc0 = (h.rc + d) * Math.PI / 2; let q0 = arc0; for (let q = 0; q < arc0; q += .0005) { const e = E.at(q); if (e[1] < -.09 && e[0] >= p1[0] - .002) { q0 = q; break; } }       // the finger leaves the palm going down, then wraps (at the latest from the front of the hole)
+  const e0 = E.at(q0), lead = Math.hypot(e0[0] - p1[0], e0[1] - p1[1]);
+  const pts = [P(h.root - .006, -.07), P(p1[0], p1[1])], back = [N(-1, 0), N(-1, 0)];
+  for (const f of [.235, .47, .625, .78, .89, 1]) {
+    const l = f * L;
+    if (l <= lead) { const t = l / lead; pts.push(P(p1[0] + (e0[0] - p1[0]) * t, p1[1] + (e0[1] - p1[1]) * t)); back.push(N(e0[2], e0[3])); }
+    else { const e = E.at(Math.min(E.tot, q0 + l - lead)); pts.push(P(e[0], e[1])); back.push(N(e[2], e[3])); }
   }
   return { pts, back };
 }
@@ -368,19 +510,22 @@ export function buildGlove(m, s, o = {}) {
   m.loft(palm.map(r => superRing(nP, x, r[0], -.004, r[1], r[2], 3)), { slot, skin: H, crease: 180, capA: true, capB: true, out: [x, .845, -.004] });
   const fN = m.keep(1) ? 4 : 1;
   for (let i = 0; i < fN; i++) {
-    const r = fN === 4 ? FINGER_R[i] : .026, f = fingerPath(s, fN === 4 ? i : -1);
-    m.tube(f.pts, t => r * (1 - .16 * t + .06 * Math.sin(t * 9.4) ** 2), { slot, skin: H, sides: m.keep(0) ? 5 : 4, n: m.keep(0) ? 8 : 4, crease: 80 });
+    const r = fN === 4 ? FINGER_R[i] : .026, f = fingerPath(s, fN === 4 ? i : -1, o.hold);       // [armes-3p] o.hold: another finger shape
+    m.tube(f.pts, t => r * (1 - .16 * t + .06 * Math.sin(t * 9.4) ** 2), { slot, skin: H, sides: m.keep(0) ? 5 : 4, n: m.keep(0) ? 8 : 4, crease: 80, flat: fN === 4 ? 1 : .42 });       // [prise] the mitten: as wide as four fingers, as thick as one
     if (m.keep(0) && fN === 4 && o.guard !== false) m.tube(f.pts.slice(1, 4), t => r * 1.08 * (1 - .1 * t), { slot: sk, skin: H, sides: 5, n: 3, crease: 60, cap: true, tension: .3, noEdge: true });     // guard on the first segment
   }
-  m.tube(THUMB.map(p => [x + s * p[0], p[1], p[2]]), t => .0122 * (1 - .2 * t) * (1 + .12 * Math.exp(-(((t - .12) / .12) ** 2))), { slot, skin: H, sides: m.keep(1) ? 6 : 4, n: m.keep(0) ? 6 : 3 });
+  m.tube(thumbPath(s, o.hold), t => .0122 * (1 - .2 * t) * (1 + .12 * Math.exp(-(((t - .12) / .12) ** 2))), { slot, skin: H, sides: m.keep(1) ? 6 : 4, n: m.keep(0) ? 6 : 3 });
   if (m.keep(1) && o.guard !== false) {        // guard: false = a plain glove (no knuckle guard, no back plate)
     const back = (u, v, h) => [x + s * (.0262 + h - .011 * u * u), .818 - v * .019 - .004 * u * u, u * .043 - .006];
     knuckleGuard(m, (u, v, h) => back(u, v, h), [-.73, -.27, .24, .7], { slot: sk, skin: H, out: () => [s, 0, 0], nu: m.keep(0) ? 18 : 8, bump: .0036, t: .0022, noEdge: true });
     const bm = planeMap([x + s * .0272, .848, -.004], [0, 0, 1], [0, 1, 0], s < 0 ? 1 : -1);
     m.plate([[-.024, -.013], [.024, -.013], [.027, .01], [.012, .022], [-.012, .022], [-.027, .01]], (u, v, h) => bm(u, v, h + .006 * (1 - (u / .03) ** 2)), { t: .0022, bevel: .0011, slot: o.slotBack ?? SLOT.PLATE2, skin: H, dome: .0008, crease: 55 });
   }
-  m.revolve([[.04, .912], [.0488, .912], [.0512, .9], [.0512, .875], [.047, .862], [.038, .862]].map(p => [p[0], p[1] - .885]), { sides: m.keep(0) ? 12 : 6, slot: o.slotCuff ?? SLOT.CLOTH2, skin: F, m: T(x, .885, 0, 0, 0, 0, 1, 1, 1.04), crease: 50 });
-  if (o.cuff !== false && m.keep(1)) m.revolve([[.0522, .012], [.0522, -.002]], { sides: 12, slot: o.slotBand ?? SLOT.ACCENT, skin: F, m: T(x, .885, 0, 0, 0, 0, 1, 1, 1.04), crease: 60 });
+  // [poignet] the cuff's top is a rolled lip whose inner edge goes under the sleeve (it ended on a flat ring standing 4 mm off the sleeve), its
+  // bottom rounds into the glove; the band round it has a thickness and rounded edges (it was a paper strip)
+  const cuffP = m.keep(1) ? [[.0432, .9195], [.0462, .9192], [.049, .9155], [.0508, .909], [.0512, .9], [.0512, .875], [.0496, .866], [.0452, .8608], [.038, .8595]] : [[.0432, .9195], [.049, .9155], [.0512, .9], [.0512, .875], [.047, .862], [.038, .862]];
+  m.revolve(cuffP.map(p => [p[0], p[1] - .885]), { sides: m.keep(0) ? 12 : 6, slot: o.slotCuff ?? SLOT.CLOTH2, skin: armSkin(s), m: T(x, .885, 0, 0, 0, 0, 1, 1, 1.04), crease: 62 });       // [proprete] the sleeve's wrist blend: palm, cuff and sleeve bend together
+  if (o.cuff !== false && m.keep(1)) m.revolve([[.0511, .0125], [.0522, .012], [.0525, .0103], [.0525, -.0003], [.0522, -.002], [.0511, -.0025]], { sides: 12, slot: o.slotBand ?? SLOT.ACCENT, skin: armSkin(s), m: T(x, .885, 0, 0, 0, 0, 1, 1, 1.04), crease: 60 });
 }
 
 // z, outer half-width, inner half-width, height of the upper, height of its base: a real last, heel to toe
@@ -649,9 +794,20 @@ export function attachInstance(sol, asset, material, forceLod = -1, farMaterial 
     inverses.push(new THREE.Matrix4().makeTranslation(-def.bind[i], -def.bind[i + 1], -def.bind[i + 2]));
   }
   void nb;
-  const skeleton = new THREE.Skeleton(bones, inverses), oldSk = sol.mesh.skeleton, A = sol._dbg.A, oldGeo = sol.mesh.geometry;
+  const skeleton = new THREE.Skeleton(bones, inverses), oldSk = sol.mesh.skeleton, A0 = sol._dbg.A, oldGeo = sol.mesh.geometry;
+  const gunGeoOf = A => {       // [armes-3p] read from the soldier's asset each time: it changes when the weapon's own model is ready (soldier.js)
   if (!A.gunGeo) { const g = new THREE.BufferGeometry(); for (const k in A.geo.attributes) g.setAttribute(k, A.geo.attributes[k]); g.setIndex(A.geo.index); g.setDrawRange(A.bodyIdx, A.geo.index.count - A.bodyIdx); g.boundingSphere = A.geo.boundingSphere; g.boundingBox = A.geo.boundingBox; A.gunGeo = g; }
-  sol.mesh.geometry = A.gunGeo; sol.mesh.bind(skeleton, sol.mesh.bindMatrix);
+  return A.gunGeo; };
+  const faceOn = !!asset.face && A0.headIdx != null && !!A0.geoFar;
+  // [armes-3p] the soldier's mesh draws the gun (and the head with face: true) at the outfit's level: near, mid (lighter gun) or far
+  const solGeo = l => {
+    const A = sol._dbg.A;
+    if (!faceOn && !A.geoMid) return gunGeoOf(A);
+    const lv = Math.min(2, Math.max(0, l)), key = (faceOn ? 'headGun' : 'gun') + lv; if (A[key]) return A[key];
+    const src = lv === 2 && A.geoFar && (faceOn || A.bodyIdxFar) ? A.geoFar : lv >= 1 && A.geoMid ? A.geoMid : A.geo, far = src === A.geoFar, st = faceOn ? (far ? A.headIdxFar : A.headIdx) : far ? A.bodyIdxFar : A.bodyIdx;
+    const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.setDrawRange(st, src.index.count - st); g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return (A[key] = g);
+  };
+  sol.mesh.geometry = solGeo(forceLod >= 0 ? forceLod : 0);       // [humains] no rebind: the soldier's own skeleton carries his look
   let lod = forceLod >= 0 ? forceLod : 0;
   const mesh = new THREE.SkinnedMesh(asset.geos[lod], material);
   mesh.castShadow = sol.mesh.castShadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'outfit';
@@ -736,18 +892,23 @@ export function attachInstance(sol, asset, material, forceLod = -1, farMaterial 
     fresh = true;
   }
 
-  let gunCast = null;
+  let gunCast = null, lvOn = false;
+  const GE = () => (lvOn && asset.geosLV ? asset.geosLV : asset.geos);       // [gants] the open left hand, or its fist on a front vertical grip
   const inst = {
     mesh, skeleton, rootObj: root, rank: 0, rankD: 0,
+    /** [gants] lv: this outfit has a fist for front vertical grips; setLV(on): soldier.js shows the fist (or the open hand), as on the standard soldier. */
+    get lv() { return !!asset.geosLV; },
+    setLV(on) { on = !!on && !!asset.geosLV; if (on === lvOn) return; lvOn = on; mesh.geometry = GE()[lod]; if (detail) detail.geometry = lvOn && asset.detailLV ? asset.detailLV : asset.detail; },
     shadowIn() { mesh.geometry = asset.geos[2]; gunCast = sol.mesh.castShadow; if (lod > 0) sol.mesh.castShadow = false; },
-    restore() { mesh.geometry = asset.geos[lod]; if (gunCast !== null) { sol.mesh.castShadow = gunCast; gunCast = null; } },
+    restore() { mesh.geometry = GE()[lod]; if (gunCast !== null) { sol.mesh.castShadow = gunCast; gunCast = null; } },
     get lod() { return lod; },
+    regun() { sol.mesh.geometry = solGeo(lod); },       // [armes-3p] the soldier's asset changed (its weapon's own model is ready)
     update(dt) {
       let close = forceLod === 0;
       if (forceLod < 0 && view.set) {
         const dx = root.position.x - view.x, dy = root.position.y - view.y, dz = root.position.z - view.z, d2 = dx * dx + dy * dy + dz * dz, h = lod === 0 ? 1.08 : .94, l0 = LOD_DIST[0] * h, l1 = LOD_DIST[1] * (lod === 2 ? .94 : 1.06);
         const want = d2 < l0 * l0 && inst.rank < MAX_LOD0 ? 0 : d2 < l1 * l1 ? 1 : 2;
-        if (want !== lod) { lod = want; mesh.geometry = asset.geos[lod]; }
+        if (want !== lod) { lod = want; mesh.geometry = GE()[lod]; sol.mesh.geometry = solGeo(lod); }
         close = d2 < DETAIL_DIST * DETAIL_DIST && inst.rank < MAX_DETAIL;
       }
       if (detail) { const on = close && lod === 0 && detailOn; if (detail.visible !== on) detail.visible = on; }
@@ -777,24 +938,72 @@ export function attachInstance(sol, asset, material, forceLod = -1, farMaterial 
   return inst;
 }
 const liveFits = [];
+// [gants] the support hand closes into a fist on a front vertical grip (HAND_HOLD.LV), as the standard soldier's does: a part that builds left-hand
+// geometry is built a second time with the left hand's shape set to LV, and its left-hand triangles (all three corners at least half on the left
+// hand) are kept as a second hand; the open hand's are noted. Near and mid levels only (far: a mitten). attachInstance swaps the index per soldier.
+const handW = (m, v) => { let w = 0; for (let j = 0; j < 4; j++) if (m.SI[v * 4 + j] === BONE.HAL) w += m.SW[v * 4 + j]; return w; };
+export function buildPart(m, p) {
+  const v0 = m.n, i0 = m.I.length; p(m);
+  if (m.lod >= 2) return;
+  let any = false; for (let v = v0; v < m.n && !any; v++) any = handW(m, v) >= .5; if (!any) return;
+  const open = m._open || (m._open = []);
+  for (let k = i0; k < m.I.length; k += 3) if (handW(m, m.I[k]) >= .5 && handW(m, m.I[k + 1]) >= .5 && handW(m, m.I[k + 2]) >= .5) open.push(k / 3);
+  (m._hands || (m._hands = [])).push(p);
+}
+/** [gants] After every part of the outfit (all levels and the close-range layer) is built: the noted parts again, with the fist. Later, so a part
+ *  that fills a list for a later part (rivets, claws registered at the near level) has its list closed by then and adds nothing twice. */
+export function finishFist(m) {
+  const hands = m._hands; m._hands = null; if (!hands) return;
+  for (const p of hands) {
+  const ms = new Mesher(m.lod); HOLD_CTX = 'LV'; try { p(ms); } finally { HOLD_CTX = null; }
+  const fist = m._fist || (m._fist = []), map = new Map();
+  for (let k = 0; k < ms.I.length; k += 3) {
+    if (handW(ms, ms.I[k]) < .5 || handW(ms, ms.I[k + 1]) < .5 || handW(ms, ms.I[k + 2]) < .5) continue;
+    for (let c = 0; c < 3; c++) { const v = ms.I[k + c]; let u = map.get(v); if (u === undefined) { u = m.n++; map.set(v, u); for (let j = 0; j < 3; j++) { m.P.push(ms.P[v * 3 + j]); m.N.push(ms.N[v * 3 + j]); } for (let j = 0; j < 4; j++) { m.SI.push(ms.SI[v * 4 + j]); m.SW.push(ms.SW[v * 4 + j]); m.A.push(ms.A[v * 4 + j]); } } fist.push(u); }
+  }
+  }
+}
+/** [gants] Gauntlets and wraps flare round the wrist: on the palm side, at the heel of the hand (below the glove's cuff, above the fingers' roots,
+ *  away from the thumb), what stands more than 3 cm out from the hand's axis is drawn in to 3 cm + 20 % of the excess: the heel of a thick
+ *  gauntlet lies on the palm like the glove's own heel instead of going into the grip of a heavy gun (a grip sits 2.7 to 6 cm out). Hand-skinned only. */
+export function palmTrim(m) {
+  const P = m.P; if (!P) return;
+  for (let v = 0; v < m.n; v++) {
+    let wl = 0, wr = 0; for (let j = 0; j < 4; j++) { const b = m.SI[v * 4 + j], w = m.SW[v * 4 + j]; if (b === BONE.HAL) wl += w; else if (b === BONE.HAR) wr += w; }
+    if (wl < .5 && wr < .5) continue;
+    const s = wl >= .5 ? -1 : 1, x = P[v * 3], dv = P[v * 3 + 1] - .885, w = P[v * 3 + 2], u = .2 - s * x;
+    if (dv > -.02 || dv < -.045 || w < -.02 || u <= .03) continue;
+    const k = sstep(-.045, -.038, dv) * sstep(-.02, -.012, w), u2 = .03 + (u - .03) * .2;
+    P[v * 3] = s * (.2 - lerp(u, u2, k));
+  }
+}
+/** [gants] The fist version of a geometry built from a Mesher with buildPart (shares its attributes), or null. */
+export function fistGeo(g) {
+  const ix = g && g.userData.fistIndex; if (!ix) return null;
+  const f = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(ix); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; f.userData = { ...g.userData, fist: true }; return f;
+}
+/** [gants] Sets asset.geosLV / asset.detailLV from asset.geos / asset.detail (null when the outfit has no left hand of its own). */
+export function fistAsset(asset) { asset.geosLV = asset.geos && asset.geos[0] && asset.geos[0].userData.fistIndex ? asset.geos.map(g => fistGeo(g) || g) : null; asset.detailLV = asset.geosLV && asset.detail ? fistGeo(asset.detail) || asset.detail : null; return asset; }
 /** Everything a set module needs once its parts are written: LODs built in small steps, attach, first-person arms, stats.
  *  sets: its OUTFIT_SETS; parts / detailParts: fn(mesher) lists; cloth: makeClothDef result or null. */
 export function defineOutfitSet(sets, parts, detailParts, cloth = null, names = null) {
-  const byId = new Map(sets.map(o => [o.id, o])), asset = { geos: null, detail: null, cloth, tris: null, detailTris: 0 };
-  const finish = (gs, dm) => { if (asset.geos) return; asset.tris = gs.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = gs.map(g => g.toGeometry()); };
+  const byId = new Map(sets.map(o => [o.id, o])), cfg = REFIT[sets[0] && sets[0].setId] || null, asset = { geos: null, detail: null, cloth, tris: null, detailTris: 0, face: !!(cfg && cfg.face) };
+  const finish = (gs, dm) => { if (asset.geos) return; asset.tris = gs.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = gs.map(g => g.toGeometry()); fistAsset(asset); };
   async function prepareOutfits(yieldFn) {
     if (asset.geos) return asset;
     detailTexture(); if (yieldFn) await yieldFn();
-    const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const p of parts) { p(m); if (yieldFn) await yieldFn(); } gs.push(m); }
-    const dm = new Mesher(0); for (const p of detailParts) { p(dm); if (yieldFn) await yieldFn(); }
+    const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const p of parts) { buildPart(m, p); if (yieldFn) await yieldFn(); } gs.push(m); }
+    const dm = new Mesher(0); for (const p of detailParts) { buildPart(dm, p); if (yieldFn) await yieldFn(); }
+    for (const g of gs) { finishFist(g); palmTrim(g); } finishFist(dm); palmTrim(dm); if (yieldFn) await yieldFn();       // [gants]
     if (asset.geos) return asset;      // a concurrent build finished first
+    if (cfg) { for (const g of gs) refitMesher(g, cfg); refitMesher(dm, cfg); }
     const tris = gs.map(g => g.tris), det = dm.tris, out = [];
     for (const g of gs) { out.push(g.toGeometry()); if (yieldFn) await yieldFn(); }       // one geometry per step
     const detail = dm.toGeometry();
-    if (!asset.geos) { asset.tris = tris; asset.detailTris = det; asset.detail = detail; asset.geos = out; }
+    if (!asset.geos) { asset.tris = tris; asset.detailTris = det; asset.detail = detail; asset.geos = out; fistAsset(asset); }
     return asset;
   }
-  const buildNow = () => { if (asset.geos) return; const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const p of parts) p(m); gs.push(m); } const dm = new Mesher(0); for (const p of detailParts) p(dm); finish(gs, dm); };
+  const buildNow = () => { if (asset.geos) return; const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const p of parts) buildPart(m, p); gs.push(m); } const dm = new Mesher(0); for (const p of detailParts) buildPart(dm, p); for (const g of gs) { finishFist(g); palmTrim(g); } finishFist(dm); palmTrim(dm); if (cfg) { for (const g of gs) refitMesher(g, cfg); refitMesher(dm, cfg); } finish(gs, dm); };
   return {
     outfitById: id => byId.get(id) || null, prepareOutfits,
     attachOutfit(soldier, id, opts = {}) { const def = byId.get(id); if (!def || soldier.kind !== 'soldier') return null; buildNow(); const team = opts.team === 0 || opts.team === 1 ? opts.team : -1; return attachInstance(soldier, asset, outfitMaterial(def.id, def.palette, team), opts.lod ?? -1, outfitMaterial(def.id, def.palette, team, true)); },
@@ -942,8 +1151,9 @@ export function buildGloveDetail(m, s, o = {}) {
   if (o.guard !== false) stitchLine(m, bo.map(p => bm(p[0], p[1], .0042)), { skin: H, n: 24 });
   for (let i = 0; i < 4; i++) { const f = fingerPath(s, i), R = FINGER_R[i] * .88; stitchLine(m, f.pts.slice(1, 7).map((p, k) => [p[0] + f.back[k + 1][0] * R, p[1] + f.back[k + 1][1] * R, p[2] + .0052]), { skin: H, n: 11, r: .0008 }); }
   m.plate([[-.036, -.03], [.036, -.03], [.04, .018], [.024, .034], [-.024, .034], [-.04, .018]], planeMap([x - s * .0265, .84, -.004], [0, 0, 1], [0, 1, 0], s < 0 ? -1 : 1), { t: .0028, bevel: .0012, slot: o.slotPalm ?? SLOT.CLOTH2, skin: H, inner: 1 });
-  m.revolve([[.0515, .008], [.0542, .0045], [.0542, -.0045], [.0515, -.008]], { sides: 12, slot: SLOT.CLOTH2, skin: F, m: T(x, .871, 0, 0, 0, 0, 1, 1, 1.04), crease: 50 });
-  buckleAt(m, [x + s * .0555, .871, 0], [s, 0, 0], { up: [0, 0, 1], w: .014, d: .016, t: .0026, skin: F });
+  // [proprete] the cuff's skin; strap: false under a gauntlet (inside it, the strap only ever showed by poking through a bent wrist)
+  if (o.strap !== false) { m.revolve([[.0515, .008], [.0542, .0045], [.0542, -.0045], [.0515, -.008]], { sides: 12, slot: SLOT.CLOTH2, skin: armSkin(s), m: T(x, .871, 0, 0, 0, 0, 1, 1, 1.04), crease: 50 });
+    buckleAt(m, [x + s * .0555, .871, 0], [s, 0, 0], { up: [0, 0, 1], w: .014, d: .016, t: .0026, skin: armSkin(s) }); }
 }
 /** First person: knuckle guards, back plate, wrist strap with accent, in the hand space of guns.js (back of the hand toward -Z). */
 function fpHandKit(pal, s) {
@@ -951,13 +1161,16 @@ function fpHandKit(pal, s) {
   const armour = pal.fpKit !== 'plain';      // 'plain': a thin glove, wrist strap only (no knuckle guard, no back plate)
   if (armour) knuckleGuard(m, (u, v, h) => [u * .045, .064 + v * .024 - .006 * u * u, -.0168 - h], [-.65, -.22, .22, .65], { slot: SLOT.PLATE, skin: 0, out: () => [0, 0, -1], t: .003, bump: .003, nu: 26 });
   if (armour) m.plate([[-.03, .012], [.03, .012], [.034, .05], [.02, .062], [-.02, .062], [-.034, .05]], planeMap([0, 0, -.0172], [1, 0, 0], [0, 1, 0], -1), { t: .0032, bevel: .0014, slot: SLOT.PLATE2, skin: 0, inner: 1 });
-  m.box([0, -.012, 0], [.086, .017, .062], .007, { slot: pal.fpStrap === 'accent' ? SLOT.ACCENT : SLOT.CLOTH2, skin: 0 });       // fpStrap 'accent': the wrist strap in the accent colour (AS: its yellow webbing)
-  if (pal.fpKit === 'heavy') {        // 'heavy': a flared gauntlet cuff over the wrist, with two rivets
-    m.revolve([[.043, .004], [.05, -.003], [.054, -.026], [.051, -.044], [.045, -.047]], { sides: 14, slot: SLOT.PLATE2, skin: 0, m: T(0, -.002, 0, 0, 0, 0, 1, 1, .76), crease: 45 });
-    for (const k of [-1, 1]) m.box([k * .03, -.02, -.0385], [.006, .006, .004], .0015, { slot: SLOT.METAL, skin: 0 });
+  // [poignet] the wrist strap: a band round the glove's cuff (guns.js CUFF: from the palm it flares to a rolled lip at y -.05, the sleeve inside it),
+  // was a box; its tab on the back of the wrist follows the band's curve, two keepers across it
+  const sb = pal.fpStrap === 'accent' ? SLOT.ACCENT : SLOT.CLOTH2, zcB = .002, kB = .735, rB = .0412, zB = x => zcB - kB * Math.sqrt(Math.max(0, rB * rB - x * x));
+  m.revolve([[.038, -.0195], [.0398, -.0204], [.0404, -.0225], [.042, -.0305], [.0418, -.0326], [.0403, -.0335]], { sides: 22, slot: sb, skin: 0, m: T(0, 0, zcB, 0, 0, 0, 1, 1, kB), crease: 50 });       // fpStrap 'accent': the wrist strap in the accent colour (AS: its yellow webbing)
+  if (pal.fpKit === 'heavy') {        // 'heavy': a flared gauntlet cuff over the wrist, with two rivets; [poignet] down over the glove's lip (it ended on it)
+    m.revolve([[.043, .004], [.05, -.003], [.054, -.026], [.0552, -.046], [.0528, -.056], [.0488, -.0585]], { sides: 18, slot: SLOT.PLATE2, skin: 0, m: T(0, -.002, 0, 0, 0, 0, 1, 1, .76), crease: 45 });
+    for (const k of [-1, 1]) m.box([k * .03, -.022, -.76 * Math.sqrt(.053 * .053 - .0009) - .0012], [.006, .006, .004], .0015, { slot: SLOT.METAL, skin: 0 });       // on the gauntlet's face
   }
-  m.box([0, -.012, -.0325], [.03, .012, .004], .001, { slot: SLOT.ACCENT, skin: 0 });
-  for (const k of [-1, 1]) m.box([k * .0135, -.012, -.0352], [.003, .015, .003], .001, { slot: SLOT.METAL, skin: 0 });
+  m.plate([[-.011, -.0052], [.011, -.0052], [.011, .0052], [-.011, .0052]], (u, v, h) => [u, -.0265 + v, zB(u) - .0002 - h], { t: .0016, bevel: .0005, slot: SLOT.ACCENT, skin: 0, inner: 1, round: 0 });
+  for (const k of [-1, 1]) m.box([k * .0135, -.0265, zB(k * .0135) - .0016], [.0026, .0135, .0022], .0008, { slot: SLOT.METAL, skin: 0 });
   const g = new THREE.BufferGeometry(), n = m.n, c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { const k = color[m.A[i * 4]] || color[SLOT.PLATE]; c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m.N), 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(m.I), 1));

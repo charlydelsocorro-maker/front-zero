@@ -1,3 +1,6 @@
+// [eco2] SECOND ECONOMY PASS: NO credit is earned during a match. The modes only count performance points (matchPay scale, c.earned -> result.perf);
+// payout.js turns them into credits ONCE at the end (participation, victory, performance, session streak, first win, new-recruit boost, solo x0.5).
+// KILL_K / matchPay still scale those points; END_K / endPay are no longer used. Login streak and first win were cut by about 40 %.
 // [eco] FRONT ZÉRO — economy: how many credits a match pays, and the daily reasons to come back (login streak, first win of the day,
 // contracts that pay credits). Pure logic, no DOM. Shop prices live in cosmetics.js and are NOT touched here.
 //
@@ -17,13 +20,13 @@
 //   shown = day number the login card was last opened by itself (once a day)
 //   paid  = keys of the contracts already paid in credits (a clock moved back never pays one twice)
 // A clock moved BACK never grants twice: a claim needs today > last (and today > fw). The latest date ever recorded wins.
-import { dayNumber } from './pass-season.js?v=rc9.5';
+import { dayNumber } from './pass-season.js?v=rc9.6';
 
 export const ECO = Object.freeze({
   KILL_K: 0.3,                      // was ×3 in modes.js (players asked for faster unlocks); now a third of the base amounts
   END_K: 1,                         // end bonuses (win / draw / loss) as written in each mode
-  FIRST_WIN: 200,                   // first won match of the local day
-  LOGIN: Object.freeze([100, 150, 200, 250, 300, 400, 800]),       // day 1..7, then the cycle restarts
+  FIRST_WIN: 150,                   // [eco2] first won match of the local day (was 200); paid at the end of the match, see payout.js
+  LOGIN: Object.freeze([60, 90, 120, 150, 180, 240, 480]),       // [eco2] day 1..7 (was 100..800, -40 %), then the cycle restarts
   LOGIN_EC: Object.freeze([0, 0, 0, 0, 0, 0, 50]),                 // [eclats] day 7 also gives a few Éclats (low amount, local balance, see eclats.js)
 });
 /** Credits of an in-match reward (kill, headshot, streak, objective, score gain). */
@@ -33,11 +36,12 @@ export const endPay = n => Math.round((+n || 0) * ECO.END_K);
 
 const KEY = 'frontzero';
 const int = v => (Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0);
-const blank = () => ({ last: 0, day: 0, fw: 0, shown: 0, paid: [] });
+const blank = () => ({ last: 0, day: 0, fw: 0, shown: 0, paid: [], sess: { n: 0, t: 0, live: 0, cur: '', done: '' } });       // [eco2] sess: the session streak (payout.js)
 function clean(o) {
   const r = blank(); if (!o || typeof o !== 'object') return r;
   r.last = int(o.last); r.day = Math.min(7, int(o.day)); r.fw = int(o.fw); r.shown = int(o.shown);
   r.paid = Array.isArray(o.paid) ? o.paid.filter(k => typeof k === 'string' && k.length <= 40).slice(-60) : [];
+  { const q = o.sess && typeof o.sess === 'object' ? o.sess : {}; r.sess = { n: Math.min(50, int(q.n)), t: int(q.t), live: q.live ? 1 : 0, cur: typeof q.cur === 'string' ? q.cur.slice(0, 40) : '', done: typeof q.done === 'string' ? q.done.slice(0, 40) : '' }; }       // [eco2]
   return r;
 }
 /** The state of this profile, brought up to date with what another tab may have saved meanwhile (the later date wins). */
@@ -49,6 +53,7 @@ export function state(profile) {
     mine.fw = Math.max(mine.fw, other.fw); mine.shown = Math.max(mine.shown, other.shown);
     for (const k of other.paid) if (!mine.paid.includes(k)) mine.paid.push(k);
     mine.paid = mine.paid.slice(-60);
+    if (other.sess.t > mine.sess.t) mine.sess = other.sess;       // [eco2] the most recent match of either tab
   }
   d.eco = mine; return mine;
 }

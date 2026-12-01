@@ -5,8 +5,8 @@
 // magazine pouches, a coiled heaving line and a cargo hook. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, coilCable, panel, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, ropeStrands, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, softPouch, radio, beltPin } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, coilCable, panel, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, ropeStrands, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, jacketSkirtSkin, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, softPouch, radio, beltPin, hipSkin } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'port', MAP_NAME = 'Port du Couchant';
 // ---------------------------------------------------------------- colourways (the map's own palette first)
@@ -74,7 +74,7 @@ const smDisp = (a, y) => blouse(a, y) + .018 * Math.sin(a * 9) * bump(y, 1.135, 
 const smock = garmentMap(SM, { e: 2.5, disp: smDisp, pin: PIN_SM });
 // below the belt: a skirt with a rounded flare, drape, side vents, rolled hem and the hem tape; the duty belt round the cinched waist
 const SKIRT = { y0: .985, y1: .85, r0: [.172, .132], r1: [.222, .164], cz: .004, fold: .04, sag: .006, backDrop: .02, sideRise: .008, vent: .06, kMax: .3, flare: .45, tape: { y: .905, w: .022 }, pin: PIN_SK };
-const skirt = skirtMap(SKIRT);
+const skirt = skirtMap(SKIRT); const skSk = jacketSkirtSkin(SKIRT), hankSk = jacketSkirtSkin(SKIRT, [.3, .13]);       // [proprete] what lies on the skirt (flap, pouches, hook, the hank hanging past the hem) moves with it
 const SL = [[.893, .051], [.9, .057], [.93, .058], [.98, .06], [1.05, .062], [1.12, .064], [1.16, .065], [1.2, .066], [1.26, .069], [1.34, .074], [1.4, .077], [1.43, .075], [1.455, .066], [1.474, .048], [1.486, .022]].map(r => [r[0], r[1], r[1] * 1.03, 0]);
 const slDisp = (a, y) => .03 * Math.sin(y * 80 + 1) * bump(y, 1.16, .05) * Math.max(0, Math.cos(a)) ** 1.5 + .025 * Math.sin(a * 2 + y * 16) * bump(y, 1.32, .12) + .05 * Math.sin(y * 130) * bump(y, .95, .05);
 const sleeve = s => garmentMap(SL, { e: 2.05, cx: s * .2, disp: slDisp });
@@ -90,7 +90,7 @@ function smockBody(m) {
   garment(m, [[1.53, .077, .073, .006], [1.549, .082, .078, .006]], { n: 26, e: 2.2, slot: S.CLOTH, skin: B.NEC, out: (x, y, z) => [0, 1, 0], ao: .5 });
   // storm flap down the front, slash pockets, elbow patches, sleeve pocket
   panel(m, (u, v, h) => smock(u, v, h + .002), -.085, .085, .99, 1.465, { t: .004, nu: 3, nv: 9, slot: S.CLOTH, skin: torsoSkin, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
-  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.085, .085, .862, .985, { t: .004, nu: 3, nv: 12, slot: S.CLOTH, skin: B.PEL, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
+  if (m.keep(1)) panel(m, (u, v, h) => skirt(u, v, h + .002), -.085, .085, .862, .985, { t: .004, nu: 3, nv: 12, slot: S.CLOTH, skin: skSk, edge: .2, round: .15, out: (x, y, z) => [x, 0, z] });
   for (const s of [-1, 1]) panel(m, (u, v, h) => smock(s * u, v, h + .003), .3, .62, u => 1.012 + (u - .3) * .25, u => 1.03 + (u - .3) * .25, { t: .004, nu: 5, nv: 2, slot: S.CLOTH, skin: torsoSkin, edge: .2, round: .5, out: (x, y, z) => [x, 0, z] });
   for (const s of [-1, 1]) panel(m, (u, v, h) => sleeve(s)(u, v, h + .002), Math.PI - .95, Math.PI + .95, 1.085, 1.235, { t: .0032, nu: 7, nv: 5, slot: S.CLOTH2, skin: sleeveSkin(s), edge: .15, round: .55, out: (x, y, z) => [x - s * .2, 0, z] });
   panel(m, (u, v, h) => sleeve(-1)(u, v, h + .002), -Math.PI / 2 - .5, -Math.PI / 2 + .5, 1.29, 1.39, { t: .006, nu: 5, nv: 4, slot: S.CLOTH, skin: B.UAL, edge: .15, round: .4, out: (x, y, z) => [x + .2, 0, z] });
@@ -110,7 +110,7 @@ const LG = [[.168, .078], [.172, .085], [.2, .086], [.26, .085], [.32, .08], [.4
 const lgDisp = (a, y) => .05 * Math.sin(y * 95 + a * 1.5) * sstep(.33, .2, y) * sstep(.168, .19, y) + .06 * Math.sin(y * 120) * bump(y, .5, .07) * Math.max(0, -Math.cos(a)) ** 1.5 + .03 * Math.sin(a * 2 + y * 14) * bump(y, .78, .15) + .012 * Math.sin(a * 3 + y * 9);
 const leg = s => garmentMap(LG, { e: 2.1, cx: s * .1, disp: lgDisp });
 function trousers(m) {
-  garment(m, [[.83, .15, .118, .004], [.87, .16, .124, .004], [.92, .162, .125, .003], [.965, .158, .12, .002]], { n: 26, e: 2.15, pin: PIN_TR, slot: S.CLOTH2, skin: torsoSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });      // seat, under the skirt
+  garment(m, [[.83, .15, .118, .004], [.87, .16, .124, .004], [.92, .162, .125, .003], [.965, .158, .12, .002]], { n: 26, e: 2.15, pin: PIN_TR, slot: S.CLOTH2, skin: hipSkin, capA: true, out: (x, y, z) => [x, y < .85 ? -.6 : 0, z], ao: .7 });      // seat, under the skirt
   for (const s of [-1, 1]) {
     garment(m, LG, { n: 18, e: 2.1, cx: s * .1, disp: lgDisp, pin: PIN_TR, slot: S.CLOTH2, skin: legSkin(s), capB: true, sub: 2, out: (x, y, z) => [x - s * .1, y > .97 ? .3 : 0, z], ao: (x, y, z) => foldAo(lgDisp, s * .1)(x, y, z) * (.72 + .28 * sstep(.15, .4, y)) });
     // double knee: a second layer of canvas over the knee and the top of the shin, stitched all round
@@ -148,19 +148,19 @@ function lifejacket(m) {
 function dutyBelt(m) {
   const P2 = B.PEL;
   beltRing(m, ...BELT.slice(0, 3), { ...BELT[3], slot: S.RUBBER, skin: P2, buckle: 'frame', keepers: [-.5, 1.3, -1.3, 2.2, -2.2] });
-  for (const a of [-.62, -.98]) softPouch(m, .062, .09, .034, bodyFrame(skirt(a, .94, .004), a, .12), { slot: S.RUBBER, flapSlot: S.RUBBER, skin: P2, tab: true, tabSlot: S.CLOTH2 });
+  for (const a of [-.62, -.98]) softPouch(m, .062, .09, .034, bodyFrame(skirt(a, .94, .004), a, .12), { slot: S.RUBBER, flapSlot: S.RUBBER, skin: skSk, tab: true, tabSlot: S.CLOTH2 });
   // heaving line: a hank of six loops gathered under a whipping of turns, hung by a carabiner at the back of the left hip
   const A = -2.3, HF = bodyFrame(skirt(A, .945, .016), A), r = .0068, loops = [];
   for (let k = 0; k < 6; k++) { const w = .046 + .005 * Math.sin(k * 1.7), h = .19 + .012 * Math.cos(k * 2.3), xo = (k - 2.5) * .0036, zo = .007 + k * .0062; const pts = []; for (let i = 0; i <= 24; i++) { const th = i / 24 * TAU, g = (1 + Math.cos(th)) / 2; pts.push(xf(HF, [xo + w * Math.sin(th) * (1 - .62 * g ** 3), -.03 - h * (1 - Math.cos(th)) / 2, zo + .004 * Math.sin(th * 2 + k)])); } loops.push(pts); }
-  for (let k = 0; k < 6; k++) if (m.keep(1) || k % 2 === 0) m.tube(loops[k], r, { slot: S.PLATE2, skin: P2, sides: m.keep(0) ? 6 : 4, n: m.seg(30, 10), cap: false, tension: .5, ribs: 0 });
-  { const pts = []; for (let i = 0; i <= 40; i++) { const ph = i / 40 * TAU * 4, y = lerp(-.028, -.06, i / 40); pts.push(xf(HF, [.03 * Math.cos(ph), y, .024 + .024 * Math.sin(ph)])); } m.tube(pts, r * .95, { slot: S.PLATE2, skin: P2, sides: m.keep(0) ? 5 : 3, n: m.seg(48, 16), cap: true }); }
-  const bt = belt(A, .002, .016); m.tube([xf(HF, [0, -.03, .02]), xf(HF, [-.003, -.004, .018]), [bt[0], bt[1] - .012, bt[2]], bt], r, { slot: S.PLATE2, skin: P2, sides: 4, n: 6 });
+  for (let k = 0; k < 6; k++) if (m.keep(1) || k % 2 === 0) m.tube(loops[k], r, { slot: S.PLATE2, skin: hankSk, sides: m.keep(0) ? 6 : 4, n: m.seg(30, 10), cap: false, tension: .5, ribs: 0 });
+  { const pts = []; for (let i = 0; i <= 40; i++) { const ph = i / 40 * TAU * 4, y = lerp(-.028, -.06, i / 40); pts.push(xf(HF, [.03 * Math.cos(ph), y, .024 + .024 * Math.sin(ph)])); } m.tube(pts, r * .95, { slot: S.PLATE2, skin: hankSk, sides: m.keep(0) ? 5 : 3, n: m.seg(48, 16), cap: true }); }
+  const bt = belt(A, .002, .016); m.tube([xf(HF, [0, -.03, .02]), xf(HF, [-.003, -.004, .018]), [bt[0], bt[1] - .012, bt[2]], bt], r, { slot: S.PLATE2, skin: hankSk, sides: 4, n: 6 });
   if (m.keep(1)) carabiner(m, belt(A, .006, .004), [Math.sin(A), 0, -Math.cos(A)], { up: [0, 1, 0], skin: P2, a: .008, b: .016 });
   // cargo hook hooked over the belt behind the right hip, its T-handle hanging below
   const KA = 2.45, KF = bodyFrame(skirt(KA, .875, .024), KA), hook = [belt(KA, -.004, .012), belt(KA, .0, .024), belt(KA, .008, .028), belt(KA, .012, .016), skirt(KA, .955, .008), skirt(KA, .92, .012), skirt(KA, .895, .018), xf(KF, [0, .002, 0])];
-  m.tube(hook, t => lerp(.0024, .0068, sstep(0, .5, t)), { slot: S.METAL, skin: P2, sides: m.keep(1) ? 7 : 4, n: m.seg(18, 7), cap: true });
-  m.revolve([[.005, .068], [.0105, .064], [.0142, .04], [.0155, 0], [.0142, -.04], [.0105, -.064], [.005, -.068]], { sides: m.keep(1) ? 10 : 6, slot: S.PLATE2, skin: P2, m: KF.clone().multiply(T(0, -.012, .0, 0, 0, Math.PI / 2)), crease: 60 });
-  if (m.keep(1)) m.revolve([[.0075, .009], [.0082, 0], [.0075, -.009]], { sides: 8, slot: S.METAL, skin: P2, m: KF.clone().multiply(T(0, -.001, .0)), crease: 50 });
+  m.tube(hook, t => lerp(.0024, .0068, sstep(0, .5, t)), { slot: S.METAL, skin: skSk, sides: m.keep(1) ? 7 : 4, n: m.seg(18, 7), cap: true });
+  m.revolve([[.005, .068], [.0105, .064], [.0142, .04], [.0155, 0], [.0142, -.04], [.0105, -.064], [.005, -.068]], { sides: m.keep(1) ? 10 : 6, slot: S.PLATE2, skin: skSk, m: KF.clone().multiply(T(0, -.012, .0, 0, 0, Math.PI / 2)), crease: 60 });
+  if (m.keep(1)) m.revolve([[.0075, .009], [.0082, 0], [.0075, -.009]], { sides: 8, slot: S.METAL, skin: skSk, m: KF.clone().multiply(T(0, -.001, .0)), crease: 50 });
   void loops;
 }
 
@@ -171,8 +171,8 @@ function detail(m) {
   for (let k = 0; k < 4; k++) stitchLine(m, Array.from({ length: 7 }, (_, i) => headP(k * Math.PI / 2 + .4, lerp(.95, 1.5, i / 6), .0142 - .0012 * (i / 6))), { skin: H, n: 12, slot: S.CLOTH2 });
   for (const s of [-1, 1]) m.box([0, 0, 0], [.004, .008, .012], .001, { slot: S.RUBBER, skin: H, m: T(...headP(s * 1.12, .12, .016), 0, s * 1.0, 0) });
   // smock: press studs down the storm flap, stitched flap edges, pocket welts, collar zip
-  for (let i = 0; i < 7; i++) { const y = lerp(.9, 1.43, i / 6), p = y < .99 ? skirt(0, y, .0068) : smock(0, y, .0068); stud(m, p, [0, 0, -1], { skin: y < .99 ? B.PEL : torsoSkin, r: .0046 }); }
-  for (const s of [-1, 1]) { stitchLine(m, Array.from({ length: 10 }, (_, i) => smock(s * .072, lerp(1.0, 1.46, i / 9), .0064)), { skin: torsoSkin, n: 30 }); stitchLine(m, Array.from({ length: 5 }, (_, i) => skirt(s * .072, lerp(.866, .985, i / 4), .0064)), { skin: B.PEL, n: 12 }); }
+  for (let i = 0; i < 7; i++) { const y = lerp(.9, 1.43, i / 6), p = y < .99 ? skirt(0, y, .0068) : smock(0, y, .0068); stud(m, p, [0, 0, -1], { skin: y < .99 ? skSk : torsoSkin, r: .0046 }); }
+  for (const s of [-1, 1]) { stitchLine(m, Array.from({ length: 10 }, (_, i) => smock(s * .072, lerp(1.0, 1.46, i / 9), .0064)), { skin: torsoSkin, n: 30 }); stitchLine(m, Array.from({ length: 5 }, (_, i) => skirt(s * .072, lerp(.866, .985, i / 4), .0064)), { skin: skSk, n: 12 }); }
   for (const s of [-1, 1]) stitchLine(m, Array.from({ length: 6 }, (_, i) => { const u = lerp(.31, .61, i / 5); return smock(s * u, 1.034 + (u - .3) * .25, .0072); }), { skin: torsoSkin, n: 14 });
   m.tube(Array.from({ length: 5 }, (_, i) => { const y = lerp(1.465, 1.548, i / 4); const r = rowAt([[1.462, .097, .092, .006], [1.549, .082, .078, .006]], y); return [0, y, r[3] - r[2] - .0012]; }), .0022, { slot: S.METAL, skin: (x, y) => blend2(B.CHE, B.NEC, y, 1.51, .03), sides: 3, n: 8, cap: false });
   // sleeves: stitched elbow patches, raglan seam, cuff studs
@@ -194,7 +194,7 @@ function detail(m) {
 }
 function ropeDetail(m) {
   const A = -2.3, HF = bodyFrame(skirt(A, .945, .016), A), r = .0068;
-  for (const k of [3, 4, 5]) { const w = .046 + .005 * Math.sin(k * 1.7), h = .19 + .012 * Math.cos(k * 2.3), xo = (k - 2.5) * .0036, zo = .007 + k * .0062, pts = []; for (let i = 0; i <= 24; i++) { const th = i / 24 * TAU, g = (1 + Math.cos(th)) / 2; pts.push(xf(HF, [xo + w * Math.sin(th) * (1 - .62 * g ** 3), -.03 - h * (1 - Math.cos(th)) / 2, zo + .004 * Math.sin(th * 2 + k)])); } ropeStrands(m, pts, r * 1.04, { skin: B.PEL, L: .36, lay: r * 8, up: [Math.sin(A), 0, -Math.cos(A)] }); }
+  for (const k of [3, 4, 5]) { const w = .046 + .005 * Math.sin(k * 1.7), h = .19 + .012 * Math.cos(k * 2.3), xo = (k - 2.5) * .0036, zo = .007 + k * .0062, pts = []; for (let i = 0; i <= 24; i++) { const th = i / 24 * TAU, g = (1 + Math.cos(th)) / 2; pts.push(xf(HF, [xo + w * Math.sin(th) * (1 - .62 * g ** 3), -.03 - h * (1 - Math.cos(th)) / 2, zo + .004 * Math.sin(th * 2 + k)])); } ropeStrands(m, pts, r * 1.04, { skin: hankSk, L: .36, lay: r * 8, up: [Math.sin(A), 0, -Math.cos(A)] }); }
 }
 const DETAIL_PARTS = [detail, ropeDetail,
   m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.RUBBER }); },

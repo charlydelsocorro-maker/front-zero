@@ -1,21 +1,23 @@
 // [eco] FRONT ZÉRO — the 7-day login streak card of the home hub. A small closable card (never a blocking dialog: no backdrop, the menu
 // stays usable behind it), opened by itself once a day, and a chip on the hub to open it again while today's reward is not taken.
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
-import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc9.5';
-import * as EC from './eclats.js?v=rc9.5';       // [eclats] day 7 also gives Éclats
-import * as OF from './eclats-offers.js?v=rc9.5';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
+import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc9.6';
+import * as EC from './eclats.js?v=rc9.6';       // [eclats] day 7 also gives Éclats
+import { boostLeft, PAY } from './payout.js?v=rc9.6';       // [eco2] new-recruit boost
+import * as OF from './eclats-offers.js?v=rc9.6';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
   title: ['Série de connexion', 'Login streak', 'Racha de conexión', 'Login-Serie', 'Sequência de ligação', 'Serie di accessi'],
   day: ['Jour {n}', 'Day {n}', 'Día {n}', 'Tag {n}', 'Dia {n}', 'Giorno {n}'],
-  sub: ['Jour {n} sur 7 · reviens chaque jour, le jour 7 paie 800 ₡.', 'Day {n} of 7 · come back every day, day 7 pays 800 ₡.', 'Día {n} de 7 · vuelve cada día, el día 7 paga 800 ₡.', 'Tag {n} von 7 · komm jeden Tag, Tag 7 zahlt 800 ₡.', 'Dia {n} de 7 · volta todos os dias, o dia 7 paga 800 ₡.', 'Giorno {n} di 7 · torna ogni giorno, il giorno 7 paga 800 ₡.'],
+  sub: ['Jour {n} sur 7 · reviens chaque jour, le jour 7 paie 480 ₡.', 'Day {n} of 7 · come back every day, day 7 pays 480 ₡.', 'Día {n} de 7 · vuelve cada día, el día 7 paga 480 ₡.', 'Tag {n} von 7 · komm jeden Tag, Tag 7 zahlt 480 ₡.', 'Dia {n} de 7 · volta todos os dias, o dia 7 paga 480 ₡.', 'Giorno {n} di 7 · torna ogni giorno, il giorno 7 paga 480 ₡.'],
   claim: ['Récupérer +{n} ₡', 'Claim +{n} ₡', 'Recoger +{n} ₡', '+{n} ₡ abholen', 'Receber +{n} ₡', 'Ritira +{n} ₡'],
   got: ['+{n} ₡ récupérés', '+{n} ₡ claimed', '+{n} ₡ recogidos', '+{n} ₡ abgeholt', '+{n} ₡ recebidos', '+{n} ₡ ritirati'],
   back: ['Reviens demain : +{n} ₡', 'Come back tomorrow: +{n} ₡', 'Vuelve mañana: +{n} ₡', 'Komm morgen wieder: +{n} ₡', 'Volta amanhã: +{n} ₡', 'Torna domani: +{n} ₡'],
   close: ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Fechar', 'Chiudi'],
   chip: ['Série {n}/7 · Récupérer', 'Streak {n}/7 · Claim', 'Racha {n}/7 · Recoger', 'Serie {n}/7 · Abholen', 'Sequência {n}/7 · Receber', 'Serie {n}/7 · Ritira'],
   taken: ['récupéré', 'claimed', 'recogido', 'abgeholt', 'recebido', 'ritirato'],
+  boost: ['Nouvelle recrue : tes {n} prochaines parties paient ×2 (×1 hors ligne).', 'New recruit: your next {n} matches pay ×2 (×1 offline).', 'Recluta nueva: tus próximas {n} partidas pagan ×2 (×1 sin conexión).', 'Neuer Rekrut: deine nächsten {n} Matches zahlen ×2 (×1 offline).', 'Recruta novo: as tuas próximas {n} partidas pagam ×2 (×1 offline).', 'Nuova recluta: le prossime {n} partite pagano ×2 (×1 offline).'],
   today: ['aujourd’hui', 'today', 'hoy', 'heute', 'hoje', 'oggi'],
 };
 const CSS = `
@@ -73,6 +75,7 @@ export function createDaily({ profile, root, i18n, sfx, toast, visible, now = ()
         el('small', { text: L('day', { n }) }), el('b', { text: nf(cr) }), ECO.LOGIN_EC[i] ? el('em', { 'aria-label': EC.amountText('eclats', ECO.LOGIN_EC[i], lang()) }, `+${ECO.LOGIN_EC[i]}`, EC.iconEl()) : null));
     });
     card.append(days);
+    try { const bl = boostLeft(profile); if (bl > 0 && bl <= PAY.BOOST_N) card.append(el('p', { class: 'fzd-note', 'data-fid': 'daily:boost', text: L('boost', { n: bl }) })); } catch { /* optional */ }       // [eco2]
     // [eclats] FRONT+ (dev activation only while buying is disabled): the 40 Éclats of the day can be claimed from here too, once per calendar day
     try { const pl = OF.plusStatus(profile, now()); if (pl.canClaim) card.append(el('button', { type: 'button', class: 'fzd-go fzd-plus', 'data-fid': 'daily:plus', text: EC.tx('plusDaily1', lang(), { n: OF.OFFERS.PLUS.daily }), onclick: () => { const r = OF.claimPlus(profile, now()); if (r.ok) { play('buy'); try { toast && toast(EC.tx('plusGot', lang(), { n: r.eclats })); } catch { /* optional */ } } draw(); } })); } catch { /* optional */ }
     if (s.claimed) {

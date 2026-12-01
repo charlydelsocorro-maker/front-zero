@@ -1,6 +1,6 @@
 /* FRONT ZÉRO - paramètres persistés et écran de configuration. */
-import { createI18n, LANGS } from './i18n.js?v=rc9.5';
-import { WEAPONS } from './data.js?v=rc9.5';
+import { createI18n, LANGS } from './i18n.js?v=rc9.6';
+import { WEAPONS } from './data.js?v=rc9.6';
 
 const STORAGE_KEY = 'frontzero.settings';
 
@@ -9,14 +9,19 @@ const DEFAULT_KEYS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
   jump: 'Space', slide: 'ShiftLeft', crouch: 'ControlLeft', sprint: 'KeyV',
   /* Pas de T par défaut : accroupi, Ctrl+T ouvrirait un onglet et le navigateur interdit de l'empêcher. */
-  fire: 'Mouse0', aim: 'Mouse2', reload: 'KeyR', grenade: 'KeyG', tactical: 'KeyQ', medical: 'KeyX', flashlight: 'KeyL',
+  fire: 'Mouse0', aim: 'Mouse2', reload: 'KeyR', grenade: 'Digit3', tactical: 'Digit4', medical: 'Digit5', flashlight: 'KeyL',      /* rangée du haut : 1 principale, 2 secondaire, 3 létal, 4 tactique, 5 médical (codes physiques, valables sur AZERTY, QWERTY et QWERTZ) */
   weapon1: 'Digit1', weapon2: 'Digit2', nextWeapon: 'WheelDown',
   interact: 'KeyE', inspect: 'KeyH', scoreboard: 'Tab', ping: 'Mouse1',       /* ping : signaler un endroit à son équipe (Zone en équipes, zone-squads.js) */
   pause: 'KeyP', toggleMute: 'F8', toggleFps: 'F9',
+  releaseMouse: 'Backquote',       /* ² sur AZERTY : libère la souris (verrou du pointeur) à tout moment ; F2 en secours */
 };
 const ACTIONS = Object.keys(DEFAULT_KEYS);
-const KEYS_REV = 2;
-const PAUSE_SAFE = new Set(['pause', 'scoreboard', 'toggleMute', 'toggleFps']);
+/* Deuxième touche par action (secours) : G, Q et X restent actifs à côté de 3, 4 et 5. */
+const DEFAULT_ALT = { grenade: 'KeyG', tactical: 'KeyQ', medical: 'KeyX', releaseMouse: 'F2' };
+/* Actions dont l’écran des touches propose une deuxième touche (l’API en accepte pour toutes). */
+const ALT_UI = new Set(['weapon1', 'weapon2', 'grenade', 'tactical', 'medical', 'releaseMouse']);
+const KEYS_REV = 3;
+const PAUSE_SAFE = new Set(['pause', 'scoreboard', 'toggleMute', 'toggleFps', 'releaseMouse']);
 /* La touche grenade n’apparaît que si un équipement (emplacement 2) existe dans l’arsenal disponible. */
 const HAS_GEAR = WEAPONS.some(w => w.slot === 2);
 /* Libellés absents de i18n.js (fr, en, es, de, pt, it) ; la clé i18n l’emporte dès qu’elle existe. */
@@ -42,7 +47,7 @@ const KEY_GROUPS = [
   ['group.movement', ['forward', 'back', 'left', 'right', 'jump', 'slide', 'crouch', 'sprint']],
   ['group.combat', ['fire', 'aim', 'reload', ...(HAS_GEAR ? ['grenade'] : []), 'tactical', 'medical', 'interact', 'ping', 'flashlight', 'inspect']],
   ['group.weapons', ['weapon1', 'weapon2', 'nextWeapon']],
-  ['group.interface', ['scoreboard', 'pause', 'toggleMute', 'toggleFps']],
+  ['group.interface', ['scoreboard', 'pause', 'toggleMute', 'toggleFps', 'releaseMouse']],
 ];
 const RESERVED = new Set(['Escape', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'ContextMenu']);
 const CODE_RE = /^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-9]|2[0-4])|Numpad(\d|Add|Subtract|Multiply|Divide|Decimal|Enter)|Arrow(Up|Down|Left|Right)|Mouse[0-4]|Wheel(Up|Down)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space|Tab|Enter|Backspace|CapsLock|Delete|Insert|Home|End|PageUp|PageDown|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash|IntlRo|IntlYen)$/;
@@ -163,24 +168,39 @@ const getLeaf = (obj, path) => {
 };
 
 function buildDefaults() {
-  const out = { keys: { ...DEFAULT_KEYS }, keysRev: KEYS_REV };
+  const out = { keys: { ...DEFAULT_KEYS }, keys2: Object.fromEntries(ACTIONS.map(a => [a, DEFAULT_ALT[a] || null])), keysRev: KEYS_REV };
   for (const [path, spec] of Object.entries(SPEC)) setLeaf(out, path, spec.d);
   out.language = detectLanguage();
   return out;
 }
 
-/* Une sauvegarde d'avant la révision 2 passe aux nouvelles touches, sauf si le joueur les avait changées ou si elles sont déjà prises. */
-function migrateKeys(raw, rev) {
-  if ((rev | 0) >= KEYS_REV || !raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
-  const keys = { ...raw }, taken = c => Object.values(keys).includes(c);
-  if (keys.crouch === 'KeyC' && !taken('ControlLeft')) keys.crouch = 'ControlLeft';
-  if (keys.flashlight === 'KeyT' && !taken('KeyL')) keys.flashlight = 'KeyL';
-  return keys;
+/* Une sauvegarde plus ancienne passe aux nouvelles touches, sauf si le joueur les avait changées ou si elles sont déjà prises.
+   Révision 2 : Ctrl accroupi, L lampe. Révision 3 : 3, 4, 5 pour létal, tactique, médical (G, Q, X gardées en secours). */
+const REV3 = [['grenade', 'Digit3', 'KeyG'], ['tactical', 'Digit4', 'KeyQ'], ['medical', 'Digit5', 'KeyX']];
+function migrateKeys(raw, rawAlt, rev) {
+  if ((rev | 0) >= KEYS_REV || !raw || typeof raw !== 'object' || Array.isArray(raw)) return { keys: raw, alt: rawAlt };
+  const keys = { ...raw }, alt = rawAlt && typeof rawAlt === 'object' && !Array.isArray(rawAlt) ? { ...rawAlt } : {};
+  const taken = c => Object.values(keys).includes(c) || Object.values(alt).includes(c);
+  if ((rev | 0) < 2) {
+    if (keys.crouch === 'KeyC' && !taken('ControlLeft')) keys.crouch = 'ControlLeft';
+    if (keys.flashlight === 'KeyT' && !taken('KeyL')) keys.flashlight = 'KeyL';
+  }
+  for (const [a, digit, old] of REV3) {
+    const cur = keys[a];
+    if (cur === undefined || cur === old) {              /* touche jamais changée : nouvelle par défaut, ancienne en secours */
+      if (taken(digit)) { keys[a] = old; alt[a] = null; continue; }
+      keys[a] = digit; alt[a] = null;
+      if (!taken(old)) alt[a] = old;
+    } else if (cur === null) alt[a] = null;                /* volontairement libre : on n’y touche pas */
+    else alt[a] = taken(digit) ? null : digit;             /* personnalisée : elle reste, le chiffre vient en secours s’il est libre */
+  }
+  return { keys, alt };
 }
 
-function sanitizeKeys(raw) {
+function sanitizeKeys(raw, rawAlt) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const keys = {};
+  const srcAlt = rawAlt && typeof rawAlt === 'object' && !Array.isArray(rawAlt) ? rawAlt : {};
+  const keys = {}, keys2 = {};
   const used = new Set();
   for (const a of ACTIONS) {
     const code = Object.prototype.hasOwnProperty.call(source, a) ? source[a] : undefined;
@@ -193,7 +213,16 @@ function sanitizeKeys(raw) {
     if (used.has(d)) keys[a] = null;
     else { keys[a] = d; used.add(d); }
   }
-  return keys;
+  for (const a of ACTIONS) {                              /* secondes touches : jamais de conflit, ni avec une première touche ni entre elles */
+    const code = Object.prototype.hasOwnProperty.call(srcAlt, a) ? srcAlt[a] : undefined;
+    if (validCode(code) && !used.has(code)) { keys2[a] = code; used.add(code); }
+    else keys2[a] = null;
+  }
+  for (const a of ACTIONS) {
+    if (Object.prototype.hasOwnProperty.call(srcAlt, a) || !DEFAULT_ALT[a] || used.has(DEFAULT_ALT[a])) continue;
+    keys2[a] = DEFAULT_ALT[a]; used.add(DEFAULT_ALT[a]);
+  }
+  return { keys, keys2 };
 }
 
 const matchesPreset = (g, id) => PRESET_FIELDS.every(f => g[f] === PRESETS[id][f]);
@@ -207,7 +236,8 @@ function sanitize(raw) {
     const v = normalize(spec, getLeaf(src, path));
     if (v !== undefined) setLeaf(out, path, v);
   }
-  out.keys = sanitizeKeys(migrateKeys(src.keys, src.keysRev));
+  const mig = migrateKeys(src.keys, src.keys2, src.keysRev), ks = sanitizeKeys(mig.keys, mig.alt);
+  out.keys = ks.keys; out.keys2 = ks.keys2;
   out.keysRev = KEYS_REV;
   if (out.graphics.preset !== CUSTOM && !matchesPreset(out.graphics, out.graphics.preset)) {
     out.graphics.preset = detectPreset(out.graphics);
@@ -231,7 +261,7 @@ export function createSettings() {
 
   const rebuild = () => {
     byCode = new Map();
-    for (const a of ACTIONS) if (values.keys[a]) byCode.set(values.keys[a], a);
+    for (const a of ACTIONS) { if (values.keys[a]) byCode.set(values.keys[a], a); if (values.keys2[a]) byCode.set(values.keys2[a], a); }
   };
   rebuild();
 
@@ -246,18 +276,25 @@ export function createSettings() {
     }
   };
 
-  function setKey(action, code) {
+  /* alt = vrai : la seconde touche de l’action. Une touche déjà prise est échangée (la place libérée passe à l’autre action). */
+  function setKey(action, code, alt = false) {
     if (!ACTIONS.includes(action)) return false;
     if (code !== null && !validCode(code)) return false;
-    const old = values.keys[action];
+    const mine = alt ? values.keys2 : values.keys, pre = alt ? 'keys2.' : 'keys.';
+    const old = mine[action];
     if (old === code) return true;
     const changes = [];
     if (code !== null) {
-      const other = byCode.get(code);
-      if (other && other !== action) { values.keys[other] = old ?? null; changes.push([`keys.${other}`, old ?? null]); }
+      for (const a of ACTIONS) {
+        for (const second of [false, true]) {
+          const store = second ? values.keys2 : values.keys;
+          if (store[a] !== code || (a === action && second === alt)) continue;
+          store[a] = old ?? null; changes.push([(second ? 'keys2.' : 'keys.') + a, old ?? null]);
+        }
+      }
     }
-    values.keys[action] = code;
-    changes.unshift([`keys.${action}`, code]);
+    mine[action] = code;
+    changes.unshift([pre + action, code]);
     rebuild();
     persist();
     emit(changes);
@@ -267,6 +304,7 @@ export function createSettings() {
   function set(path, value) {
     if (typeof path !== 'string') return false;
     if (path.startsWith('keys.')) return setKey(path.slice(5), value);
+    if (path.startsWith('keys2.')) return setKey(path.slice(6), value, true);
     const spec = Object.prototype.hasOwnProperty.call(SPEC, path) ? SPEC[path] : null;
     if (!spec) return false;
     const v = normalize(spec, value);
@@ -303,6 +341,10 @@ export function createSettings() {
         if (values.keys[a] !== defaults.keys[a]) {
           values.keys[a] = defaults.keys[a];
           changes.push([`keys.${a}`, defaults.keys[a]]);
+        }
+        if (values.keys2[a] !== defaults.keys2[a]) {
+          values.keys2[a] = defaults.keys2[a];
+          changes.push([`keys2.${a}`, defaults.keys2[a]]);
         }
       }
       rebuild();
@@ -389,7 +431,38 @@ export function createSettings() {
   };
   createI18n(s);
   loadLayout();
+  installMouseRelease(s, i18n);
   return s;
+}
+
+/* ---------- Libérer la souris ---------- */
+
+/* Touche de secours : en capture, avant tout le reste, elle rend le pointeur (et le verrou clavier) sans quitter le plein écran,
+   sans toucher à la pause ni aux menus. Active partout : match, pause, spectateur, menus. Ignorée pendant la capture d’une touche dans les réglages. */
+function installMouseRelease(s, i18n) {
+  if (typeof window === 'undefined' || !window.addEventListener) return;
+  let toast = null, timer = 0;
+  const show = text => {
+    try {
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.setAttribute('role', 'status');
+        toast.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483000;max-width:92vw;padding:10px 18px;background:rgba(13,15,11,.92);color:#f4ecd8;border:1px solid rgba(232,166,40,.7);font:600 18px/1.25 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;text-align:center;pointer-events:none';
+      }
+      toast.textContent = text;
+      if (!toast.isConnected) (document.body || document.documentElement).appendChild(toast);
+      clearTimeout(timer); timer = setTimeout(() => { try { toast.remove(); } catch { /* gone */ } }, 2600);
+    } catch { /* no DOM */ }
+  };
+  window.addEventListener('keydown', e => {
+    try {
+      if (e.repeat || s.action(e.code) !== 'releaseMouse' || (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')))) return;       // [admin-live] a key typed in a field stays in the field
+      if (document.querySelector('.fzs-key.is-capture')) return;       /* l’écran des touches est en train d’enregistrer cette touche */
+      try { document.exitPointerLock(); } catch { /* optional */ }
+      try { const k = navigator.keyboard; if (k && k.unlock) k.unlock(); } catch { /* optional */ }
+      show(i18n().t('hud.mouseFree'));
+    } catch { /* never break the page */ }
+  }, true);
 }
 
 /* ---------- Écran ---------- */
@@ -402,6 +475,9 @@ const CSS = `
 .fzs :focus-visible{outline:2px solid var(--fzs-amber);outline-offset:2px}
 .fzs-head{flex:none;padding:18px 28px 12px;border-bottom:1px solid var(--fzs-line)}
 .fzs-title{font-size:32px;font-weight:800;letter-spacing:.08em;color:var(--fzs-white)}
+.fzs-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px}
+.fzs-bug{min-height:44px;padding:4px 10px;font-size:17px;font-weight:600;letter-spacing:.06em;color:var(--fzs-dim);background:none;border:0;border-bottom:1px solid transparent;cursor:pointer}
+.fzs-bug:hover,.fzs-bug:focus-visible{color:var(--fzs-white);border-bottom-color:var(--fzs-amber);outline:0}
 .fzs-body{flex:1;min-height:0;display:flex}
 .fzs-tabs{flex:none;width:200px;display:flex;flex-direction:column;gap:2px;padding:14px 0;border-right:1px solid var(--fzs-line);overflow:auto}
 .fzs-tab{min-height:44px;padding:8px 24px;text-align:left;font-size:20px;font-weight:600;letter-spacing:.06em;color:var(--fzs-dim);border-left:3px solid transparent;white-space:nowrap}
@@ -430,6 +506,7 @@ const CSS = `
 .fzs-switch span{min-width:76px;text-align:right;font-size:16px;color:var(--fzs-dim)}
 .fzs-bind{display:flex;width:100%;gap:6px}
 .fzs-key{flex:1;min-width:0;min-height:38px;padding:4px 10px;font-weight:700;letter-spacing:.03em;color:#fff;background:rgba(0,0,0,.3);border:1px solid var(--fzs-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fzs-key--alt{flex:0 0 38%;font-weight:500;color:var(--fzs-sand)}
 .fzs-key:hover{border-color:var(--fzs-amber)}
 .fzs-key.is-empty{color:var(--fzs-dim);font-weight:500}
 .fzs-key.is-capture{background:var(--fzs-amber);border-color:var(--fzs-amber);color:#181407}
@@ -569,8 +646,9 @@ function mountScreen(s, container, i18n, layoutListeners) {
   }
 
   function commitCapture(code) {
-    const { action, btn } = capture;
-    const name = t(`action.${action}`);
+    const { action, btn, alt } = capture;
+    const path = `${alt ? 'keys2' : 'keys'}.${action}`;
+    const name = t(`action.${action}`) + (alt ? ` (${t('bind.alt')})` : '');
     if (!validCode(code)) { say(t('bind.reserved', { key: s.keyLabel(code) })); return; }
     endCapture();
     if (!code.startsWith('Wheel')) guardRelease();
@@ -581,18 +659,18 @@ function mountScreen(s, container, i18n, layoutListeners) {
         confirm: t('bind.swap'),
         returnTo: btn,
         onConfirm: () => {
-          s.set(`keys.${action}`, code);
+          s.set(path, code);
           say(t('bind.done', { action: name, key: s.keyLabel(code) }));
         },
       });
       return;
     }
-    s.set(`keys.${action}`, code);
+    s.set(path, code);
     say(t('bind.done', { action: name, key: s.keyLabel(code) }));
     btn.focus?.();
   }
 
-  function startCapture(action, btn, paint) {
+  function startCapture(action, btn, paint, alt = false) {
     endCapture();
     const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
     const cancel = () => { endCapture(); say(''); btn.focus?.(); };
@@ -611,14 +689,14 @@ function mountScreen(s, container, i18n, layoutListeners) {
       stop(e);
       if (e.deltaY) commitCapture(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
     };
-    capture = { action, btn, onKey, onMouse, onWheel, onMenu: stop, onBlur: cancel, cancel, paint };
+    capture = { action, alt, btn, onKey, onMouse, onWheel, onMenu: stop, onBlur: cancel, cancel, paint };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('mousedown', onMouse, true);
     window.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('contextmenu', stop, true);
     window.addEventListener('blur', cancel);
     paint();
-    say(t('bind.instructions', { action: t(`action.${action}`) }));
+    say(t('bind.instructions', { action: t(`action.${action}`) + (alt ? ` (${t('bind.alt')})` : '') }));
   }
 
   function closeDialog(refocus = true) {
@@ -721,31 +799,41 @@ function mountScreen(s, container, i18n, layoutListeners) {
     return group;
   }
 
-  function bindRow(action) {
-    const btn = track(`keys.${action}`, h('button', { type: 'button', class: 'fzs-key' }));
+  /* Une touche (première, ou seconde avec alt) : bouton de capture et son bouton Annuler. */
+  function keyButton(action, alt) {
+    const path = `${alt ? 'keys2' : 'keys'}.${action}`;
+    const btn = track(path, h('button', { type: 'button', class: 'fzs-key' + (alt ? ' fzs-key--alt' : '') }));
     const cancelBtn = h('button', {
       type: 'button', class: 'fzs-mini', 'data-fzs-cancel': '', text: t('common.cancel'), hidden: true,
       onclick: () => capture?.cancel(),
     });
     const paint = () => {
-      const on = capture && capture.action === action;
-      const code = s.get(`keys.${action}`);
-      btn.textContent = on ? t('bind.press') : s.keyLabel(code);
-      btn.className = `fzs-key${on ? ' is-capture' : ''}${!on && !code ? ' is-empty' : ''}`;
-      btn.setAttribute('aria-label', `${t(`action.${action}`)} : ${on ? t('bind.press') : s.keyLabel(code)}`);
+      const on = capture && capture.action === action && !!capture.alt === alt;
+      const code = s.get(path);
+      const label = on ? t('bind.press') : s.keyLabel(code);
+      btn.textContent = label;
+      btn.className = `fzs-key${alt ? ' fzs-key--alt' : ''}${on ? ' is-capture' : ''}${!on && !code ? ' is-empty' : ''}`;
+      btn.setAttribute('aria-label', `${t(`action.${action}`)}${alt ? ` (${t('bind.alt')})` : ''} : ${label}`);
+      if (alt) btn.title = t('bind.alt');
       if (on) cancelBtn.removeAttribute('hidden');
       else cancelBtn.setAttribute('hidden', '');
     };
     btn.addEventListener('click', () => {
-      if (capture && capture.action === action) return;
-      startCapture(action, btn, paint);
+      if (capture && capture.action === action && !!capture.alt === alt) return;
+      startCapture(action, btn, paint, alt);
     });
-    onUpdate(`keys.${action}`, paint);
+    onUpdate(path, paint);
     paint();
+    return [btn, cancelBtn];
+  }
+
+  function bindRow(action) {
+    const parts = keyButton(action, false);
+    if (ALT_UI.has(action)) parts.push(...keyButton(action, true));
     const labelId = `${uid}-a-${action}`;
     return h('div', { class: 'fzs-row' },
       h('div', { class: 'fzs-label', id: labelId, text: t(`action.${action}`) }),
-      h('div', { class: 'fzs-ctl' }, h('div', { class: 'fzs-bind' }, btn, cancelBtn)));
+      h('div', { class: 'fzs-ctl' }, h('div', { class: 'fzs-bind' }, parts)));
   }
 
   function crosshairPreview() {
@@ -909,12 +997,12 @@ function mountScreen(s, container, i18n, layoutListeners) {
       'aria-labelledby': `${uid}-tab-${active}`,
     }, h('div', { class: 'fzs-inner' }, builders[active](),
       h('div', { class: 'fzs-foot' },
-        active === 'keys' ? h('p', { class: 'fzs-note', text: t('bind.escapeNote') }) : h('span'),
+        active === 'keys' ? h('p', { class: 'fzs-note', text: t('bind.escapeNote') + ' ' + t('bind.digitsNote') + ' ' + t('bind.mouseNote') }) : h('span'),
         resetBtn)));
     statusEl = h('div', { class: 'fzs-status', role: 'status', 'aria-live': 'polite' });
     root.textContent = '';
     root.append(
-      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') })),
+      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') }), track('settings:bug', h('button', { type: 'button', class: 'fzs-bug', text: t('pause.bug'), onclick: () => { import('./bug-report.js?v=rc9.6').then(m => m.open()).catch(e => console.warn('[settings] bug form unavailable', e)); } }))),       // [bugs]
       h('div', { class: 'fzs-body' }, tabs, panel),
       statusEl);
     if (wanted && focusable.has(wanted)) focusable.get(wanted).focus?.();

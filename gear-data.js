@@ -1,5 +1,5 @@
 // FRONT ZÉRO — equipment table shared by the browser and the server. No import/export on purpose (like zone-rules.js):
-// the server loads it with require(), the browser with `import './gear-data.js?v=rc9.5'` then reads globalThis.FZGearData.
+// the server loads it with require(), the browser with `import './gear-data.js?v=rc9.6'` then reads globalThis.FZGearData.
 // Every name is an invented one. live:false = hidden everywhere (menu, loot, bots) and refused by the server.
 (function (root) {
   'use strict';
@@ -66,6 +66,13 @@
     for (const id of Object.keys(ITEMS)) { const it = ITEMS[id]; if (!it.dmg || !it.radius || it.kind === 'weapon') continue; out[id] = { dmg: it.dmg, rpm: 60, pellets: 1, range: 40, hs: 1, mag: 1, reload: 1, kind: 'thrown', proj: { radius: it.radius, speed: it.speed || 20, fuse: 20, self: it.self } }; }
     return out;
   }
-  const api = { LANGS, ITEMS, DEFAULTS, TEXT, t, nameOf, slotName, isLive, listFor, cleanLoadout, blastDefs };
+  // [medic] class perk: the Médic applies every medical item (slot M: heals and plates) faster and carries more of its item. Read by the menu, the client and the referee.
+  const CLASS_PERK = { medic: { medUse: 0.6, medCarry: 1 } };
+  const perkOf = cls => (typeof cls === 'string' && Object.prototype.hasOwnProperty.call(CLASS_PERK, cls)) ? CLASS_PERK[cls] : null;
+  /** [medic] use time in ms of an item for a class (the referee and the client use the same function). */
+  const useMsOf = (id, cls) => { const it = ITEMS[id]; if (!it) return 0; const k = perkOf(cls); return k && it.slot === 'M' && it.kind === 'med' && k.medUse ? Math.round(it.useMs * k.medUse) : it.useMs; };
+  /** [medic] carry count of an item for a class. */
+  const carryOf = (id, cls) => { const it = ITEMS[id]; if (!it) return 0; const k = perkOf(cls); return k && it.slot === 'M' && it.kind === 'med' && k.medCarry ? it.carry + k.medCarry : it.carry; };
+  const api = { LANGS, ITEMS, DEFAULTS, TEXT, t, nameOf, slotName, isLive, listFor, cleanLoadout, blastDefs, CLASS_PERK, perkOf, useMsOf, carryOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FZGearData = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

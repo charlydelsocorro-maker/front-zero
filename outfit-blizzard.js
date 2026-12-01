@@ -2,7 +2,7 @@
 // drawcord waist, a hood up with a fur ruff round the face, wide ski goggles over a knitted face gaiter, insulated trousers with knee patches and snow gaiters
 // over the boots, padded over-gloves, a rucksack with a rolled sleeping mat and a pair of snowshoes strapped on. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.88, 0, 0, .8], cloth2: [.93, 0, 0, 1], plate: [.9, 0, 0, .7], accent: [.97, 0, 0, .7], plate2: [.6, .05, 0, 0], visor: [.06, .6, .03, 0] };
@@ -23,25 +23,28 @@ const pkAt = y => { if (y <= PK[0][0]) return PK[0]; for (let i = 0; i < PK.leng
 const pkP = (a, y, off = 0) => { const r = pkAt(y), s = Math.sin(a), c = Math.cos(a), p = 2 / 2.4; return [(r[1] + off) * Math.sign(s) * Math.abs(s) ** p, y, -((c > 0 ? r[2] : r[3]) + off) * Math.sign(c) * Math.abs(c) ** p]; };
 const flat = (x, y, z) => [x, 0, z];
 const legW = (s, R) => (u, v, h) => { const r = (typeof R === 'function' ? R(u, v) : R) + h; return [s * .1 + s * r * Math.sin(u), v, -r * Math.cos(u)]; };
+// [proprete] the parka's weights: the suit's torso (the shoulder line takes a little of the arm, where the puffy sleeve sits on it), and toward the hem
+// it follows the thighs a little as a jacket skirt does, so a stride bends it instead of pushing the trousers through it
+const pkSkin = (x, y) => { if (y >= .97) return suitTorsoSkin(x, y); const k = .3 * sstep(.97, .86, y); if (k < .01) return [B.PEL, 1]; const l = sstep(.12, -.12, x), o = [B.PEL, 1 - k]; if (l > .01) o.push(B.THL, k * l); if (l < .99) o.push(B.THR, k * (1 - l)); return o; };
 function parka(m) {
   const n = m.seg(32, 12), rows = [], dq = m.lod === 2 ? 0 : 1, hem = a => .9 - .035 * Math.cos(a) ** 2 * (Math.cos(a) < 0 ? 1 : 0) + .01 * Math.sin(a * 5);
   for (let j = 0; j <= m.seg(20, 6); j++) rows.push(j / m.seg(20, 6));
   // quilted baffles (soft, staggered) and fabric folds; the hem dips a little at the back
   const pt = (a, t, off = 0) => { const y = lerp(hem(a), 1.495, t), q = dq * (.011 * Math.sqrt(Math.abs(Math.sin(Math.PI * (y - .9) / .085))) * sstep(1.46, 1.42, y) + .006 * Math.sin(a * 3 + y * 17) * sstep(1.4, 1.2, y)); return pkP(a, y, off + q); };
-  m.grid(n, rows.length - 1, (u, v) => pt(u * TAU, v), { wrapU: true, capB: true, slot: S.CLOTH, skin: torsoSkin, crease: 180, out: flat, ao: (x, y) => .72 + .28 * sstep(.9, 1.05, y) });
+  m.grid(n, rows.length - 1, (u, v) => pt(u * TAU, v), { wrapU: true, capB: true, slot: S.CLOTH, skin: pkSkin, crease: 180, out: flat, ao: (x, y) => .72 + .28 * sstep(.9, 1.05, y) });
   // hem band, drawcord at the waist, storm flap down the front
-  strapAlong(m, Array.from({ length: 24 }, (_, i) => { const a = i / 24 * TAU; return pkP(a, hem(a) + .011, .0085); }), .024, .009, flat, { slot: S.CLOTH2, skin: torsoSkin, closed: true, n: m.seg(36, 12) });
+  strapAlong(m, Array.from({ length: 24 }, (_, i) => { const a = i / 24 * TAU; return pkP(a, hem(a) + .011, .0085); }), .024, .009, flat, { slot: S.CLOTH2, skin: pkSkin, closed: true, n: m.seg(36, 12) });
   if (m.keep(1)) strapAlong(m, Array.from({ length: 24 }, (_, i) => pkP(i / 24 * TAU, 1.066, .0085)), .013, .0055, flat, { slot: S.CLOTH2, skin: torsoSkin, closed: true, n: m.seg(32, 12) });
-  panel(m, (u, v, h) => pkP(u, v, h + .012), -.1, .1, .9, 1.47, { t: .008, nu: 2, nv: 10, slot: S.CLOTH, skin: torsoSkin, out: flat, edge: .15, round: .3 });
+  panel(m, (u, v, h) => pkP(u, v, h + .012), -.1, .1, .9, 1.47, { t: .008, nu: 2, nv: 10, slot: S.CLOTH, skin: pkSkin, out: flat, edge: .15, round: .3 });
   // two chest pockets, two hand-warmer pockets
   for (const s of [-1, 1]) {
     panel(m, (u, v, h) => pkP(u, v, h + .014), s * .25, s * .62, 1.25, 1.36, { t: .01, nu: 4, nv: 3, slot: S.CLOTH, skin: torsoSkin, out: flat, edge: .15, round: .5 });
-    panel(m, (u, v, h) => pkP(u, v, h + .014), s * .5, s * 1.05, .95, 1.06, { t: .01, nu: 5, nv: 3, slot: S.CLOTH, skin: torsoSkin, out: flat, edge: .15, round: .5 });
+    panel(m, (u, v, h) => pkP(u, v, h + .014), s * .5, s * 1.05, .95, 1.06, { t: .01, nu: 5, nv: 3, slot: S.CLOTH, skin: pkSkin, out: flat, edge: .15, round: .5 });
   }
   // sleeves: puffy over the kit sleeve, with an elbow patch and a cuff
   for (const s of [-1, 1]) {
     const nA = m.seg(14, 7), ry = [1.47, 1.44, 1.39, 1.33, 1.26, 1.2, 1.15, 1.1, 1.04, .98, .93], R = [.06, .086, .092, .088, .084, .08, .078, .076, .07, .066, .064];
-    const sk = (x, y) => y > 1.0 ? blend2(s < 0 ? B.FAL : B.FAR, s < 0 ? B.UAL : B.UAR, y, 1.155, .045) : [s < 0 ? B.FAL : B.FAR, 1];
+    const sk = armSkin(s);       // [proprete] the kit's sleeve weights: the cap keeps a little of the chest
     m.loft(ry.map((y, i) => Array.from({ length: nA }, (_, k) => { const a = k / nA * TAU, r = R[i] + (m.lod === 2 ? 0 : .005 * Math.sin(a * 2 + y * 23)); return [s * .2 + s * r * Math.cos(a), y, r * Math.sin(a)]; })), { slot: S.CLOTH, skin: sk, crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .2, 0, z], ao: (x, y) => .76 + .24 * sstep(1.0, 1.3, y) });
     m.revolve([[.0675, .02], [.072, .012], [.072, -.012], [.068, -.02]], { sides: m.keep(1) ? 12 : 7, slot: S.CLOTH2, skin: s < 0 ? B.FAL : B.FAR, m: T(s * .2, .925, 0), crease: 50 });
     m.revolve([[.0915, .011], [.0945, .007], [.0945, -.007], [.0915, -.011]], { sides: m.keep(1) ? 16 : 8, slot: S.TEAM, skin: s < 0 ? B.UAL : B.UAR, m: T(s * .2, 1.29, 0), crease: 50 });
@@ -62,8 +65,9 @@ const hoodSkin = (x, y) => y > 1.585 ? [B.HEA, 1] : blend2(B.NEC, B.HEA, y, 1.57
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function hood(m) {
   m.grid(m.seg(34, 14), m.seg(13, 6), (u, v) => hoodP(u * TAU - Math.PI, lerp(-1.15, 1.5707, v ** .9)), { wrapU: true, capB: true, slot: S.CLOTH, skin: hoodSkin, crease: 180, out: outH, ao: (x, y, z) => (z < HC[2] - .05 && Math.abs(x) < .1 ? .55 : 1) * (.72 + .28 * sstep(1.56, 1.7, y)) });
-  // knitted gaiter over nose and mouth, goggles above
-  m.grid(m.seg(16, 8), m.seg(8, 4), (u, v) => faceP(lerp(-.92, .92, u), lerp(-.86, .08, v)), { slot: S.CLOTH2, skin: B.HEA, crease: 180, out: outH, ao: .8 });
+  // knitted gaiter pulled down under the mouth (the face shows: [humains]), its rolled top edge; goggles above
+  m.grid(m.seg(16, 8), m.seg(5, 3), (u, v) => faceP(lerp(-.92, .92, u), lerp(-.98, -.64, v), .004), { slot: S.CLOTH2, skin: B.HEA, crease: 180, out: outH, ao: .8 });
+  m.tube(Array.from({ length: 13 }, (_, i) => faceP(lerp(-.92, .92, i / 12), -.64, .004)), .0055, { slot: S.CLOTH2, skin: B.HEA, sides: m.keep(1) ? 5 : 3, n: m.seg(16, 8), cap: true });
   m.grid(m.seg(16, 8), m.seg(3, 2), (u, v) => faceP(lerp(-.86, .86, u), lerp(.0, .4, v), .012 + .006 * Math.cos(lerp(-.86, .86, u) * 1.6)), { slot: S.VISOR, skin: B.HEA, crease: 180, out: outH });
   m.tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * TAU; return faceP(.88 * Math.sin(t), .2 + .21 * Math.cos(t), .016); }), .007, { slot: S.PLATE2, skin: B.HEA, sides: m.keep(1) ? 5 : 3, n: m.seg(28, 10), cap: false, up: [0, 0, -1] });
   m.revolve([[.136, .009], [.139, .005], [.139, -.005], [.136, -.009]], { sides: m.keep(1) ? 18 : 9, slot: S.CLOTH2, skin: B.HEA, m: T(0, 1.69, .0, .08, 0, 0, 1, 1, 1.08), crease: 50 });
@@ -109,7 +113,7 @@ function rucksack(m) {
     panel(m, (u, v, h) => [s * .045 + u, 1.24 + v, .292 + s * .006 + h], -.045, .045, u => -.12 + .5 * u * u, u => .12 - .5 * u * u, { t: .003, nu: 4, nv: 6, slot: S.RUBBER, skin: C, out: () => [0, 0, 1], edge: .05, round: .9 });
   }
   for (const y of [1.17, 1.33]) m.box([0, y, .3], [.25, .018, .01], .003, { slot: S.CLOTH2, skin: C });
-  for (const s of [-1, 1]) m.tube([[s * .08, 1.12, .17], [s * .11, 1.38, .17], [s * .12, 1.475, .1], [s * .118, 1.47, -.07], [s * .1, 1.36, -.19]], .012, { slot: S.CLOTH2, skin: torsoSkin, sides: 5, flat: .35, n: m.seg(12, 5), up: [1, 0, 0] });
+  for (const s of [-1, 1]) m.tube([[s * .08, 1.12, .17], [s * .11, 1.38, .17], [s * .12, 1.475, .1], [s * .118, 1.47, -.07], [s * .1, 1.36, -.19]], .012, { slot: S.CLOTH2, skin: (x, y, z) => z > .05 ? [C, 1] : suitTorsoSkin(x, y), sides: 5, flat: .35, n: m.seg(12, 5), up: [1, 0, 0] });
 }
 
 // ---------------------------------------------------------------- close-range detail

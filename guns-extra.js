@@ -31,6 +31,7 @@ export const MOULD = {};
 
 export function registerExtraGuns(G) {
   const { THREE, BUILDERS, FEEL, outline, seg, mix, rel, rot2, triggerGroup, irons, holo, reflex, prism, scopeLong, action, shiftPose, sidePose, awayPose, supportPose, magReload, pistolReload, lmgReload, sniperReload, boltCycle, breakReload, nest } = G;
+  const D = G.D || {};       // [armes-1p] detail kit of guns.js (screws, knurls, ports, QD sockets...)
 
   /* ---------- moulded geometry ---------- */
   function soft(k, mat, pts, w, o = {}) {
@@ -62,40 +63,69 @@ export function registerExtraGuns(G) {
     const e = Math.min(.005, w * .3), P = [[-w / 2, 0], [-w / 2, R - e], [-w / 2 + e * .3, R - e * .3], [-w / 2 + e, R], [w / 2 - e, R], [w / 2 - e * .3, R - e * .3], [w / 2, R - e], [w / 2, 0]];
     const g = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(p[1], p[0])), 30); g.rotateZ(-Math.PI / 2); g.translate(x, v, -u); return k.add(mat, g);
   }
+  /* [armes-1p] grip: moulded body, rubberised side panels, finger ridges, a base cap and the grip screw */
   function grip(k, u, v, mat = 'poly', w = .034) {
     soft(k, mat, rel([[0, 0], [.044, 0], [.052, -.012], [.044, -.024], [.048, -.036], [.038, -.05], [.042, -.064], [.03, -.092], [.02, -.104], [-.024, -.1], [-.028, -.084], [-.012, -.03]], u, v), w, { r: .006, b: .0058 });
+    if (mat === 'walnut' || mat === 'wood') for (let i = 0; i < 8; i++) cap(k, 'dark', u + .012 - i * .0028, v - .03 - i * .0085, .016, .0007, -w / 2 + .0008);
+    else if (D.gripPanels) { D.gripPanels(k, rel([[.004, -.016], [.032, -.018], [.03, -.058], [.02, -.09], [-.016, -.088], [-.018, -.05], [-.006, -.02]], u, v), w - .002, 'rubber', 1); D.screw(k, u + .008, v - .07, -w / 2 - .0002, .0019, -1, { hex: true }); }
     for (let i = 0; i < 5; i++) cap(k, mat === 'walnut' ? 'dark' : 'rubber', u + .012 - i * .005, v - .034 - i * .013, .012, .0012, w / 2 - .0006);
+    soft(k, mat === 'poly' ? 'rubber' : 'dark', rel([[-.024, -.096], [.021, -.1], [.019, -.106], [-.022, -.102]], u, v), w + .001, { r: .003, b: .001 });
     return [u + .014, v - .048, .3];
   }
+  /* [armes-1p] stock: a spacer before the pad, ribs on the pad, QD sockets, a sling swivel under the toe, the cheek riser's seam and lock */
   function stock(k, u, v, mat, len = .25, drop = .06, o = {}) {
     const w = o.w || .04;
-    const holes = o.hole ? [rel([[-len * .32, -.012], [-len * .46, -drop * .52 - .014], [-len * .82, -drop * .82 - .012], [-len * .86, .006], [-len * .52, .008]], u, v)] : undefined;
-    soft(k, mat, rel([[.004, .02], [-.012, -.05], [-.07, -.066], [-len * .6, -drop - .016], [-len, -drop - .024], [-len - .008, -drop + .02], [-len - .008, .02], [-len * .72, .03], [-len * .3, .024]], u, v), w, { r: .013, b: .0062, holes, hr: .008 });
-    soft(k, 'rubber', rel([[-len - .004, .026], [-len - .02, .03], [-len - .024, -drop - .024], [-len - .004, -drop - .028]], u, v), w + .003, { r: .007, b: .0042 });
-    if (o.cheek) soft(k, 'poly', rel([[-len * .3, .026], [-len * .74, .028], [-len * .74, .05], [-len * .34, .05]], u, v), w * .74, { r: .008, b: .004 });
+    // [visée] without a cheek riser the comb drops toward the butt (it rose to the line of sight under the eye: cut by the near plane when aiming)
+    const cd = o.cheek ? 0 : 1, top = cd ? [[-len - .008, .004], [-len * .72, .008], [-len * .3, .014]] : [[-len - .008, .02], [-len * .72, .03], [-len * .3, .024]], ht = cd ? -.012 : .006;
+    const holes = o.hole ? [rel([[-len * .32, -.012], [-len * .46, -drop * .52 - .014], [-len * .82, -drop * .82 - .012], [-len * .86, ht], [-len * .52, ht + .002]], u, v)] : undefined;
+    soft(k, mat, rel([[.004, .02], [-.012, -.05], [-.07, -.066], [-len * .6, -drop - .016], [-len, -drop - .024], [-len - .008, -drop + .02], ...top], u, v), w, { r: .013, b: o.hole ? .0045 : .0062, holes, hr: .022 });       // [visée] the smaller hole (lower comb) takes a finer bevel       // [armes-1p] the hole's corners rounder than the bevel (at .008 the bevelled hole crossed itself)
+    const pt = cd ? -.016 : 0;       // the spacer, the pad and its ribs follow the butt's top
+    soft(k, 'dark', rel([[-len - .006, .022 + pt], [-len - .0085, .023 + pt], [-len - .0085, -drop - .02], [-len - .006, -drop - .021]], u, v), w + .002, { r: .002, b: .0008 });
+    soft(k, 'rubber', rel([[-len - .004, .026 + pt], [-len - .02, .03 + pt], [-len - .024, -drop - .024], [-len - .004, -drop - .028]], u, v), w + .003, { r: .007, b: .0042 });
+    for (let i = 0; i < 6; i++) { const t = (i + .5) / 6, pv = .028 + pt - t * (drop + .055 + pt); k.box('dark', u - len - .0205 - t * .004, v + pv, .0016, .0022, w + .0016); }
+    if (D.qd) for (const s of [-1, 1]) D.qd(k, u - len * .9, v - drop * .7 - .004, s * w / 2, s);
+    if (D.fp) { const su = u - len * .8, sb = v - drop - .016 - .008 * (.8 - .6) / .4; const st = new THREE.CylinderGeometry(.0026, .0028, .006, 10); st.translate(0, sb - .0026, -su); k.add('steel', D.fp(st)); const t = new THREE.TorusGeometry(.0085, .0018, 6, 16); t.rotateY(Math.PI / 2); t.translate(0, sb - .0128, -su); k.add('steel', D.fp(t)); }
+    if (o.cheek) {
+      soft(k, 'poly', rel([[-len * .3, .026], [-len * .74, .028], [-len * .74, .05], [-len * .34, .05]], u, v), w * .74, { r: .008, b: .004 });
+      if (D.knurl) { D.xcyl(k, 'dark', u - len * .52, v + .036, -w * .37 - .003, .0062, .006, 16); D.knurl(k, 'dark', u - len * .52, v + .036, -w * .37 - .0072, .0068, .0028, 14, .0007, 'x'); }
+    }
   }
+  /* [armes-1p] buffer-tube stock: castle nut, the latch lever, ribs on the pad */
   function tubeStock(k, u, v, len = .17) {
     barrel(k, 'dark', u - len, u, v, .0125);
+    if (D.knurl) D.knurl(k, 'dark', u - .006, v, 0, .0152, .005, 8, .0025, 'u');
     soft(k, 'poly', rel([[-len + .05, .022], [-len - .002, .03], [-len - .012, -.072], [-len + .022, -.076], [-len + .05, -.018]], u, v), .036, { r: .012, b: .006 });
+    soft(k, 'dark', rel([[-len + .046, -.016], [-len + .03, -.03], [-len + .028, -.026], [-len + .043, -.012]], u, v), .006, { r: .0015, b: .0006 });
     soft(k, 'rubber', rel([[-len - .009, .032], [-len - .021, .034], [-len - .024, -.077], [-len - .009, -.077]], u, v), .039, { r: .006 });
+    for (let i = 0; i < 6; i++) { const t = (i + .5) / 6; k.box('dark', u - len - .0218 - t * .003, v + .03 - t * .105, .0016, .0022, .0398); }
+    if (D.qd) for (const s of [-1, 1]) D.qd(k, u - len + .01, v - .055, s * .018, s);
   }
+  /* [armes-1p] round handguard: mounting screws, a QD socket, the end ring */
   function guard(k, mat, u0, u1, v, r, n = 6) {
     const L = u1 - u0; lathe(k, mat, u0, [[0, r * .78], [.006, r * .97], [.012, r], [L - .012, r], [L - .004, r * .94], [L, r * .76]], v, 0, 22);
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) cap(k, 'rubber', mix(u0 + .026, u1 - .026, (i + .5) / n), v + r * .32, L / n * .36, r * .13, s * r * .92);
+    if (D.screw) for (const s of [-1, 1]) { D.screw(k, u0 + .014, v - r * .2, s * r * .985, .0021, s, { hex: true }); D.screw(k, u1 - .014, v - r * .2, s * r * .985, .0021, s, { hex: true }); }
+    if (D.qd) D.qd(k, u1 - .03, v - r * .45, -r * .9, -1);
   }
+  /* [armes-1p] muzzle devices from the detail kit: real side ports, an open birdcage */
   function brk(k, u, v, r, len) {
+    if (D.brake) return D.brake(k, u, r, len, v);
     lathe(k, 'dark', u, [[0, r * .8], [.004, r], [len - .007, r], [len - .002, r * .9], [len, r * .62]], v, 0, 16);
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) cap(k, 'rubber', u + len * (.26 + i * .23), v, len * .05, r * .34, s * r * .84);
   }
   function hider(k, u, v, r, len) {
+    if (D.muz) return D.muz(k, u, v, r, len, 'hider');
     lathe(k, 'dark', u, [[0, r * .78], [.005, r * .92], [len * .55, r], [len, r * 1.08]], v, 0, 14);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; cap(k, 'rubber', u + len * .68, v + Math.sin(a) * r * .94, len * .28, r * .17, Math.cos(a) * r * .94); }
   }
-  function can(k, u, v, r, len) {       // integral suppressor
+  /* [armes-1p] integral suppressor: a knurled grip band at the rear, wrench flats, the front cap with its bore */
+  function can(k, u, v, r, len) {
     lathe(k, 'dark', u, [[0, r * .72], [.008, r], [len - .012, r], [len - .004, r * .92], [len, r * .55]], v, 0, 24);
-    for (const a of [.1, .36, .62, .88]) ring(k, 'rubber', u + len * a, v, r * 1.002, .0011);
+    for (const a of [.36, .62, .88]) ring(k, 'rubber', u + len * a, v, r * 1.002, .0011);
     ring(k, 'steel', u + .008, v, r * .99, .0016); ring(k, 'steel', u + len - .012, v, r * .96, .0016);
+    if (D.knurl) D.knurl(k, 'dark', u + len * .16, v, 0, r * 1.012, len * .12, 36, .0007, 'u');
+    if (D.runU) for (const s of [-1, 1]) D.runU(k, 'dark', [[s * r * .97, v - r * .3], [s * r * 1.01, v - r * .3], [s * r * 1.01, v + r * .3], [s * r * .97, v + r * .3]], u + len - .024, u + len - .016, { fp: true });
+    k.tube('rubber', u + len - .002, u + len + .0002, v, r * .42, r * .2, 0, 14);
   }
+  /* [armes-1p] magazine: ribs, witness holes (steel) or a grip panel (polymer), a baseplate with its lip and screw, feed lips, the top round */
   function mag(k, u, v, o = {}) {
     const len = o.len || .13, d = o.d || .055, w = o.w || .024, rake = o.rake || 0, curve = o.curve || 0, m = o.mat || 'steel', n = curve ? 7 : 2, ribs = o.ribs ?? 3;
     const cu = t => u + rake * t + curve * t * t, F = [], B = [];
@@ -103,10 +133,16 @@ export function registerExtraGuns(G) {
     k.part('mag', [u, v]);
     soft(k, m, [...F, ...B.reverse()], w, { r: .006, b: .0034 });
     for (let i = 1; i <= ribs; i++) { const t = i / (ribs + 1); for (const s of [-1, 1]) cap(k, 'dark', cu(t), v - t * len, d * .56, .0013, s * (w / 2 - .0002)); }
-    soft(k, o.base || 'dark', rel([[-d / 2 - .004, 0], [d / 2 + .004, 0], [d / 2 + .002, -.012], [-d / 2 - .002, -.012]], cu(1), v - len + .003), w + .005, { r: .004, b: .0022 });
-    k.box(o.shell ? 'red' : 'brass', cu(0) + d * .1, v + .0085, d * .6, .006, w * .42);
+    if (D.xcyl) { if (m === 'poly') soft(k, 'rubber', [[cu(.66) - d * .36, v - .66 * len + .01], [cu(.66) + d * .36, v - .66 * len + .01], [cu(.88) + d * .36, v - .88 * len], [cu(.88) - d * .36, v - .88 * len]], w + .001, { r: .003, b: .0004, wear: false }); else for (let i = 0; i < 3; i++) { const t = .28 + i * .2; D.xcyl(k, 'rubber', cu(t) - d / 2 + .0065, v - t * len, -w / 2 - .0001, .0017, .0008, 10); } }
+    soft(k, o.base || 'dark', rel([[-d / 2 - .004, 0], [d / 2 + .006, 0], [d / 2 + .006, -.006], [d / 2 + .002, -.012], [-d / 2 - .002, -.012]], cu(1), v - len + .003), w + .005, { r: .004, b: .0022 });
+    if (D.screw) D.screw(k, cu(1) - d * .2, v - len - .003, -(w + .005) / 2, .0016, -1, { hex: true });
+    const cv0 = v + .0085, c0 = cu(0) + d * .1 - d * .3, c1 = cu(0) + d * .1 + d * .18;
+    if (o.shell) { k.cyl('red', c0 + .006, c1 + d * .12, cv0, w * .21, w * .21, 0, 10); k.cyl('brass', c0, c0 + .006, cv0, w * .22, w * .22, 0, 10); }
+    else { k.cyl('brass', c0, c1, cv0, w * .2, w * .2, 0, 10); k.cyl('brass', c1, c1 + d * .12, cv0, w * .2, w * .07, 0, 10); }
+    for (const s of [-1, 1]) k.box('steel', cu(0) - d * .05, v + .0055, d * .7, .0016, .0012, s * (w / 2 - .0006));
     return [cu(.8), v - len * .8];
   }
+  /* [armes-1p] drum: a winding key with its knurled knob, the latch, a round count window */
   function drumMag(k, u, v, R, w, o = {}) {
     k.part('mag', [u, v]);
     const cv = v - R - (o.neck ?? .016), m = o.mat || 'dark';
@@ -114,6 +150,9 @@ export function registerExtraGuns(G) {
     disc(k, m, u, cv, R, w);
     for (const s of [-1, 1]) { ring(k, 'steel', u, cv, R * .94, .0016, s * w * .46); ring(k, 'rubber', u, cv, R * .62, .0013, s * (w / 2 + .0002)); disc(k, 'steel', u, cv, R * .24, .004, s * (w / 2 + .001)); ball(k, 'brass', u, cv, R * .07, s * (w / 2 + .0032), .5, 1, 1); }
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; cap(k, 'rubber', u + Math.cos(a) * R * .998, cv + Math.sin(a) * R * .998, 0.001, .0017, 0); }
+    if (D.knurl) { D.knurl(k, 'dark', u, cv, w / 2 + .0062, R * .16, .005, 16, .0008, 'x'); k.box('steel', u, cv, R * .5, .004, .002, w / 2 + .0046); }
+    soft(k, 'steel', rel([[-.008, -.008], [.008, -.008], [.006, -.02], [-.006, -.02]], u, v - (o.neck ?? .016) - .004), w * .5, { r: .002, b: .0008 });
+    k.box('glass', u + R * .55, cv + R * .38, R * .22, R * .08, .0004, -w / 2 - .0004);
     return [u, cv - R * .9];
   }
   const finish = (k, u, v, eu, ev, ex) => { k.part('body'); k.anchor('muzzle', u, v); k.anchor('eject', eu, ev, ex); };
@@ -205,7 +244,7 @@ export function registerExtraGuns(G) {
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) cap(k, 'rubber', .112 + i * .022, -.004, .009, .0028, s * .0252);
     barrel(k, 'steel', .19, .33, .006, .0088, .0078); hider(k, .325, .006, .012, .05);
     k.rail(-.12, .14, .05, .02);
-    const g = grip(k, -.058, -.044); triggerGroup(k, .014, -.044, 'paint');
+    const g = grip(k, -.058, -.044); triggerGroup(k, .014, -.044, 'paint', { w: .05, mag: false });
     for (const u of [-.26, -.09, .16]) k.pin('steel', u, .004, .0034, .052);
     holo(k, 0, .0495);
     action(k, -.16, .014, .05, { side: [.12, .026] });
@@ -220,7 +259,7 @@ export function registerExtraGuns(G) {
     k.rail(-.12, .225, .04, .02);
     barrel(k, 'steel', .22, .285, .008, .009); lathe(k, 'dark', .275, [[0, .0095], [.006, .0165], [.052, .0185], [.058, .0145]], .008, 0, 18);
     for (let i = 0; i < 4; i++) ring(k, 'rubber', .293 + i * .011, .008, .0178, .0011);
-    const g = grip(k, -.056, -.04); triggerGroup(k, .015, -.04);
+    const g = grip(k, -.056, -.04); triggerGroup(k, .015, -.04, 'poly', { w: .037 });
     k.pin('steel', -.094, -.022, .0034, .04); k.pin('steel', .082, -.026, .0034, .04);
     tubeStock(k, -.128, .008, .16);
     reflex(k, .02, .0395);
@@ -239,7 +278,7 @@ export function registerExtraGuns(G) {
     k.rail(-.14, .165, .044, .022);
     k.cyl('steel', .44, .5, .026, .004, .004, 0, 8); soft(k, 'dark', [[.492, -.006], [.512, -.006], [.512, .036], [.5, .04], [.492, .03]], .016, { r: .004, b: .002 });
     brk(k, .62, .006, .0162, .086);
-    const g = grip(k, -.058, -.05, 'walnut', .034); triggerGroup(k, .014, -.05, 'dark');
+    const g = grip(k, -.058, -.05, 'walnut', .034); triggerGroup(k, .014, -.05, 'dark', { w: .041 });
     k.pin('steel', -.11, -.012, .0036, .05); k.pin('steel', .12, -.012, .0036, .05);
     stock(k, -.158, .006, 'walnut', .29, .066, { cheek: true, w: .043 });
     prism(k, -.015, .0475);
@@ -255,7 +294,7 @@ export function registerExtraGuns(G) {
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) cap(k, 'rubber', .142 + i * .032, .002, .012, .0028, s * .0208);
     can(k, .262, .006, .0225, .262);
     k.rail(-.116, .262, .0385, .02);
-    const g = grip(k, -.056, -.04); triggerGroup(k, .015, -.04);
+    const g = grip(k, -.056, -.04); triggerGroup(k, .015, -.04, 'poly', { w: .036 });
     k.pin('steel', -.09, -.02, .0034, .04); k.pin('steel', .09, -.024, .0034, .04);
     stock(k, -.124, .006, 'paint', .235, .054, { hole: true, w: .036 });
     irons(k, -.05, .25, .0595, 'ring');
@@ -274,7 +313,7 @@ export function registerExtraGuns(G) {
     lathe(k, 'dark', .13, [[0, .0165], [.14, .0165], [.15, .012]], .012, 0, 16);
     for (let i = 0; i < 10; i++) ring(k, 'dark', .14 + i * .0125, .012, .0172, .0026);
     hider(k, .352, .012, .0118, .044);
-    const g = grip(k, -.058, -.036, 'walnut', .031); triggerGroup(k, .012, -.034, 'dark');
+    const g = grip(k, -.058, -.036, 'walnut', .031); triggerGroup(k, .012, -.034, 'dark', { w: .036, mag: false });
     soft(k, 'walnut', [[.138, -.01], [.196, -.01], [.19, -.032], [.186, -.086], [.174, -.098], [.156, -.096], [.148, -.034]], .03, { r: .01, b: .009 });
     stock(k, -.112, .006, 'walnut', .235, .07, { w: .038 });
     k.box('dark', .0, .042, .15, .004, .012);
@@ -290,7 +329,7 @@ export function registerExtraGuns(G) {
     soft(k, 'poly', [[-.088, -.018], [.11, -.018], [.104, -.04], [.06, -.046], [.05, -.036], [-.03, -.036], [-.05, -.05], [-.088, -.042]], .034, { r: .007, b: .004 });
     can(k, .114, .008, .0245, .22);
     k.rail(-.09, .11, .04, .02);
-    const g = grip(k, -.056, -.036); triggerGroup(k, .014, -.036);
+    const g = grip(k, -.056, -.036); triggerGroup(k, .014, -.036, 'poly', { w: .034 });
     soft(k, 'poly', [[.05, -.036], [.1, -.036], [.104, -.058], [.094, -.066], [.062, -.062]], .03, { r: .008 });
     k.pin('steel', -.08, -.006, .0034, .04); k.pin('steel', .09, -.008, .0034, .04);
     tubeStock(k, -.098, .012, .16);
@@ -304,7 +343,7 @@ export function registerExtraGuns(G) {
     bar(k, 'paint', -.09, .142, -.02, .039, .039, { b: .006 });
     soft(k, 'poly', [[-.066, -.018], [-.004, -.018], [.004, -.122], [-.006, -.134], [-.05, -.136], [-.064, -.122]], .034, { r: .009, b: .006 });
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) cap(k, 'rubber', -.03 + i * .0008, -.05 - i * .0135, .024, .0013, s * .0165);
-    triggerGroup(k, .03, -.018);
+    triggerGroup(k, .03, -.018, 'poly', { w: .034, mag: false });
     soft(k, 'poly', [[.07, -.018], [.138, -.018], [.132, -.04], [.114, -.05], [.086, -.046]], .032, { r: .009, b: .005 });
     barrel(k, 'steel', .13, .208, .01, .0078, .0072); lathe(k, 'dark', .15, [[0, .012], [.038, .0125], [.052, .0098]], .01, 0, 14);
     k.rail(-.07, .135, .0415, .018);
@@ -333,8 +372,9 @@ export function registerExtraGuns(G) {
     for (const u of [.2, .44]) ring(k, 'dark', u, -.003, .0226, .0018);
     soft(k, 'walnut', [[.115, -.036], [.34, -.03], [.352, -.018], [.346, -.002], [.115, -.002]], .05, { r: .012, b: .007 });
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) cap(k, 'dark', .156 + i * .042, -.018, .02, .0014, s * .0252);
-    soft(k, 'walnut', [[-.096, .018], [-.096, -.038], [-.13, -.05], [-.25, -.078], [-.385, -.104], [-.392, .012], [-.3, .018], [-.17, .02]], .042, { r: .012, b: .007 });
-    soft(k, 'rubber', [[-.39, .014], [-.405, .018], [-.41, -.108], [-.388, -.11]], .044, { r: .006 });
+    // [visée] the comb drops below the line of sight (it was level with it, under the eye when aiming)
+    soft(k, 'walnut', [[-.096, .018], [-.096, -.038], [-.13, -.05], [-.25, -.078], [-.385, -.104], [-.392, -.026], [-.31, -.016], [-.21, .0], [-.14, .014]], .042, { r: .012, b: .007 });
+    soft(k, 'rubber', [[-.39, -.024], [-.405, -.02], [-.41, -.108], [-.388, -.11]], .044, { r: .006 });
     for (const u of [-.07, .06]) k.pin('steel', u, -.016, .0034, .046);
     k.box('dark', .022, .004, .05, .016, .002, .0221);        // side gate
     ball(k, 'brass', .618, .027, .0028);
@@ -356,7 +396,7 @@ export function registerExtraGuns(G) {
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) cap(k, 'rubber', .185 + i * .04, .016, .016, .0044, s * .0268);
     barrel(k, 'steel', .4, .54, .008, .0138, .0128); brk(k, .53, .008, .0172, .07);
     k.rail(-.12, .4, .045, .022);
-    const g = grip(k, -.058, -.034); triggerGroup(k, -.004, -.034, 'dark');
+    const g = grip(k, -.058, -.034); triggerGroup(k, -.004, -.034, 'dark', { w: .046, mag: false });
     k.pin('steel', -.1, -.012, .0038, .054); k.pin('steel', .12, -.014, .0038, .054);
     stock(k, -.128, .008, 'poly', .25, .064, { hole: true, w: .044 });
     irons(k, -.08, .39, .071, 'ring');
@@ -368,7 +408,7 @@ export function registerExtraGuns(G) {
   function buildSAWN(k) {     // Mâchoire S-2: cut-down double, twin hammers, bird's-head wood grip
     const hinge = [.05, -.018], bv = .012;
     soft(k, 'steel', [[-.076, -.028], [.05, -.03], [.062, -.022], [.062, -.006], [.004, -.006], [.004, .024], [-.044, .027], [-.076, .012]], .05, { r: .008, b: .0042 });
-    triggerGroup(k, -.03, -.028, 'steel');
+    triggerGroup(k, -.03, -.028, 'steel', { w: .05, kind: 'none', mag: false });
     soft(k, 'walnut', [[-.072, .016], [-.074, -.028], [-.05, -.038], [-.046, -.058], [-.056, -.086], [-.07, -.112], [-.098, -.122], [-.113, -.11], [-.108, -.084], [-.103, -.052], [-.11, -.02], [-.098, .012]], .034, { r: .013, b: .0095 });
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) cap(k, 'dark', -.074 - i * .004, -.056 - i * .0095, .014, .0011, s * .0166);
     ball(k, 'steel', -.104, -.118, .007, 0, 1.5, .7, 1);
@@ -383,7 +423,7 @@ export function registerExtraGuns(G) {
     for (const x of [-.0128, .0128]) { k.disc('brass', .0014, bv, .0108, x); k.disc('steel', .001, bv, .003, x); }
     k.part('body');
     k.anchor('sight', .204, bv + .0195); k.anchor('muzzle', .22, bv); k.anchor('eject', -.01, .04, 0);
-    return { grip: [-.088, -.074, .52], support: [.116, -.03], wide: true, shell: [-.02, .03],
+    return { grip: [-.088, -.074, .2], support: [.116, -.03], wide: true, shell: [-.02, .03],       // [poignet v2] rake .52 -> .2 (as the pump gun: the cuff rose into the near plane when aiming)
       poses: () => ({ port: sidePose(-.06, .05, -.03, [.7, .75, .8, .8, .5]) }),
       post(w) { nest(w, 'rims', 'barrels'); },
       scripts: w => ({ tac: breakReload(w, false), empty: breakReload(w, true) }),
@@ -401,7 +441,7 @@ export function registerExtraGuns(G) {
     barrel(k, 'steel', .47, .6, .008, .0125, .0112); brk(k, .59, .008, .0158, .07);
     soft(k, 'poly', [[-.08, .05], [-.05, .094], [.13, .094], [.17, .05], [.148, .05], [.118, .08], [-.04, .08], [-.058, .05]], .018, { r: .012, b: .006 });
     k.rail(-.06, .13, .098, .02);
-    const g = grip(k, -.058, -.05); triggerGroup(k, .014, -.05, 'dark');
+    const g = grip(k, -.058, -.05); triggerGroup(k, .014, -.05, 'dark', { w: .062, mag: false });
     for (const u of [-.3, -.1, .19]) k.pin('steel', u, .004, .0036, .064);
     for (const x of [-.017, .017]) { k.cyl('steel', .3, .52, -.022, .0048, .0042, x, 8); ball(k, 'rubber', .3, -.022, .0075, x); }
     lathe(k, 'dark', .515, [[0, .01], [.012, .0115], [.018, .008]], -.022, 0, 10);
@@ -418,7 +458,7 @@ export function registerExtraGuns(G) {
     for (let i = 0; i < 13; i++) for (const s of [-1, 1]) cap(k, 'rubber', .2 + i * .028, .018, .012, .0034, s * .0246);
     barrel(k, 'steel', .58, .74, .008, .0125, .011); hider(k, .735, .008, .0148, .062);
     k.rail(.18, .56, .04, .02);
-    const g = grip(k, -.057, -.046); triggerGroup(k, .016, -.046, 'dark');
+    const g = grip(k, -.057, -.046); triggerGroup(k, .016, -.046, 'dark', { w: .059, mag: false });
     stock(k, -.158, .006, 'paint', .26, .07, { hole: true, w: .044 });
     for (const x of [-.018, .018]) { k.cyl('steel', .36, .6, -.025, .0048, .0042, x, 8); ball(k, 'rubber', .36, -.025, .0078, x); }
     lathe(k, 'dark', .595, [[0, .011], [.014, .013], [.02, .009]], -.025, 0, 10);
@@ -427,23 +467,26 @@ export function registerExtraGuns(G) {
     soft(k, 'paint', [[-.13, .03], [.13, .03], [.144, .038], [.134, .054], [.04, .062], [-.086, .062], [-.13, .046]], .056, { r: .011, b: .0055 });
     for (let i = 0; i < 5; i++) cap(k, 'dark', -.072 + i * .042, .0585, .012, .0022, 0);
     k.pin('steel', -.112, .037, .0052, .06);
-    k.part('tray'); k.box('steel', .04, .029, .082, .004, .05);
-    k.part('mag', [.05, -.05]);
-    const cv = -.142, R = .092;
-    soft(k, 'steel', [[.002, -.044], [.1, -.044], [.096, -.066], [.008, -.066]], .05, { r: .005, x: -.012 });
-    disc(k, 'olive', .05, cv, R, .076, -.018);
-    for (const s of [-1, 1]) { ring(k, 'steel', .05, cv, R * .95, .002, -.018 + s * .035); ring(k, 'dark', .05, cv, R * .72, .0018, -.018 + s * .0385); ring(k, 'dark', .05, cv, R * .46, .0018, -.018 + s * .0385); disc(k, 'steel', .05, cv, R * .2, .005, -.018 + s * .039); }
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cap(k, 'dark', .05 + Math.cos(a) * R * .995, cv + Math.sin(a) * R * .995, .0005, .0024, -.018); }
-    k.part('belt', [.05, -.05]);
+    // [armes-1p] the drum and its feed chute hang in front of the trigger guard (the drum touched the front of the grip, the chute the guard): +7.5 cm,
+    // the belt with them (it leaves the drum's top), the feed tray +4 cm (still under the cover); the reload reaches the drum at cfg.mag
+    const du = .075, tu = .04;
+    k.part('tray'); k.box('steel', .04 + tu, .029, .082, .004, .05);
+    k.part('mag', [.05 + du, -.05]);
+    const cv = -.142, R = .092, cu = .05 + du;
+    soft(k, 'steel', [[.002 + du, -.044], [.1 + du, -.044], [.096 + du, -.066], [.008 + du, -.066]], .05, { r: .005, x: -.012 });
+    disc(k, 'olive', cu, cv, R, .076, -.018);
+    for (const s of [-1, 1]) { ring(k, 'steel', cu, cv, R * .95, .002, -.018 + s * .035); ring(k, 'dark', cu, cv, R * .72, .0018, -.018 + s * .0385); ring(k, 'dark', cu, cv, R * .46, .0018, -.018 + s * .0385); disc(k, 'steel', cu, cv, R * .2, .005, -.018 + s * .039); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cap(k, 'dark', cu + Math.cos(a) * R * .995, cv + Math.sin(a) * R * .995, .0005, .0024, -.018); }
+    k.part('belt', [.05 + du, -.05]);
     for (let i = 0; i < 8; i++) {
       const t = i / 7, a = t * 1.25, x = -.052 + Math.sin(a) * .048, v = -.046 + (1 - Math.cos(a)) * .05 + t * .028;
-      k.cyl('brass', .014, .054, v, .0056, .005, x, 8); k.cyl('brass', .054, .063, v, .005, .003, x, 8); k.cyl('steel', .063, .072, v, .003, .0008, x, 6);
-      k.box('dark', .02, v, .006, .013, .013, x); k.box('dark', .046, v, .006, .013, .013, x);
+      k.cyl('brass', .014 + du, .054 + du, v, .0056, .005, x, 8); k.cyl('brass', .054 + du, .063 + du, v, .005, .003, x, 8); k.cyl('steel', .063 + du, .072 + du, v, .003, .0008, x, 6);
+      k.box('dark', .02 + du, v, .006, .013, .013, x); k.box('dark', .046 + du, v, .006, .013, .013, x);
     }
     k.part('bolt'); k.box('steel', .03, .004, .058, .017, .004, .0292);
     k.part('handle'); k.box('steel', .094, -.002, .018, .009, .044, .05); ball(k, 'dark', .094, -.002, .0075, .073);
     finish(k, .8, .008, .03, .002, .03);
-    return { grip: g, support: [.33, -.03], mag: [.05, -.224], charge: [.094, -.002], cover: [.11, .06], handle: .082, sideCharge: true, scripts: w => { const s = lmgReload(w); return { tac: s, empty: s }; } };
+    return { grip: g, support: [.33, -.03], mag: [.125, -.224], charge: [.094, -.002], cover: [.11, .06], handle: .082, sideCharge: true, scripts: w => { const s = lmgReload(w); return { tac: s, empty: s }; } };
   }
 
   /* ---------- precision ---------- */
@@ -478,7 +521,7 @@ export function registerExtraGuns(G) {
     for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; cap(k, 'dark', .62, .006 + Math.sin(a) * .0108, .34, .0013, Math.cos(a) * .0108); cap(k, 'dark', .62, .006 - Math.sin(a) * .0108, .34, .0013, -Math.cos(a) * .0108); }
     brk(k, .81, .006, .0172, .092);
     k.rail(-.13, .17, .042, .022);
-    const g = grip(k, -.058, -.046); triggerGroup(k, .014, -.046);
+    const g = grip(k, -.058, -.046); triggerGroup(k, .014, -.046, 'poly', { w: .039 });
     k.pin('steel', -.1, -.006, .0036, .046); k.pin('steel', .12, -.008, .0036, .046);
     stock(k, -.148, .008, 'poly', .29, .07, { hole: true, cheek: true, w: .042 });
     scopeLong(k, .03, .092, 1);
@@ -491,7 +534,7 @@ export function registerExtraGuns(G) {
     bar(k, 'steel', -.1, .134, -.016, .028, .033, { b: .0045 });
     soft(k, 'paint', [[-.13, -.012], [.33, -.012], [.346, -.024], [.34, -.042], [.09, -.046], [.064, -.056], [.04, -.046], [-.03, -.046], [-.05, -.064], [-.07, -.1], [-.098, -.12], [-.13, -.104], [-.126, -.066], [-.2, -.066], [-.31, -.088], [-.402, -.098], [-.408, .012], [-.33, .024], [-.25, .028], [-.18, .012]], .04, { r: .012, b: .0065, holes: [[[-.082, -.044], [-.066, -.07], [-.09, -.094], [-.112, -.084], [-.108, -.056]]], hr: .006 });
     soft(k, 'rubber', [[-.406, .014], [-.422, .017], [-.426, -.102], [-.404, -.102]], .043, { r: .006 });
-    triggerGroup(k, .018, -.046, 'dark');
+    triggerGroup(k, .018, -.046, 'dark', { w: .04, kind: 'none', mag: false });
     barrel(k, 'steel', .125, .79, .004, .0108, .0074);
     hider(k, .785, .004, .0112, .05);
     k.rail(-.08, .13, .034, .02);
@@ -514,7 +557,7 @@ export function registerExtraGuns(G) {
     soft(k, mat, [[-.071, -.012], [u1, -.012], [u1, lower + .004], [u1 - .03, lower - .004], [.036, -.03], [-.004, -.032], [-.03, -.03], [-.071, -.026]], .0275, { r: .006, b: .0034 });
     soft(k, mat, [[-.086, -.016], [-.07, -.02], [-.012, -.028], [-.014, -.046], [-.021, -.056], [-.018, -.068], [-.025, -.08], [-.022, -.092], [-.03, -.106], [-.036, -.125], [-.08, -.123], [-.084, -.09], [-.078, -.052], [-.09, -.03]], .028, { r: .009, b: .0075 });
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) cap(k, 'rubber', -.05 + i * .0016, -.056 - i * .0125, .026, .0012, s * .0143);
-    triggerGroup(k, .021, -.027);
+    triggerGroup(k, .021, -.027, 'poly', { w: .028, kind: 'pistol' });
   };
   const pMag = (k, tail = -.128, m = 'steel', base = 'poly') => {
     k.part('mag', [-.04, -.03]);
@@ -616,7 +659,7 @@ export function registerExtraGuns(G) {
     bar(k, 'paint', -.12, .16, -.02, .042, .05, { b: .005 });
     soft(k, 'dark', [[-.11, -.02], [.15, -.02], [.142, -.044], [.06, -.05], [.046, -.042], [-.03, -.042], [-.056, -.056], [-.1, -.05], [-.11, -.034]], .04, { r: .007, b: .004 });
     stock(k, -.118, .01, 'poly', .2, .06, { hole: true, w: .04 });
-    const g = grip(k, -.056, -.042); triggerGroup(k, .014, -.042, 'dark');
+    const g = grip(k, -.056, -.042); triggerGroup(k, .014, -.042, 'dark', { w: .04, kind: 'none', mag: false });
     lathe(k, 'steel', .15, [[0, .016], [.012, .0185], [.34, .016], [.37, .021], [.43, .025], [.44, .021], [.462, .013]], .012, 0, 20);
     for (let i = 0; i < 5; i++) ring(k, 'dark', .19 + i * .026, .012, .0183, .002);
     lathe(k, 'dark', .3, [[0, .029], [.006, .034], [.112, .034], [.118, .029]], .012, 0, 24);
@@ -625,20 +668,23 @@ export function registerExtraGuns(G) {
     soft(k, 'poly', [[.19, -.012], [.244, -.012], [.24, -.04], [.236, -.092], [.224, -.102], [.206, -.1], [.2, -.04]], .03, { r: .01, b: .009 });
     irons(k, -.03, .285, .0705, 'ring');
     k.box('dark', .285, .05, .014, .022, .012);
-    k.part('mag', [.06, -.05]);
-    soft(k, 'steel', [[.012, -.044], [.11, -.044], [.104, -.062], [.018, -.062]], .03, { r: .005 });
-    lathe(k, 'olive', -.06, [[0, .012], [.012, .03], [.03, .0385], [.2, .0385], [.218, .03], [.23, .012]], -.098, 0, 22);
-    for (const u of [-.02, .13]) ring(k, 'steel', u, -.098, .0392, .0024);
-    disc(k, 'steel', .056, -.098, .012, .006, .0385); disc(k, 'red', .056, -.098, .0075, .002, .0418);
+    // [armes-1p] the fuel tank under the wand, in front of the support hand's grip (it ran through the pistol grip and the trigger), held by two
+    // saddle clamps under the heat shield; its valve on the right; the reload reaches it at cfg.mag
+    k.part('mag', [.365, -.05]);
+    const tu0 = .28, tv = -.062;
+    lathe(k, 'olive', tu0, [[0, .008], [.01, .026], [.026, .032], [.146, .032], [.162, .026], [.172, .008]], tv, 0, 22);
+    for (const u of [tu0 + .03, tu0 + .142]) ring(k, 'steel', u, tv, .0326, .0022);
+    for (const u of [.315, .413]) { k.box('dark', u, -.0268, .01, .0136, .017); k.box('steel', u, -.0336, .012, .0016, .0328); }       // clamps, their saddles on the tank
+    disc(k, 'steel', tu0 + .086, tv, .01, .005, .032); disc(k, 'red', tu0 + .086, tv, .0062, .002, .0348);
     finish(k, .464, .012, .0, .01, .026);
-    return { grip: g, support: [.222, -.066], fore: true, mag: [.056, -.14], charge: [.09, .03], handle: .05 };
+    return { grip: g, support: [.222, -.066], fore: true, mag: [.365, -.1], charge: [.09, .03], handle: .05 };
   }
   function buildFLARE(k) {    // Luciole F-1: break-open signal pistol, wide orange bore, spur hammer
     const hinge = [.048, -.016], bv = .014;
     soft(k, 'dark', [[-.07, -.026], [.05, -.028], [.06, -.02], [.06, -.004], [.004, -.004], [.004, .028], [-.044, .03], [-.07, .014]], .036, { r: .008, b: .0045 });
     soft(k, 'poly', [[-.08, -.016], [-.066, -.022], [-.012, -.028], [-.014, -.046], [-.021, -.058], [-.018, -.07], [-.025, -.084], [-.03, -.108], [-.036, -.122], [-.076, -.12], [-.08, -.09], [-.074, -.05], [-.084, -.03]], .028, { r: .01, b: .008 });
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) cap(k, 'rubber', -.05 + i * .0016, -.056 - i * .0125, .024, .0012, s * .0136);
-    triggerGroup(k, .018, -.028, 'dark');
+    triggerGroup(k, .018, -.028, 'dark', { w: .036, kind: 'none', mag: false });
     soft(k, 'steel', [[-.05, .022], [-.038, .022], [-.05, .04], [-.068, .05], [-.072, .042]], .007, { r: .003, b: .0015 });
     k.part('barrels', hinge);
     lathe(k, 'paint', .002, [[0, .0205], [.01, .0215], [.15, .0205], [.156, .0245], [.17, .0245], [.174, .019]], bv, 0, 22);
@@ -710,11 +756,11 @@ export function registerExtraGuns(G) {
     dsmg: rifle({ hip: [.15, -.148, -.41], eye: .46, kz: .24, kp: .4, ky: .19, kr: .2, travel: .046, cycle: .065, flash: .24, casing: .72, smoke: .5, weight: 1.12 }),
     ssmg: rifle({ hip: [.15, -.145, -.41], eye: .2, kz: .17, kp: .28, ky: .14, kr: .14, travel: .042, cycle: .06, flash: 0, casing: .62, smoke: 0, weight: .88 }),
     fsmg: rifle({ hip: [.15, -.14, -.4], eye: .2, kz: .2, kp: .34, ky: .2, kr: .2, travel: .04, cycle: .05, flash: .18, casing: .6, smoke: .4, weight: .8 }),
-    lsg: rifle({ hip: [.15, -.15, -.41], eye: .56, kz: .95, kp: 1.9, ky: .3, kr: .55, travel: .06, cycle: .1, flash: .46, casing: 1.5, hull: true, smoke: 1.5, weight: 1.15, manual: { dur: .66, delay: .08 } }),
+    lsg: rifle({ hip: [.15, -.15, -.41], eye: .7, kz: .95, kp: 1.9, ky: .3, kr: .55, travel: .06, cycle: .1, flash: .46, casing: 1.5, hull: true, smoke: 1.5, weight: 1.15, manual: { dur: .66, delay: .08 } }),
     dsg: rifle({ hip: [.15, -.152, -.41], eye: .5, kz: .7, kp: 1.35, ky: .3, kr: .46, travel: .066, cycle: .13, flash: .42, casing: 1.45, hull: true, smoke: 1.3, weight: 1.4 }),
     sawn: rifle({ hip: [.15, -.142, -.44], eye: .46, kz: 1.25, kp: 2.6, ky: .42, kr: .8, travel: 0, cycle: .15, flash: .58, casing: 0, dropSize: 1.5, hull: true, smoke: 1.8, weight: 1 }),
     bplmg: rifle({ hip: [.16, -.158, -.4], eye: .26, kz: .3, kp: .42, ky: .18, kr: .2, travel: .056, cycle: .075, flash: .34, casing: .95, smoke: .85, weight: 1.35 }),
-    dlmg: rifle({ hip: [.16, -.16, -.42], eye: .27, kz: .34, kp: .46, ky: .22, kr: .24, travel: .06, cycle: .085, flash: .36, casing: .95, smoke: .9, weight: 1.6 }),
+    dlmg: rifle({ hip: [.16, -.16, -.42], eye: .4, kz: .34, kp: .46, ky: .22, kr: .24, travel: .06, cycle: .085, flash: .36, casing: .95, smoke: .9, weight: 1.6 }),
     lsr: rifle({ eye: .55, kz: .72, kp: 1.25, ky: .2, kr: .32, travel: .06, cycle: .1, flash: .4, casing: 1.1, smoke: 1.1, weight: 1.15, manual: { dur: .72, delay: .1 } }),
     asr: rifle({ hip: [.16, -.155, -.4], eye: .12, kz: 1.05, kp: 1.6, ky: .24, kr: .4, travel: .08, cycle: .11, flash: .5, casing: 1.3, smoke: 1.4, weight: 1.5 }),
     scout: rifle({ eye: .12, kz: .85, kp: 1.4, ky: .2, kr: .34, travel: .09, cycle: .1, flash: .36, casing: 1.1, smoke: 1, weight: 1.1, manual: { dur: .92, delay: .14 } }),

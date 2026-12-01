@@ -1,9 +1,9 @@
 // outfit-eclipse.js — FRONT ZÉRO: ÉCLIPSE, the first premium outfit set. Original design: crescent-visor helmet, canted octagonal filters, wrapped mantle, eclipse-disc insignia.
 // One geometry per LOD shared by the eight colourways; a colourway is a palette (one material, same shader program).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { knuckleGuard, faceTo, mapAt, screw, stitchLine, webbingRow, buckleAt, carabiner, coilCable, railMount, buildGloveDetail, buildBootDetail, detailTexture, Mesher, BONE as B, SLOT as S, T, lerp, clamp, sstep, chaikin, wrapMap, domeMap, planeMap, ngon, crescent, torsoSkin, blend2, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, makeClothDef, clothSkin, outfitMaterial, attachInstance, fpArmsFor, beltRing } from './outfit-kit.js?v=rc9.5';
+import { REFIT, refitMesher, buildPart, finishFist, fistAsset, palmTrim, knuckleGuard, faceTo, mapAt, screw, stitchLine, webbingRow, buckleAt, carabiner, coilCable, railMount, buildGloveDetail, buildBootDetail, detailTexture, Mesher, BONE as B, SLOT as S, T, lerp, clamp, sstep, chaikin, wrapMap, domeMap, planeMap, ngon, crescent, torsoSkin, blend2, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, makeClothDef, clothSkin, outfitMaterial, attachInstance, fpArmsFor, beltRing } from './outfit-kit.js?v=rc9.6';
 
-export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc9.5';
+export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc9.6';
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- colourways
@@ -37,7 +37,7 @@ function helmet(m) {
   m.ell([0, 1.655, -.012], [.082, .088, .09], { slot: S.RUBBER, skin: H, nu: 10, nv: 6, ao: .6 });      // nothing shows through under the rim
   m.grid(nu, nv, (u, v) => { const lon = u * TAU - Math.PI, lat = lerp(rimLat(lon), 1.5, v ** .92); return helmetPoint(lon, lat); }, { wrapU: true, slot: S.PLATE, skin: H, crease: 40, capB: true, out: outH, ao: (x, y) => .7 + .3 * sstep(1.64, 1.74, y) });
   // rolled lower edge
-  if (m.keep(1)) m.grid(nu, 1, (u, v) => { const lon = u * TAU - Math.PI, l0 = rimLat(lon); return helmetPoint(lon, l0 + .012 - .04 * v, .0035 * (1 - v)); }, { wrapU: true, slot: S.PLATE2, skin: H, crease: 180, out: outH });
+  if (m.keep(1)) m.grid(nu, 1, (u, v) => { const lon = u * TAU - Math.PI, l0 = rimLat(lon); return helmetPoint(lon, l0 + .012 - .04 * v, .0012 + .0035 * (1 - v)); }, { wrapU: true, slot: S.PLATE2, skin: H, crease: 180, out: outH });       // [proprete] never flush with the shell (it flickered there)
 
   // keel: from the brow over the crown to the nape
   const crest = (u, w, h) => { const a = lerp(.84, 3.5, (u + 1) / 2), lat = Math.PI / 2 - Math.abs(a - Math.PI / 2), lon = a < Math.PI / 2 ? 0 : Math.PI, p = helmetPoint(lon, lat, h + .001); p[0] += w; return p; };
@@ -206,7 +206,7 @@ function pads(m) {
     // knee pad and a shin guard
     const kn = (u, v, h) => { const R = .079 + h; return [s * .1 + R * Math.sin(u), v, -R * Math.cos(u)]; };
     m.plate([[-.58, .462], [.58, .462], [.8, .505], [.66, .56], [.26, .586], [-.26, .586], [-.66, .56], [-.8, .505]], (u, v, h) => kn(u, v, h + .006 * Math.sin(Math.min(1, Math.max(0, (v - .455) / .135)) * Math.PI)), { t: .011, bevel: .005, slot: S.PLATE, skin: (px, py) => blend2(SH, TH, py, .52, .03), inner: 3, dome: .007, crease: 60, out: () => [0, 0, -1] });
-    if (m.keep(1)) m.plate([[-.16, .528], [.16, .528], [.2, .545], [0, .566], [-.2, .545]], (u, v, h) => kn(u, v, h + .0145), { t: .0022, bevel: .0012, slot: S.ACCENT, skin: SH, inner: 1, round: 0, out: () => [0, 0, -1] });
+    if (m.keep(1)) m.plate([[-.16, .528], [.16, .528], [.2, .545], [0, .566], [-.2, .545]], (u, v, h) => kn(u, v, h + .021), { t: .0022, bevel: .0012, slot: S.ACCENT, skin: (px, py) => blend2(SH, TH, py, .52, .03), inner: 1, round: 0, out: () => [0, 0, -1] });
     if (m.keep(1)) { const sh = (u, v, h) => { const R = .08 + h; return [s * .1 + R * Math.sin(u), v, -R * Math.cos(u)]; }; m.plate([[-.5, .24], [.5, .24], [.68, .34], [.56, .435], [-.56, .435], [-.68, .34]], sh, { t: .006, bevel: .003, slot: S.PLATE, skin: SH, out: () => [0, 0, -1] }); }
   }
 }
@@ -274,7 +274,9 @@ function cloak(m) {
   m.grid(nY, rows, yoke, { slot: S.CLOTH, skin: CH, crease: 180, out: (x, y, z) => [x * .6, .8, (z - .03) * .6], ao: (x, y) => .72 + .28 * sstep(1.46, 1.52, y) });
   if (m.keep(1)) m.grid(nY, 1, (u, v) => { const a = yoke(u, 1), phi = lerp(-1.82, 1.82, u); return [a[0] + Math.sin(phi) * .001 * v, a[1] - .005 * v, a[2] + Math.cos(phi) * .001 * v]; }, { slot: S.CLOTH2, skin: CH, crease: 180, out: (x, y, z) => [x, 0, z] });
   // a stitched accent hem low on the mantle, off-centre
-  if (m.keep(0)) m.tube(Array.from({ length: 13 }, (_, i) => { const u = .12 + i / 12 * .72, q = point(u, .965, .006); return q.p; }), .0028, { slot: S.ACCENT, stitch: 1, sides: 3, n: 34, skin: (x, y, z) => clothSkin(CLOAK_DEF, clamp(Math.atan2(x, z - .03) / 1.82 * 3 + 3, 0, 6), 3 * .965), crease: 60 });
+  // [proprete] its cloth column from the nearest sampled point of the hem line (the angle drifted from it under the pleats: the hem slid through the folds)
+  if (m.keep(0)) { const hs = Array.from({ length: 97 }, (_, i) => { const u = .12 + i / 96 * .72; return [u, point(u, .965, .006).p]; }), hSkin = (x, y, z) => { let bd = 1e9, bu = .5; for (const [u, p] of hs) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; bu = u; } } return clothSkin(CLOAK_DEF, bu * (CLOAK_COLS - 1), CLOAK_ROWS * .965); };
+    m.tube(Array.from({ length: 13 }, (_, i) => { const u = .12 + i / 12 * .72, q = point(u, .965, .006); return q.p; }), .0028, { slot: S.ACCENT, stitch: 1, sides: 3, n: 34, skin: hSkin, crease: 60 }); }
 }
 
 // ---------------------------------------------------------------- coat skirt
@@ -283,7 +285,7 @@ function coatSkirt(m) {
   for (const s of [-1, 1]) {
     const TH = s < 0 ? B.THL : B.THR, nu = m.seg(14, 6), nv = m.seg(6, 3);
     const pt = (u, v, off) => { const a = lerp(.3, 2.2, u), w = 1 + .05 * Math.sin(u * 17 + v * 1.4) * v * (m.lod === 2 ? .3 : 1), rx = lerp(.172, .228, v) * w + off, rz = lerp(.136, .176, v) * w + off, hem = lerp(.735, .7, u) - .012 * Math.sin(u * 13), y = lerp(1.0, hem, v); return [s * rx * Math.sin(a), y, .004 - rz * Math.cos(a)]; };
-    const skin = (x, y) => { const k = sstep(.97, .78, y) * .68; return k < .01 ? [B.PEL, 1] : [B.PEL, 1 - k, TH, k]; };
+    const skin = (x, y) => { const k = sstep(.99, .87, y) * .75; return k < .01 ? [B.PEL, 1] : [B.PEL, 1 - k, TH, k]; };       // [proprete] the suit's hips under it are the thigh's from 0.92 m: the panels follow them closely
     m.grid(nu, nv, (u, v) => pt(u, v, .002), { slot: S.CLOTH, skin, crease: 180, out: (x, y, z) => [x, 0, z], ao: (x, y) => .74 + .26 * sstep(.74, .92, y) });
     if (m.keep(1)) m.grid(nu, nv, (u, v) => pt(u, v, -.002), { slot: S.CLOTH2, skin, crease: 180, out: (x, y, z) => [-x, 0, -z], ao: .5 });
   }
@@ -404,19 +406,21 @@ const PARTS = [
 ];
 /** Triangles per part at each LOD (tooling). */
 export function outfitPartStats() { const names = ['suit', 'boots', 'gloves', 'belt', 'skirt', 'pads', 'carrier', 'helmet', 'mask', 'wrap', 'hoses', 'back', 'cloak']; return [0, 1, 2].map(l => { const m = new Mesher(l), o = {}; PARTS.forEach((f, i) => { const t = m.tris; f(m); o[names[i]] = m.tris - t; }); o.total = m.tris; return o; }); }
-const asset = { geos: null, detail: null, cloth: CLOAK_DEF, tris: null, detailTris: 0 };
+const asset = { geos: null, detail: null, cloth: CLOAK_DEF, tris: null, detailTris: 0, face: !!(REFIT.eclipse && REFIT.eclipse.face) };
 /** Builds the three LOD geometries in small steps. await yieldFn() runs between parts. Safe to call more than once. */
 export async function prepareOutfits(yieldFn) {
   if (asset.geos) return asset;
   detailTexture(); if (yieldFn) await yieldFn();
   const geos = [];
-  for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const part of PARTS) { part(m); if (yieldFn) await yieldFn(); } geos.push(m); }
-  const dm = new Mesher(0); for (const part of DETAIL_PARTS) { part(dm); if (yieldFn) await yieldFn(); }
+  for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const part of PARTS) { buildPart(m, part); if (yieldFn) await yieldFn(); } geos.push(m); }       // [gants] buildPart: the left hand's fist too
+  const dm = new Mesher(0); for (const part of DETAIL_PARTS) { buildPart(dm, part); if (yieldFn) await yieldFn(); }
+  for (const g of geos) { finishFist(g); palmTrim(g); } finishFist(dm); palmTrim(dm);       // [gants] the left hand's fist, once every part is built; the gauntlet's heel
+  if (REFIT.eclipse) { for (const g of geos) refitMesher(g, REFIT.eclipse); refitMesher(dm, REFIT.eclipse); }       // [humains] fitted to the soldier's head
   if (asset.geos) return asset;      // a concurrent call finished first
-  asset.tris = geos.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = geos.map(g => g.toGeometry());
+  asset.tris = geos.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = geos.map(g => g.toGeometry()); fistAsset(asset);
   return asset;
 }
-function buildNow() { if (asset.geos) return; const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const part of PARTS) part(m); gs.push(m); } const dm = new Mesher(0); for (const part of DETAIL_PARTS) part(dm); asset.tris = gs.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = gs.map(g => g.toGeometry()); }
+function buildNow() { if (asset.geos) return; const gs = []; for (let l = 0; l < 3; l++) { const m = new Mesher(l); for (const part of PARTS) buildPart(m, part); gs.push(m); } const dm = new Mesher(0); for (const part of DETAIL_PARTS) buildPart(dm, part); for (const g of gs) { finishFist(g); palmTrim(g); } finishFist(dm); palmTrim(dm); if (REFIT.eclipse) { for (const g of gs) refitMesher(g, REFIT.eclipse); refitMesher(dm, REFIT.eclipse); } asset.tris = gs.map(g => g.tris); asset.detailTris = dm.tris; asset.detail = dm.toGeometry(); asset.geos = gs.map(g => g.toGeometry()); fistAsset(asset); }
 export const outfitTriangles = () => asset.tris;
 export const outfitDetailTriangles = () => asset.detailTris;
 

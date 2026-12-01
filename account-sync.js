@@ -18,10 +18,10 @@
 // Live: while signed in, one request waits on GET /api/me/live (a long poll, any screen, no game socket needed). An admin change answers it at
 // once: this page pulls and applies it (the menu redraws from the profile events) and the window gets a 'fz:account-adjusted' event (account-status.js
 // shows a short notice); a ban answers it 403 banned (account-status.js shows the suspension).
-import { sanitize, attPrice } from './attachments.js?v=rc9.5';
-import { CLASSES, WEAPONS } from './data.js?v=rc9.5';
-import * as ADJ from './account-adjust.js?v=rc9.5';
-import './avatar-data.js?v=rc9.5';
+import { sanitize, attPrice } from './attachments.js?v=rc9.6';
+import { CLASSES, WEAPONS } from './data.js?v=rc9.6';
+import * as ADJ from './account-adjust.js?v=rc9.6';
+import './avatar-data.js?v=rc9.6';
 
 const SAVE = 'frontzero', START_CR = 500, PERIOD = 60e3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -44,6 +44,7 @@ export function pick(raw) {
   put('att', mapOf(o.att, 120, v => ids(v, 8)));
   put('wstats', mapOf(o.wstats, 120, v => (isObj(v) ? { xp: int(v.xp, 0, 1e10) || 0, kills: int(v.kills, 0, 1e9) || 0, heads: int(v.heads, 0, 1e9) || 0, wins: int(v.wins, 0, 1e9) || 0 } : null)));
   if (o.seenLevel !== undefined) { const s = int(o.seenLevel, 1, 1e6); if (s) out.seenLevel = s; }
+  put('nb', o.nb === undefined ? null : int(o.nb, 0, 10));       // [eco2] new-recruit boost counter
   if (isObj(o.gx)) { const g = {}; for (const s of ['L', 'T', 'M']) if (typeof o.gx[s] === 'string' && ID.test(o.gx[s])) g[s] = o.gx[s]; out.gx = g; }
   put('gxOwned', ids(o.gxOwned, 100));
   put('attOwned', ids(o.attOwned, 60));
@@ -81,6 +82,7 @@ export function mergeGuest(server, guest) {
   for (const [k, v] of Object.entries(s.wstats || {})) { const a = ws[k]; ws[k] = a ? { xp: Math.max(a.xp, v.xp), kills: Math.max(a.kills, v.kills), heads: Math.max(a.heads, v.heads), wins: Math.max(a.wins, v.wins) } : v; }
   out.wstats = ws;
   if (s.seenLevel || g.seenLevel) out.seenLevel = Math.max(s.seenLevel || 1, g.seenLevel || 1);
+  if (s.nb !== undefined || g.nb !== undefined) out.nb = Math.max(s.nb || 0, g.nb || 0);       // [eco2]
   if (s.cos || g.cos) { const a = s.cos || {}, b = g.cos || {}; out.cos = { fin: union(a.fin, b.fin, 400), out: union(a.out, b.out, 200), w: { ...(b.w || {}), ...(a.w || {}) }, outfit: a.outfit ?? b.outfit ?? null, tx: union(a.tx, b.tx, 1e3).slice(-24) }; }
   return pick(out);
 }
@@ -102,6 +104,7 @@ export function merge3(server, local, base) {
   for (const [k, v] of Object.entries(l.wstats || {})) { const bv = (b.wstats || {})[k] || { xp: 0, kills: 0, heads: 0, wins: 0 }, sv = ws[k] || { xp: 0, kills: 0, heads: 0, wins: 0 }; ws[k] = { xp: sv.xp + Math.max(0, v.xp - bv.xp), kills: sv.kills + Math.max(0, v.kills - bv.kills), heads: sv.heads + Math.max(0, v.heads - bv.heads), wins: sv.wins + Math.max(0, v.wins - bv.wins) }; }
   out.wstats = ws;
   if (s.seenLevel || l.seenLevel) out.seenLevel = Math.max(s.seenLevel || 1, l.seenLevel || 1);
+  if (s.nb !== undefined || l.nb !== undefined) out.nb = Math.max(s.nb || 0, l.nb || 0);       // [eco2]
   if (s.cos || l.cos) {
     const a = s.cos || {}, c = l.cos || {}, bc = b.cos || {};
     out.cos = { fin: union(a.fin, c.fin, 400), out: union(a.out, c.out, 200), w: map3(a.w, c.w, bc.w), outfit: !same(c.outfit, bc.outfit) ? c.outfit ?? null : a.outfit ?? null, tx: union(a.tx, c.tx, 1e3).slice(-24) };
@@ -143,6 +146,7 @@ export function start(ctx) {
     try {
       if (isObj(p.att)) { const a = {}; for (const [w, l] of Object.entries(p.att)) { if (!WEAPONS.some(x => x.id === w)) continue; const s = sanitize(w, l); if (s.length) a[w] = s; } d.att = a; }
       if (isObj(p.wstats)) { const m = {}; for (const [w, s] of Object.entries(p.wstats)) if (WEAPONS.some(x => x.id === w)) m[w] = { ...s }; d.wstats = m; }
+      if (Number.isInteger(p.nb)) d.nb = Math.max(d.nb || 0, Math.min(10, p.nb));       // [eco2]
       if (Number.isInteger(p.seenLevel)) d.seenLevel = Math.max(d.seenLevel || 1, Math.min(p.seenLevel, profile.level));
       const slotKey = ['primary', 'secondary', 'gear'];
       slotKey.forEach((k, slot) => { const w = WEAPONS.find(x => x.id === p[k]); if (w && w.slot === slot && d.weapons.includes(w.id)) d[k] = w.id; });

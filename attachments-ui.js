@@ -1,8 +1,8 @@
 // FRONT ZÉRO — arsenal customisation screen and level rewards. Opened from menu.js; keeps its own DOM and scoped CSS.
-import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc9.5';
-import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc9.5';
-import { DICTS } from './i18n.js?v=rc9.5';
-import { attachShotControls, stillWanted } from './preview-shots.js?v=rc9.5';       // [vitrine] cinematic shots instead of the drag
+import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc9.6';
+import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc9.6';
+import { DICTS } from './i18n.js?v=rc9.6';
+import { attachShotControls, stillWanted } from './preview-shots.js?v=rc9.6';       // [vitrine] cinematic shots instead of the drag
 
 const CSS = `
 .fza{position:fixed;inset:0;z-index:60;background:#0f1211;color:#e8e4d8;overflow-y:auto;font:14px/1.4 inherit;-webkit-overflow-scrolling:touch}
@@ -145,7 +145,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   async function start3d() {
     if (!glCanvas || engine.running || engine.loading) return;
     try {
-      const { createWeaponPreview } = await import('./guns.js?v=rc9.5'); if (closed) return;
+      const { createWeaponPreview } = await import('./guns.js?v=rc9.6'); if (closed) return;
       const box = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       draw3d.width = Math.max(320, Math.min(720, Math.round((box.width || 520) * dpr))); draw3d.height = Math.round(draw3d.width / 2.2);
       const p = createWeaponPreview(engine.internals.renderer, draw3d, def, { motion: !stillWanted(null), onShot: ctl.sync, tag: 'arsenal' }); preview = p; if (ctl.paused) p.shots.rest();
@@ -171,10 +171,10 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
       const opts = [el('button', { type: 'button', class: `fza-opt${cur ? '' : ' is-on'}`, 'aria-pressed': cur ? 'false' : 'true', 'data-fid': `att:${def.id}:none:${s}`, onclick: () => pick(null) }, el('span', { text: T('none') }))];
       let buyRow = null;
       for (const id of slots[s]) {
-        // [attach2] the second wave costs credits once its level is reached: first click asks, the confirmation buys and mounts
-        const lvlOk = profile.attUnlocked(id), owned = profile.attOwns ? profile.attOwns(id) : true, price = ATTACHMENTS[id].price || 0, on = cur === id, buy = lvlOk && !owned;
-        const small = !lvlOk ? T('locked', { n: ATTACHMENTS[id].lvl }) + (price ? ` · ${T('price', { p: money(price) })}` : '') : buy ? T('buyFor', { p: money(price) }) : effects(id, T);
-        opts.push(el('button', { type: 'button', class: `fza-opt${on ? ' is-on' : ''}${buy ? ' is-buy' : ''}`, 'aria-pressed': on ? 'true' : 'false', disabled: lvlOk ? null : true, 'data-fid': `att:${def.id}:${id}`, onclick: () => { if (buy) { pendingBuy = pendingBuy === id ? null : id; lastFocus = `att:buy:${id}`; render(); } else pick(id); } },
+        // [no-p2w] free at its level (« Débloqué »), or bought EARLIER with credits (« Niveau N · ou acheter X ₡ »: first click asks, the confirmation buys and mounts)
+        const lvlOk = profile.attUnlocked(id), owned = profile.attOwns ? profile.attOwns(id) : true, price = ATTACHMENTS[id].price || 0, on = cur === id, buy = !owned && price > 0;
+        const small = buy ? T('lvlOrBuy', { n: ATTACHMENTS[id].lvl, p: money(price) }) : !owned ? T('locked', { n: ATTACHMENTS[id].lvl }) : `${T(lvlOk ? 'freeNow' : 'boughtEarly')} · ${effects(id, T)}`;
+        opts.push(el('button', { type: 'button', class: `fza-opt${on ? ' is-on' : ''}${buy ? ' is-buy' : ''}`, 'aria-pressed': on ? 'true' : 'false', disabled: owned || buy ? null : true, 'data-fid': `att:${def.id}:${id}`, onclick: () => { if (buy) { pendingBuy = pendingBuy === id ? null : id; lastFocus = `att:buy:${id}`; render(); } else pick(id); } },
           el('span', { text: T(id) }), el('small', { text: small })));
         if (buy && pendingBuy === id) {
           const short = Math.max(0, price - (profile.data.cr || 0));

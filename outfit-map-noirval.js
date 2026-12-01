@@ -4,8 +4,8 @@
 // knee pads), a gas detector clipped high on the chest, a radio on the shoulder strap, an escape-hood pouch and a pipe wrench in a loop on the belt,
 // leather gauntlets, boots with a metatarsal guard. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, radio, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, radio, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'noirval', MAP_NAME = 'Raffinerie Noirval';
 // ---------------------------------------------------------------- colourways (the map's own palette first)
@@ -120,7 +120,7 @@ function detail(m) {
   for (const s of [-1, 1]) for (const lon of [.8, 1.25]) stud(m, hat(s * lon, .02 + rimLat(s * lon) * 0 + .2, .001), [Math.sin(s * lon), .2, -Math.cos(s * lon)], { skin: H, r: .003, slot: S.METAL });
 }
 const DETAIL_PARTS = [detail,
-  m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE2 }); },
+  m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE2, strap: false }); },       // [proprete] the gauntlet covers the wrist
   m => { for (const s of [-1, 1]) buildBootDetail(m, s, { slotLace: S.RUBBER }); },
 ];
 
@@ -128,7 +128,7 @@ const DETAIL_PARTS = [detail,
 const PARTS = [
   head, coverallBody, kit,
   m => { for (const s of [-1, 1]) buildBoot(m, s, { slot: S.RUBBER, slotToe: S.RUBBER, slotRand: S.RUBBER, slotSole: S.RUBBER, slotMid: S.PLATE2, slotWelt: S.RUBBER, slotTongue: S.RUBBER, slotPanel: S.RUBBER }); },
-  m => { for (const s of [-1, 1]) { buildGlove(m, s, { slot: S.PLATE2, slotCuff: S.PLATE2, guard: false, cuff: false }); m.revolve([[.054, .03], [.062, -.01], [.07, -.05], [.074, -.068], [.069, -.073], [.063, -.05]], { sides: m.keep(1) ? 14 : 7, slot: S.PLATE2, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .905, .015), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 60 }); } },
+  m => { for (const s of [-1, 1]) { buildGlove(m, s, { slot: S.PLATE2, slotCuff: S.PLATE2, guard: false, cuff: false }); m.revolve([[.054, .03], [.062, -.01], [.07, -.05], [.074, -.068], [.069, -.073], [.063, -.05]], { sides: m.keep(1) ? 14 : 7, slot: S.PLATE2, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .895, .012), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 60 }); } },
 ];
 const SET = defineOutfitSet(OUTFIT_SETS, PARTS, DETAIL_PARTS, null, ['head', 'coverall', 'kit', 'boots', 'gloves']);
 export const { outfitById, prepareOutfits, attachOutfit, fpArms, outfitTriangles, outfitDetailTriangles, outfitPartStats } = SET;

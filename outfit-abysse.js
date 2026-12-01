@@ -4,7 +4,7 @@
 // over the shoulders, a pair of fins clipped on the flanks of the bottles, a harness carrying a knife and a pressure gauge, a weight belt, a dive console
 // on the left forearm, a knife on the right calf, taped knee pads. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch, ARM_ROWS, armCx, armAnat, armFold, legAnat } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch, ARM_ROWS, armCx, armAnat, armFold, legAnat } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.5, 0, 0, .18], cloth2: [.6, 0, 0, .3], plate: [.42, .1, 0, 0], plate2: [.5, .08, 0, 0], rubber: [.55, 0, 0, .1], visor: [.05, .55, .02, 0] };
@@ -36,7 +36,7 @@ const sp = (v, p) => Math.sign(v) * Math.abs(v) ** p;
 const armS = s => { const fA = armFold(s); return (a, y, h = 0) => { const r = rAt(ARM_R, y), d = 1 + FOLDS * fA(a, y) + armAnat(s, a, y), p = 2 / 2.05; return [armCx(s, y) + (r * d + h) * sp(Math.sin(a), p), y, -(r * 1.03 * d + h) * sp(Math.cos(a), p)]; }; };
 /** Trouser surface of leg s. */
 const legS = s => (a, y, h = 0) => { const r = rAt(LEG_R, y), d = 1 + FOLDS * (.034 * Math.sin(a * 2 + y * 11 + s) * sstep(.14, .32, y) * (1 - sstep(.72, .95, y)) + .022 * Math.sin(a * 3 - y * 13) * Math.exp(-(((y - .52) / .13) ** 2)) + .026 * Math.sin(a * 3 + y * 14) * (1 - sstep(.17, .3, y))) + legAnat(s, a, y), p = 2 / 2.1, cz = y > .6 ? .004 : 0; return [s * .1 + (r * d + h) * sp(Math.sin(a), p), y, cz - (r * 1.04 * d + h) * sp(Math.cos(a), p)]; };
-const armSk = s => (x, y) => (y > 1.17 ? [s < 0 ? B.UAL : B.UAR, 1] : [s < 0 ? B.FAL : B.FAR, 1]);
+const armSk = s => armSkin(s);       // [proprete] the suit's own sleeve weights (it was a hard switch at 1.17 m): tapes and patches move with the sleeve
 
 // ---------------------------------------------------------------- suit details: taped seams, taped panels, wrist and neck seals
 function drysuit(m) {
@@ -45,12 +45,12 @@ function drysuit(m) {
   for (const s of [-1, 1]) {
     const A = armS(s), L = legS(s), oa = (x, y, z) => [x - s * .2, 0, z], ol = (x, y, z) => [x - s * .1, 0, z], lk = legSkin(s);
     // torso: side seams up to the shoulder, front panel seams beside the rebreather
-    tape([torsoP(s * 1.55, 1.0, .012), torsoP(s * 1.57, 1.2, .012), torsoP(s * 1.5, 1.4, .012), [s * .14, 1.478, .0]], torsoSkin, radialOut);
+    tape([torsoP(s * 1.55, 1.0, .012), torsoP(s * 1.57, 1.2, .012), torsoP(s * 1.5, 1.4, .012), [s * .14, 1.478, .0]], suitTorsoSkin, radialOut);
     tape(line((a, y, h) => torsoP(a, y, .011 + h), s * 1.02, s * 1.08, 1.02, 1.3, 6), torsoSkin, radialOut, .018);
     // sleeves: outer seam on the upper arm and the forearm, a taped elbow patch
     tape(line(A, s * Math.PI / 2, s * Math.PI / 2, 1.44, 1.27, 6), armSk(s), oa);
     tape(line(A, s * Math.PI / 2, s * Math.PI / 2, 1.07, .975, 4), armSk(s), oa);
-    panel(m, (u, v, h) => A(u, v, h + .002), Math.PI - .95, Math.PI + .95, 1.1, 1.235, { t: .004, nu: 6, nv: 4, slot: S.CLOTH2, skin: (x, y) => blend2(s < 0 ? B.FAL : B.FAR, s < 0 ? B.UAL : B.UAR, y, 1.17, .03), out: oa, edge: .2, round: .6 });
+    panel(m, (u, v, h) => A(u, v, h + .002), Math.PI - .95, Math.PI + .95, 1.1, 1.235, { t: .004, nu: 6, nv: 4, slot: S.CLOTH2, skin: armSk(s), out: oa, edge: .2, round: .6 });
     // legs: outer and front seams, a taped seat-to-knee panel line
     tape(line(L, s * Math.PI / 2, s * Math.PI / 2, .93, .3, 12), lk, ol);
     tape(line(L, 0, 0, .9, .62, 7), lk, ol, .018);
@@ -105,7 +105,7 @@ function rebreather(m) {
   // corrugated breathing loops from the housing round the bags to the mouthpiece
   for (const s of [-1, 1]) buildHose(m, [[s * .085, 1.31, -.19], [s * .132, 1.4, -.212], [s * .118, 1.5, -.2], [s * .07, 1.565, -.185], [s * .028, 1.592, -.17]], .015, C, B.HEA, { slot: S.PLATE, ribs: m.keep(0) ? 20 : 0, ribDepth: .15, sides: m.keep(1) ? 8 : 4, t0: .6, t1: .9, tube: { noEdge: true, crease: 75 } });
   // harness: from the belt up beside the housing, over the shoulders, down the back plate
-  for (const s of [-1, 1]) strapAlong(m, [torsoP(s * .9, 1.01, .03), torsoP(s * .95, 1.2, .03), torsoP(s * .85, 1.38, .025), [s * .118, 1.485, -.04], [s * .12, 1.49, .03], torsoP(s * (Math.PI - .7), 1.42, .02), torsoP(s * (Math.PI - .55), 1.22, .02), torsoP(s * (Math.PI - .5), 1.04, .03)], .032, .0035, radialOut, { slot: S.RUBBER, skin: (x, y) => y > 1.47 ? [C, .8, B.NEC, .2] : torsoSkin(x, y), n: m.seg(30, 8) });
+  for (const s of [-1, 1]) strapAlong(m, [torsoP(s * .9, 1.01, .03), torsoP(s * .95, 1.2, .03), torsoP(s * .85, 1.38, .025), [s * .118, 1.485, -.04], [s * .12, 1.49, .03], torsoP(s * (Math.PI - .7), 1.42, .02), torsoP(s * (Math.PI - .55), 1.22, .02), torsoP(s * (Math.PI - .5), 1.04, .03)], .032, .0035, radialOut, { slot: S.RUBBER, skin: (x, y, z) => { if (y > 1.47) return [C, .8, B.NEC, .2]; const k = z > .05 ? sstep(1.04, 1.12, y) : 0; if (k > .99) return [C, 1]; const b = suitTorsoSkin(x, y); if (k < .01) return b; const o = []; for (let i = 0; i < b.length; i += 2) o.push(b[i], b[i + 1] * (1 - k)); o.push(C, k); return o; }, n: m.seg(30, 8) });       // [proprete] on the back, under the plate and the bottles, the straps ride with them
   // weight belt with blocks
   strapAlong(m, Array.from({ length: 16 }, (_, i) => torsoP(i / 16 * TAU, 1.0, .02)), .04, .004, radialOut, { slot: S.RUBBER, skin: B.PEL, closed: true, n: m.seg(36, 12) });
   for (const a of [-1.2, -.6, .6, 1.2]) { const p = torsoP(a, 1.0, .03); m.box([0, 0, 0], [.05, .036, .018], .0075, { slot: S.PLATE2, skin: B.PEL, m: T(p[0], p[1], p[2], 0, -a, 0) }); }

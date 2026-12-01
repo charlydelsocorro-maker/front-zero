@@ -3,10 +3,13 @@
 // outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
-import { OUTFITS } from './data.js?v=rc9.5';
-import { rarityOf, outfitRarity, notSold, pickLang } from './cosmetics.js?v=rc9.5';
-import * as EC from './eclats.js?v=rc9.5';       // [eclats] epic and legendary outfits are priced in Éclats
-import { fitCanvas, watchShape } from './preview-shots.js?v=rc9.5';       // [menus-0112] the preview keeps its box's shape
+import { OUTFITS } from './data.js?v=rc9.6';
+import { rarityOf, outfitRarity, notSold, pickLang, isExclusive, exclusiveLabel, EXCLUSIVE_TEXT } from './cosmetics.js?v=rc9.6';
+/* [champion-s1] an exclusive reward of the living front: a lock and « Exclusif — récompense du Front vivant, saison N » until owned; never « Voir en boutique » */
+const LOCK_SVG = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
+const lockEl = () => { const s = document.createElement('span'); s.innerHTML = LOCK_SVG; return s.firstChild; };
+import * as EC from './eclats.js?v=rc9.6';       // [eclats] epic and legendary outfits are priced in Éclats
+import { fitCanvas, watchShape } from './preview-shots.js?v=rc9.6';       // [menus-0112] the preview keeps its box's shape
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -63,6 +66,11 @@ const CSS = `
 .fzm .fzr-sw i{flex:1}
 .fzm .fzr-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 5px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#e9f0ff;background:rgba(30,60,90,.85)}
 .fzm .fzr-tag.is-pass{background:rgba(232,105,44,.9);color:#17140a}
+.fzm .fzr-tag.is-excl{display:inline-flex;align-items:center;gap:3px;color:#fff3d2;background:linear-gradient(90deg,#ff3f5f,#a8183a);box-shadow:inset 0 -1px 0 #e8bf5a}
+.fzm .fzr-card.is-locked .fzr-pic img{filter:saturate(.7) brightness(.72)}
+.fzm .fzr-st.is-excl{display:inline-flex;align-items:center;gap:4px;color:#ff8a9c}
+.fzm .fzr-excl{display:flex;gap:8px;align-items:flex-start;color:#ffb3bf}
+.fzm .fzr-excl svg{flex:none;margin-top:4px}
 .fzm .fzr-on{position:absolute;right:5px;top:5px;z-index:1;padding:0 6px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#17140a;background:var(--amber)}
 .fzm .fzr-info{display:grid;gap:1px;padding:6px 8px 8px}
 .fzm .fzr-name{overflow:hidden;font-size:17px;font-weight:700;line-height:1.1;text-overflow:ellipsis;white-space:nowrap;color:var(--white)}
@@ -70,7 +78,26 @@ const CSS = `
 .fzm .fzr-st.is-own{color:var(--green)}
 .fzm .fzr-st.is-buy{color:var(--amber)}
 .fzm .fzr-load{padding:30px;font-size:20px;color:var(--dim)}.fzm .fzr-load p{margin:0 0 14px}
+.fzm .fzr-mrow{display:grid;grid-template-columns:112px minmax(0,1fr) auto auto 14px;align-items:center;gap:12px;width:100%;min-height:60px;padding:0 14px 0 0;text-align:left;border:1px solid var(--hair,var(--line));border-left:3px solid var(--r,var(--line-2));background:linear-gradient(90deg,#151912,#10130d);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);cursor:pointer;transition:border-color .12s,background .12s}
+.fzm .fzr-mrow:hover{border-color:var(--hair2,var(--line-2));background:linear-gradient(90deg,#1b2016,#12150f)}
+.fzm .fzr-mrow[aria-expanded=true]{border-color:rgba(232,166,40,.55);border-left-color:var(--r,var(--amber));background:linear-gradient(90deg,rgba(232,166,40,.12),#12150f 70%)}
+.fzm .fzr-mpic{position:relative;display:block;width:112px;height:58px;overflow:hidden;background:#0d0f0b}
+.fzm .fzr-mpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:46% 40%}
+.fzm .fzr-minfo{display:grid;gap:1px;min-width:0}
+.fzm .fzr-minfo b{overflow:hidden;font-size:19px;font-weight:800;letter-spacing:.08em;line-height:1.1;text-transform:uppercase;text-overflow:ellipsis;white-space:nowrap;color:var(--white)}
+.fzm .fzr-minfo small{overflow:hidden;font-size:14px;font-weight:600;letter-spacing:.04em;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+.fzm .fzr-minfo small i{font-style:normal;color:var(--r,var(--sand))}
+.fzm .fzr-mdots{display:flex;gap:4px}
+.fzm .fzr-mdots i{width:13px;height:13px;border-radius:50%;border:1px solid rgba(244,236,216,.55);background:linear-gradient(135deg,var(--a) 0 52%,var(--b) 52% 100%)}
+.fzm .fzr-mown{min-width:44px;padding:2px 7px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;color:var(--dim);border:1px solid var(--line-2)}
+.fzm .fzr-mown.some{color:var(--green);border-color:rgba(143,196,106,.6)}.fzm .fzr-mown.all{color:#10190a;background:var(--green);border-color:var(--green)}
+.fzm .fzr-mrow svg{width:14px;height:9px;color:var(--dim);transition:transform .15s}
+.fzm .fzr-mrow[aria-expanded=true] svg{transform:rotate(180deg);color:var(--amber)}
+.fzm .fzr-group.is-model{margin-bottom:8px}
+.fzm .fzr-cards[hidden]{display:none}
+.fzm .fzr-group.is-model>.fzr-cards{margin:8px 0 14px 14px}
 @media (pointer:coarse){.fzm .fzr-chip{min-height:44px}}
+@media (max-width:620px){.fzm .fzr-mrow{grid-template-columns:84px minmax(0,1fr) auto 14px;gap:9px}.fzm .fzr-mpic{width:84px;height:52px}.fzm .fzr-mdots{display:none}.fzm .fzr-minfo b{font-size:17px}.fzm .fzr-group.is-model>.fzr-cards{margin-left:0}}
 @media (max-width:1180px){.fzm .fzr-grid{grid-template-columns:minmax(0,1fr)}.fzm .fzr-side{position:static}.fzm .fzr-view{aspect-ratio:16/11;max-height:52vh}}
 @media (max-width:520px){.fzm .fzr-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.fzm .fzr-view{aspect-ratio:4/3}}`;
 
@@ -86,7 +113,7 @@ export function createWardrobe(deps) {
   const shotUrl = id => new URL(`outfit-shots/${encodeURIComponent(id)}.webp`, import.meta.url).href;
   const glCanvas = engine && engine.internals && engine.internals.renderer ? engine.internals.renderer.domElement : null;
 
-  const st = { filter: 'all', sel: null };
+  const st = { filter: 'all', sel: null, open: new Set(), opened: false };       // [shop-groups] open: the models whose variants are shown (the worn one at first)
   let M = null, specials = [], setList = [], shots = new Set(), ready = false, loading = null, shown = false;
 
   /* ---------- the persistent screen (the menu redraws itself often: this element and its canvas are kept) ---------- */
@@ -102,11 +129,16 @@ export function createWardrobe(deps) {
   const byId = id => all().find(o => o.id === id) || null;
   const label = o => (o.colorway ? (T('outfit.' + o.id) !== 'outfit.' + o.id ? T('outfit.' + o.id) : `${o.name} ${o.colorway}`) : outfitName(o));
   const short = o => (o.colorway || outfitName(o));
-  const isPass = o => notSold(o) || o.source === 'pass';
+  const isPass = o => !isExclusive(o) && (notSold(o) || o.source === 'pass');
   const mine = q => (q.mine === undefined ? q.owned && !q.test : !!q.mine);       // really owned (the TEST_UNLOCK_ALL unlocks aside), as the shop's « Possédé »
   const FILTERS = [['all', () => T('store.all'), () => true], ['owned', () => L('fOwned'), o => mine(profile.quote('outfit', o.id))],['maps', () => T('store.fMaps'), o => typeof o.map === 'string'], ['pass', () => L('fPass'), isPass]];
   function groups() {
-    const f = FILTERS.find(x => x[0] === st.filter) || FILTERS[0], out = [{ id: 'base', name: L('baseGroup'), items: OUTFITS.filter(f[2]) }];
+    const f = FILTERS.find(x => x[0] === st.filter) || FILTERS[0];
+    if (M && M.groups) {       // [shop-groups] the shop's models (shop-groups.js: the set id, the base camos as one): same key, same names; standalone sets before the map sets as before
+      const G = M.groups, gs = G.groupOutfits(all()).map(g => ({ id: g.key, g, name: G.modelName(g, lang(), { outfit: outfitName }), mapName: g.items.every(o => o.mapName && o.mapName === g.items[0].mapName) ? g.items[0].mapName : null, map: g.items.some(o => typeof o.map === 'string'), items: g.items.filter(f[2]) }));
+      return gs.filter(g => g.items.length).sort((a, b) => (a.id === 'base' ? -1 : b.id === 'base' ? 1 : a.map - b.map));
+    }
+    const out = [{ id: 'base', name: L('baseGroup'), items: OUTFITS.filter(f[2]) }];
     const sets = setList.slice().sort((a, b) => (!!a.map - !!b.map));       // the standalone sets first, then the map sets
     for (const s of sets) { const items = specials.filter(o => o.setId === s.id).filter(f[2]); if (items.length) out.push({ id: s.id, name: s.name, mapName: items[0].mapName || null, items }); }
     return out.filter(g => g.items.length);
@@ -118,6 +150,7 @@ export function createWardrobe(deps) {
     const q = profile.quote('outfit', o.id), on = profile.outfitWorn(o.id);
     if (on) return { cls: 'is-own', text: L('worn'), q, on };
     if (mine(q)) return { cls: 'is-own', text: L('owned'), q, on };
+    if (isExclusive(o)) return { cls: 'is-excl', text: pickLang(EXCLUSIVE_TEXT.mark, lang()), q, on, locked: true };
     if (q.notSold) return { cls: '', text: T('store.passItem', { n: q.passTier ?? '—' }), q, on };
     return { cls: 'is-buy', text: EC.amountText(q.cur, q.cost, lang()), q, on };
   }
@@ -126,24 +159,47 @@ export function createWardrobe(deps) {
     const cols = Array.isArray(o.c) ? o.c : o.palette ? [o.palette.cloth, o.palette.cloth2 ?? o.palette.plate, o.palette.accent ?? o.palette.plate] : [0x444444, 0x333333, 0x222222];
     pic.append(el('span', { class: 'fzr-sw', 'aria-hidden': 'true' }, cols.filter(c => c !== undefined).map(c => el('i', { style: `background:${hex(c)}` }))));
     if (shots.has(o.id)) pic.append(el('img', { alt: '', loading: 'lazy', decoding: 'async', src: shotUrl(o.id), onerror: e => e.target.remove() }));
-    if (isPass(o)) pic.append(el('span', { class: 'fzr-tag is-pass', text: L('fPass') })); else if (typeof o.map === 'string') pic.append(el('span', { class: 'fzr-tag', text: L('map') }));
+    if (isExclusive(o)) pic.append(el('span', { class: 'fzr-tag is-excl', 'data-fid': 'wardrobe:exclusive' }, s.locked ? lockEl() : null, pickLang(EXCLUSIVE_TEXT.mark, lang())));
+    else if (isPass(o)) pic.append(el('span', { class: 'fzr-tag is-pass', text: L('fPass') })); else if (typeof o.map === 'string') pic.append(el('span', { class: 'fzr-tag', text: L('map') }));
     if (s.on) pic.append(el('span', { class: 'fzr-on', text: L('worn') }));
-    return el('button', { type: 'button', class: 'fzr-card' + (st.sel === o.id ? ' is-primary' : ''), style:`--r:${r.color}`, 'aria-pressed': st.sel === o.id ? 'true' : 'false', 'data-fid': 'fit:' + o.id, 'aria-label': `${label(o)} · ${pickLang(r.n, lang())} · ${s.text}`, onclick: () => pick(o.id) },
-      pic, el('span', { class: 'fzr-info' }, el('span', { class: 'fzr-name', text: short(o) }), el('span', { class: 'fzr-st ' + s.cls }, s.cls === 'is-buy' ? EC.amountEl(s.q.cur, s.q.cost, lang()) : s.text)));
+    return el('button', { type: 'button', class: 'fzr-card' + (st.sel === o.id ? ' is-primary' : '') + (s.locked ? ' is-locked' : ''), style:`--r:${r.color}`, 'aria-pressed': st.sel === o.id ? 'true' : 'false', 'data-fid': 'fit:' + o.id, 'aria-label': `${label(o)} · ${pickLang(r.n, lang())} · ${s.text}`, onclick: () => pick(o.id) },
+      pic, el('span', { class: 'fzr-info' }, el('span', { class: 'fzr-name', text: short(o) }), el('span', { class: 'fzr-st ' + s.cls }, s.cls === 'is-buy' ? EC.amountEl(s.q.cur, s.q.cost, lang()) : s.locked ? [lockEl(), s.text] : s.text)));
+  }
+  /* [shop-groups] one row per model (its picture, « 4 variantes », its colour dots, how many you own); picking it shows its variants below it.
+     The variants of a closed model stay in the page, hidden (their pictures are not fetched). A filter other than « Tout » shows every variant it keeps. */
+  const keyOf = id => { const o = byId(id); return !o || !M || !M.groups ? null : M.groups.outfitKey(o); };
+  function modelRow(g, open) {
+    const G = M.groups, cover = G.coverOf(g.g, { picture: o => shots.has(o.id), sold: o => !notSold(o), rarity: outfitRarity }), r = rarityOf(G.topRarity(g.g, outfitRarity));
+    const owned = g.g.items.filter(o => mine(profile.quote('outfit', o.id))).length, n = g.g.items.length, hexOf = c => hex(c);
+    return el('button', { type: 'button', class: 'fzr-mrow', style: `--r:${r.color}`, 'aria-expanded': open ? 'true' : 'false', 'data-fid': 'wardrobe:model:' + g.id, onclick: () => toggle(g) },
+      el('span', { class: 'fzr-mpic', 'aria-hidden': 'true' }, cover && shots.has(cover.id) ? el('img', { alt: '', loading: 'lazy', decoding: 'async', src: shotUrl(cover.id), onerror: e => e.target.remove() }) : null),
+      el('span', { class: 'fzr-minfo' }, el('b', { text: g.name }), el('small', null, el('i', { text: pickLang(r.n, lang()) }), ' · ', G.tx(n === 1 ? 'variants1' : 'variants', lang(), { n }), g.mapName ? ' · ' + g.mapName : null)),
+      el('span', { class: 'fzr-mdots', 'aria-hidden': 'true' }, g.g.items.slice(0, 6).map(o => { const c = G.swatchOf(o); return el('i', { style: `--a:${hexOf(c[0])};--b:${hexOf(c[2])}` }); })),
+      el('span', { class: `fzr-mown${owned ? (owned >= n ? ' all' : ' some') : ''}`, title: G.tx('owned', lang(), { x: owned, n }), text: `${owned}/${n}` }),
+      el('span', { 'aria-hidden': 'true' }, (() => { const t = document.createElement('span'); t.innerHTML = '<svg viewBox="0 0 14 9"><path d="M1.5 1.5l5.5 5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'; return t.firstChild; })()));
+  }
+  function toggle(g) {
+    sfx('ui');
+    if (st.open.has(g.id)) { st.open.delete(g.id); drawList(); return; }
+    st.open.add(g.id); drawList();
+    if (!g.g.items.some(o => o.id === st.sel)) { const w = g.g.items.find(o => profile.outfitWorn(o.id)) || M.groups.coverOf(g.g, { picture: o => shots.has(o.id), sold: o => !notSold(o), rarity: outfitRarity }); if (w) pick(w.id); }       // the model's look in the 3D preview
   }
   function drawList() {
-    const top = list.scrollTop, gs = groups(), n = gs.reduce((a, g) => a + g.items.length, 0);
+    const top = list.scrollTop, gs = groups(), n = gs.reduce((a, g) => a + g.items.length, 0), models = !!(M && M.groups), all1 = st.filter !== 'all';
+    if (models && !st.opened && st.sel) { const k = keyOf(st.sel); if (k) { st.open.add(k); st.opened = true; } }
     list.replaceChildren(
       el('div', { class: 'fzr-filters', role: 'group' }, FILTERS.map(f => el('button', { type: 'button', class: 'fzr-chip', 'aria-pressed': st.filter === f[0] ? 'true' : 'false', 'data-fid': 'wardrobe:filter:' + f[0], onclick: () => { if (st.filter !== f[0]) { st.filter = f[0]; sfx('ui'); drawList(); } } }, f[1]())),
         el('span', { class: 'fzr-st', style: 'align-self:center;margin-left:6px', text: n === 1 ? L('count1') : L('count', { n }) })),
-      ...(gs.length ? gs : [null]).map(g => !g ? el('div', { class: 'fzr-load', 'data-fid': 'wardrobe:empty' }, el('p', { text: L('empty') }), st.filter !== 'all' ? el('button', { type: 'button', class: 'fzr-chip', 'data-fid': 'wardrobe:showall', onclick: () => { st.filter = 'all'; sfx('ui'); drawList(); } }, T('store.showAll')) : null) : el('section', { class: 'fzr-group', 'data-fid': 'wardrobe:set:' + g.id }, el('div', { class: 'fzr-gh' }, el('b', { text: g.name }), g.mapName ? el('span', { text: L('mapOf', { m: g.mapName }) }) : null), el('div', { class: 'fzr-cards' }, g.items.map(card)))));
+      ...(gs.length ? gs : [null]).map(g => !g ? el('div', { class: 'fzr-load', 'data-fid': 'wardrobe:empty' }, el('p', { text: L('empty') }), st.filter !== 'all' ? el('button', { type: 'button', class: 'fzr-chip', 'data-fid': 'wardrobe:showall', onclick: () => { st.filter = 'all'; sfx('ui'); drawList(); } }, T('store.showAll')) : null)
+        : models ? (open => el('section', { class: 'fzr-group is-model', 'data-fid': 'wardrobe:set:' + g.id }, modelRow(g, open), el('div', { class: 'fzr-cards', hidden: !open }, g.items.map(card))))(all1 || st.open.has(g.id))
+        : el('section', { class: 'fzr-group', 'data-fid': 'wardrobe:set:' + g.id }, el('div', { class: 'fzr-gh' }, el('b', { text: g.name }), g.mapName ? el('span', { text: L('mapOf', { m: g.mapName }) }) : null), el('div', { class: 'fzr-cards' }, g.items.map(card)))));
     list.scrollTop = top;
   }
   function drawDetail() {
     const o = byId(st.sel); if (!o) { detail.replaceChildren(); return; }
     const s = state(o), r = rarityOf(outfitRarity(o)), acts = [];
     if (s.q.owned) acts.push(s.on ? el('button', { type: 'button', class: 'fzm-btn fzm-btn--on', disabled: true, 'data-fid': 'wardrobe:wear' }, L('worn')) : el('button', { type: 'button', class: 'fzm-btn fzm-btn--primary', 'data-fid': 'wardrobe:wear', onclick: wear }, T('store.wear')));
-    else {
+    else if (!isExclusive(o)) {       // [champion-s1] an exclusive is never offered in the shop
       if (!s.q.notSold) acts.push(el('span', { class: 'fzr-price', 'data-fid': 'wardrobe:price' }, EC.amountEl(s.q.cur, s.q.cost, lang())));
       acts.push(el('button', { type: 'button', class: 'fzm-btn', 'data-fid': 'wardrobe:shop', onclick: () => { sfx('ui'); if (openStore) openStore(o.id); } }, L('seeShop')));
     }
@@ -151,7 +207,7 @@ export function createWardrobe(deps) {
       el('span', { class: 'fzr-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }),
       el('h3', { text: label(o) }),
       el('p', { text: o.colorway ? (typeof o.map === 'string' ? L('mapOf', { m: o.mapName || o.map }) : o.name) : L('base') }),
-      s.q.notSold && !s.q.owned ? el('p', { text: L('passOnly') }) : null,
+      isExclusive(o) ? el('p', { class: 'fzr-excl', 'data-fid': 'wardrobe:exclusive-label' }, s.q.owned ? null : lockEl(), el('span', { text: exclusiveLabel(o, lang()) + (s.q.owned ? '' : '. ' + pickLang(EXCLUSIVE_TEXT.locked, lang())) })) : s.q.notSold && !s.q.owned ? el('p', { text: L('passOnly') }) : null,
       s.q.test && s.q.cost > 0 && !s.q.notSold && !mine(s.q) ? el('p', { text: `${T('store.testMark')} · ${T('store.testPrice')}` }) : null,
       el('div', { class: 'fzr-acts' }, acts)].filter(Boolean));
   }
@@ -161,6 +217,7 @@ export function createWardrobe(deps) {
   }
   function pick(id) {
     if (st.sel === id) return; st.sel = id; sfx('ui');
+    { const k = keyOf(id); if (k && !st.open.has(k)) { st.open.add(k); drawList(); } }       // [shop-groups] its model opens
     for (const b of list.querySelectorAll('.fzr-card[aria-pressed=true]')) { b.setAttribute('aria-pressed', 'false'); b.classList.remove('is-primary'); }
     const b = list.querySelector(`[data-fid="fit:${String(id).replace(/["\\]/g, '')}"]`); if (b) { b.setAttribute('aria-pressed', 'true'); b.classList.add('is-primary'); }       // (this module's CSS string hides the global CSS object)
     drawDetail(); preview();
@@ -196,8 +253,8 @@ export function createWardrobe(deps) {
   }
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
-    const [fits, shop, soldier, skins] = await Promise.all([import('./outfits.js?v=rc9.5'), import('./shop-ui.js?v=rc9.5'), import('./soldier.js?v=rc9.5'), import('./weapon-skins.js?v=rc9.5')]);
-    M = { fits, shop, soldier, skins };
+    const [fits, shop, soldier, skins, groups] = await Promise.all([import('./outfits.js?v=rc9.6'), import('./shop-ui.js?v=rc9.6'), import('./soldier.js?v=rc9.6'), import('./weapon-skins.js?v=rc9.6'), import('./shop-groups.js?v=rc9.6').catch(e => { console.warn('[wardrobe] models unavailable', e); return null; })]);
+    M = { fits, shop, soldier, skins, groups };       // groups: [shop-groups] the shop's models (null: the rows of before)
     if (!soldier.outfitHook.attach && fits.attachOutfit) soldier.outfitHook.attach = fits.attachOutfit;
     // season-pass colourways register when the menu is idle: wait until the registry stops growing (2 s at most)
     let n = -1; for (let t = 0; t < 10 && n !== fits.OUTFIT_SETS.length; t++) { n = fits.OUTFIT_SETS.length; await new Promise(r => setTimeout(r, 200)); }
@@ -223,7 +280,7 @@ export function createWardrobe(deps) {
     },
     /** Leaves the screen: the studio is disposed (nothing kept on the GPU), the pictures stay. */
     leave() { shown = false; clearTimeout(previewTimer); tok++; drop(); },
-    select(id) { if (byId(id)) { st.sel = id; if (shown) { draw(); preview(); } } },
+    select(id) { if (byId(id) || (!ready && typeof id === 'string')) { st.sel = id; const k = keyOf(id); if (k) st.open.add(k); if (shown && ready) { draw(); preview(); } } },       // [shop-groups] before the load too (« Voir dans la garde-robe »): kept, its model opened
     get stats() { return { ready, shown, sel: st.sel, studio: !!cur, studioStats: cur ? cur.s.stats : null, items: all().length, shots: shots.size }; },
   };
 }

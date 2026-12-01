@@ -14,16 +14,18 @@
 // (an owner may edit their own account). Ban dialog: « Bannissement total » (account + Google identity + recent addresses + devices), with its limits.
 // [admin-live] EN LIGNE: live control of rooms and matches (admin-live-ui.js, loaded here): watch as an invisible spectator, join, pause / resume,
 // end, banner messages, per-player orders, and the maintenance mode. Refreshed every 4 s while the tab is open.
-import { WEAPONS, OUTFITS } from './data.js?v=rc9.5';
-import { FINISHES, finishName } from './cosmetics.js?v=rc9.5';
-import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc9.5';
-import { avatarSvg } from './avatar-art.js?v=rc9.5';
-import './avatar-data.js?v=rc9.5';
-import './gear-data.js?v=rc9.5';
+import { WEAPONS, OUTFITS } from './data.js?v=rc9.6';
+import { FINISHES, finishName } from './cosmetics.js?v=rc9.6';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc9.6';
+import { avatarSvg } from './avatar-art.js?v=rc9.6';
+import './avatar-data.js?v=rc9.6';
+import './gear-data.js?v=rc9.6';
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 const TX = {
   admin: ['Admin', 'Admin'], open: ['Ouvrir l’administration', 'Open the admin panel'], title: ['Administration', 'Administration'],
-  tabAccounts: ['Comptes', 'Accounts'], tabOnline: ['En ligne', 'Online'], tabLog: ['Journal', 'Log'], close: ['Fermer', 'Close'],
+  tabAccounts: ['Comptes', 'Accounts'], tabOnline: ['En ligne', 'Online'], tabLog: ['Journal', 'Log'], close: ['Fermer', 'Close'], tabFront: ['Front', 'Front'], aFront: ['Front', 'Front'], tabMaps: ['Cartes', 'Maps'], tabBugs: ['Bugs', 'Bugs'], tabGuests: ['Invités', 'Guests'], tabBans: ['Bannis', 'Banned'], tabStats: ['Stats', 'Stats'], aGuest: ['Invité', 'Guest'],
+  shareT: ['Bloquer aussi la connexion même si un admin l’utilise (même box)', 'Also block the connection even if an admin uses it (same box)'], shareW: ['Tout le monde sur cette connexion sera bloqué, sauf les comptes admin connectés ; si tu joues en invité sur ce réseau, tu seras bloqué aussi.', 'Everyone on that connection will be blocked except signed-in admin accounts; if you play as a guest on that network, you will be blocked too.'],
+  heldN: ['{n} adresse(s) laissée(s) libre(s) : un admin l’utilise (même box).', '{n} address(es) left free: an admin uses it (same box).'], shareGo: ['Bloquer aussi la connexion partagée', 'Also block the shared connection'], sharedOn: ['réseau partagé bloqué', 'shared network blocked'],       // [front-classement]
   searchPh: ['Pseudo ou identifiant de compte', 'Pseudo or account id'], searchLabel: ['Rechercher un compte', 'Search an account'],
   recent: ['Comptes les plus récents', 'Newest accounts'], results: ['{n} résultat(s)', '{n} result(s)'], resultsMore: ['{n} résultats, 20 affichés : précise la recherche', '{n} results, 20 shown: narrow the search'],
   none: ['Aucun compte trouvé.', 'No account found.'], badQ: ['Lettres, chiffres, _ et - seulement.', 'Letters, digits, _ and - only.'],
@@ -266,8 +268,8 @@ const CSS = `
   #fzadm .fzadm-box{max-height:none;border-left:0;border-right:0}
   #fzadm .fzadm-head{padding:8px 10px 0;gap:6px}
   #fzadm h2{font-size:22px}
-  #fzadm .fzadm-tabs{order:3;flex:1 0 100%}
-  #fzadm .fzadm-tab{flex:1;min-height:44px;padding:0 6px;font-size:16px}
+  #fzadm .fzadm-tabs{order:3;flex:1 0 100%;flex-wrap:wrap}       /* [front-classement] six tabs now (FRONT, CARTES): two rows on a phone */
+  #fzadm .fzadm-tab{flex:1 1 auto;min-height:44px;padding:0 6px;font-size:16px}
   #fzadm .fzadm-pane{padding:10px}
   #fzadm .fzadm-list{flex:1 1 auto}
   #fzadm .fzadm-detail{display:none}
@@ -363,12 +365,31 @@ export function install(deps = {}) {
   const st = { tab: 'accounts', q: '', items: null, total: 0, qErr: false, sel: null, card: null, cardErr: null, online: null, log: null, busy: false, roster: null, owner: false, you: null };
   /* [admin-live] live control (admin-live-ui.js): created once its module has loaded; the ONLINE tab falls back to the plain list without it */
   let live = null;
-  import('./admin-live-ui.js?v=rc9.5').then(m => {
+  import('./admin-live-ui.js?v=rc9.6').then(m => {
     live = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, net: deps.net, refresh: () => { if (panel && st.tab === 'online') loadOnline(); }, close: () => close(), open: tab => open(tab), h, modeName, mapName, nf, L,
       render: () => render(), you: () => (st.online && st.online.you) || null, at: () => (st.online && st.online.at) || null,
       selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
     if (panel && st.tab === 'online') render();
   }).catch(e => console.warn('[admin] live control unavailable', e));
+  /* [admin-live] CARTES tab: the map inspector and its notes (map-inspector.js): without it, no tab */
+  let maps = null;
+  import('./map-inspector.js?v=rc9.6').then(m => { maps = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, net: deps.net, render: () => render(), close: () => close(), open: tab => open(tab) }); if (panel) render(); }).catch(e => console.warn('[admin] map inspector unavailable', e));
+  /* [admin-live] INVITÉS and BANNIS tabs: players without an account, every total ban (guest-admin-ui.js): without it, no tabs */
+  let guests = null;
+  import('./guest-admin-ui.js?v=rc9.6').then(m => { guests = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, mapName, render: () => render(), open: tab => open(tab), watch: code => { if (live) live.watch(code); } }); if (panel) render(); }).catch(e => console.warn('[admin] guests unavailable', e));
+  /* [stats] STATS tab: activity, retention, economy, money from the match statistics (stats-admin-ui.js): without it, no tab */
+  let stats = null;
+  import('./stats-admin-ui.js?v=rc9.6').then(m => { stats = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, render: () => render() }); if (panel) render(); }).catch(e => console.warn('[admin] stats unavailable', e));
+  /* [bugs] BUGS tab: the players' bug reports (bug-admin.js), with a badge of the new ones: without it, no tab */
+  let bugs = null;
+  import('./bug-admin.js?v=rc9.6').then(m => { bugs = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, render: () => render() }); bugs.count(); if (panel) render(); }).catch(e => console.warn('[admin] bug reports unavailable', e));
+  /* [front-classement] FRONT tab and the exclusive items of a card (admin-front-ui.js): without it, no tab and the card as before */
+  let front = null;
+  import('./admin-front-ui.js?v=rc9.6').then(m => {
+    front = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, L, lang: () => (li() ? 'en' : 'fr'), render: () => render(), nf, fmt, fmtDay, pic: (a, b, c) => pic(a, b, c), errText: r => errText(r), st,
+      selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
+    if (panel) render();
+  }).catch(e => console.warn('[admin] front tab unavailable', e));
   let panel = null, body = null, toastEl = null, toastT = 0, searchT = 0, onlineT = 0, layer = null, armed = null, inertEls = [];
   function toast(text, err) {
     if (!toastEl) return;
@@ -390,6 +411,7 @@ export function install(deps = {}) {
     if (st.tab === 'accounts' && !st.items) search('');
     if (st.tab === 'online') loadOnline();
     if (st.tab === 'log') loadLog();
+    if (bugs) bugs.count();       // [bugs] the badge of new reports
     loadRoster();
     const f = panel.querySelector('input[type=search]') || panel.querySelector('.fzadm-x'); if (f) f.focus();
   }
@@ -415,28 +437,29 @@ export function install(deps = {}) {
     onKey(e); e.stopPropagation();
   }
   /** After a redraw: focus back on the same control, else inside the panel (never left on the page behind). */
-  function refocus(fid) {
+  function refocus(fid, sel) {
     if (!panel) return;
     const k = fid ? panel.querySelector(`[data-fid="${fid}"]`) : null;
-    if (k && k.offsetParent !== null) { k.focus(); return; }
+    if (k && k.offsetParent !== null) { k.focus(); if (sel && document.activeElement === k) { try { k.setSelectionRange(sel[0], sel[1]); } catch { /* not a text field */ } } return; }
     const a = document.activeElement;
     if (!a || a === document.body || !panel.contains(a)) { const box = panel.querySelector('.fzadm-box'); if (box) box.focus({ preventScroll: true }); }
   }
   function setTab(t) {
     if (st.tab === t) return;
     st.tab = t; clearInterval(onlineT); onlineT = 0; render();
-    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster();
+    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster(); if (t === 'front' && front) front.load(); if (t === 'maps' && maps) maps.load(); if (t === 'bugs' && bugs) bugs.load(); if (t === 'guests' && guests) guests.load(); if (t === 'bans' && guests) guests.loadBans(); if (t === 'stats' && stats) stats.load();
   }
   function render() {
     if (!panel) return;
     const keep = document.activeElement && panel.contains(document.activeElement) && !(layer && layer.contains(document.activeElement)) ? document.activeElement.dataset.fid || null : null;
+    const keepSel = keep && typeof document.activeElement.selectionStart === 'number' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;       // [admin-live] a field being typed in keeps its caret across the redraw
     const head = panel.querySelector('.fzadm-head'); head.textContent = '';
     const tabs = h('div', { class: 'fzadm-tabs', role: 'tablist', 'aria-label': L('title') });
-    for (const [id, k] of [['accounts', 'tabAccounts'], ['online', 'tabOnline'], ['admins', 'tabAdmins'], ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, text: L(k), onclick: () => setTab(id) }));
+    for (const [id, k] of [['accounts', 'tabAccounts'], ...(guests ? [['guests', 'tabGuests']] : []), ['online', 'tabOnline'], ['admins', 'tabAdmins'], ...(front ? [['front', 'tabFront']] : []), ...(maps ? [['maps', 'tabMaps']] : []), ...(bugs ? [['bugs', 'tabBugs']] : []), ...(stats ? [['stats', 'tabStats']] : []), ...(guests ? [['bans', 'tabBans']] : []), ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, onclick: () => setTab(id) }, L(k), id === 'bugs' && bugs && bugs.badge() ? h('span', { class: 'fzbg-badge', 'data-fid': 'admin:bugs-badge', 'aria-label': bugs.badge() + ' new', text: String(bugs.badge()) }) : null));
     head.append(h('h2', { id: 'fzadm-t' }, icon(), L('title')), tabs, h('button', { type: 'button', class: 'fzadm-x', 'aria-label': L('close'), title: L('close'), 'data-fid': 'admin:close', text: '×', onclick: close }));
     body.textContent = '';
-    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : paneLog());
-    if (!layer) refocus(keep);
+    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : st.tab === 'front' && front ? front.pane() : st.tab === 'maps' && maps ? maps.pane() : st.tab === 'bugs' && bugs ? bugs.pane() : st.tab === 'guests' && guests ? guests.paneGuests() : st.tab === 'bans' && guests ? guests.paneBans() : st.tab === 'stats' && stats ? stats.pane() : paneLog());
+    if (!layer) refocus(keep, keepSel);
   }
 
   /* ---------- ACCOUNTS ---------- */
@@ -492,7 +515,9 @@ export function install(deps = {}) {
     if (p.empty) notes.push(h('p', { class: 'fzadm-note', text: L('noProfile') }));
     if (b) {
       const by = L('banBy', { who: b.byPseudo || (b.by ? b.by.slice(0, 8) + '…' : '?'), d: fmt(b.at) });
-      if (banned) notes.push(h('p', { class: 'fzadm-note is-ban', 'data-fid': 'admin:ban-info' }, b.total ? h('b', { text: L('banTotal').toUpperCase() + ' · ' + L('ipsN', { n: b.ips | 0 }) + ' — ' }) : null, h('b', { text: (b.until === null ? L('banPerm') : L('banUntil', { d: fmtLong(b.until) })) + ' — ' }), L('reason', { r: b.reason }), h('br'), h('small', { text: by })));
+      if (banned && b.total && b.skipped > 0 && !b.shared) notes.push(h('p', { class: 'fzadm-note is-ban', 'data-fid': 'admin:ban-held' }, L('heldN', { n: b.skipped }), h('br'), h('small', { text: L('shareW') }), h('br'),       // [admin-live] « même box » later
+        h('button', { type: 'button', class: 'fzadm-act is-danger', 'data-fid': 'admin:ban-share', style: 'margin-top:8px', text: st.armShare === a.id ? L('shareGo') + ' ?' : L('shareGo'), onclick: async () => { if (st.armShare !== a.id) { st.armShare = a.id; render(); return; } st.armShare = null; const r = await api('POST', '/api/admin/bans/shared', { id: a.id }); if (r.status !== 200) { toast(errText(r), true); return; } toast(L('sharedOn') + ' · ' + L('ipsN', { n: r.j.ips | 0 })); select(a.id); } })));
+      if (banned) notes.push(h('p', { class: 'fzadm-note is-ban', 'data-fid': 'admin:ban-info' }, b.total ? h('b', { text: L('banTotal').toUpperCase() + ' · ' + L('ipsN', { n: b.ips | 0 }) + (b.shared ? ' · ' + L('sharedOn') : '') + ' — ' }) : null, h('b', { text: (b.until === null ? L('banPerm') : L('banUntil', { d: fmtLong(b.until) })) + ' — ' }), L('reason', { r: b.reason }), h('br'), h('small', { text: by })));
       else notes.push(h('p', { class: 'fzadm-note', text: `${L('banOver', { d: fmt(b.until) })} — ${L('reason', { r: b.reason })} (${by})` }));
     }
     const on = Array.isArray(a.online) ? a.online : [];
@@ -509,6 +534,7 @@ export function install(deps = {}) {
       a.adj.slice(0, 6).map(x => h('li', { class: x.ack ? 'is-ack' : null }, h('b', { text: adjText(x) }), h('span', { text: `${fmt(x.at)} · ${x.ack ? L('adjAck', { d: fmt(x.ack) }) : L('adjWait')}` }))))));
     const own = !!a.owner, self = !!st.you && st.you === a.id, safe = own && !self;
     if (own) notes.push(h('p', { class: 'fzadm-note is-on', 'data-fid': 'admin:owner-note', text: L('ownerSafe') }));
+    if (front) { try { const xb = front.cardBlock(a, !!st.owner); if (xb) notes.push(xb); } catch (e) { console.warn('[admin] exclusive items', e); } }       // [front-classement]
     const kickBtn = safe ? h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:kick', disabled: true, title: L('ownerSafe'), text: L('kick') }) : arm('kick', () => doKick(a));
     const acts = h('div', { class: 'fzadm-acts' },
       h('button', { type: 'button', class: 'fzadm-act is-edit', 'data-fid': 'admin:edit', disabled: st.busy || safe || null, title: safe ? L('ownerSafe') : null, text: L('edit'), onclick: () => editDialog(a) }),
@@ -519,7 +545,7 @@ export function install(deps = {}) {
       h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:refresh', text: L('refresh'), onclick: () => select(a.id) }));
     if (!st.owner && st.roster && !own) acts.append(h('p', { class: 'fzadm-hint', 'data-fid': 'admin:owner-only', text: L('ownerOnly') }));
     return h('article', { class: 'fzadm-card', 'data-fid': 'admin:card' }, back,
-      h('div', { class: 'fzadm-ch' }, pic(a.av, 72, 'fzadm-avc'), h('div', { style: 'min-width:0' }, h('h3', { text: a.pseudo }), h('div', { class: 'fzadm-id' }, h('code', { text: a.id }), copy)),
+      h('div', { class: 'fzadm-ch' }, pic(a.av, 72, 'fzadm-avc'), h('div', { style: 'min-width:0' }, h('h3', { text: a.pseudo }, a.title && globalThis.FZExclusiveData ? h('i', { class: 'fzadm-tag tg-adm', 'data-fid': 'admin:title', style: 'margin-left:10px;font-size:14px;vertical-align:middle', text: globalThis.FZExclusiveData.titleName(a.title, li() ? 'en' : 'fr', true) }) : null), h('div', { class: 'fzadm-id' }, h('code', { text: a.id }), copy)),
         h('span', { class: 'fzadm-state ' + (a.owner ? 'is-own' : banned ? 'is-ban' : 'is-ok'), 'data-fid': 'admin:role', text: a.owner ? L('stOwner') : a.admin ? L('stAdmin') : banned ? L('stBan') : L('stOk') })),
       grid, notes, acts);
   }
@@ -580,6 +606,9 @@ export function install(deps = {}) {
     const tot = h('input', { type: 'checkbox', 'data-fid': 'admin:ban-total', id: 'fzadm-total' });
     const lim = h('p', { class: 'fzadm-lim', 'data-fid': 'admin:ban-limits', text: L('totalLim') }); lim.hidden = true;
     const note = h('p', { 'data-fid': 'admin:ban-note', text: L('dlgNote') });
+    const shr = h('input', { type: 'checkbox', 'data-fid': 'admin:ban-shared', id: 'fzadm-shared' });       // [admin-live] « même box »: only with a total ban
+    const shrBox = h('label', { class: 'fzadm-total', for: 'fzadm-shared', 'data-fid': 'admin:ban-shared-box' }, shr, h('span', null, h('b', { text: L('shareT') }), h('small', { text: L('shareW') }))); shrBox.hidden = true;
+    tot.addEventListener('change', () => { shrBox.hidden = !tot.checked; if (!tot.checked) shr.checked = false; });
     tot.addEventListener('change', () => { lim.hidden = !tot.checked; ok.textContent = tot.checked ? L('confirmTotal') : L('confirmBan'); note.textContent = tot.checked ? L('dlgNoteTotal') : L('dlgNote'); });
     const can = () => !!dur && reason.value.trim().length >= 1 && reason.value.length <= 200;
     const upd = () => { count.textContent = `${reason.value.length} / 200`; ok.disabled = !can(); };
@@ -593,17 +622,17 @@ export function install(deps = {}) {
     ok.addEventListener('click', async () => {
       if (!can() || st.busy) return;
       st.busy = true; ok.disabled = true;
-      const r = await api('POST', '/api/admin/ban', { id: a.id, dur, reason: reason.value.trim(), ...(tot.checked ? { total: true } : null) });       // total only when asked
+      const r = await api('POST', '/api/admin/ban', { id: a.id, dur, reason: reason.value.trim(), ...(tot.checked ? { total: true, ...(shr.checked ? { shared: true } : null) } : null) });       // total only when asked; shared: « même box »
       st.busy = false;
       if (r.status !== 200) { ok.disabled = !can(); toast(errText(r), true); if (r.status === 403) { closeLayer(); denied(); } return; }
-      closeLayer(); toast(r.j.ban && r.j.ban.total ? L('doneTotal', { p: a.pseudo, i: r.j.ips | 0, s: r.j.skipped | 0, n: r.j.kicked || 0 }) : L('doneBan', { p: a.pseudo, n: r.j.kicked || 0 })); refreshRow(a.id, { ban: r.j.ban, online: 0 }); select(a.id);
+      closeLayer(); toast(r.j.ban && r.j.ban.total ? L('doneTotal', { p: a.pseudo, i: r.j.ips | 0, s: r.j.skipped | 0, n: r.j.kicked || 0 }) + (r.j.ban.shared ? ' · ' + L('sharedOn') : '') : L('doneBan', { p: a.pseudo, n: r.j.kicked || 0 })); refreshRow(a.id, { ban: r.j.ban, online: 0 }); select(a.id);
     });
     layer = h('div', { class: 'fzadm-layer' }, h('div', { class: 'fzadm-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fzadm-dlg-t', 'data-fid': 'admin:ban-dialog' },
       h('h3', { id: 'fzadm-dlg-t', text: L('dlgTitle', { p: a.pseudo }) }),
       h('fieldset', null, h('legend', { text: L('dur') }), durs),
       h('div', null, h('label', { class: 'fzadm-lbl', for: 'fzadm-reason', text: L('motive') }), reason, count),
       note,
-      h('label', { class: 'fzadm-total', for: 'fzadm-total' }, tot, h('span', null, h('b', { text: L('totalT') }), h('small', { text: L('totalD') }))), lim,
+      h('label', { class: 'fzadm-total', for: 'fzadm-total' }, tot, h('span', null, h('b', { text: L('totalT') }), h('small', { text: L('totalD') }))), lim, shrBox,
       h('div', { class: 'fzadm-acts' }, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ban-cancel', text: L('cancel'), onclick: closeLayer }), ok)));
     layer.addEventListener('click', e => { if (e.target === layer) closeLayer(); });
     panel.querySelector('.fzadm-box').append(layer);
@@ -689,7 +718,7 @@ export function install(deps = {}) {
     function bodyItems() {
       const c = CATS.find(x => x.k === cat), all = c.list();
       const cats = h('div', { class: 'fzadm-cats', role: 'group' }, CATS.map(x => h('button', { type: 'button', 'aria-pressed': x.k === cat ? 'true' : 'false', 'data-fid': 'admin:ed:cat:' + x.k, text: L(x.t), onclick: () => { cat = x.k; filt = ''; draw('admin:ed:cat:' + x.k); } })));
-      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc9.5').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
+      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc9.6').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
       const fin = h('input', { type: 'text', 'data-fid': 'admin:ed:filter', placeholder: L('filter'), 'aria-label': L('filter'), maxlength: '30' }); fin.value = filt;
       fin.addEventListener('input', () => { filt = fin.value; paintList(); });
       const listEl = h('div', { class: 'fzadm-items', 'data-fid': 'admin:ed:items' }), count = h('p', { class: 'fzadm-hint' });
@@ -820,14 +849,16 @@ export function install(deps = {}) {
     if (st.log && !st.log.length) list.append(h('li', { class: 'fzadm-hint', text: L('logEmpty') }));
     for (const e of st.log || []) {
       if (!isObj(e)) continue;
-      const d = isObj(e.details) ? e.details : {}, lvA = /^(live|maint)_[a-z]+$/.test(String(e.action)) ? String(e.action) : null, act = lvA ? (lvA.startsWith('maint') ? 'maint' : 'live') : ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
+      const d = isObj(e.details) ? e.details : {}, lvA = /^(live|maint)_[a-z]+$/.test(String(e.action)) ? String(e.action) : null, frA = /^front_[a-z_]+$/.test(String(e.action)), gsA = /^(guest_[a-z]+|ban_shared)$/.test(String(e.action)), act = gsA ? 'guest' : frA ? 'front' : lvA ? (lvA.startsWith('maint') ? 'maint' : 'live') : ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
       const parts = [];
+      if (frA) { parts.push(String(e.action).slice(6).replace(/_/g, ' ')); if (d.season) parts.push(d.season); if (d.rank) parts.push('#' + d.rank); if (Array.isArray(d.pod)) parts.push(d.pod.map(x => x.r + '. ' + x.pseudo).join(', ')); if (Array.isArray(d.items)) parts.push(d.items.map(x => (x.kind === 'ec' ? x.value + ' Éclats' : x.id) + (x.pending ? ' (à venir)' : '')).join(', ')); if (d.reason) parts.push(L('reason', { r: d.reason })); }       // [front-classement]
       if (lvA) { const k = (lvA.startsWith('maint') ? 'mt_' : 'lv_') + lvA.split('_')[1]; parts.push(TX[k] ? L(k) : lvA); if (d.room) parts.push(d.room); if (d.reason) parts.push(L('reason', { r: d.reason })); if (d.text) parts.push('« ' + d.text + ' »'); if (d.msg) parts.push('« ' + d.msg + ' »'); if (Number.isFinite(d.notice)) parts.push(d.notice + ' min / ' + d.dur + ' min'); }
       if (act === 'ban') { if (d.total) parts.push(L('logTotal', { i: d.ips | 0, s: d.skippedIps | 0 })); parts.push(L('logDur', { d: L(DUR_TX[d.dur] || 'dperm').toLowerCase() })); if (d.reason) parts.push(L('reason', { r: d.reason })); }
+      if (act === 'guest' && guests) parts.push(...guests.logParts(e));       // [admin-live] guest-admin-ui.js
       if (act === 'unban' && d.was === false) parts.push(L('logWas'));
       if (Number.isFinite(d.kicked) && d.kicked > 0) parts.push(L('logKicked', { n: d.kicked }));
       if ((act === 'edit' || act === 'adjust') && Array.isArray(d.changes)) { parts.push(L('logChanges', { n: d.changes.length, f: d.changes.slice(0, 4).map(c => isObj(c) ? adjText(c) : '').join(' ; ') + (d.changes.length > 4 ? ' …' : '') })); if (d.note) parts.push(d.note); }
-      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'live' ? 'aLive' : act === 'maint' ? 'aMaint' : act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
+      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'guest' ? (e.action === 'ban_shared' ? 'banTotal' : 'aGuest') : act === 'front' ? 'aFront' : act === 'live' ? 'aLive' : act === 'maint' ? 'aMaint' : act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
         h('span', { class: 'lt' }, h('b', { text: String(e.pseudo || e.target || '?') }), ' ', L('logBy', { who: e.adminPseudo || String(e.admin || '').slice(0, 8) }), parts.length ? h('small', { text: parts.join(' · ') }) : null)));
     }
     return h('div', { class: 'fzadm-pane', role: 'tabpanel' }, h('div', { class: 'fzadm-col' }, bar, list));
@@ -836,7 +867,7 @@ export function install(deps = {}) {
   /** The server said no (no longer an admin, session gone): the entry goes away. */
   function denied() { setTimeout(() => { close(); destroy(); }, 1600); }
   function destroy() {
-    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ }
+    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ } try { if (maps) maps.destroy(); } catch { /* gone */ } try { if (guests) guests.destroy(); } catch { /* gone */ } try { if (stats) stats.destroy(); } catch { /* gone */ }
     if (btn) { btn.remove(); btn = null; }
     if (btnHub) { btnHub.remove(); btnHub = null; }
   }

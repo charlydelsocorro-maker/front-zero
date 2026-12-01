@@ -25,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc9.5').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc9.6').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -342,6 +342,8 @@ export function createNet(url) {
     // Living front (only when this server announced it in 'welcome'): the signed front identity of this player (front-ui.js).
     frontOk: false,
     sendFront(o) { if (n.frontOk && isOpen() && n.id) raw({ t: 'fid', ...o }); },
+    /** [admin-live] A guest page confirms the admin edits it applied (guest-link.js): {ids}. */
+    sendGuest(o) { if (isOpen() && n.id) raw({ t: 'gack', ...o }); },
     /** The drops currently on the map, with their remaining lifetime. */
     lootNow() { const now = clock(), out = []; for (const d of lootItems.values()) out.push({ ...d, ttl: Math.max(0, d.ttl - (now - d.at)) }); return out; },
 

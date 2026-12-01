@@ -5,7 +5,7 @@
 // a radio and cable runs, a tool roll, thigh cargo pockets.
 // Bulk stays inside the soldier's hitbox (0.34 m around the body axis below the neck, 0.2 m around the head, under 1.82 m).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, coilCable, defineOutfitSet, strapAlong } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, coilCable, defineOutfitSet, strapAlong } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.9, 0, 0, .9], cloth2: [.86, 0, 0, .8], plate: [.5, .08, 0, 0], plate2: [.55, .06, 0, 0], visor: [.08, .5, .02, 0] };
@@ -50,7 +50,7 @@ function sleeves(m) {
     m.revolve([[.068, .012], [.072, .007], [.072, -.007], [.068, -.012]], { sides: m.keep(1) ? 12 : 7, slot: S.CLOTH2, skin: s < 0 ? B.FAL : B.FAR, m: T(s * .2, .94, 0), crease: 50 });
     const oa = (x, y, z) => [x - s * .2, 0, z];
     panel(m, armW(s, (u, v) => .086 - .008 * sstep(1.08, .96, v)), -1.6, 1.6, .965, 1.1, { t: .012, nu: 8, nv: 3, slot: S.PLATE2, skin: s < 0 ? B.FAL : B.FAR, out: oa, dome: .004, edge: .1, round: .45 });
-    panel(m, armW(s, .1), -1.25, 1.25, 1.33, 1.46, { t: .014, nu: 8, nv: 3, slot: S.PLATE2, skin: (x, y) => [B.CHE, .35, s < 0 ? B.UAL : B.UAR, .65], out: (x, y, z) => [x - s * .2, .4, z], dome: .006, edge: .1, round: .45 });
+    panel(m, armW(s, .1), -1.25, 1.25, 1.33, 1.46, { t: .014, nu: 8, nv: 3, slot: S.PLATE2, skin: armSkin(s), out: (x, y, z) => [x - s * .2, .4, z], dome: .006, edge: .1, round: .45 });
   }
 }
 function trousers(m) {
@@ -58,7 +58,7 @@ function trousers(m) {
   for (const s of [-1, 1]) {
     const rows = []; for (let y = .96; y >= .24; y -= m.lod === 0 ? .02 : m.lod === 1 ? .05 : .1) rows.push(y);
     const R = y => y > .8 ? lerp(.122, .126, sstep(.96, .8, y)) : y > .56 ? lerp(.126, .1, sstep(.8, .56, y)) : y > .44 ? .098 : lerp(.098, .086, sstep(.44, .24, y));
-    m.loft(rows.map(y => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, r = R(y) + (m.lod === 2 ? 0 : quilt(y, .24, .07, .009, a, [0, Math.PI])); return [s * .1 + r * Math.sin(a), y, -r * Math.cos(a) + .004]; })), { slot: S.CLOTH, skin: legSkin(s), crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .1, 0, z], ao: (x, y) => .72 + .28 * sstep(.3, .6, y) });
+    m.loft(rows.map(y => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, r = R(y) + (m.lod === 2 ? 0 : quilt(y, .24, .07, .009, a, [0, Math.PI])); return [s * .1 + r * Math.sin(a), y, -r * Math.cos(a) + .004]; })), { slot: S.CLOTH, skin: (x, y) => y > .75 ? blend2(s < 0 ? B.THL : B.THR, B.PEL, y, .92, .03) : legSkin(s)(x, y), crease: 180, capA: true, capB: true, out: (x, y, z) => [x - s * .1, 0, z], ao: (x, y) => .72 + .28 * sstep(.3, .6, y) });
     // padded knee guard with a hard cap, strap below
     const SH = s < 0 ? B.SHL : B.SHR, TH = s < 0 ? B.THL : B.THR, kSk = (px, py) => blend2(SH, TH, py, .55, .03), ol = (x, y, z) => [x - s * .1, 0, z];
     const kr = (u, v) => .104 + .02 * Math.max(0, 1 - (u / 1.15) ** 2) * Math.max(0, 1 - ((v - .51) / .09) ** 2);
@@ -162,7 +162,7 @@ function backUnit(m) {
     // clamp of the canister to the housing
     m.box([s * .148, 1.22, .232], [.03, .05, .06], .006, { slot: S.PLATE2, skin: C });
     // harness straps: up the back, under the collar, out again onto the chest plate
-    m.tube([[s * .09, 1.1, .175], [s * .112, 1.3, .168], [s * .13, 1.44, .13]], .011, { slot: S.RUBBER, skin: torsoSkin, sides: 5, flat: .35, n: m.seg(8, 4), up: [1, 0, 0] });
+    m.tube([[s * .09, 1.1, .175], [s * .112, 1.3, .168], [s * .13, 1.44, .13]], .011, { slot: S.RUBBER, skin: C, sides: 5, flat: .35, n: m.seg(8, 4), up: [1, 0, 0] });
     { const e = plMap(s * .58, 1.405, .02); m.tube([[s * .13, 1.455, -.1], [s * .135, 1.44, -.17], [e[0], e[1] + .004, e[2]]], .011, { slot: S.RUBBER, skin: torsoSkin, sides: 5, flat: .35, n: m.seg(6, 3), up: [1, 0, 0] }); }
   }
   // ribbed hoses: right canister over the right shoulder to the back of the helmet, left canister into the collar

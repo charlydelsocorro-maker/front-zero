@@ -48,12 +48,19 @@
    at each request, so a removed admin is refused immediately. Logged as 'promote' / 'demote'.
    Total ban (POST /api/admin/ban {…, total: true}): the account ban plus its Google identity, its recent addresses (minus any address an admin used
    in the last 30 days) and its devices (total-ban.js); the account's sockets and the sockets of guests on those addresses are closed. Unban lifts it all.
+   [admin-live] {…, total: true, shared: true} (« même box »): the addresses an admin used are blocked too; admin sessions stay allowed there. The
+   ban view gives ips, skipped (left out because an admin used them), shared, google. POST /api/admin/bans/shared (guest-admin.js) switches it on later.
    [admin-live] Live control of rooms (admin-live.js) and the maintenance mode (maint-server.js), same gate, every order logged:
      POST /api/admin/live  {op, code?, id?, reason?, text?, all?, team?, at?}  -> {ok, ...}   op: pause | resume | end | msg | freeze | unfreeze | tp | goto | kill |
                            respawn | spec | team | kick | mute | unmute   (own bucket: 12 then 4/s per admin; 400 is_owner on an owner's soldier but the owner's own)
      GET  /api/admin/maint -> {maint}      POST /api/admin/maint {op:'start', notice: 0|2|5|10, dur: 1..480, msg?} | {op:'end'} | {op:'extend', dur}
      GET  /api/admin/online also carries, per room, live: {pl (players with ids, status, team, frozen, muted, spec, owner), paused, watchers, join, teams, left}
-     and maint (the maintenance state). The invisible spectator (game socket {t:'watch'}) is logged as live_watch / live_unwatch through logAs. */
+     and maint (the maintenance state). The invisible spectator (game socket {t:'watch'}) is logged as live_watch / live_unwatch through logAs.
+   [front-classement] Exclusive items (exclusive-data.js: season podium outfit / finish / titles, exclusive pictures): an edit that gives or takes
+   one (cos.out, cos.fin, outfits, avOwned, av, or the field `titles` add | del) is refused to anyone but an owner (403 owner_only); it is
+   recorded in the account's grant list (account-store.js excl) in the same write, and a revoked item leaves the game at once (revoked()).
+   The card carries excl (the grants, pending ones too) and title. adjust(id, ops, by, extra) takes extra = { excl: [grant entries with season,
+   rank, pending], title } for the season rewards (front-rank.js); logSys(by, action, rec, details) writes a line for a server module. */
 
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { writeAtomic } = require('./account-store.js');
@@ -75,7 +82,9 @@ const LISTS = { weapons: { path: ['weapons'], max: 200 }, outfits: { path: ['out
   gxOwned: { path: ['gxOwned'], max: 100 }, attOwned: { path: ['attOwned'], max: 60 }, avOwned: { path: ['avOwned'], max: 64, av: true } };
 const DEVICE = { 'pass.tier': { lo: 1, hi: 100, rep: 'pt' }, 'pass.prem': { bool: true, rep: 'pp' }, streak: { lo: 0, hi: 7, rep: 'sd' } };
 const SLOT_DEF = { primary: 'ar', secondary: 'p9', gear: 'frag' };       // profile.js SLOT_DEF: an emptied slot goes back to the starting weapon
-const FIELDS = Object.freeze([...Object.keys(NUMS), ...Object.keys(LISTS), 'av', 'wstats.<weapon>', ...Object.keys(DEVICE), 'pseudo']);
+const FIELDS = Object.freeze([...Object.keys(NUMS), ...Object.keys(LISTS), 'av', 'wstats.<weapon>', ...Object.keys(DEVICE), 'pseudo', 'titles']);
+let EX = null; try { EX = require('./exclusive-data.js'); } catch { EX = null; }       // [front-classement] exclusive items: owners only
+const isExcl = id => !!EX && EX.isExclusive(id);
 const MAX_OPS = 24, MAX_IDS = 50;
 const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(v)));
 const getAt = (o, p) => p.reduce((x, k) => (isObj(x) ? x[k] : undefined), o);
@@ -183,7 +192,7 @@ function createAdmin(api) {
       sessions: rec.sessions.filter(x => x.e > t && !(x.r && x.r <= t)).length,
       profile: { level: Math.floor(xp / XP_PER_LEVEL) + 1, xp, cr: Number.isFinite(p.cr) ? p.cr : null, ...(ec !== undefined ? { ec } : null),
         outfits: len(p.outfits), weapons: len(p.weapons), finishes: len(cos.fin), special: len(cos.out), gear: len(p.gxOwned), empty: !rec.profile },
-      ban: b ? { until: b.until === null ? null : Number(b.until), reason: String(b.reason || ''), at: b.at || null, by: b.by || null, byPseudo: pseudoOf(b.by), active: b.until === null || b.until > t, ...(b.total ? { total: true, ips: (() => { const e = Bans && Bans.ofAcct(rec.id); return e ? e.iphs.length : 0; })() } : null) } : null,
+      ban: b ? { until: b.until === null ? null : Number(b.until), reason: String(b.reason || ''), at: b.at || null, by: b.by || null, byPseudo: pseudoOf(b.by), active: b.until === null || b.until > t, ...(b.total ? { total: true, ...(() => { const e = Bans && Bans.ofAcct(rec.id); return { ips: e ? e.iphs.length : 0, skipped: e ? (e.held || []).length : 0, shared: !!(e && e.shared), google: !!(e && e.sh) }; })() } : null) } : null,
       admin: isAdmin(rec.id), owner: isOwner(rec.id), online: live.map(where),
       // editing (admin-ui.js): what is owned, the picture, the wallet, the last device report and the adjustments still on their way
       av: typeof p.av === 'string' ? p.av : null,
@@ -192,6 +201,9 @@ function createAdmin(api) {
       wallet: { ec: w && Number.isFinite(w.ec) ? Math.max(0, Math.floor(w.ec)) : 0, bought: w && Array.isArray(w.bought) ? w.bought.slice(-5).map(b => ({ pack: b.pack, ec: b.ec, cents: b.cents, test: !!b.test, at: b.at })) : [], n: w && Array.isArray(w.bought) ? w.bought.length : 0 },
       rep: isObj(p.rep) ? p.rep : null,
       adj: Array.isArray(rec.adj) ? rec.adj.filter(isObj).slice(-12).reverse().map(a => ({ id: a.id, kind: a.kind, field: a.field, value: a.value, at: a.at || null, ack: a.ack || null })) : [],
+      // [front-classement] exclusive grants (pending: « récompense à venir ») and the title shown next to the pseudo
+      excl: store.exclList ? store.exclList(rec.id).map(e => ({ id: e.id, kind: e.kind, at: e.at || null, by: e.by || null, ...(e.season ? { season: e.season } : null), ...(e.rank ? { rank: e.rank } : null), ...(e.pending ? { pending: true } : null) })) : [],
+      title: store.titleOf ? store.titleOf(rec.id) : null,
     };
   }
 
@@ -244,10 +256,11 @@ function createAdmin(api) {
     return n;
   }
   async function ban(ctx, s, extra) {
-    const b = await action(ctx, s, ['id', 'dur', 'reason'], ['total']); if (!b) return;
+    const b = await action(ctx, s, ['id', 'dur', 'reason'], ['total', 'shared']); if (!b) return;
     if (typeof b.dur !== 'string' || !own(DUR, b.dur)) return ctx.end(400, { v: 1, err: 'schema', path: 'dur' });
     const reason = cleanReason(b.reason); if (reason === null) return ctx.end(400, { v: 1, err: 'schema', path: 'reason' });
     if (b.total !== undefined && typeof b.total !== 'boolean') return ctx.end(400, { v: 1, err: 'schema', path: 'total' });
+    if (b.shared !== undefined && (typeof b.shared !== 'boolean' || (b.shared && b.total !== true))) return ctx.end(400, { v: 1, err: 'schema', path: 'shared' });       // [admin-live] « même box »: a total ban only
     const rec0 = store.get(b.id); if (!rec0) return ctx.end(404, { v: 1, err: 'not_found' });
     if (isAdmin(b.id)) return ctx.end(400, { v: 1, err: 'is_admin' });       // owners never; a named admin: remove the rights first
     const total = b.total === true;
@@ -255,8 +268,8 @@ function createAdmin(api) {
     const t = now(), until = DUR[b.dur] === null ? null : t + DUR[b.dur];
     let tb = null, skipped = 0;
     if (total) {
-      const mine = store.recentIps(b.id), shared = adminIps(), keep = mine.filter(h => !shared.has(h)); skipped = mine.length - keep.length;
-      const a = Bans.add({ acct: b.id, pseudo: rec0.pseudo, sh: rec0.sub, iphs: keep, skipped, until, reason, at: t, by: s.id });
+      const mine = store.recentIps(b.id), shared = b.shared === true ? new Set() : adminIps(), keep = mine.filter(h => !shared.has(h)); skipped = mine.length - keep.length;       // shared: the admins' own network too (admin sessions stay allowed)
+      const a = Bans.add({ acct: b.id, pseudo: rec0.pseudo, sh: rec0.sub, iphs: keep, skipped, until, reason, at: t, by: s.id, held: mine.filter(h => shared.has(h)), shared: b.shared === true });
       if (!a) return ctx.end(500, { v: 1, err: 'server_error' });
       tb = a.entry; await a.saved;
     } else if (Bans) Bans.removeAcct(b.id);       // a plain ban replaces an older total one
@@ -266,8 +279,8 @@ function createAdmin(api) {
     const kicked = closeAccount(b.id, 4003, 'banned', msg);
     const guests = tb ? closeAddresses(tb.iphs, { t: 'error', code: 'banned', until, reason: '', ipban: 1 }) : 0;
     const pages = wake(b.id, { until, reason, ...(tb ? { total: true, key: tb.key } : null) });       // pages on the menu (no game socket) see the suspension now
-    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked, pages, ...(tb ? { total: true, ips: tb.iphs.length, skippedIps: skipped, google: !!tb.sh, guests } : null) });
-    return ctx.end(200, { v: 1, ban: { until, reason, at: t, ...(tb ? { total: true } : null) }, kicked, ...(tb ? { ips: tb.iphs.length, skipped, guests } : null), ...extra });
+    await log(s, 'ban', r.rec, { dur: b.dur, until, reason, kicked, pages, ...(tb ? { total: true, ips: tb.iphs.length, skippedIps: skipped, google: !!tb.sh, guests, ...(tb.shared ? { shared: true } : null) } : null) });
+    return ctx.end(200, { v: 1, ban: { until, reason, at: t, ...(tb ? { total: true, ...(tb.shared ? { shared: true } : null) } : null) }, kicked, ...(tb ? { ips: tb.iphs.length, skipped, guests } : null), ...extra });
   }
   async function unban(ctx, s, extra) {
     const b = await action(ctx, s, ['id']); if (!b) return;
@@ -345,6 +358,12 @@ function createAdmin(api) {
       if (typeof v !== 'string' || v.length > 16) return { path: `${at}.value` };
       return { op: { kind, field, value: v } };
     }
+    if (field === 'titles') {       // [front-classement] exclusive titles: kept by the server only (no profile field, no device adjustment)
+      if (kind !== 'add' && kind !== 'del') return { path: `${at}.kind` };
+      if (typeof v === 'string') v = [v];
+      if (!Array.isArray(v) || !v.length || v.length > MAX_IDS || !v.every(x => typeof x === 'string' && EX && EX.kindOf(x) === 'title')) return { path: `${at}.value` };
+      return { op: { kind, field, value: [...new Set(v)] } };
+    }
     const m = /^wstats\.([A-Za-z0-9][A-Za-z0-9_.-]{0,31})$/.exec(field);
     if (m && !BAD_KEY.has(m[1])) {
       if (kind !== 'set') return { path: `${at}.kind` };
@@ -356,7 +375,8 @@ function createAdmin(api) {
   /** Applies normalised changes to a copy of the record's data. -> { err } | { pseudo?, profile?, walletEc?, adj, changes } (nothing saved yet). */
   function applyOps(rec, ops) {
     const p = isObj(rec.profile) ? JSON.parse(JSON.stringify(rec.profile)) : {}, rp = isObj(p.rep) ? p.rep : {};
-    const changes = [], adj = [];
+    const changes = [], adj = [], xAdd = new Set(), xDel = new Set();       // [front-classement] exclusive items given / taken by this batch
+    const noteX = (kind, ids) => { for (const id of ids) if (isExcl(id)) { if (kind === 'add') { xAdd.add(id); xDel.delete(id); } else { xDel.add(id); xAdd.delete(id); } } };
     let touched = false, pseudo, walletEc, wallet0 = null;
     const levelOf = xp => Math.floor((Number.isFinite(xp) ? xp : 0) / XP_PER_LEVEL) + 1;
     const fixRemoved = (field, gone) => {       // what a removed item leaves behind in the choices
@@ -385,7 +405,13 @@ function createAdmin(api) {
         setAt(p, f.path, next); touched = true;
         if (kind === 'del') fixRemoved(field, value.filter(x => cur.includes(x)));
         changes.push({ field, kind, value, before: value.filter(x => cur.includes(x)), after: value.filter(x => next.includes(x)), n: [cur.length, next.length] });
+        noteX(kind, value);
         adj.push(op); continue;
+      }
+      if (field === 'titles') {       // [front-classement] the grant list only
+        const had = exclIdsOf(rec);
+        changes.push({ field, kind, value, before: value.filter(x => had.has(x)), after: kind === 'add' ? value.slice() : [] });
+        noteX(kind, value); continue;
       }
       if (own(DEVICE, field)) { changes.push({ field, kind, value, before: own(rp, DEVICE[field].rep) ? rp[DEVICE[field].rep] : null, after: value, device: true }); adj.push(op); continue; }
       if (field === 'av') {
@@ -395,6 +421,7 @@ function createAdmin(api) {
         if (value !== null && AvData && !AvData.usable(value, levelOf(p.xp), p.avOwned)) {       // a locked picture the admin hands out: it is given too
           const cur = arr(p.avOwned); p.avOwned = [...cur, value];
           changes.push({ field: 'avOwned', kind: 'add', value: [value], before: [], after: [value], n: [cur.length, cur.length + 1] }); adj.push({ kind: 'add', field: 'avOwned', value: [value] });
+          noteX('add', [value]);
         }
         continue;
       }
@@ -407,8 +434,10 @@ function createAdmin(api) {
     if (touched && Number.isInteger(p.seenLevel) && p.seenLevel > levelOf(p.xp)) p.seenLevel = levelOf(p.xp);       // XP lowered: level-up rewards show again when earned again
     let profile;
     if (touched) { const c = checkProfile(p); if (c.path) return { err: 'schema', path: c.path }; profile = c.value; }
-    return { pseudo, profile, walletEc, adj, changes };
+    return { pseudo, profile, walletEc, adj, changes, excl: { add: [...xAdd], del: [...xDel] } };
   }
+  /** [front-classement] The exclusive items an account owns (memory index), or none without the store function. */
+  const exclIdsOf = rec => (store.exclOf ? store.exclOf(rec.id) : new Set());
   const newAdjId = () => 'a' + crypto.randomBytes(6).toString('hex');
   /** Tells the account's open game sockets to sync now (a page in its menus pulls at once; older pages ignore the message). */
   function nudge(id) {
@@ -417,18 +446,22 @@ function createAdmin(api) {
     return n;
   }
   /** Validates and applies, then one save. -> { status, j } */
-  async function commit(id, rawOps, by, note, internal) {
+  async function commit(id, rawOps, by, note, internal, extra) {
     if (!Array.isArray(rawOps) || !rawOps.length || rawOps.length > MAX_OPS) return { status: 400, j: { err: 'schema', path: 'ops' } };
     const ops = [];
     for (let i = 0; i < rawOps.length; i++) { const r = norm(rawOps[i], i, internal); if (r.path) return { status: 400, j: { err: 'schema', path: r.path } }; ops.push(r.op); }
     if (ops.filter(o => o.field === 'pseudo').length > 1) return { status: 400, j: { err: 'schema', path: 'pseudo' } };
     const rec = store.get(id); if (!rec) return { status: 404, j: { err: 'not_found' } };
     const a = applyOps(rec, ops); if (a.err) return { status: 400, j: { err: a.err, path: a.path } };
-    const u = store.serverUpdate(id, { pseudo: a.pseudo, profile: a.profile, walletEc: a.walletEc, adj: a.adj.map(o => ({ id: newAdjId(), kind: o.kind, field: o.field, value: o.value, ...(o.ref ? { ref: o.ref } : null), by })) });
+    const ex = extra || {}, xchg = a.excl.add.length + a.excl.del.length > 0;
+    if (xchg && !internal && !ex.owner) return { status: 403, j: { err: 'owner_only', path: 'excl' } };       // [front-classement] exclusive items: owners only
+    const excl = xchg || (Array.isArray(ex.excl) && ex.excl.length) ? { add: [...(Array.isArray(ex.excl) ? ex.excl : []), ...a.excl.add.map(x => ({ id: x, by }))], del: a.excl.del } : undefined;       // the season's entries first: they carry season, rank, pending
+    const u = store.serverUpdate(id, { pseudo: a.pseudo, profile: a.profile, walletEc: a.walletEc, adj: a.adj.map(o => ({ id: newAdjId(), kind: o.kind, field: o.field, value: o.value, ...(o.ref ? { ref: o.ref } : null), by })), ...(excl ? { excl } : null), ...(ex.title !== undefined ? { title: ex.title } : null) });
     if (!u) return { status: 404, j: { err: 'not_found' } };
     if (u.err) return { status: u.err === 'taken' ? 409 : 400, j: { err: 'pseudo', why: u.err } };
     await u.saved;
-    return { status: 200, rec: u.rec, changes: a.changes, nudged: nudge(id), pages: wake(id), note };
+    if (a.excl.del.length && api.revoked) { try { api.revoked(id, a.excl.del); } catch (e) { console.error('[admin] revoke', e && e.message); } }       // worn in a match right now: back to the default for everyone
+    return { status: 200, rec: u.rec, changes: a.changes, nudged: nudge(id), pages: wake(id), note, excl: excl || null };
   }
   async function edit(ctx, s, extra) {
     if (!allowAcct(s.id)) { ctx.req.resume(); return ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '3' }); }
@@ -437,7 +470,7 @@ function createAdmin(api) {
     if (!idOf(b.id)) return ctx.end(400, { v: 1, err: 'schema', path: 'id' });
     let note = null; if (b.note !== undefined && b.note !== '') { note = cleanReason(b.note); if (note === null) return ctx.end(400, { v: 1, err: 'schema', path: 'note' }); }
     if (isOwner(b.id) && b.id !== s.id) return ctx.end(400, { v: 1, err: 'is_owner' });       // nobody edits an owner but the owner
-    const r = await commit(b.id, b.ops, s.id, note);
+    const r = await commit(b.id, b.ops, s.id, note, false, { owner: isOwner(s.id) });
     if (r.status !== 200) return ctx.end(r.status, { v: 1, ...r.j });
     await log(s, 'edit', r.rec, { changes: r.changes, note, nudged: r.nudged, pages: r.pages });
     return ctx.end(200, { v: 1, account: view(r.rec), changes: r.changes, pages: r.pages, ...extra });
@@ -445,12 +478,15 @@ function createAdmin(api) {
   /** For other server modules (season rewards, Éclats bought on another device): same fields and checks, logged as 'adjust' by `by` (a label).
       An 'ec' change may carry ref (a payment id already credited to rec.wallet): the wallet is then left alone and a device that credited that
       payment itself (eclats-pay.js 'frontzero.pay') skips it. -> Promise<{ ok: true, changes } | { ok: false, status, err, path?, why? }> */
-  async function adjust(id, ops, by = 'server') {
-    const r = await commit(id, ops, String(by).slice(0, 40), null, true);
+  async function adjust(id, ops, by = 'server', extra) {
+    const x = extra && typeof extra === 'object' ? { excl: Array.isArray(extra.excl) ? extra.excl : undefined, title: extra.title } : null;
+    const r = await commit(id, ops, String(by).slice(0, 40), null, true, x);
     if (r.status !== 200) return { ok: false, status: r.status, ...r.j };
-    await log({ id: String(by).slice(0, 40), rec: { pseudo: String(by).slice(0, 40) } }, 'adjust', r.rec, { changes: r.changes, nudged: r.nudged, pages: r.pages });
+    await log({ id: String(by).slice(0, 40), rec: { pseudo: String(by).slice(0, 40) } }, 'adjust', r.rec, { changes: r.changes, nudged: r.nudged, pages: r.pages, ...(r.excl ? { excl: r.excl } : null) });
     return { ok: true, changes: r.changes };
   }
+  /** [front-classement] A log line written by a server module (by: a label such as 'front'). */
+  function logSys(by, action, rec, details) { const b = String(by || 'server').slice(0, 40); return log({ id: b, rec: { pseudo: b } }, action, rec && rec.id !== undefined ? rec : { id: null, pseudo: null }, details); }
 
   /* ---------- the roster ---------- */
   function admins(ctx, s, extra) {
@@ -525,7 +561,7 @@ function createAdmin(api) {
     'POST /api/admin/ban': ['write', gate(ban)], 'POST /api/admin/unban': ['write', gate(unban)], 'POST /api/admin/kick': ['write', gate(kick)],
     'POST /api/admin/edit': ['write', gate(edit)],
   };
-  return { isAdmin, isOwner, routes, closeAccount, adjust, logAs, count: ADMINS.size, get rosterSize() { return ROSTER.size; } };
+  return { isAdmin, isOwner, routes, closeAccount, adjust, logAs, logSys, gate, pseudoOf, count: ADMINS.size, get rosterSize() { return ROSTER.size; } };
 }
 
 module.exports = { createAdmin, parseAdmins, cleanReason, DUR, FIELDS };

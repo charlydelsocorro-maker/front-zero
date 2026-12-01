@@ -2,9 +2,9 @@
 // Offline this module is the referee; online the server owns every drop and pickup (see "loot" in server/server.js) and this module
 // only shows them and asks. Meshes are pooled and share one material, built during the match load: a death allocates no GPU resource.
 import * as THREE from 'three';
-import { createSoldier } from './soldier.js?v=rc9.5';
-import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc9.5';
-import { dropFinishMaterials } from './weapon-skins.js?v=rc9.5';
+import { createSoldier, wantGun } from './soldier.js?v=rc9.6';
+import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc9.6';
+import { dropFinishMaterials } from './weapon-skins.js?v=rc9.6';
 
 export const LOOT_TTL = 30, LOOT_CAP = 24;
 const POOL = LOOT_CAP + 2, FLY = 0.5, SETTLE = 0.22, NEAR = 1.7, LOOK = 3.4, LOOK_DOT = 0.955, AUTO = 1.4, RETRY = 0.5, BLINK = 4;
@@ -14,7 +14,7 @@ const geos = new Map();
 function gunGeometry(id) {
   let g = geos.get(id); if (g) return g;
   // The gun bone and its bind position are read from the skeleton, so this keeps working if soldier.js changes its rig.
-  const s = createSoldier(null, { weaponId: id }), src = s.mesh.geometry, bone = s.mesh.skeleton.bones.findIndex(b => b.name === 'gun');
+  const s = createSoldier(null, { weaponId: id }), box = !!s._dbg.A.boxed, src = s._dbg.A.geoMid || s.mesh.geometry,       /* [armes-3p] a weapon on the ground: the middle level of its model */ bone = s.mesh.skeleton.bones.findIndex(b => b.name === 'gun');
   const o = new THREE.Vector3(); if (bone >= 0) o.setFromMatrixPosition(s.mesh.skeleton.boneInverses[bone].clone().invert());
   try { measureGun(s, id); } catch { /* the drop then shows without its accessories */ }
   s.dispose();
@@ -42,7 +42,7 @@ function gunGeometry(id) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-  g.computeBoundingSphere(); g.userData.half = Math.max(0.06, (z1 - z0) / 2); g.userData.ox = cx; g.userData.oy = y0; g.userData.oz = cz; g.userData.flat = flat;
+  g.computeBoundingSphere(); g.userData.box = box; g.userData.half = Math.max(0.06, (z1 - z0) / 2);       // [armes-3p] box: the old box model (its own is not built yet) g.userData.ox = cx; g.userData.oy = y0; g.userData.oz = cz; g.userData.flat = flat;
   geos.set(id, g);
   return g;
 }
@@ -100,11 +100,19 @@ export function createLoot(ctx) {
     while (live.length >= LOOT_CAP) remove(live[0]);
     const d = free.pop(); if (!d) return null;
     d.id = id; d.k = k; d.w = wid; d.def = def; d.att = ids.length ? ids : null; d.a = a; d.r = r; d.ox = x; d.oy = y; d.oz = z; d.t = 0; d.left = ttl; d.landed = false; d.wait = 0;
-    d.fm = k === 'w' ? finMats(fin) : null; d.mesh.geometry = geos.get(wid); d.mesh.material = d.fm ? d.fm.mat : mat; d.mesh.visible = true;
+    const mg = wid === 'knife' && typeof fin === 'string' && fin.startsWith('mel_') && ctx.melDrop ? ctx.melDrop(fin) : null;       // [armes-1p] a knife dropped with its melee cosmetic: that model, the same material
+    d.fm = k === 'w' && !mg ? finMats(fin) : null; d.mesh.geometry = mg || geos.get(wid); d.mesh.material = d.fm ? d.fm.mat : mat; d.mesh.visible = true;
     try { fitAtt(d, ids); } catch (e) { d.attMesh.visible = false; console.warn('[loot] attachments', e); }
     landing(d); d.sx = x; d.sy = y + 0.95; d.sz = z; place(d, d.sx, d.sy, d.sz, 2.6);
     live.push(d);
+    if (geos.get(wid).userData.box) wantGun(wid, () => regun(wid));       // [armes-3p] its own model, built in idle time, replaces the box
     return d;
+  }
+  /** [armes-3p] Weapon wid's own model is built: its ground model is remade from it, and the drops already lying there take it. */
+  function regun(wid) {
+    const old = geos.get(wid); if (!old || !old.userData.box) return;
+    geos.delete(wid); const g = gunGeometry(wid);
+    for (const d of live) if (d.w === wid) { d.mesh.geometry = g; try { fitAtt(d, d.att || []); } catch (e) { d.attMesh.visible = false; } }
   }
   function remove(d) {
     const i = live.indexOf(d); if (i < 0) return;

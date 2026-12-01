@@ -5,7 +5,12 @@
 //   objective during an online match (fog, dark, scarce ammo; faster respawn is the server's), and the war-damage decor (map-damage.js).
 // Talks to the server through /api/front (public state), /api/front/me (identity, side) and the WebSocket ('fid' / 'front').
 // Nothing runs per frame during a match; the menus' animations are CSS (stopped with reduced motion).
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.5';
+// [front-classement] 20-day seasons (3 offensives of 7/7/6 days); the countdowns use the server's clock (skew). A signed-in page links its front
+// identity to its Google account (POST /api/front/link with the session: the server decides which identity the account plays with, and this
+// page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
+// podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
+// season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.6';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
@@ -81,7 +86,7 @@ const GEO = buildGeometry();
 const TX = {
   title: ['Front vivant', 'Living front', 'Frente vivo', 'Lebende Front', 'Frente viva', 'Fronte vivo'],
   season: ['Saison {n}', 'Season {n}', 'Temporada {n}', 'Saison {n}', 'Temporada {n}', 'Stagione {n}'],
-  week: ['Semaine {w}/{n}', 'Week {w}/{n}', 'Semana {w}/{n}', 'Woche {w}/{n}', 'Semana {w}/{n}', 'Settimana {w}/{n}'],
+  week: ['Offensive {w}/{n}', 'Offensive {w}/{n}', 'Ofensiva {w}/{n}', 'Offensive {w}/{n}', 'Ofensiva {w}/{n}', 'Offensiva {w}/{n}'],       // [front-classement] 3 offensives of 7/7/6 days per 20-day season
   endsIn: ['fin dans {d}', 'ends in {d}', 'termina en {d}', 'endet in {d}', 'termina em {d}', 'finisce tra {d}'],
   dh: ['{d} j {h} h', '{d} d {h} h', '{d} d {h} h', '{d} T {h} Std', '{d} d {h} h', '{d} g {h} h'],
   hm: ['{h} h {m} min', '{h} h {m} min', '{h} h {m} min', '{h} Std {m} Min', '{h} h {m} min', '{h} h {m} min'],
@@ -101,7 +106,7 @@ const TX = {
   pts: ['{n} pts', '{n} pts', '{n} pts', '{n} Pkt', '{n} pts', '{n} pt'],
   myPts: ['{n} points cette saison · {m} parties', '{n} points this season · {m} matches', '{n} puntos esta temporada · {m} partidas', '{n} Punkte diese Saison · {m} Matches', '{n} pontos nesta temporada · {m} partidas', '{n} punti questa stagione · {m} partite'],
   share: ['{s} % de l’effort de {f}', '{s} % of {f}’s effort', '{s} % del esfuerzo de {f}', '{s} % des Einsatzes von {f}', '{s} % do esforço de {f}', '{s} % dello sforzo di {f}'],
-  offensive: ['Offensive de la semaine', 'Offensive of the week', 'Ofensiva de la semana', 'Offensive der Woche', 'Ofensiva da semana', 'Offensiva della settimana'],
+  offensive: ['Offensive en cours', 'Current offensive', 'Ofensiva en curso', 'Laufende Offensive', 'Ofensiva em curso', 'Offensiva in corso'],
   x2: ['Points ×2', 'Points ×2', 'Puntos ×2', 'Punkte ×2', 'Pontos ×2', 'Punti ×2'],
   r_fog: ['Brouillard dense', 'Dense fog', 'Niebla densa', 'Dichter Nebel', 'Nevoeiro denso', 'Nebbia fitta'],
   r_dark: ['Pénombre', 'Low light', 'Penumbra', 'Halbdunkel', 'Penumbra', 'Penombra'],
@@ -131,7 +136,11 @@ const TX = {
   how1: ['Victoire, éliminations et objectifs donnent des points de front à ton camp, sur la carte jouée.', 'Wins, eliminations and objectives give front points to your side, on the map played.', 'Victorias, eliminaciones y objetivos dan puntos de frente a tu bando, en el mapa jugado.', 'Siege, Eliminierungen und Ziele geben deiner Seite Frontpunkte auf der gespielten Karte.', 'Vitórias, eliminações e objetivos dão pontos de frente ao teu lado, no mapa jogado.', 'Vittorie, eliminazioni e obiettivi danno punti fronte alla tua parte, sulla mappa giocata.'],
   how2: ['On ne peut attaquer qu’un territoire au contact de son camp. À 75 % de contrôle, il change de mains.', 'You can only attack a territory touching your side. At 75 % control it changes hands.', 'Solo se puede atacar un territorio en contacto con tu bando. Con el 75 % de control cambia de manos.', 'Angreifen kann man nur Gebiete, die an die eigene Seite grenzen. Bei 75 % Kontrolle wechselt es den Besitzer.', 'Só se pode atacar um território em contacto com o teu lado. Com 75 % de controlo muda de mãos.', 'Si può attaccare solo un territorio a contatto con la propria parte. Al 75 % di controllo cambia mano.'],
   how3: ['Contre des bots, les points comptent moitié. Les parties solo ne comptent jamais.', 'Against bots, points count half. Solo matches never count.', 'Contra bots, los puntos valen la mitad. Las partidas en solitario nunca cuentan.', 'Gegen Bots zählen die Punkte halb. Solo-Matches zählen nie.', 'Contra bots, os pontos contam metade. As partidas a solo nunca contam.', 'Contro i bot i punti valgono metà. Le partite in solitaria non contano mai.'],
-  how4: ['Fin de saison : le camp qui tient le plus de territoires gagne un revêtement exclusif, jamais vendu.', 'Season end: the side holding more territory wins an exclusive finish, never sold.', 'Fin de temporada: el bando con más territorios gana un acabado exclusivo, nunca a la venta.', 'Saisonende: Die Seite mit mehr Gebieten gewinnt ein exklusives Finish, nie im Verkauf.', 'Fim de temporada: o lado com mais territórios ganha um acabamento exclusivo, nunca vendido.', 'Fine stagione: la parte con più territori vince una finitura esclusiva, mai in vendita.'],
+  how4: ['Saison de 20 jours, trois offensives. À la fin, le camp qui tient le plus de territoires gagne un revêtement exclusif, jamais vendu.', '20-day season, three offensives. At the end, the side holding more territory wins an exclusive finish, never sold.', 'Temporada de 20 días, tres ofensivas. Al final, el bando con más territorios gana un acabado exclusivo, nunca a la venta.', '20-tägige Saison, drei Offensiven. Am Ende gewinnt die Seite mit mehr Gebieten ein exklusives Finish, nie im Verkauf.', 'Temporada de 20 dias, três ofensivas. No fim, o lado com mais territórios ganha um acabamento exclusivo, nunca vendido.', 'Stagione di 20 giorni, tre offensive. Alla fine la parte con più territori vince una finitura esclusiva, mai in vendita.'],
+  how5: ['Classement des comptes : les 3 premiers gagnent une tenue, un camouflage ou 2 000 Éclats, un titre et le laurier, uniques.', 'Account ranking: the top 3 win a uniform, a camo or 2,000 Éclats, a title and the laurel, all unique.', 'Clasificación de cuentas: los 3 primeros ganan un uniforme, un camuflaje o 2.000 Éclats, un título y el laurel, únicos.', 'Kontenrangliste: Die ersten 3 gewinnen eine Uniform, eine Tarnung oder 2.000 Éclats, einen Titel und den Lorbeer, einzigartig.', 'Classificação das contas: os 3 primeiros ganham um uniforme, uma camuflagem ou 2 000 Éclats, um título e o louro, únicos.', 'Classifica degli account: i primi 3 vincono un’uniforme, una mimetica o 2.000 Éclats, un titolo e l’alloro, unici.'],
+  captured: ['{map} capturé par {f}', '{map} taken by {f}', '{map} tomado por {f}', '{map} von {f} erobert', '{map} tomado por {f}', '{map} conquistato da {f}'],
+  rankBtn: ['Classement', 'Ranking', 'Clasificación', 'Rangliste', 'Classificação', 'Classifica'],
+  w_account: ['Identité de front d’un autre compte : ne compte pas.', 'Front identity of another account: does not count.', 'Identidad de frente de otra cuenta: no cuenta.', 'Front-Identität eines anderen Kontos: zählt nicht.', 'Identidade de frente de outra conta: não conta.', 'Identità di fronte di un altro account: non conta.'],
   contrib: ['Contribution au front', 'Contribution to the front', 'Contribución al frente', 'Beitrag zur Front', 'Contribuição para a frente', 'Contributo al fronte'],
   frontPts: ['points de front', 'front points', 'puntos de frente', 'Frontpunkte', 'pontos de frente', 'punti fronte'],
   m_attack: ['Attaque', 'Attack', 'Ataque', 'Angriff', 'Ataque', 'Attacco'],
@@ -166,7 +175,7 @@ const TX = {
   rewardGot: ['Obtenu', 'Earned', 'Obtenido', 'Erhalten', 'Obtido', 'Ottenuto'],
   apply: ['Appliquer sur {w}', 'Apply to {w}', 'Aplicar a {w}', 'Auf {w} anwenden', 'Aplicar a {w}', 'Applica a {w}'],
   lastContrib: ['Dernière contribution : {p} · {map}', 'Last contribution: {p} · {map}', 'Última contribución: {p} · {map}', 'Letzter Beitrag: {p} · {map}', 'Última contribuição: {p} · {map}', 'Ultimo contributo: {p} · {map}'],
-  objBanner: ['Objectif de la semaine', 'Objective of the week', 'Objetivo de la semana', 'Ziel der Woche', 'Objetivo da semana', 'Obiettivo della settimana'],
+  objBanner: ['Objectif de l’offensive', 'Offensive objective', 'Objetivo de la ofensiva', 'Ziel der Offensive', 'Objetivo da ofensiva', 'Obiettivo dell’offensiva'],
   lockNote: ['Dernière semaine : changements de camp fermés.', 'Last week: side switches closed.', 'Última semana: cambios de bando cerrados.', 'Letzte Woche: Seitenwechsel geschlossen.', 'Última semana: mudanças de lado fechadas.', 'Ultima settimana: cambi di parte chiusi.'],
   tw_revanche: ['Revanche : le camp vaincu commence avec la Cité', 'Revenge: the beaten side starts with the City', 'Revancha: el bando vencido empieza con la Ciudad', 'Revanche: Die besiegte Seite beginnt mit der Stadt', 'Desforra: o lado vencido começa com a Cidade', 'Rivincita: la parte sconfitta parte con la Città'],
   tw_brulee: ['Terre brûlée : le centre part en ruines', 'Scorched earth: the centre starts in ruins', 'Tierra quemada: el centro empieza en ruinas', 'Verbrannte Erde: Das Zentrum beginnt in Trümmern', 'Terra queimada: o centro começa em ruínas', 'Terra bruciata: il centro parte in rovina'],
@@ -195,13 +204,21 @@ function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {
 /** The starting front, shown before the server answered once. */
 function localState(now) {
   const terr = IDS.map(id => { const own = START.A.includes(id) ? 'A' : START.B.includes(id) ? 'B' : null; return { id, own, v: own === 'A' ? -70 : own === 'B' ? 70 : 0, dmg: 0, ...(id === 'port' || id === 'noirval' ? { cap: 1, v: id === 'port' ? -100 : 100 } : null), ...(own ? null : { c: 1, att: ['A', 'B'] }) }; });
-  return { v: 1, t: now, local: 1, season: { id: 's1', n: 1, week: 0, weeks: 8, start: 0, end: 0, wEnd: 0 }, sides: { A: { terr: 5, pts: 0, n: 0 }, B: { terr: 5, pts: 0, n: 0 } }, terr, off: [], ev: [], hist: [] };
+  return { v: 1, t: now, local: 1, season: { id: 's1', n: 1, week: 0, weeks: 3, start: 0, end: 0, wEnd: 0 }, sides: { A: { terr: 5, pts: 0, n: 0 }, B: { terr: 5, pts: 0, n: 0 } }, terr, off: [], ev: [], hist: [] };
 }
 
 /* ---------- styles ---------- */
 const CSS = `
-.fzw-band,.fzw,.fzw-pick,.fzw-contrib,.fzw-obj{--A:${FACTIONS.A.main};--Al:${FACTIONS.A.light};--Ad:${FACTIONS.A.dark};--B:${FACTIONS.B.main};--Bl:${FACTIONS.B.light};--Bd:${FACTIONS.B.dark};--amber:#f0ae2e;--hair:rgba(236,226,198,.17);--hair2:rgba(236,226,198,.36);--sand:#e9e1c9;--dim:#a9a28b;--white:#f7f0dc;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
+.fzw-band,.fzw,.fzw-pick,.fzw-contrib,.fzw-obj,.fzk-ann{--A:${FACTIONS.A.main};--Al:${FACTIONS.A.light};--Ad:${FACTIONS.A.dark};--B:${FACTIONS.B.main};--Bl:${FACTIONS.B.light};--Bd:${FACTIONS.B.dark};--amber:#f0ae2e;--hair:rgba(236,226,198,.17);--hair2:rgba(236,226,198,.36);--sand:#e9e1c9;--dim:#a9a28b;--white:#f7f0dc;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
 .fzw-panel{border:1px solid var(--hair);background:linear-gradient(#f0ae2e,#f0ae2e) 0 0/22px 2px no-repeat border-box,linear-gradient(180deg,rgba(28,32,26,.94),rgba(13,15,12,.92));clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+/* [front-classement] war room views and the band's « Classement » button */
+.fzw-vtabs{display:flex;gap:4px;margin-left:8px}
+.fzw-vtab{min-height:44px;padding:0 18px;font:inherit;font-size:17px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);background:none;border:1px solid transparent;border-bottom:3px solid transparent;cursor:pointer}
+.fzw-vtab:hover{color:var(--white);border-color:var(--hair)}
+.fzw-vtab[aria-selected="true"]{color:var(--amber);border-bottom-color:var(--amber);background:linear-gradient(180deg,transparent,rgba(240,174,46,.1))}
+.fzw-rankbtn svg{flex:none;color:#f2c14e}
+.fzw-bacts{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:760px){.fzw-vtabs{order:3;width:100%;margin:0}.fzw-vtab{flex:1;padding:0 8px;font-size:15px}}
 /* theatre map */
 .fzw-map{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
 .fzw-map text{font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
@@ -227,6 +244,18 @@ const CSS = `
 @keyframes fzwBreath{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes fzwCont{0%,100%{opacity:.25}50%{opacity:.7}}
 @keyframes fzwSweep{to{transform:rotate(360deg)}}
+/* [front-classement] live home map: a territory that just changed hands pulses (3 times), then rests */
+.fzw-flipp{transform-box:fill-box;transform-origin:center;animation:fzwFlipP 1.5s ease-out 4 both}
+.fzw-flipp.d2{animation-delay:.5s}
+.fzw-t.is-flip .fzw-cell{animation:fzwFlipC 1.5s ease-in-out 4}
+@keyframes fzwFlipP{0%{transform:scale(.35);opacity:1}100%{transform:scale(2.1);opacity:0}}
+@keyframes fzwFlipC{0%,100%{fill-opacity:var(--fo,.5)}50%{fill-opacity:.95}}
+@media (prefers-reduced-motion:reduce){.fzw-flipp,.fzw-t.is-flip .fzw-cell{animation:none!important}.fzw-flipp{opacity:.6}}
+html.fzx-rm .fzw-flipp,html.fzx-rm .fzw-t.is-flip .fzw-cell{animation:none!important}
+.fzw-flipline{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:.06em;color:var(--white)}
+.fzw-mapbox>.fzw-flipline{position:absolute;left:12px;top:10px;z-index:3;padding:4px 12px;background:rgba(7,8,7,.82);border:1px solid var(--hair2)}
+.fzw-bmap>.fzw-flipline{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;padding:4px 10px;font-size:14px;line-height:1.2;background:rgba(7,8,7,.86);border:1px solid var(--hair2)}
+.fzw-flipline i{flex:none;width:10px;height:10px;transform:rotate(45deg);background:var(--c,#f0ae2e);box-shadow:0 0 10px var(--c,#f0ae2e)}
 /* home band */
 .fzm .fzm-play-grid>.fzw-band{grid-column:1/-1}
 @media (min-width:1181px){.fzm .fzm-play-grid>.fzw-band{grid-column:1/3;grid-row:1}.fzm .fzm-play-grid>.fzw-band~.fzm-col{grid-row:2}.fzm .fzm-play-grid>.fzw-band~.fzm-side{grid-column:3;grid-row:1/3}
@@ -483,8 +512,9 @@ function theatreSvg(st, opts) {
   for (const id of IDS) {
     const t = T[id] || { own: null, v: 0 }, hold = t.own ? clamp((t.own === 'A' ? -t.v : t.v) / 100, 0, 1) : 0;
     const op = t.own ? (compact ? 0.3 + 0.3 * hold : 0.14 + 0.22 * hold) : 1;
-    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}" data-t="${id}"${compact ? '' : ` tabindex="0" role="button" aria-label="${esc(o.names ? o.names(id) : id)}"`}>`
-      + `<path class="fzw-cell" d="${GEO.path[id]}" fill="${t.own ? fill(t.own) : `url(#${uid}-hatch)`}" fill-opacity="${op.toFixed(2)}" stroke="#050605" stroke-opacity=".55" stroke-width="3"/>`
+    const fl = o.flips && o.flips.has(id);       // [front-classement] just changed hands: the cell flashes
+    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}${fl ? ' is-flip' : ''}" data-t="${id}" data-own="${t.own || ''}"${compact ? '' : ` tabindex="0" role="button" aria-label="${esc(o.names ? o.names(id) : id)}"`}>`
+      + `<path class="fzw-cell" d="${GEO.path[id]}" fill="${t.own ? fill(t.own) : `url(#${uid}-hatch)`}" fill-opacity="${op.toFixed(2)}" style="--fo:${op.toFixed(2)}" stroke="#050605" stroke-opacity=".55" stroke-width="3"/>`
       + `<path d="${GEO.path[id]}" fill="none" stroke="#e9e1c9" stroke-opacity=".16" stroke-width="1" pointer-events="none"/>`;
     if (t.c && !t.cap) { const att = (t.att || []).filter(s => s !== t.own); const s = att.length === 1 ? att[0] : t.own ? (t.own === 'A' ? 'B' : 'A') : null; if (s) cells += `<path d="${GEO.path[id]}" fill="url(#${uid}-s${s})" fill-opacity=".3" pointer-events="none"/>`; }
     cells += '</g>';
@@ -544,6 +574,17 @@ function theatreSvg(st, opts) {
       const c = t.own ? fill(t.own) : '#c9c2ab';
       sites += `<path d="M${x} ${y - 7}L${x + 7} ${y}L${x} ${y + 7}L${x - 7} ${y}Z" fill="${c}" stroke="#0b0e0b" stroke-width="2"/>`;
     }
+    if (o.flips && o.flips.has(id) && t.own) sites += `<circle class="fzw-flipp" cx="${x}" cy="${y}" r="46" fill="none" stroke="${fill(t.own)}" stroke-width="7"/><circle class="fzw-flipp d2" cx="${x}" cy="${y}" r="46" fill="none" stroke="#fff6dc" stroke-width="4"/>`;
+    if (compact && o.live) {       // [front-classement] the hub's live map: marker, control bar, objective of the offensive
+      if (!t.cap) {
+        const c = t.own ? fill(t.own) : '#c9c2ab', w = 96, a = clamp((100 - (t.v || 0)) / 200, 0, 1), bx = x - w / 2, by = y + 15;
+        sites += `<path d="M${x} ${y - 10}L${x + 10} ${y}L${x} ${y + 10}L${x - 10} ${y}Z" fill="${c}" stroke="#0b0e0b" stroke-width="3"/>`
+          + `<rect x="${bx - 2}" y="${by - 2}" width="${w + 4}" height="15" fill="#070807"/><rect x="${bx}" y="${by}" width="${(w * a).toFixed(1)}" height="11" fill="var(--A)"/><rect x="${(bx + w * a).toFixed(1)}" y="${by}" width="${(w * (1 - a)).toFixed(1)}" height="11" fill="var(--B)"/>`
+          + `<rect x="${(bx + w * 0.25).toFixed(1)}" y="${by - 2}" width="2" height="15" fill="#070807"/><rect x="${(bx + w * 0.75).toFixed(1)}" y="${by - 2}" width="2" height="15" fill="#070807"/>`;
+      }
+      const ob = (st.off || []).find(q => q.map === id);
+      if (ob) sites += `<g transform="translate(${x - 40} ${y - 62})"><rect width="80" height="34" fill="#f0ae2e" stroke="#070807" stroke-width="3"/><text x="52" y="27" text-anchor="middle" font-size="27" font-weight="800" fill="#17140a">×2</text><g transform="translate(5 6)" color="#17140a">${ruleSvg(ob.rule, 22)}</g></g>`;
+    }
     if (compact) continue;
     const name = (o.names ? o.names(id) : id).toUpperCase(), ly = t.cap ? y + 40 : y + 24;
     sites += `<text x="${x}" y="${ly}" text-anchor="middle" font-size="15" font-weight="800" letter-spacing="1.4" fill="#f7f0dc" stroke="#070807" stroke-width="3.4" paint-order="stroke">${esc(name)}</text>`;
@@ -592,6 +633,17 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   const dur = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? L('dh', { d, h }) : L('hm', { h, m }); };
   const st = document.createElement('style'); st.id = 'fzw-style'; st.textContent = CSS; document.head.append(st);
   const base = httpBase(net && net.url);
+  /* [front-classement] the server's clock (countdowns), the account, the ranking module */
+  let skew = 0;       // server time - this device's time, from /api/front and the ranking answers
+  const nowS = () => Date.now() + skew;
+  const ACC_KEY = 'frontzero.account';
+  const account = () => { try { const o = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); return o && typeof o.tok === 'string' && /^[A-Za-z0-9_-]{43}$/.test(o.tok) ? o : null; } catch { return null; } };
+  let RK = null, rkLoad = null;
+  function rankMod() {
+    if (RK) return Promise.resolve(RK);
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc9.6').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    return rkLoad;
+  }
 
   /* ---------- local memory ---------- */
   const mem = load();
@@ -613,13 +665,32 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
         if (r.status === 429 || r.status === 503) { clearTimeout(retryT); retryT = setTimeout(() => { fetchFront(true).then(refresh); }, 4000); return pub; }       // busy, not down
         if (!r.ok) throw new Error('http ' + r.status);
         const j = await r.json();
-        if (j && j.v === 1 && Array.isArray(j.terr)) { pub = j; pubAt = Date.now(); hasServer = true; serverOld = false; failN = 0; mem.cache = j; save(mem); }
+        if (j && j.v === 1 && Array.isArray(j.terr)) { noteFlips(pub, j); pub = j; pubAt = Date.now(); hasServer = true; serverOld = false; failN = 0; mem.cache = j; save(mem); if (Number.isFinite(j.t)) skew = j.t - Date.now(); }
         return pub;
       } catch { hasServer = false; failN++; clearTimeout(retryT); if (failN < 4) retryT = setTimeout(() => { fetchFront(true).then(refresh); }, [3000, 10000, 30000][failN - 1] || 30000); return pub; }
       finally { clearTimeout(to); fetching = null; }
     })();
     return fetching;
   }
+  /* [front-classement] live map: territories that changed hands since the last answer (or in the server's news of the last 90 s) pulse for
+     20 s, and the band says « Col Blanc capturé par FOURNAISE » for a minute. A season change is not a flip. */
+  const flips = new Map();       // territory -> { to, at (this device's time) }
+  function noteFlips(prev, next) {
+    const t = Date.now();
+    if (prev && !prev.local && Array.isArray(prev.terr) && pubAt && t - pubAt < 5 * 60e3 && !(prev.season && next.season && prev.season.id !== next.season.id)) {
+      const before = new Map(prev.terr.map(x => [x.id, x.own]));
+      for (const x of next.terr) { const b = before.get(x.id); if (b !== undefined && b !== x.own && (x.own === 'A' || x.own === 'B')) flips.set(x.id, { to: x.own, at: t }); }
+    }
+    const sk = Number.isFinite(next.t) ? next.t - t : 0;
+    for (const e of next.ev || []) if (e && e.k === 'flip' && SITES[e.map] && (e.side === 'A' || e.side === 'B') && Number.isFinite(e.t) && next.t - e.t < 90e3) { const at = e.t - sk; const had = flips.get(e.map); if (!had || had.at < at - 5000) flips.set(e.map, { to: e.side, at: Math.min(at, t) }); }
+    for (const [k, v] of flips) if (t - v.at > 120e3) flips.delete(k);
+  }
+  const pulsing = () => { const t = Date.now(), out = new Set(); for (const [k, v] of flips) if (t - v.at < 20e3) out.add(k); return out; };
+  function flipLine() {
+    let best = null; for (const [k, v] of flips) if (Date.now() - v.at < 60e3 && (!best || v.at > best.at)) best = { id: k, ...v };
+    return best ? `<div class="fzw-flipline" style="--c:${FACTIONS[best.to].main}" data-fid="front:flipline"><i aria-hidden="true"></i>${esc(L('captured', { map: mapName(best.id), f: fname(best.to) }))}</div>` : '';
+  }
+
   /* The signature of a new id comes from ONE request at a time (HTTP first): the WebSocket and HTTP never race on a fresh id,
      which the server would then see as "known id without signature". */
   let signing = null;
@@ -671,6 +742,78 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     if (!net || !net.frontOk || !net.sendFront) return;
     ensureSig().then(() => { if (net.frontOk && !signing) net.sendFront({ id: mem.id, ...(mem.sig ? { sig: mem.sig } : null), ...(side() ? { side: side() } : null) }); });       // no signature after HTTP failed: the WebSocket is the first contact
   }
+
+  /* ---------- [front-classement] the account's front identity ----------
+     Signed in: POST /api/front/link with the session; the server answers the identity this account plays with (its own, or this page's when it
+     had none yet) and this page switches to it (its guest identity is kept aside in mem.guest). Signed out: back to the guest identity. */
+  let linking = null, linkedTok = '', rankOff = false;
+  const tokKey = t => (t ? t.slice(0, 12) : '');
+  function linkAccount(force) {
+    const a = account();
+    if (!a) {
+      if (mem.lk) {       // signed out: this page plays as its own guest again
+        const g = mem.guest && /^[A-Za-z0-9_-]{22}$/.test(mem.guest.id) ? mem.guest : null;
+        mem.id = g ? g.id : newId(); mem.sig = g ? g.sig || null : null; mem.side = g ? g.side || null : null; mem.pend = g ? g.pend || null : null; mem.me = g ? g.me || null : null;
+        delete mem.lk; delete mem.guest; save(mem); linkedTok = ''; rankData.me = null; hello(); refresh();
+      }
+      return Promise.resolve(false);
+    }
+    if (!base || rankOff) return Promise.resolve(false);
+    if (!force && mem.lk && linkedTok === tokKey(a.tok)) return Promise.resolve(true);
+    if (linking) return linking;
+    linking = (async () => {
+      try {
+        if (!mem.lk) await ensureSig();
+        const r = await fetch(base + '/api/front/link', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + a.tok }, body: JSON.stringify(mem.lk ? {} : { id: mem.id, ...(mem.sig ? { sig: mem.sig } : null) }), credentials: 'omit', cache: 'no-store' });
+        if (r.status === 404) { rankOff = true; return false; }       // an older server: no ranking, the page keeps its identity
+        if (!r.ok) return false;
+        const j = await r.json(); if (!j || typeof j.id !== 'string' || typeof j.sig !== 'string') return false;
+        if (!mem.lk) mem.guest = { id: mem.id, sig: mem.sig, side: mem.side || null, pend: mem.pend || null, me: mem.me || null };
+        const changed = j.id !== mem.id;
+        mem.id = j.id; mem.sig = j.sig; mem.lk = a.pseudo || 1; linkedTok = tokKey(a.tok);
+        const sd = j.me && (j.me.side === 'A' || j.me.side === 'B') ? j.me.side : null;
+        if (sd) { mem.side = sd; mem.pend = null; mem.me = j.me; } else if (changed) { mem.side = null; mem.me = null; mem.pend = null; }       // a new identity for this account: it chooses its side
+        if (j.rank) { rankData.me = { ...j.rank, ...(rankData.me && rankData.me.titles ? { titles: rankData.me.titles, title: rankData.me.title } : null) }; }
+        save(mem);
+        if (changed) hello();       // the game socket plays with the account's identity from now on
+        refresh();
+        return true;
+      } catch { return false; } finally { linking = null; }
+    })();
+    return linking;
+  }
+
+  /* ---------- [front-classement] the ranking (GET /api/front/rank, /api/front/rank/me) ---------- */
+  const rankData = { rank: null, at: 0, me: null, meAt: 0 };
+  let rankFetch = null;
+  async function fetchRank(force) {
+    if (!base || rankOff) return null;
+    if (rankFetch) return rankFetch;
+    if (!force && rankData.rank && Date.now() - rankData.at < 15000) return rankData;
+    rankFetch = (async () => {
+      try {
+        const r = await fetch(base + '/api/front/rank', { cache: 'no-store', credentials: 'omit' });
+        if (r.status === 404) { rankOff = true; return null; }
+        if (r.ok) { const j = await r.json(); if (j && j.v === 1 && Array.isArray(j.top)) { rankData.rank = j; rankData.at = Date.now(); if (Number.isFinite(j.now)) skew = j.now - Date.now(); } }
+        const a = account();
+        if (a) {
+          await linkAccount();
+          const m = await fetch(base + '/api/front/rank/me', { cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + a.tok } });
+          if (m.ok) { const j = await m.json(); if (j && j.v === 1) { rankData.me = j; rankData.meAt = Date.now(); } }
+        } else rankData.me = null;
+        return rankData;
+      } catch { return rankData; } finally { rankFetch = null; }
+    })();
+    return rankFetch;
+  }
+  async function setTitle(id) {
+    const a = account(); if (!a || !base) return;
+    try {
+      const r = await fetch(base + '/api/me/titles', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + a.tok }, body: JSON.stringify({ title: id || null }), credentials: 'omit', cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); if (rankData.me) rankData.me.title = j.title || null; try { if (globalThis.FZTitles && globalThis.FZTitles.mine) globalThis.FZTitles.mine(j.title || null); } catch { /* lobby tags */ } }
+    } catch { /* kept as it was */ }
+    rankData.at = 0; fetchRank(true).then(() => { if (room && !room.hidden && view === 'rank') drawRoom(); });
+  }
   let rule = null, lastMatch = mem.last || null, shownMatch = null; void shownMatch;
   if (net && net.on) {
     net.on('front', m => {
@@ -693,7 +836,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc9.5').then(m => {
+  import('./cosmetics.js?v=rc9.6').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -709,7 +852,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
 
   /* ---------- home band ---------- */
   function seasonLine(p, short) {
-    const s = p.season || {}, now = Date.now();
+    const s = p.season || {}, now = nowS();
     const parts = [L('season', { n: s.n || 1 })];
     if (s.weeks) parts.push(L('week', { w: (s.week | 0) + 1, n: s.weeks }));
     if (s.end && !short) parts.push(L('endsIn', { d: dur(s.end - now) }));
@@ -725,18 +868,21 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     void now;
     return off.map(o => `<span class="fzw-chip">${ruleSvg(o.rule, 18)}<b>${esc(mapName(o.map))}</b><small>${esc(L('r_' + o.rule))}</small></span>`).join('');
   }
+  /** [front-classement] the « Classement » button of the band's action slot (hidden on a server without the ranking) */
+  const TROPHY = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0Z" fill="currentColor"/><path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 13h4v4h-4zM7 20h10v2H7z" fill="currentColor"/></svg>';
+  const rankBtn = () => (rankOff || serverOld ? '' : `<button type="button" class="fzw-btn ghost noarrow fzw-rankbtn" data-fid="front:rank">${TROPHY}<span>${esc(L('rankBtn'))}</span></button>`);
   function bandHtml() {
     const p = state(), s = side(), me = mem.me, f = s ? FACTIONS[s] : null;
     const status = serverOld ? L('oldServer') : hasServer === false ? (pub ? L('offline') : L('waiting')) : seasonLine(p, !bandCompact);       // [menus-0112] the hub's banner gives the season's countdown too
     // [menus-0112] the actions sit in .fzw-bacts: room for a second entry (a season « Classement » is planned by another agent; not built here)
     const right = f
-      ? `<div class="fzw-me">${emblem(f, 44, true)}<div><b style="color:${f.main}">${esc(f.name)}</b>${me && me.pts !== undefined ? esc(L('pts', { n: fmt(me.pts) })) : esc(L('yourSide'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn" data-fid="front:open">${esc(bandCompact ? L('seeFront') : L('open'))}</button></div>`
-      : `<div class="fzw-me"><div><b>${esc(L('noSide'))}</b>${esc(L('choose'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn fzw-invite" data-fid="front:pick">${esc(bandCompact ? L('joinFront') : L('pickNow'))}</button></div>`;
-    return `<div class="fzw-bmap">${theatreSvg(p, { compact: true, uid: 'fzb', label: L, noFx: bandCompact })}</div>`       // the hub's compact band: still map (no 10 Hz overlay), the war room keeps the live one
+      ? `<div class="fzw-me">${emblem(f, 44, true)}<div><b style="color:${f.main}">${esc(f.name)}</b>${me && me.pts !== undefined ? esc(L('pts', { n: fmt(me.pts) })) : esc(L('yourSide'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn" data-fid="front:open">${esc(bandCompact ? L('seeFront') : L('open'))}</button>${rankBtn()}</div>`
+      : `<div class="fzw-me"><div><b>${esc(L('noSide'))}</b>${esc(L('choose'))}</div></div><div class="fzw-bacts" data-slot="front-actions"><button type="button" class="fzw-btn fzw-invite" data-fid="front:pick">${esc(bandCompact ? L('joinFront') : L('pickNow'))}</button>${rankBtn()}</div>`;       // [front-classement] « Classement » second in the slot (the main action stays first)
+    return `<div class="fzw-bmap" data-fid="front:homemap">${theatreSvg(p, { compact: true, uid: 'fzb', label: L, noFx: bandCompact, live: true, flips: pulsing() })}${flipLine()}</div>`       // the flip line sits on the picture: the row keeps its height (fixed home)       // the hub's compact band: no 10 Hz overlay; [front-classement] live: owners, control bars, objectives, flips (refreshed every 10 s while on screen)
       + `<div class="fzw-bmid"><div class="fzw-bhead"><b>${esc(L('title'))}</b>${hasServer && !serverOld ? `<span class="fzw-live">${esc(L('live'))}</span>` : ''}<span>${esc(status)}</span></div>`
       + (bandCompact ? `<p class="fzw-bpitch">${esc(L('pitch'))}</p>` : '')
       + `<div class="fzw-tug"><span class="fzw-tug-side is-a">${emblem(FACTIONS.A, 26)}${esc(FACTIONS.A.name)} <small>${p.sides ? p.sides.A.terr : 0}</small></span>${tugBar(p)}<span class="fzw-tug-side is-b">${emblem(FACTIONS.B, 26)}${esc(FACTIONS.B.name)} <small>${p.sides ? p.sides.B.terr : 0}</small></span></div>`
-      + ((p.off || []).length ? `<div class="fzw-offline"><b>${esc(L('offensive'))} ×2</b>${p.season && p.season.wEnd ? `<small>${esc(L('endsIn', { d: dur(p.season.wEnd - Date.now()) }))}</small>` : ''}</div><div class="fzw-chips">${offChips(p, 2)}</div>` : '')
+      + ((p.off || []).length ? `<div class="fzw-offline"><b>${esc(L('offensive'))} ×2</b>${p.season && p.season.wEnd ? `<small>${esc(L('endsIn', { d: dur(p.season.wEnd - nowS()) }))}</small>` : ''}</div><div class="fzw-chips">${offChips(p, 2)}</div>` : '')
       + (lastMatch && Date.now() - lastMatch.at < 6 * 36e5 && lastMatch.pts > 0 ? `<div class="fzw-note">${esc(L('lastContrib', { p: '+' + fmt(lastMatch.pts), map: mapName(lastMatch.map) }))}</div>` : bandSolo ? `<div class="fzw-note">${esc(L('soloNote'))}</div>` : '')
       + `</div><div class="fzw-bright">${right}</div>`;
   }
@@ -749,7 +895,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     let band = grid.querySelector(':scope>.fzw-band');
     if (!band) {
       band = document.createElement('div'); band.className = 'fzw-band'; band.setAttribute('data-fid', 'front:band'); band.tabIndex = 0; band.setAttribute('role', 'button');
-      band.addEventListener('click', e => { const b = e.target.closest('[data-fid]'); sfx(); if ((b && b.dataset.fid === 'front:pick') || !side()) openPick(); else openRoom(); });
+      band.addEventListener('click', e => { const b = e.target.closest('[data-fid]'); sfx(); if (b && b.dataset.fid === 'front:rank') openRoom(null, 'rank'); else if ((b && b.dataset.fid === 'front:pick') || !side()) openPick(); else openRoom(null, 'map'); });
       band.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === band) { e.preventDefault(); band.click(); } });
       grid.prepend(band);
       band.innerHTML = bandHtml(); band.dataset.k = bandKey();
@@ -759,7 +905,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     band.setAttribute('aria-label', L('open'));
   }
   let bandSolo = false, bandCompact = false;
-  const bandKey = () => [li(), bandSolo, bandCompact, side(), pub ? pub.rev || pub.t : 0, hasServer, serverOld, mem.me ? mem.me.pts : '', lastMatch ? lastMatch.at : 0].join('|');
+  const bandKey = () => [li(), bandSolo, bandCompact, side(), pub ? pub.rev || pub.t : 0, hasServer, serverOld, mem.me ? mem.me.pts : '', lastMatch ? lastMatch.at : 0, rankOff, [...pulsing()].join(), flipLine().length, Math.floor(nowS() / 300e3)].join('|');       // every 5 min: the countdown
   /* first use (rc8): no window that opens by itself any more (in rc7 it stole the focus of the room-code field when the player typed at once).
      The band's CHOISIR UN CAMP button pulses instead (.fzw-invite, transform/opacity only), until a side is chosen. */
   function maybeAutoPick(root) { void root; }
@@ -776,20 +922,33 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     try { const b = document.querySelector('.fzw-band'); if (b && b.dataset.k !== bandKey()) { b.innerHTML = bandHtml(); b.dataset.k = bandKey(); } } catch (e) { console.warn('[front] refresh', e); }
     if (room && !room.hidden) drawRoom();
     grantRewards();
+    maybeAnnounce();
   }
-  setTimeout(() => { fetchFront().then(refresh); if (mem.sig || side()) postMe(side() && !mem.side ? { side: side() } : {}); }, 1500);
-  setInterval(() => { if (document.hidden || (engine && (engine.running || engine.loading))) return; const vis = (room && !room.hidden) || !!document.querySelector('.fzw-band'); if (vis) fetchFront(!!(room && !room.hidden)).then(refresh); }, 30000);
+  setTimeout(() => { fetchFront().then(refresh); linkAccount().finally(() => { if (mem.sig || side()) postMe(side() && !mem.side ? { side: side() } : {}); }); }, 1500);
+  setTimeout(() => { if (!rankData.rank && !(engine && (engine.running || engine.loading))) fetchRank(false).then(() => refresh()); }, 4500);       // a server without the ranking: the « Classement » button goes (404)
+  /* [front-classement] sign-in / sign-out of this page (or a rotated session): the account's identity is fetched again (cheap: the same answer) */
+  let acctKey = (() => { const a = account(); return a ? tokKey(a.tok) : ''; })();
+  setInterval(() => {
+    if (document.hidden || (engine && (engine.running || engine.loading))) return;
+    const a = account(), k = a ? tokKey(a.tok) : '';
+    if (k === acctKey) return;
+    acctKey = k; rankData.me = null; rankData.at = 0;
+    linkAccount(true).then(() => { if (room && !room.hidden && view === 'rank') fetchRank(true).then(() => drawRoom()); });
+  }, 4000);
+  /* [front-classement] live: every 10 s while the home band or the war room is on screen (never in a match, never in a hidden tab) */
+  setInterval(() => { if (document.hidden || (engine && (engine.running || engine.loading))) return; const b = document.querySelector('.fzw-band'), vis = (room && !room.hidden) || !!(b && b.getClientRects().length); if (vis) fetchFront(true).then(refresh); }, 10000);
   if (i18n && i18n.on) i18n.on('change', () => { refresh(); if (pick && !pick.hidden) drawPick(); });
 
   /* ---------- war room ---------- */
-  let room = null, sel = null, roomTimer = 0, hovId = null;
+  let room = null, sel = null, roomTimer = 0, hovId = null, view = 'map', cdTimer = 0;       // view: 'map' | 'rank' [front-classement]
   /** The territory under the pointer gets its outline in the overlay (only that small layer repaints). */
   function hoverAt(t) {
     const c = t && t.closest ? t.closest('.fzw-mapbox .fzw-t') : null, id = c ? c.dataset.t : null;
     if (id === hovId) return; hovId = id; paintHover();
   }
   function paintHover() { const h = room && room.querySelector('.fzw-mapbox .fzw-hov'); if (h) h.setAttribute('d', hovId && GEO.path[hovId] ? GEO.path[hovId] : 'M0 0'); }
-  function openRoom(focus) {
+  function openRoom(focus, v) {
+    if (v === 'map' || v === 'rank') view = v;
     if (!room) {
       room = document.createElement('div'); room.className = 'fzw'; room.id = 'fz-front'; room.setAttribute('role', 'dialog'); room.setAttribute('aria-modal', 'true'); room.tabIndex = -1; room.hidden = true;
       document.body.append(room);
@@ -801,10 +960,67 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     if (focus) sel = focus;
     room.hidden = false; drawRoom(); fetchFront(true).then(refresh);
     if (side() && !mem.side) postMe({ side: side() }); else if (Date.now() - meAt > 30000) postMe({});       // personal figures, at most twice a minute
-    clearInterval(roomTimer); roomTimer = setInterval(() => { if (!room.hidden && !document.hidden) fetchFront(true).then(refresh); }, 20000);
+    clearInterval(roomTimer); roomTimer = setInterval(() => { if (!room.hidden && !document.hidden && view === 'rank') fetchRank(true).then(() => { if (!room.hidden && view === 'rank') drawRoom(); }); }, 20000);       // the map itself follows the 10 s live refresh
+    if (view === 'rank') showRank();
     try { room.focus({ preventScroll: true }); } catch { /* optional */ }
   }
-  function closeRoom() { if (!room) return; room.hidden = true; room.textContent = ''; clearInterval(roomTimer); const b = document.querySelector('.fzw-band'); if (b) try { b.focus({ preventScroll: true }); } catch { /* optional */ } }
+  function closeRoom() { if (!room) return; room.hidden = true; room.textContent = ''; clearInterval(roomTimer); clearInterval(cdTimer); cdTimer = 0; const b = document.querySelector('.fzw-band'); if (b) try { b.focus({ preventScroll: true }); } catch { /* optional */ } }
+  /** [front-classement] the CLASSEMENT view: its module, then the data, then the 1 s countdown (only while it is on screen) */
+  function showRank() {
+    rankMod().then(() => { if (room && !room.hidden && view === 'rank') drawRoom(); });
+    fetchRank(true).then(() => { if (room && !room.hidden && view === 'rank') drawRoom(); });
+    clearInterval(cdTimer);
+    cdTimer = setInterval(() => {
+      if (!room || room.hidden || view !== 'rank') { clearInterval(cdTimer); cdTimer = 0; return; }
+      if (document.hidden || !RK) return;
+      const el = room.querySelector('.fzk-cd'); if (!el) return;
+      el.innerHTML = RK.cdHtml(Number(el.dataset.end) - nowS(), L);
+    }, 1000);
+  }
+  function setView(v) {
+    if (v === view) return;
+    view = v; drawRoom();
+    if (v === 'rank') showRank(); else { clearInterval(cdTimer); cdTimer = 0; }
+    const t = room && room.querySelector(`.fzw-vtab[data-v="${v}"]`); if (t) try { t.focus({ preventScroll: true }); } catch { /* optional */ }
+  }
+  /* ---------- [front-classement] season-end announcements: everyone once per season, the top 3 their own (also when they sign in later) ---------- */
+  let annBusy = false;
+  async function maybeAnnounce() {
+    if (annBusy || !pub || pub.local || serverOld || rankOff) return;
+    if (engine && (engine.running || engine.loading)) return;
+    const hist = pub.hist || [], h = hist.length ? hist[hist.length - 1] : null;
+    if (!h || !Array.isArray(h.pod) || !h.id) return;
+    const a = account(), chk = h.id + '|' + (a ? tokKey(a.tok) : '');
+    const needAll = mem.ann !== h.id, needMe = !!a && mem.annMe !== h.id && mem.annChk !== chk;
+    if (!needAll && !needMe) return;
+    if (!h.end || nowS() - h.end > 10 * 864e5) { mem.ann = h.id; mem.annChk = chk; save(mem); return; }       // too old to be news
+    if (!menuRoot || !menuRoot.querySelector('.fzm') || document.querySelector('.fzk-ann')) return;
+    annBusy = true;
+    try {
+      const m = await rankMod(); if (!m) return;
+      let mine = null, pend = [];
+      if (a) { await fetchRank(true); const me = rankData.me; if (me && me.last && me.last.id === h.id) { mine = { r: me.last.r }; pend = me.pend || []; } mem.annChk = chk; }
+      if (engine && (engine.running || engine.loading)) return;
+      if (mine && mem.annMe !== h.id) { mem.annMe = h.id; mem.ann = h.id; save(mem); showAnnounce(h, mine, pend); }
+      else if (mem.ann !== h.id) { mem.ann = h.id; save(mem); showAnnounce(h, null, []); }
+      else save(mem);
+    } catch (e) { console.warn('[front] announcement', e); } finally { annBusy = false; }
+  }
+  function showAnnounce(h, mine, pend) {
+    if (!RK) return;
+    const box = document.createElement('div'); box.className = 'fzk-ann';
+    box.innerHTML = RK.announceHtml(h, pub && pub.season, mine, L, (i18n && i18n.lang) || 'fr', nowS(), pend);
+    const done = () => { box.remove(); try { if (back && back.isConnected) back.focus({ preventScroll: true }); } catch { /* optional */ } };
+    const back = document.activeElement;
+    box.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; sfx(); done(); if (b.dataset.act === 'ann-rank') openRoom(null, 'rank'); });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } });
+    document.body.append(box);
+    const f = box.querySelector('[data-act="ann-rank"]'); if (f) try { f.focus({ preventScroll: true }); } catch { /* optional */ }
+  }
+  function signInOpen() {       // the account panel (account-ui.js): its entry on the home screen or in the top bar
+    const b = document.querySelector('[data-fid="acct:open"]') || document.querySelector('.fzacc-chip') || document.querySelector('[data-fid="acct:chip"]');
+    if (b) { try { b.click(); } catch { /* optional */ } }
+  }
   function select(id) { sel = id; sfx(); drawRoom(); const g = room.querySelector(`.fzw-t[data-t="${CSS_ESC(id)}"]`); if (g) try { g.focus({ preventScroll: true }); } catch { /* optional */ } }
   const CSS_ESC = s => String(s).replace(/[^a-z0-9-]/gi, '');
   function ctlBar(v, extra) {
@@ -831,7 +1047,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   const keyLabel = () => { try { return settings && settings.keyLabel ? settings.keyLabel(settings.get('keys.flashlight')) : 'L'; } catch { return 'L'; } };
   const ruleDesc = r => L('d_' + r, { k: keyLabel() });
   function offBannerHtml(p) {
-    const now = Date.now(), off = p.off || [];
+    const now = nowS(), off = p.off || [];
     if (!off.length) return '';
     return `<section class="fzw-off" data-fid="front:offensive"><div class="fzw-offh"><b>${esc(L('offensive'))}</b><span>${p.season && p.season.wEnd ? esc(L('endsIn', { d: dur(p.season.wEnd - now) })) : ''}</span></div>`
       + off.map(o => `<div class="fzw-obj" data-act="sel" data-map="${esc(o.map)}"><img src="map-shots/${encodeURIComponent(o.map)}.webp" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph'}))"><div><b>${esc(mapName(o.map))}</b><span>${ruleSvg(o.rule, 16)} ${esc(L('r_' + o.rule))} <em>×2</em></span><small>${esc(ruleDesc(o.rule))}</small></div></div>`).join('')
@@ -851,7 +1067,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     return '';
   }
   function sideHtml(p) {
-    const s = side(), f = s ? FACTIONS[s] : null, me = mem.me, now = Date.now();
+    const s = side(), f = s ? FACTIONS[s] : null, me = mem.me, now = nowS();
     if (!f) return `<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('yourSide'))}</h3><p class="fzw-note" style="font-size:17px;color:var(--sand)">${esc(L('chooseSub'))}</p><button type="button" class="fzw-btn" data-act="pick">${esc(L('pickNow'))}</button></section>`;
     let sw = '';
     if (me && me.side === s) {
@@ -882,16 +1098,27 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   const primaryName = () => { try { return String(profile.data.primary || '').toUpperCase(); } catch { return ''; } };
   function drawRoom() {
     if (!room || room.hidden) return;
-    const p = state(), scrollers = [...room.querySelectorAll('.fzw-body')].map(x => x.scrollTop);
+    const p = state(), SC = '.fzw-body,.fzk,.fzk-list', scrollers = [...room.querySelectorAll(SC)].map(x => x.scrollTop), was = room.dataset.v;
     const status = serverOld ? L('oldServer') : hasServer === false ? (pub ? L('offline') : L('waiting')) : '';
     room.setAttribute('aria-label', L('title'));
-    const feed = (p.ev || []).slice().reverse().slice(0, 8).map(e => `<li>${evIcon(e)}<div>${esc(evText(e))}<small>${e.t ? esc(L('ago', { d: dur(Date.now() - e.t) })) : ''}</small></div></li>`).join('');
-    room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2><div class="fzw-season"><b>${esc(seasonLine(p))}</b>${p.season && p.season.twist && p.season.twist !== 'none' ? `<span>${esc(L('tw_' + p.season.twist))}</span>` : ''}${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>`
+    if (rankOff && view === 'rank') view = 'map';
+    const tabs = rankOff || serverOld ? '' : `<div class="fzw-vtabs" role="tablist" aria-label="${esc(L('title'))}">${['map', 'rank'].map(v => `<button type="button" role="tab" class="fzw-vtab" data-act="view" data-v="${v}" data-fid="front:view:${v}" aria-selected="${view === v ? 'true' : 'false'}">${esc(L(v === 'map' ? 'open' : 'rankBtn'))}</button>`).join('')}</div>`;
+    if (view === 'rank') {       // [front-classement] CLASSEMENT (front-rank-ui.js)
+      const a = account(), av = (() => { try { return profile && profile.data && typeof profile.data.av === 'string' ? profile.data.av : null; } catch { return null; } })();
+      const body = RK ? RK.rankHtml({ rank: rankData.rank, me: rankData.me, signedIn: !!a, side: side(), off: rankOff, now: nowS(), lang: (i18n && i18n.lang) || 'fr', pseudo: a ? a.pseudo || null : null, av }, L) : `<div class="fzk"><p class="fzk-empty">${esc(L('waiting'))}</p></div>`;
+      room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2>${tabs}<div class="fzw-season"><b>${esc(seasonLine(p))}</b>${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>` + body;
+      room.dataset.v = 'rank';
+      if (was === 'rank') room.querySelectorAll(SC).forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
+      return;
+    }
+    const feed = (p.ev || []).slice().reverse().slice(0, 8).map(e => `<li>${evIcon(e)}<div>${esc(evText(e))}<small>${e.t ? esc(L('ago', { d: dur(nowS() - e.t) })) : ''}</small></div></li>`).join('');
+    room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2>${tabs}<div class="fzw-season"><b>${esc(seasonLine(p))}</b>${p.season && p.season.twist && p.season.twist !== 'none' ? `<span>${esc(L('tw_' + p.season.twist))}</span>` : ''}${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>`
       + `<div class="fzw-body"><div class="fzw-col">${sideHtml(p)}${scoreHtml(p)}${rewardHtml()}</div>`
-      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L })}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span></div></div>`
-      + `<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('how'))}</h3><ul class="fzw-how"><li>${esc(L('how1'))}</li><li>${esc(L('how2'))}</li><li>${esc(L('how3'))}</li><li>${esc(L('how4'))}</li></ul></section></div>`
+      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${flipLine()}${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L, flips: pulsing() })}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span></div></div>`
+      + `<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('how'))}</h3><ul class="fzw-how"><li>${esc(L('how1'))}</li><li>${esc(L('how2'))}</li><li>${esc(L('how3'))}</li><li>${esc(L('how4'))}</li><li>${esc(L('how5'))}</li></ul></section></div>`
       + `<div class="fzw-col">${offBannerHtml(p)}${detailHtml(p)}<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('news'))}</h3><ul class="fzw-feed">${feed || `<li><span></span><div>${esc(L('waiting'))}</div></li>`}</ul></section></div></div>`;
-    room.querySelectorAll('.fzw-body').forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
+    if (was !== 'rank') room.querySelectorAll(SC).forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
+    room.dataset.v = 'map';
     paintHover();       // the 20 s refresh rebuilds the map: the outline stays on the territory under the pointer
   }
   async function onRoomClick(e) {
@@ -905,6 +1132,9 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (a === 'play') return playMap(act.dataset.map);
       if (a === 'switch') return askSwitch();
       if (a === 'apply') { try { const w = profile.data.primary; if (profile.equipFin && profile.equipFin(w, act.dataset.fin)) act.textContent = '✓'; } catch { /* optional */ } return; }
+      if (a === 'view') return setView(act.dataset.v === 'rank' ? 'rank' : 'map');       // [front-classement]
+      if (a === 'signin') return signInOpen();
+      if (a === 'title') return setTitle(act.dataset.title || null);
       return;
     }
     if (cell) select(cell.dataset.t);
@@ -1030,7 +1260,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc9.5').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc9.6').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1089,7 +1319,10 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     }
   }, 100);
 
-  const api = { openRoom, openPick, side: () => side(), get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
+  /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc9.6').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+
+  const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
   try { globalThis.FZFront = api; } catch { /* menu-flow.js only uses it for its first-visit hint */ }
   return api;
 }

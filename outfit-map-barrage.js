@@ -7,8 +7,8 @@
 // radio on the chest strap; work trousers with tape and knee darts, rubber-soled boots. Not a climber of the high mountains, not a caver. No insignia,
 // name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, radio, lensFrame } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, radio, lensFrame, hipSkin } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'barrage', MAP_NAME = 'Barrage d’Aiguenoire';
 // ---------------------------------------------------------------- colourways (the map's own palette first: dark wet rock and black water, weathered
@@ -143,7 +143,7 @@ function harness(m) {
   // leg loops (padded), bridges up into the quick link, elastic risers at the back
   for (const s of [-1, 1]) {
     const TH = s < 0 ? B.THL : B.THR, lg = leg(s), yl = a => .768 + .012 * Math.cos(a) + .006 * Math.sin(s * a);
-    strapAlong(m, Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU; return lg(a, yl(a), .009); }), .042, .009, (x, y, z) => [x - s * .1, 0, z - .004], { slot: S.PLATE2, skin: TH, closed: true, n: m.seg(22, 8) });
+    strapAlong(m, Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU; return lg(a, yl(a), .009); }), .042, .009, (x, y, z) => [x - s * .1, 0, z - .004], { slot: S.PLATE2, skin: hipSkin, closed: true, n: m.seg(22, 8) });
     const f0 = lg(-s * .55, yl(-s * .55), .015), bsk = (x, y) => { const k = sstep(.9, .8, y); return k <= 0 ? [P2, 1] : k >= 1 ? [TH, 1] : [P2, 1 - k, TH, k]; };
     strapAlong(m, [f0, [f0[0] * .8, .83, -.155], [s * .016, .875, -.17], mlAt(s < 0 ? .3 : .7, .039), mlAt(s < 0 ? .36 : .64, .027)], .022, .0045, (x, y, z) => [x * .2, .1, -1], { slot: S.PLATE2, skin: bsk, n: m.seg(10, 4) });
     const b0 = lg(s * 2.7, yl(s * 2.7), .012);

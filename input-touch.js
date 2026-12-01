@@ -141,13 +141,19 @@ export function createTouch(ctx) {
 
   /* ---------- layout ---------- */
   let vw = innerWidth, vh = innerHeight, base = 52;
+  /* safe areas (notch, Dynamic Island, home indicator): --sai-* (env() with a 0 fallback, set in mobile-ui.js / engine-hud.js) read through a hidden probe */
+  const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--sai-t,0px) var(--sai-r,0px) var(--sai-b,0px) var(--sai-l,0px)';
+  document.body.appendChild(probe);
+  let sa = { t: 0, r: 0, b: 0, l: 0 };
+  const readSafe = () => { const c = getComputedStyle(probe); sa = { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 }; };
   const lay = (id, src) => { const b = BTN.find(x => x.id === id), v = (src || T.layout)[id]; return v || b.def; };
   function geom(id, src) {
     const [x, y, s] = lay(id, src), size = Math.round((id === 'stick' ? base * 1.9 : base) * s), m = 4;
-    const cx = clamp(x * vw, size / 2 + m, vw - size / 2 - m), cy = clamp(y * vh, size / 2 + m, vh - size / 2 - m);
+    const sw = Math.max(80, vw - sa.l - sa.r), sh = Math.max(80, vh - sa.t - sa.b);       // the layout fractions spread over the safe rectangle
+    const cx = clamp(sa.l + x * sw, sa.l + size / 2 + m, vw - sa.r - size / 2 - m), cy = clamp(sa.t + y * sh, sa.t + size / 2 + m, vh - sa.b - size / 2 - m);
     return { cx, cy, size };
   }
-  const measure = () => { vw = innerWidth; vh = innerHeight; base = clamp(Math.min(vh, vw) * 0.135, 46, 74); };
+  const measure = () => { vw = innerWidth; vh = innerHeight; readSafe(); base = clamp(Math.min(vh - sa.t - sa.b, vw - sa.l - sa.r) * 0.135, 46, 74); };
 
   /* ---------- DOM ---------- */
   const root = document.createElement('div'); root.id = 'ftc'; root.hidden = true; root.setAttribute('aria-hidden', 'true');
@@ -402,7 +408,9 @@ export function createTouch(ctx) {
   for (const ev of ['matchStart', 'matchEnd', 'quit', 'pause', 'loading', 'fatal']) E.on(ev, () => { if (ev === 'matchStart' || ev === 'matchEnd' || ev === 'quit') resetMatchState(); refresh(); });
   E.on('matchStart', () => { measureHud(); fsTried = false; });
   E.on('pause', v => { if (v) releaseAll(); else if (aimOn && !T.aimHold) set('aim', true); });
-  addEventListener('resize', () => { if (shown) place(root, els); measureHud(); });
+  const relayout = () => { measureHud(); if (shown) place(root, els); };
+  addEventListener('resize', relayout); addEventListener('orientationchange', () => { for (const ms of [60, 300, 800]) setTimeout(relayout, ms); });
+  try { if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout); } catch { /* old browser */ }
   addEventListener('blur', () => { if (shown) releaseAll(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && shown) releaseAll(); });
   ctx.on(w => { if (w === 'touch.alpha') applyAlpha(); refresh(); });
@@ -445,12 +453,12 @@ export function createTouch(ctx) {
     host.addEventListener('pointerdown', e => {
       const d = e.target.closest && e.target.closest('.ftc-b, .ftc-stick'); if (!d || !host.contains(d)) return;
       e.preventDefault(); sel = d.dataset.id; paintSel();
-      const v = cur(sel); drag = { id: sel, pid: e.pointerId, ox: e.clientX - v[0] * innerWidth, oy: e.clientY - v[1] * innerHeight };
+      const v = cur(sel); drag = { id: sel, pid: e.pointerId, ox: e.clientX - (sa.l + v[0] * Math.max(80, innerWidth - sa.l - sa.r)), oy: e.clientY - (sa.t + v[1] * Math.max(80, innerHeight - sa.t - sa.b)) };
       try { host.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     });
     host.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.pid) return; e.preventDefault();
-      const v = cur(drag.id); v[0] = clamp((e.clientX - drag.ox) / innerWidth, 0, 1); v[1] = clamp((e.clientY - drag.oy) / innerHeight, 0, 1); work[drag.id] = v; redraw();
+      const v = cur(drag.id); v[0] = clamp((e.clientX - drag.ox - sa.l) / Math.max(80, innerWidth - sa.l - sa.r), 0, 1); v[1] = clamp((e.clientY - drag.oy - sa.t) / Math.max(80, innerHeight - sa.t - sa.b), 0, 1); work[drag.id] = v; redraw();
     });
     const up = e => { if (drag && e.pointerId === drag.pid) { drag = null; } };
     host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);

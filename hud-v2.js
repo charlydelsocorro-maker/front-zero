@@ -503,7 +503,8 @@ export function install({ engine: E, settings, i18n, hudRoot, theme }) {
       const b = d.querySelector('b'), img = d.querySelector('img'); if (!b || !img) continue;
       const n = parseInt(String(b.textContent).replace(/[^0-9]/g, ''), 10) || 0;
       const g = /gear-([a-z0-9]+)\.webp/.exec(img.getAttribute('src') || ''), it = g && items ? items[g[1]] : null;
-      const c = Math.max(1, Math.min(8, (it && it.carry) || Math.max(1, n)));
+      const gdm = globalThis.FZGearData, cm = g && gdm && gdm.carryOf ? gdm.carryOf(g[1], I.P && I.P.cls && I.P.cls.id) : 0;       // [medic] the Médic carries one more medical item
+      const c = Math.max(1, Math.min(8, cm || (it && it.carry) || Math.max(1, n)));
       if (c !== ch.c) { ch.c = c; ch.u.style.setProperty('--c', String(c)); }
       const f = Math.max(0, Math.min(Q, Math.round(n / c * Q))); if (f !== ch.f) { ch.f = f; ch.s.style.transform = SCALE[f]; }
     }

@@ -4,8 +4,8 @@
 // hip belt) carrying a fire shelter case, two water bottles and a combination axe-hoe tool; leather gloves, tall logger boots.
 // No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'val-cendre', MAP_NAME = 'Val de Cendre';
 // ---------------------------------------------------------------- colourways (the map's own palette first)
@@ -89,7 +89,7 @@ function trousers(m) {
 function pack(m) {
   // the pack: a padded body low on the back, the fire shelter case under it, a bottle on each side
   const back = (u, v, h) => shirt(Math.PI + u, v, h + .006);
-  panel(m, back, -.62, .62, 1.06, 1.34, { t: .055, nu: 10, nv: 6, slot: S.ACCENT, skin: C, edge: .12, round: .55, dome: .01, out: (x, y, z) => [x * .3, 0, z] });
+  panel(m, back, -.62, .62, 1.06, 1.34, { t: .055, nu: 10, nv: 6, slot: S.ACCENT, skin: torsoSkin, edge: .12, round: .55, dome: .01, out: (x, y, z) => [x * .3, 0, z] });
   softPouch(m, .25, .095, .066, bodyFrame(hips(Math.PI, .935, .004), Math.PI), { slot: S.ACCENT, flapSlot: S.ACCENT, skin: B.PEL, flap: .4, tab: true, tabSlot: S.PLATE2, bulge: .06 });
   for (const s of [-1, 1]) { const a = Math.PI - s * 1.05, F = bodyFrame(hips(a, .96, .05), a); m.revolve([[0, .085], [.012, .085], [.013, .075], [.033, .06], [.034, -.06], [.03, -.07], [0, -.07]], { sides: m.keep(1) ? 14 : 7, slot: S.METAL, skin: B.PEL, m: F, crease: 50 }); m.revolve([[.0, .095], [.015, .095], [.016, .083]], { sides: 10, slot: S.RUBBER, skin: B.PEL, m: F }); m.revolve([[.036, .03], [.037, -.065], [.033, -.074]], { sides: m.keep(1) ? 14 : 7, slot: S.ACCENT, skin: B.PEL, m: F, crease: 50 }); }
   // harness: padded yoke straps over the shoulders, chest strap, hip belt under the shirt hem

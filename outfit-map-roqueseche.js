@@ -4,8 +4,8 @@
 // pocket, elastic braces crossing at the back, wading belt), long rubber gauntlets, a probing pole with a hook slung across the back, a canvas
 // bag with a water bottle on the hip. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips, canteen } from './outfit-maps-lib.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips, canteen } from './outfit-maps-lib.js?v=rc9.6';
 
 export const MAP_ID = 'roqueseche', MAP_NAME = 'Roquesèche';
 // ---------------------------------------------------------------- colourways (the map's own palette first; the dark waders keep it readable on pale stone)
@@ -73,7 +73,7 @@ function shirtBody(m) {
     padSweep(m, Array.from({ length: 25 }, (_, i) => sleeve(s)(i / 24 * TAU, .984, .001)), .044, .017, (x, y, z) => [x - s * .2, 0, z], { slot: S.CLOTH, skin: s < 0 ? B.FAL : B.FAR, e: 2.3, puff: .35, ends: false, k: 14, step: .012 });
     bandOn(m, (a, y, h) => sleeve(s)(a, y, h), 1.3, .034, { n: 16, slot: S.TEAM, skin: s < 0 ? B.UAL : B.UAR, out: (x, y, z) => [x - s * .2, 0, z] });
     // long rubber gauntlet: flared cuff from the wrist to mid-forearm
-    m.revolve([[.0525, .02], [.057, -.012], [.061, -.04], [.0645, -.056], [.0663, -.0625], [.0662, -.0668], [.0638, -.0692], [.0608, -.0672], [.0592, -.0605], [.0575, -.048]], { sides: m.keep(1) ? 28 : 9, slot: S.PLATE2, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .89, .03), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 80 });
+    m.revolve([[.0525, .02], [.057, -.012], [.061, -.04], [.0645, -.056], [.0663, -.0625], [.0662, -.0668], [.0638, -.0692], [.0608, -.0672], [.0592, -.0605], [.0575, -.048]], { sides: m.keep(1) ? 28 : 9, slot: S.PLATE2, skin: (x, y) => blend2(s < 0 ? B.HAL : B.HAR, s < 0 ? B.FAL : B.FAR, y, .895, .012), m: T(s * .2, .885, 0, Math.PI, 0, 0, 1, 1, 1.04), crease: 80 });
   }
 }
 
@@ -138,7 +138,7 @@ function detail(m) {
   for (const s of [-1, 1]) stud(m, shirt(s * .3, 1.44, .003), [Math.sin(s * .3), 0, -1], { skin: torsoSkin, r: .0038, slot: S.CLOTH });
 }
 const DETAIL_PARTS = [detail,
-  m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE2 }); },
+  m => { for (const s of [-1, 1]) buildGloveDetail(m, s, { guard: false, slotPalm: S.PLATE2, strap: false }); },       // [proprete] the gauntlet covers the wrist
 ];
 
 // ---------------------------------------------------------------- assembly

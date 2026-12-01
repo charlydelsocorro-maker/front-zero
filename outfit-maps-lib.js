@@ -3,7 +3,7 @@
 // small hardware. No material, no state: every outfit keeps the kit's shader program and LODs.
 // Conventions (bind pose, model space, as in outfit-kit.js): feet at y=0, front = -Z, the soldier's left = -X; angle a = 0 at the front, + toward his right.
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, panel, stitchLine, chaikin } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, legSkin, panel, stitchLine, chaikin } from './outfit-kit.js?v=rc9.6';
 
 export const TAU = Math.PI * 2;
 /** Smooth bump: 1 at c, 0 beyond c ± w. */
@@ -33,7 +33,7 @@ export function garment(m, rows, o = {}) {
   if (m.lod === 0 && o.sub) { R = []; for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < o.sub; j++) R.push(rowAt(rows, lerp(rows[i][0], rows[i + 1][0], j / o.sub))); R.push(rows[rows.length - 1]); }
   else if (m.lod === 2 && rows.length > 6) R = rows.filter((_, i) => i % 2 === 0 || i === rows.length - 1);
   const ox = o.ox ?? (() => cx), oz = row => row[3] ?? 0, warp = rows.warp, pin = pinOf(o.pin);
-  return m.loft(R.map(r => { const ring = ringAt(n, typeof ox === 'function' ? ox(r[0]) : ox, r[0], oz(r), r[1], r[2], e, d, warp); return pin ? ring.map(q => pin(q, m.lod)) : ring; }), { slot: o.slot ?? S.CLOTH, skin: o.skin ?? torsoSkin, crease: 180, capA: !!o.capA, capB: !!o.capB, out: o.out ?? ((x, y, z) => [x - cx, 0, z]), ao: o.ao });
+  return m.loft(R.map(r => { const ring = ringAt(n, typeof ox === 'function' ? ox(r[0]) : ox, r[0], oz(r), r[1], r[2], e, d, warp); return pin ? ring.map(q => pin(q, m.lod)) : ring; }), { slot: o.slot ?? S.CLOTH, skin: o.skin === torsoSkin ? shoulderSkin : o.skin ?? torsoSkin, crease: 180, capA: !!o.capA, capB: !!o.capB, out: o.out ?? ((x, y, z) => [x - cx, 0, z]), ao: o.ao });
 }
 /** Surface map of a garment: (a, y, h) -> point at angle a and height y, h above its surface (folds included). */
 export function garmentMap(rows, o = {}) {
@@ -108,7 +108,10 @@ export function stud(m, p, n, o = {}) {
   m.revolve([[.0003, r * .55], [r * .55, r * .48], [r * .9, r * .3], [r, 0]], { sides: m.keep(0) ? 10 : 6, slot: o.slot ?? S.METAL, skin: o.skin ?? 0, m: M, crease: 50 });
 }
 /** Sleeve weights with a wider elbow blend than the kit's arm (less pinching when the arm folds at the elbow). */
-export const sleeveSkin = (s, w = .07) => { const U = s < 0 ? B.UAL : B.UAR, F = s < 0 ? B.FAL : B.FAR, H = s < 0 ? B.HAL : B.HAR; return (x, y) => y > 1.0 ? blend2(F, U, y, 1.16, w) : blend2(H, F, y, .895, .012); };
+// [proprete] above 1.40 m the sleeve cap keeps part of the chest's motion and the body's outer shoulder line part of the arm's (as the kit's suit):
+// a raised arm no longer slides the cap through the shoulder of the garment under it
+export const sleeveSkin = (s, w = .07) => { const U = s < 0 ? B.UAL : B.UAR, F = s < 0 ? B.FAL : B.FAR, H = s < 0 ? B.HAL : B.HAR; return (x, y) => { if (y > 1.4) { const c = .42 * sstep(1.4, 1.5, y); return c > .004 ? [U, 1 - c, B.CHE, c] : [U, 1]; } return y > 1.0 ? blend2(F, U, y, 1.16, w) : blend2(H, F, y, .895, .012); }; };
+export const shoulderSkin = suitTorsoSkin;
 /** Dark lining inside a sleeve round the elbow: where a sharp bend turns the sleeve inside out, the lining shows instead of a hole. */
 export function elbowLiner(m, s, rows, slot = S.CLOTH2, y0 = 1.04, y1 = 1.29) {
   if (m.lod === 2) return;
@@ -138,6 +141,9 @@ export function lensFrame(m, M, rx, ry, w, d, o = {}) {
  *  yCrotch (where the legs part), yThigh (plain tubes below), LG ([[y, r, rz, cz]], legs at x = +-.1), e (leg exponent), lgDisp(a, y), n (points of
  *  the full hip ring, as the body garment uses), folds (amplitude of the drag folds radiating from the crotch), pin, slot, ao.
  *  The skin keeps the seam on the pelvis and gives the outer thigh to the thigh bone, so a stride bends the garment instead of opening it. */
+/** [proprete] The weights of the trousers' hips (legsFromHips): below 0.75 m the leg's, above it the seam and the belt line on the pelvis and the outer
+  * thigh on the thigh, stronger toward the outside and lower down. For anything laid on them (hip pieces, leg loops, pockets near the top). */
+export const hipSkin = (x, y) => { const s = x < 0 ? -1 : 1; if (y < .75) return legSkin(s)(x, y); const k = sstep(.95, .8, y) * clamp(s * x / .07, 0, 1) ** .7, TH = s < 0 ? B.THL : B.THR; return k <= .01 ? [B.PEL, 1] : k >= .99 ? [TH, 1] : [B.PEL, 1 - k, TH, k]; };
 export function legsFromHips(m, o) {
   const yTop = o.yTop, yC = o.yCrotch ?? .9, yT = o.yThigh ?? .76, LG = o.LG, p = 2 / (o.e ?? 2.1), lgD = o.lgDisp, pin = pinOf(o.pin), folds = o.folds ?? .02;
   const nh = Math.max(4, Math.round(m.seg(o.n ?? 30, 8) / 2)), ns = Math.max(3, Math.round(nh * .55));
@@ -163,7 +169,8 @@ export function legsFromHips(m, o) {
       }
       return pin ? pts.map(q => pin(q, m.lod)) : pts;
     };
-    const skin = (x, y) => { if (y < .75) return legSkin(s)(x, y); const k = sstep(.99, .84, y) * clamp(s * x / .07, 0, 1) ** .7, TH = s < 0 ? B.THL : B.THR; return k <= .01 ? [B.PEL, 1] : k >= .99 ? [TH, 1] : [B.PEL, 1 - k, TH, k]; };
+    // [proprete] the top stays on the pelvis down to the belt's lower edge: belt, belt loops and waistband move together
+    const skin = hipSkin;
     m.loft(Y.map(ring), { slot: o.slot ?? S.CLOTH2, skin, crease: 70, capB: true, ao: o.ao, out: (x, y, z) => [x - s * .1 * sstep(1.0, .8, y), y < .2 ? -.3 : 0, z - .004] });
   }
 }
@@ -188,9 +195,13 @@ function skirtGeo(o, lod = 0) {
 }
 /** The outer surface of a jacketSkirt with the same options, without drawing it: map(a, y, h). */
 export const skirtMap = o => skirtGeo(o).map;
+/** [proprete] The skin of a jacketSkirt with these options (y0, y1, kMax): what lies on the skirt (pockets, flaps, a hank hung over it) moves with it.
+ *  ext = [k, d]: an extra thigh share k reached d metres under the hem (something hanging past it). */
+export const jacketSkirtSkin = (o = {}, ext = null) => { const y0 = o.y0 ?? .99, y1 = o.y1 ?? .85, kMax = o.kMax ?? .3;
+  return (x, y) => { const k = sstep(y0 - .02, y1, y) * kMax + (ext ? ext[0] * sstep(y1, y1 - ext[1], y) : 0); if (k < .01) return [B.PEL, 1]; const l = sstep(.12, -.12, x), out = [B.PEL, 1 - k]; if (l > .01) out.push(B.THL, k * l); if (l < .99) out.push(B.THR, k * (1 - l)); return out; }; };
 export function jacketSkirt(m, o = {}) {
   const { y0, y1, cz, fold, vOf, point, map } = skirtGeo(o, m.lod), vent = o.vent ?? .065, kMax = o.kMax ?? .3;
-  const skin = (x, y) => { const k = sstep(y0 - .02, y1, y) * kMax; if (k < .01) return [B.PEL, 1]; const l = sstep(.12, -.12, x), out = [B.PEL, 1 - k]; if (l > .01) out.push(B.THL, k * l); if (l < .99) out.push(B.THR, k * (1 - l)); return out; };
+  const skin = jacketSkirtSkin({ y0, y1, kMax });
   const slot = o.slot ?? S.CLOTH, lin = o.lining ?? S.CLOTH2, nu = m.seg(o.nu ?? 16, 6), nv = m.seg(o.nv ?? 11, 4), vm = v => v ** 1.35, out = (x, y, z) => [x, -.15, z - cz];       // rows closer together under the belt, where the flare turns
   const ventTop = vent > 0 ? 1 - vent / (y0 - y1) : 1, half = (v, back) => Math.PI / 2 + (back ? .05 : .02) - (vent > 0 ? .13 * sstep(ventTop, 1, v) : 0);
   for (const back of [0, 1]) {
@@ -362,7 +373,7 @@ export const HC = [0, 1.664, -.006], HR = [.082, .101, .099];
 export function headP(lon, lat, off = 0) {
   const jaw = lerp(1, .84, sstep(-.3, -1.15, lat)), f = Math.max(0, Math.cos(lon)), c = Math.cos(lat);
   const nose = .017 * Math.exp(-((lon / .17) ** 2) - (((lat + .2) / .2) ** 2)) * (lat < .05 ? 1 : Math.exp(-(((lat - .05) / .05) ** 2))), chin = .008 * Math.exp(-((lon / .35) ** 2) - (((lat + .78) / .18) ** 2));
-  const rel = faceRelief(lon, lat) * 1.7;
+  const rel = 0;       // [humains] the face itself now comes from the soldier's head: outfit-kit.js refits this head onto it (REFIT)
   return [HC[0] + (HR[0] * jaw + off + rel) * Math.sin(lon) * c, HC[1] + (HR[1] + off + rel * .6) * Math.sin(lat), HC[2] - (HR[2] + off + rel + (nose + chin) * f) * Math.cos(lon) * c];
 }
 /** [humains] the face and skull under a balaclava or a hood: brow ridge over shallow eye hollows, cheekbones, the bridge and wings of the nose, lips,
@@ -377,5 +388,8 @@ export function faceRelief(lon, lat) {
 }
 export const outH = (x, y, z) => [x - HC[0], y - HC[1] + .02, z - HC[2]];
 /** The head itself as a dark under-layer (only the odd gap of the headgear shows it). */
-export function headBase(m, slot = S.CLOTH2) { m.grid(m.seg(20, 8), m.seg(8, 4), (u, v) => headP(u * TAU - Math.PI, lerp(-1.2, 1.45, v)), { wrapU: true, capB: true, slot, skin: B.HEA, crease: 180, out: outH, ao: .55 }); }
+// [proprete] over the face it sinks 8 mm more: where the soldier's own face is drawn (face sets: every face shape is narrower than the head it was
+// refitted to), it never comes through in patches at an eye window or under a veil; elsewhere it stays the dark under-cap
+const baseSink = (lon, lat) => .008 * sstep(1.35, .9, Math.abs(lon)) * sstep(.55, .3, lat) * sstep(-1.3, -1.05, lat);
+export function headBase(m, slot = S.CLOTH2) { m.grid(m.seg(20, 8), m.seg(8, 4), (u, v) => { const lon = u * TAU - Math.PI, lat = lerp(-1.2, 1.45, v); return headP(lon, lat, -.004 - baseSink(lon, lat)); }, { wrapU: true, capB: true, slot, skin: B.HEA, crease: 180, out: outH, ao: .55 }); }
 export { lerp, clamp, sstep };

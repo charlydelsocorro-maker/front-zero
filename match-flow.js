@@ -1,7 +1,8 @@
 /* FRONT ZÉRO - fin de partie en ligne : résultats, vote de carte, partie suivante.
    Le serveur (room-vote.js) décide de tout : cartes proposées, minuteries, votes, résultat, lancement. Ce module ne fait qu'afficher ce qu'il reçoit.
    Les comptes à rebours suivent une minuterie, jamais requestAnimationFrame : un onglet en arrière-plan reste à l'heure. */
-import { rewardBlock } from './attachments-ui.js?v=rc9.5';
+import { rewardBlock } from './attachments-ui.js?v=rc9.6';
+import { payoutBlock } from './payout-ui.js?v=rc9.6';       // [eco2]
 
 const XP_PER_LEVEL = 1000, TICK_MS = 120;
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };       // zone2-4: Zone in squads (zone-squads.js)
@@ -159,7 +160,7 @@ export function installMatchFlow({ net, engine, menu, i18n, profile, audio, MAPS
       try { if (e && e.unlocks && e.unlocks.length) unlocks = rewardBlock(e.unlocks, () => i18n.lang); } catch { /* optional */ }
       rewards = h('div', { class: 'fzf-rew' },
         h('div', { class: 'fzf-rew-row' }, h('div', { class: 'fzf-gain' }, cr, h('span', { text: T('end.credits') })), h('div', { class: 'fzf-gain' }, xp, h('span', { text: T('flow.xp') }))),
-        r.firstWin ? h('div', { class: 'fzf-up', 'data-fid': 'flow:firstwin', role: 'status', text: T('end.firstWin', { n: fmt(r.firstWin) }) }) : null,       // [eco]
+        (() => { try { const b = r.payout ? payoutBlock({ result: r, profile, lang: i18n.lang, nameOf: o => { try { const k = 'outfit.' + o.id, v = i18n.t(k); return v && v !== k ? v : o.name; } catch { return o.name; } } }) : null; if (b) return b; } catch (err) { console.warn('[eco2] payout block', err); } return r.firstWin ? h('div', { class: 'fzf-up', 'data-fid': 'flow:firstwin', role: 'status', text: T('end.firstWin', { n: fmt(r.firstWin) }) }) : null; })(),       // [eco2]
         upLine, unlocks,
         h('div', null, h('div', { class: 'fzf-lvl-line' }, lvl, into), h('div', { class: 'fzf-lvl-bar' }, fill)));
       const credits = Math.max(0, r.credits | 0), gain = Math.max(0, r.xp | 0), done = () => {
@@ -303,6 +304,8 @@ export function installMatchFlow({ net, engine, menu, i18n, profile, audio, MAPS
     }
   });
   net.on('end', e => { if (e && e.flow === 1) { engine.lockNeedsFocus = true; result = null; } });
+  // [admin-live] QUITTER LA PARTIE during an admin pause: the player leaves the room too (the others see the departure), back on the menu, no error
+  engine.on('adminQuit', () => { try { menu.leaveRoom(); menu.show('multi'); } catch (x) { console.error('[flow] admin pause leave', x); } });
   engine.on('matchEnd', r => { if (engine.lockNeedsFocus) { result = r || null; if (S && S.phase === 'results') draw(true); } });
   net.on('flow', m => {
     if (!m) return;

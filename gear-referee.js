@@ -21,7 +21,7 @@
       if (p.gx && p.gx.life === p.life) return;       // first report of a life wins
       const c = D.cleanLoadout(m.s), s = {};
       const empty = !!(h.emptyStart && h.emptyStart());       // Zone: everything is found in crates and on the dead
-      for (const k of ['L', 'T', 'M']) s[k] = { id: c[k], n: empty || ITEMS[c[k]].kind === 'weapon' ? 0 : ITEMS[c[k]].carry };       // the frag keeps its own count
+      for (const k of ['L', 'T', 'M']) s[k] = { id: c[k], n: empty || ITEMS[c[k]].kind === 'weapon' ? 0 : D.carryOf(c[k], p.cls) };       // the frag keeps its own count
       p.gx = { life: p.life, s, use: null, hot: null, next: {}, fx: {}, hpAt: 0 };
       h.send(p, { t: 'gx', op: 'inv', s: counts(p.gx) });
     }
@@ -36,8 +36,9 @@
       if (!s || s.n <= 0 || g.use || now < (g.next.use || 0)) return h.send(p, { t: 'gx', op: 'cancel', why: 'refused' });
       if (it.heal && !it.boost && p.hp >= p.maxHp) return h.send(p, { t: 'gx', op: 'cancel', why: 'full' });
       if (it.armor && p.armor >= Math.max(p.maxArmor || 0, it.armorCap)) return h.send(p, { t: 'gx', op: 'cancel', why: 'full' });
-      g.use = { id: m.id, end: now + it.useMs };
-      h.send(p, { t: 'gx', op: 'use', id: m.id, ms: it.useMs });
+      const ms = D.useMsOf(m.id, p.cls);       // [medic] the class's own use time, decided here and never by the client
+      g.use = { id: m.id, end: now + ms };
+      h.send(p, { t: 'gx', op: 'use', id: m.id, ms });
     }
     function finishUse(p, g, now) {
       const u = g.use, it = ITEMS[u.id], s = g.s[it.slot]; g.use = null; g.next.use = now + USE_GAP;
@@ -227,11 +228,11 @@
       take(p, id, n) {
         const g = p.gx, it = ITEMS[id]; if (!g || !it || !it.live || p.status !== 'alive') return 0;
         const s = g.s[it.slot]; if (s.id !== id) { if (s.n > 0) return 0; s.id = id; s.n = 0; }
-        const k = Math.min(it.carry - s.n, n); if (k <= 0) return 0; s.n += k;
+        const k = Math.min(D.carryOf(id, p.cls) - s.n, n); if (k <= 0) return 0; s.n += k;
         h.send(p, { t: 'gx', op: 'inv', s: counts(g), got: id, k });
         return k;
       },
-      wants(p, id) { const g = p.gx, it = ITEMS[id]; if (!g || !it) return false; const s = g.s[it.slot]; return s.id === id ? s.n < it.carry : s.n <= 0; },
+      wants(p, id) { const g = p.gx, it = ITEMS[id]; if (!g || !it) return false; const s = g.s[it.slot]; return s.id === id ? s.n < D.carryOf(id, p.cls) : s.n <= 0; },
       sync(p) { const out = []; for (const o of objs.values()) if (o.st !== 'gone') out.push(view(o)); h.send(p, { t: 'gx', op: 'sync', objs: out, ...(p.gx ? { s: counts(p.gx) } : null) }); },
       clear() { if (objs.size) { objs.clear(); h.all({ t: 'gx', op: 'clear' }); } },
       objs, counts,

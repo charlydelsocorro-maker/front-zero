@@ -3,7 +3,7 @@
 // cuirass laced in pairs of cords; a wide cloth sash knotted at the side; four lamellar tassets; splinted forearm guards and greaves; a scarf tail down
 // the back on a small cloth rig. Inside the soldier's hitbox. No crest, emblem or text.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet } from './outfit-kit.js?v=rc9.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet } from './outfit-kit.js?v=rc9.6';
 
 const TAU = Math.PI * 2;
 const pbr = { plate: [.34, .12, 0, 0], plate2: [.4, .1, 0, 0], accent: [.85, 0, .04, .6], cloth2: [.9, 0, 0, .85] };
@@ -53,7 +53,7 @@ function helmet(m) {
   m.grid(m.seg(14, 6), 1, (u, v) => hp(lerp(-.8, .8, u), lerp(-.05, .12, v), .006), { slot: S.VISOR, skin: H, crease: 180, out: outH });
   const mk = (u, v, h) => { const p = hp(u, v, .01 + h + .02 * Math.exp(-((u / .3) ** 2)) * sstep(-.75, -.2, v)); return p; };
   panel(m, mk, -1.05, 1.05, -.95, u => -.08 - .1 * Math.abs(u), { t: .008, nu: 12, nv: 5, slot: S.PLATE, skin: H, out: outH, edge: .1, round: .35, dome: .004 });
-  if (m.keep(1)) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) panel(m, (u, v, h) => mk(s * u, v, h + .008), .12, .5, -.62 + k * .1, -.6 + k * .1, { t: .003, nu: 3, nv: 1, slot: S.RUBBER, skin: H, out: outH, edge: .05, round: 0 });
+  if (m.keep(1)) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) panel(m, (u, v, h) => mk(s * u, v, h + .0125), .12, .5, -.62 + k * .1, -.6 + k * .1, { t: .003, nu: 3, nv: 1, slot: S.RUBBER, skin: H, out: outH, edge: .05, round: 0 });
 }
 
 // ---------------------------------------------------------------- cuirass, sash, tassets
@@ -86,7 +86,7 @@ function tassets(m) {
 // ---------------------------------------------------------------- shoulder guards, arms, legs
 function sode(m) {
   for (const s of [-1, 1]) {
-    const U = s < 0 ? B.UAL : B.UAR, sk = (x, y) => { const k = clamp(.45 + (1.48 - y) * 2.5, 0, 1); return k >= 1 ? [U, 1] : [B.CHE, 1 - k, U, k]; };
+    const U = s < 0 ? B.UAL : B.UAR, sk = (x, y) => { const k = clamp(.65 + (1.48 - y) * 2.5, 0, 1); return k >= 1 ? [U, 1] : [B.CHE, 1 - k, U, k]; };       // [proprete] closer to the sleeve's own weights: the swinging arm no longer goes through the board
     // a flat, slightly curved board of lames hanging at the outside of the shoulder
     const sm = (u, v, h) => { const t = clamp((1.5 - v) / .26, 0, 1), r = .1 + .03 * t + h; return [s * .2 + s * r * Math.cos(u * .9), v, r * Math.sin(u * .9) * 1.15]; };
     lames(m, sm, -1.15, 1.15, 1.52, 5, .062, { slot: S.PLATE, skin: sk, out: (x, y, z) => [x - s * .2, .2, z], nu: 9, step: .004, cords: m.keep(0) ? [-.6, 0, .6] : [0], cordGap: .07 });

@@ -5,11 +5,11 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit), so every data-fid of rc7 is kept: playmode:solo / playmode:multi are the SOLO and ENTRE AMIS entries of the hub.
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.5';
-import './gear-data.js?v=rc9.5';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc9.5'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.6';
+import './gear-data.js?v=rc9.6';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc9.6'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc9.5'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc9.6'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -154,6 +154,15 @@ const CSS = `
 .fzm .fzh-hub .fzh-frontrow .fzw-me{text-align:left}
 .fzm .fzh-hub .fzh-frontrow .fzw-bacts{display:grid;gap:8px}
 .fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:58px;padding:0 26px;font-size:21px}
+.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-rankbtn{min-height:48px;font-size:19px;border-color:rgba(242,193,78,.55)}       /* [front-classement] the reserved slot's second entry: « Classement », lighter than the main action */
+.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-rankbtn:hover{border-color:#f2c14e}
+/* [front-classement] desktop: « Classement » beside the side line, the main action on its own row below: the row keeps its height (the fixed home) */
+@media (min-width:1181px){
+ .fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bacts{display:contents}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bacts>.fzw-btn:not(.fzw-rankbtn){grid-column:1/-1;grid-row:2}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bacts>.fzw-rankbtn{grid-column:2;grid-row:1;min-height:44px;padding:0 14px;font-size:16px;letter-spacing:.1em}
+}
 @media (max-width:1180px){.fzm .fzh-hub .fzh-frontrow .fzw-band{grid-template-columns:minmax(200px,280px) minmax(0,1fr)}.fzm .fzh-hub .fzh-frontrow .fzw-bmap{grid-row:1/3}.fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:0 20px 16px}}
 @media (max-width:760px){.fzm .fzh-hub .fzh-frontrow .fzw-band{grid-template-columns:minmax(0,1fr)}.fzm .fzh-hub .fzh-frontrow .fzw-bmap{grid-row:auto;min-height:170px}.fzm .fzh-hub .fzh-frontrow .fzw-bright{grid-column:auto;display:grid;padding:0 16px 16px}.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{width:100%}.fzm .fzh-hub .fzh-frontrow .fzw-tug-side{font-size:18px}.fzm .fzh-hub .fzh-frontrow .fzw-bhead b{font-size:26px}}
 @media (min-width:1181px) and (max-height:840px){.fzm .fzh-hub .fzh-frontrow .fzw-band{min-height:160px}.fzm .fzh-hub .fzh-frontrow .fzw-bmid{gap:7px;padding:12px 18px}.fzm .fzh-hub .fzh-frontrow .fzw-bpitch{display:none}.fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:50px;font-size:19px}}
@@ -358,6 +367,7 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
  .fzm .fzh-hub .fzh-frontrow .fzw-tug-side{font-size:19px}
  .fzm .fzh-hub .fzh-frontrow .fzw-bright{gap:8px;padding:10px 18px 10px 6px}
  .fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-btn{min-height:48px;font-size:19px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bacts .fzw-rankbtn{min-height:44px;font-size:17px}
  .fzm .fzh-hub .fzh-wk{top:8px}
  .fzm .fzh-hub .fzh-row2{height:clamp(108px,15vh,130px)}       /* the weekly tile keeps its label clear of the item's name */
  .fzm .fzh-hub .fzh-wmain{gap:1px}
@@ -597,7 +607,7 @@ export function create(api, deps = {}) {
   function loadout() {
     const P = profile.data;
     const classes = K.radios('lo:class', L('clsT'), P.cls, CLASSES.map(c => ({ id: c.id, cls: 'fzh-cls', kids: [
-      h('span', { class: 'fzh-cls-top' }, h('b', { text: K.className(c) }), c.regen ? h('span', { class: 'fzm-tag fzm-tag--coop', text: K.L('m.regen') }) : null),
+      h('span', { class: 'fzh-cls-top' }, h('b', { text: K.className(c) }), c.medUse ? h('span', { class: 'fzm-tag fzm-tag--coop', text: K.L('m.medfast') }) : null),
       h('span', { class: 'fzh-cls-d', text: K.classDesc(c) }),
       h('span', { class: 'fzm-stats' },
         bar(h('span', K.tx('stat.health')), c.hp / 1.4, String(c.hp)),

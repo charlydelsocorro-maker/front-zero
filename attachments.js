@@ -1,33 +1,35 @@
 // FRONT ZÉRO — weapon attachments: catalogue, trade-offs, level unlocks, low-poly models for soldiers and drops, pooled laser.
 // No import of three here: this file also loads in Node (tests). Whatever needs three receives it as an argument.
 // Attachments NEVER change damage, pellets, range, headshot factor or rate of fire: the sniper's one-shot kill cannot be affected.
-import { ALL_WEAPONS, WEAPON_LEVELS, TEST_UNLOCK_ALL } from './data.js?v=rc9.5';
-import { EXTRA_ATT } from './weapons-extra.js?v=rc9.5';
+import { ALL_WEAPONS, WEAPON_LEVELS, TEST_UNLOCK_ALL } from './data.js?v=rc9.6';
+import { EXTRA_ATT } from './weapons-extra.js?v=rc9.6';
 
 export const ATT_SLOTS = ['optic', 'muzzle', 'mag', 'under', 'rail'];
 export const XP_PER_LEVEL = 1000;
 export const levelOfXp = xp => Math.floor((+xp || 0) / XP_PER_LEVEL) + 1;
 
 /* m: multipliers. rec recoil, spread (all spread), hip (hip-fire only), aim (time to aim, >1 is slower), reload, mob, flash, loud; magMul magazine.
-   price: credits to own it once its level is reached (0 = free at that level, as every accessory of the first wave).
+   price: [no-p2w] credits to own it EARLY, before its level (credits only, never Éclats). At its level (lvl) it is free for everyone (earned by playing).
+   Owner, 01/12: « tout ce qui est viseur, silencieux et tout, c'est achetable ou déverrouillable en fonction du niveau ». The first wave had no price
+   (free at its level only): it got one on the same curve (350 at level 2 .. 2 200 at level 25) so every accessory can be bought early.
    zoom: optic magnification; from x3 up the aimed view is the scope overlay (scope = 'x3' | 'x4' | 'x6'), the x2 stays a 3D sight. */
 export const ATTACHMENTS = {
-  dot: { id: 'dot', slot: 'optic', lvl: 2, price: 0, m: { aim: 1.04, spread: .95 } },
+  dot: { id: 'dot', slot: 'optic', lvl: 2, price: 350, m: { aim: 1.04, spread: .95 } },
   mrd: { id: 'mrd', slot: 'optic', lvl: 3, price: 350, m: { aim: 1.015, spread: .97 } },
-  hider: { id: 'hider', slot: 'muzzle', lvl: 4, price: 0, m: { flash: .22, rec: .95, aim: 1.05 } },
+  hider: { id: 'hider', slot: 'muzzle', lvl: 4, price: 400, m: { flash: .22, rec: .95, aim: 1.05 } },
   stub: { id: 'stub', slot: 'under', lvl: 5, price: 450, m: { rec: .92, hip: .94, aim: 1.03 } },
-  vg: { id: 'vg', slot: 'under', lvl: 6, price: 0, m: { rec: .84, aim: 1.08, mob: .985 } },
-  sup: { id: 'sup', slot: 'muzzle', lvl: 7, price: 0, m: { flash: 0, loud: .4, rec: .94, spread: 1.05, aim: 1.08, mob: .985 } },
+  vg: { id: 'vg', slot: 'under', lvl: 6, price: 500, m: { rec: .84, aim: 1.08, mob: .985 } },
+  sup: { id: 'sup', slot: 'muzzle', lvl: 7, price: 600, m: { flash: 0, loud: .4, rec: .94, spread: 1.05, aim: 1.08, mob: .985 } },
   hstop: { id: 'hstop', slot: 'under', lvl: 8, price: 400, m: { aim: .92, hip: .92, rec: 1.04 } },
   ext: { id: 'ext', slot: 'mag', lvl: 9, price: 500, m: { magMul: 1.35, reload: 1.1, aim: 1.04, mob: .985 } },
-  holo: { id: 'holo', slot: 'optic', lvl: 11, price: 0, m: { aim: 1.08, spread: .9, mob: .995 } },
+  holo: { id: 'holo', slot: 'optic', lvl: 11, price: 800, m: { aim: 1.08, spread: .9, mob: .995 } },
   x2: { id: 'x2', slot: 'optic', lvl: 12, price: 900, m: { aim: 1.1, spread: .86, hip: 1.04, mob: .99 }, zoom: 2 },
-  ag: { id: 'ag', slot: 'under', lvl: 13, price: 0, m: { aim: .88, rec: .95, spread: 1.05 } },
+  ag: { id: 'ag', slot: 'under', lvl: 13, price: 900, m: { aim: .88, rec: .95, spread: 1.05 } },
   x3: { id: 'x3', slot: 'optic', lvl: 16, price: 1400, m: { aim: 1.18, spread: .8, hip: 1.08, mob: .98 }, zoom: 3 },
-  comp: { id: 'comp', slot: 'muzzle', lvl: 17, price: 0, m: { rec: .78, spread: 1.05, flash: 1.35, loud: 1.1 } },
+  comp: { id: 'comp', slot: 'muzzle', lvl: 17, price: 1200, m: { rec: .78, spread: 1.05, flash: 1.35, loud: 1.1 } },
   bipod: { id: 'bipod', slot: 'under', lvl: 19, price: 900, m: { rec: .8, spread: .93, aim: 1.12, hip: 1.06, mob: .965 } },
-  laser: { id: 'laser', slot: 'rail', lvl: 20, price: 0, m: { hip: .8, aim: 1.03 } },
-  x4: { id: 'x4', slot: 'optic', lvl: 23, price: 0, m: { aim: 1.28, spread: .72, hip: 1.12, mob: .97 }, zoom: 4 },
+  laser: { id: 'laser', slot: 'rail', lvl: 20, price: 1400, m: { hip: .8, aim: 1.03 } },
+  x4: { id: 'x4', slot: 'optic', lvl: 23, price: 1800, m: { aim: 1.28, spread: .72, hip: 1.12, mob: .97 }, zoom: 4 },
   x6: { id: 'x6', slot: 'optic', lvl: 25, price: 2200, m: { aim: 1.36, spread: .66, hip: 1.18, mob: .96 }, zoom: 6 },
 };
 /** Ids the servers knew before this second wave (an older server strikes any other id: see legacyOnly). */
@@ -118,16 +120,17 @@ export function applyAttachments(def, ids) {
 }
 
 /* ---------- level rewards ---------- */
-/** Everything the player earns on reaching this level: attachments and weapons that become available. */
+/** Everything the player earns on reaching this level: attachments and equipment. [no-p2w] Weapons are no longer here: all are free from the start. */
 export function rewardsAt(level) {
   const out = [];
   for (const k of Object.keys(ATTACHMENTS)) if (ATTACHMENTS[k].lvl === level) out.push({ type: 'att', id: k });
-  for (const w of ALL_WEAPONS) if ((WEAPON_LEVELS[w.id] || 1) === level && level > 1) out.push({ type: 'weapon', id: w.id, name: w.name });
+  const GX = globalThis.FZGearData;       // [no-p2w] equipment unlocks at its level too (gear-data.js, loaded by profile.js)
+  if (GX && GX.ITEMS) for (const id of Object.keys(GX.ITEMS)) { const it = GX.ITEMS[id]; if (it.live === true && it.level === level && level > 1) out.push({ type: 'gear', id }); }
   return out;
 }
 export function nextReward(level) { for (let l = level + 1; l <= 40; l++) { const r = rewardsAt(l); if (r.length) return { level: l, rewards: r }; } return null; }
 export const attUnlocked = (id, level) => !!ATTACHMENTS[id] && (TEST_UNLOCK_ALL || level >= ATTACHMENTS[id].lvl);
-export const weaponLevel = id => WEAPON_LEVELS[id] || 1;
+export const weaponLevel = id => 1;       // [no-p2w] every weapon from the start (WEAPON_LEVELS in data.js is no longer a lock)
 
 /* ---------- texts (six languages; fr is the fallback) ---------- */
 const TXT = {
@@ -140,12 +143,12 @@ const TXT = {
 };
 /* second wave: new accessories, prices (generic names, no brand) */
 const TXT2 = {
-  fr: { mrd: 'Micro-point Étincelle', x2: 'Lorgnette x2', x3: 'Prisme x3 Phare', x6: 'Longue-vue x6 Cime', stub: 'Poignée courte Souche', hstop: 'Butée Arrêtoir', bipod: 'Bipied Échassier', buyFor: 'Acheter · {p} ₡', confirmBuy: 'Confirmer l’achat · {p} ₡', cancel: 'Annuler', short: 'Il manque {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
-  en: { mrd: 'Spark micro dot', x2: 'Spyglass x2', x3: 'Beacon x3 prism', x6: 'Summit x6 scope', stub: 'Stump stubby grip', hstop: 'Catch handstop', bipod: 'Stilt bipod', buyFor: 'Buy · {p} ₡', confirmBuy: 'Confirm purchase · {p} ₡', cancel: 'Cancel', short: '{p} ₡ short', zoomN: 'x{n} zoom', credits: '{n} ₡', price: '{p} ₡' },
-  es: { mrd: 'Micropunto Chispa', x2: 'Catalejo x2', x3: 'Prisma x3 Faro', x6: 'Mira larga x6 Cima', stub: 'Empuñadura corta Tocón', hstop: 'Tope de mano Retén', bipod: 'Bípode Zancudo', buyFor: 'Comprar · {p} ₡', confirmBuy: 'Confirmar compra · {p} ₡', cancel: 'Cancelar', short: 'Faltan {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
-  de: { mrd: 'Mikropunkt Funke', x2: 'Kompaktoptik x2 Ausguck', x3: 'Prisma x3 Leuchtfeuer', x6: 'Zielfernrohr x6 Gipfel', stub: 'Kurzgriff Stumpf', hstop: 'Handstopp Raste', bipod: 'Zweibein Stelze', buyFor: 'Kaufen · {p} ₡', confirmBuy: 'Kauf bestätigen · {p} ₡', cancel: 'Abbrechen', short: 'Es fehlen {p} ₡', zoomN: 'x{n}-Zoom', credits: '{n} ₡', price: '{p} ₡' },
-  pt: { mrd: 'Micro-ponto Faísca', x2: 'Luneta x2 Mirante', x3: 'Prisma x3 Farol', x6: 'Luneta longa x6 Cume', stub: 'Punho curto Toco', hstop: 'Batente de mão Trava', bipod: 'Bipé Pernalta', buyFor: 'Comprar · {p} ₡', confirmBuy: 'Confirmar compra · {p} ₡', cancel: 'Cancelar', short: 'Faltam {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
-  it: { mrd: 'Micropunto Scintilla', x2: 'Cannocchiale x2', x3: 'Prisma x3 Faro', x6: 'Ottica lunga x6 Vetta', stub: 'Impugnatura corta Ceppo', hstop: 'Fermamano Arresto', bipod: 'Bipiede Trampolo', buyFor: 'Acquista · {p} ₡', confirmBuy: 'Conferma acquisto · {p} ₡', cancel: 'Annulla', short: 'Mancano {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
+  fr: { lvlOrBuy: 'Niveau {n} · ou acheter {p} ₡', freeNow: 'Débloqué', boughtEarly: 'Acheté', mrd: 'Micro-point Étincelle', x2: 'Lorgnette x2', x3: 'Prisme x3 Phare', x6: 'Longue-vue x6 Cime', stub: 'Poignée courte Souche', hstop: 'Butée Arrêtoir', bipod: 'Bipied Échassier', buyFor: 'Acheter · {p} ₡', confirmBuy: 'Confirmer l’achat · {p} ₡', cancel: 'Annuler', short: 'Il manque {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
+  en: { lvlOrBuy: 'Level {n} · or buy {p} ₡', freeNow: 'Unlocked', boughtEarly: 'Bought', mrd: 'Spark micro dot', x2: 'Spyglass x2', x3: 'Beacon x3 prism', x6: 'Summit x6 scope', stub: 'Stump stubby grip', hstop: 'Catch handstop', bipod: 'Stilt bipod', buyFor: 'Buy · {p} ₡', confirmBuy: 'Confirm purchase · {p} ₡', cancel: 'Cancel', short: '{p} ₡ short', zoomN: 'x{n} zoom', credits: '{n} ₡', price: '{p} ₡' },
+  es: { lvlOrBuy: 'Nivel {n} · o comprar {p} ₡', freeNow: 'Desbloqueado', boughtEarly: 'Comprado', mrd: 'Micropunto Chispa', x2: 'Catalejo x2', x3: 'Prisma x3 Faro', x6: 'Mira larga x6 Cima', stub: 'Empuñadura corta Tocón', hstop: 'Tope de mano Retén', bipod: 'Bípode Zancudo', buyFor: 'Comprar · {p} ₡', confirmBuy: 'Confirmar compra · {p} ₡', cancel: 'Cancelar', short: 'Faltan {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
+  de: { lvlOrBuy: 'Stufe {n} · oder {p} ₡ kaufen', freeNow: 'Freigeschaltet', boughtEarly: 'Gekauft', mrd: 'Mikropunkt Funke', x2: 'Kompaktoptik x2 Ausguck', x3: 'Prisma x3 Leuchtfeuer', x6: 'Zielfernrohr x6 Gipfel', stub: 'Kurzgriff Stumpf', hstop: 'Handstopp Raste', bipod: 'Zweibein Stelze', buyFor: 'Kaufen · {p} ₡', confirmBuy: 'Kauf bestätigen · {p} ₡', cancel: 'Abbrechen', short: 'Es fehlen {p} ₡', zoomN: 'x{n}-Zoom', credits: '{n} ₡', price: '{p} ₡' },
+  pt: { lvlOrBuy: 'Nível {n} · ou comprar {p} ₡', freeNow: 'Desbloqueado', boughtEarly: 'Comprado', mrd: 'Micro-ponto Faísca', x2: 'Luneta x2 Mirante', x3: 'Prisma x3 Farol', x6: 'Luneta longa x6 Cume', stub: 'Punho curto Toco', hstop: 'Batente de mão Trava', bipod: 'Bipé Pernalta', buyFor: 'Comprar · {p} ₡', confirmBuy: 'Confirmar compra · {p} ₡', cancel: 'Cancelar', short: 'Faltam {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
+  it: { lvlOrBuy: 'Livello {n} · o acquista {p} ₡', freeNow: 'Sbloccato', boughtEarly: 'Acquistato', mrd: 'Micropunto Scintilla', x2: 'Cannocchiale x2', x3: 'Prisma x3 Faro', x6: 'Ottica lunga x6 Vetta', stub: 'Impugnatura corta Ceppo', hstop: 'Fermamano Arresto', bipod: 'Bipiede Trampolo', buyFor: 'Acquista · {p} ₡', confirmBuy: 'Conferma acquisto · {p} ₡', cancel: 'Annulla', short: 'Mancano {p} ₡', zoomN: 'Zoom x{n}', credits: '{n} ₡', price: '{p} ₡' },
 };
 for (const l of Object.keys(TXT2)) Object.assign(TXT[l], TXT2[l]);
 export function attText(lang, key, params) {
@@ -153,7 +156,7 @@ export function attText(lang, key, params) {
   if (params) for (const k of Object.keys(params)) s = s.replace('{' + k + '}', params[k]);
   return s;
 }
-export const rewardName = (lang, r) => (r.type === 'att' ? attText(lang, r.id) : r.name);
+export const rewardName = (lang, r) => (r.type === 'att' ? attText(lang, r.id) : r.type === 'gear' && globalThis.FZGearData ? globalThis.FZGearData.nameOf(r.id, lang) : r.name || r.id);
 export function unlockLine(lang, level, list) {
   const what = list.map(r => rewardName(lang, r)).join(', ');
   return attText(lang, list.length > 1 ? 'unlockedMany' : 'unlocked', { n: level, what });
@@ -174,7 +177,10 @@ function pushBox(o, cx, cy, cz, sx, sy, sz, c, rx = 0) {
 }
 /* tube magazines (no box to lengthen): [y of the tube, z of its front end, radius] in gun-bone space */
 const TUBE3P = { sg: [.002, -.6, .014] };
+/** [armes-3p] Another module may draw an accessory its own way (gun-third.js: from the first-person model): fn(o, id, g, wid) -> true if drawn. */
+export const attachmentDraw = { fn: null };
 function drawAttachment(o, id, g, wid) {
+  if (attachmentDraw.fn && attachmentDraw.fn(o, id, g, wid)) return;       // [armes-3p]
   const z = g.z, top = g.top, mz = g.muzzle, my = g.my, uz = g.zMin * .58, uy = g.under, sx = g.half;
   switch (id) {
     case 'dot': pushBox(o, 0, top + .008, z, .026, .016, .05, C_DARK); pushBox(o, 0, top + .03, z - .012, .03, .03, .006, C_LENS); pushBox(o, 0, top + .046, z, .03, .004, .036, C_DARK); break;
@@ -244,7 +250,8 @@ function magBottom(tri, col, zMin) {
 const gunInfo = new Map(), attGeos = new Map();
 /** Measures a weapon's third-person model once (from the soldier geometry), so each accessory sits on the real gun. */
 export function measureGun(sol, wid) {
-  let g = gunInfo.get(wid); if (g) return g;
+  const box = !!(sol && sol._dbg && sol._dbg.A && sol._dbg.A.boxed), gk = box ? wid + ':box' : wid;       // [armes-3p] a soldier still on the old box model (its model is being built)
+  let g = gunInfo.get(gk); if (g) return g;
   const mesh = sol.mesh, bones = mesh.skeleton.bones, bi = bones.findIndex(b => b.name === 'gun'); if (bi < 0) return null;
   const inv = mesh.skeleton.boneInverses[bi].elements, ox = -inv[12], oy = -inv[13], oz = -inv[14];
   const P = mesh.geometry.attributes.position, S = mesh.geometry.attributes.skinIndex, I = mesh.geometry.index, CA = mesh.geometry.attributes.color;
@@ -262,13 +269,13 @@ export function measureGun(sol, wid) {
   g = { z, top: Math.min(top, .13), zMin, muzzle: zMin, my: tipY > -1 ? (tipY + tipL) / 2 : .03, under, half: Math.min(half, .04), railY: under + .03, magY: Math.max(yMin, -.24), magZ: -.08 };
   { let best = 1e9, bz = -.08; for (let i = 0; i < pts.length; i += 3) if (pts[i + 2] < .02 && pts[i + 2] > zMin * .75 && pts[i + 1] < best) { best = pts[i + 1]; bz = pts[i + 2]; } if (best < -.05) { g.magY = best; g.magZ = bz; } }
   try { g.magBot = magBottom(tri, tcol.length ? tcol : null, zMin); } catch { g.magBot = null; }
-  gunInfo.set(wid, g); return g;
+  if (box) g.box = true; gunInfo.set(gk, g); return g;
 }
 /** The measurements taken by measureGun, or null when this weapon was not measured yet. */
-export const measuredGun = wid => gunInfo.get(wid) || null;
+export const measuredGun = wid => gunInfo.get(wid) || gunInfo.get(wid + ':box') || null;
 /** One small cached geometry per weapon + combination. */
 export function attachmentGeometry(THREE, wid, ids, info) {
-  const key = wid + ':' + ids.join(','); let geo = attGeos.get(key); if (geo) return geo;
+  const key = wid + ':' + ids.join(',') + (info && info.box ? ':box' : ''); let geo = attGeos.get(key); if (geo) return geo;
   const o = { p: [], n: [], c: [] }; for (const id of ids) drawAttachment(o, id, info, wid);
   geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.p), 3));

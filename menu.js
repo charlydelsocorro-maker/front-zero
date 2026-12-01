@@ -1,15 +1,16 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.5';
-import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.5';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.5';
-import { gearPanel } from './gear-ui.js?v=rc9.5';
-import * as EC from './eclats.js?v=rc9.5';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.6';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.6';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.6';
+import { gearPanel } from './gear-ui.js?v=rc9.6';
+import { payoutBlock, againHint } from './payout-ui.js?v=rc9.6';       // [eco2] itemised end-of-match payout, next goals, streak
+import * as EC from './eclats.js?v=rc9.6';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js?v=rc9.5'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc9.6'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -167,7 +168,7 @@ const LOCAL = {
   'm.backstab': ['Dans le dos', 'From behind', 'Por la espalda', 'Von hinten', 'Pelas costas', 'Alle spalle'],
   'm.silent': ['Silencieuse', 'Silent', 'Silenciosa', 'Lautlos', 'Silenciosa', 'Silenziosa'],
   'm.selfDmg': ['Dangereux à courte portée', 'Dangerous at close range', 'Peligroso a corta distancia', 'Auf kurze Distanz gefährlich', 'Perigoso a curta distância', 'Pericoloso a distanza ravvicinata'],
-  'm.regen': ['Régénération rapide', 'Fast regeneration', 'Regeneración rápida', 'Schnelle Regeneration', 'Regeneração rápida', 'Rigenerazione rapida'],
+  'm.medfast': ['Soins rapides', 'Fast medic', 'Curas rápidas', 'Schnelle Heilung', 'Curas rápidas', 'Cure rapide'],       // [medic]
   'm.report': ['Rapport de mission', 'Mission report', 'Informe de misión', 'Einsatzbericht', 'Relatório de missão', 'Rapporto di missione'],
   'm.rewards': ['Récompenses', 'Rewards', 'Recompensas', 'Belohnungen', 'Recompensas', 'Ricompense'],
   'm.xp': ['Expérience', 'Experience', 'Experiencia', 'Erfahrung', 'Experiência', 'Esperienza'],
@@ -1002,6 +1003,7 @@ export function createMenu(rootEl, deps = {}) {
     ok.focus();
   }
 
+  let melUi = null; import('./melee-ui.js?v=rc9.6').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
   /* ---------- rendu ---------- */
   function scheduleRender() {
     if (!visible || destroyed) return;
@@ -1085,7 +1087,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js?v=rc9.5'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc9.6'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1095,10 +1097,16 @@ export function createMenu(rootEl, deps = {}) {
     if (ecBusy) return; ecBusy = true;
     try { await EC.openPacks({ profile, i18n, engine, settings, sfx, onClose: () => { ecBusy = false; scheduleRender(); } }); } finally { setTimeout(() => { ecBusy = false; }, 600); }
   }
+  /** [shop-groups] « Voir dans la garde-robe » from the shop: TENUES, on that outfit (its model opened); the wardrobe may still be loading. */
+  function openWardrobeOn(id) {
+    navTo('outfits'); let n = 0;
+    const sel = () => { if (destroyed) return; if (wardrobe) { try { wardrobe.select(id); } catch (err) { console.warn('[menu] wardrobe', err); } } else if (++n < 60) setTimeout(sel, 50); };
+    sel();
+  }
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js?v=rc9.5'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc9.6'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1648,13 +1656,16 @@ export function createMenu(rootEl, deps = {}) {
   function weaponCard(w) {
     const P = profile.data, owned = profile.owns('weapon', w.id), on = P[SLOT_FIELD[w.slot]] === w.id;
     return h('article', { class: `fzm-card${on ? ' is-on' : ''}`, 'data-weapon': w.id },
-      h('div', { class: 'fzm-card-top' }, tag(SLOT_TAG[w.slot] || 'env', weaponType(w)), priceTag(owned, w.price)),
+      h('div', { class: 'fzm-card-top' }, tag(SLOT_TAG[w.slot] || 'env', weaponType(w)), h('span', { class: 'fzm-price is-owned', 'data-fid': 'arsenal:free:' + w.id, ...tx('shop.freeWeapon') })),       // [no-p2w] every weapon is free for everyone: « Disponible », never a price
       h('h3', { text: w.name }),
       h('div', { class: 'fzm-wbody' }, gun(w.id), h('div', { class: 'fzm-stats' }, weaponStats(w))),
       h('div', { class: 'fzm-meta' }, weaponMeta(w)),
       shopFoot('weapon', w, w.name, { on: 'shop.equipped', use: 'shop.equip' }),
-      Object.keys(slotsOf(w.id)).length ? button('fzm-btn--block', `custom:${w.id}`, h('span', { text: attText(attLang(), 'custom') + (profile.attOf(w.id).length ? ` (${profile.attOf(w.id).length})` : '') }), () => { sfx('ui'); openCustomizer({ weaponId: w.id, profile, lang: attLang, sfx, engine, gunSvg: gunDrawing, gunShot: id => (gunBad.has(id) ? '' : gunShotUrl(id)), onClose: scheduleRender }); }) : null);
+      Object.keys(slotsOf(w.id)).length ? button('fzm-btn--block', `custom:${w.id}`, h('span', { text: attText(attLang(), 'custom') + (profile.attOf(w.id).length ? ` (${profile.attOf(w.id).length})` : '') }), () => { sfx('ui'); openCustomizer({ weaponId: w.id, profile, lang: attLang, sfx, engine, gunSvg: gunDrawing, gunShot: id => (gunBad.has(id) ? '' : gunShotUrl(id)), onClose: scheduleRender }); }) : null,
+      w.id === 'knife' ? meleeRow() : null);       // [armes-1p] the knife's look: base or an owned melee cosmetic
   }
+  /* [armes-1p] melee cosmetics (melee-ui.js, loaded on its own): a failure leaves the knife's card as it was */
+  function meleeRow() { try { return melUi ? melUi.meleeLookRow({ profile, lang: attLang, sfx, onChange: scheduleRender }) : null; } catch (e) { console.warn('[menu] melee look', e); return null; } }
   function nextUnlockNote() {
     const n = profile.nextReward && profile.nextReward(); if (!n) return null;
     return h('p', { class: 'fzm-note', 'data-fid': 'arsenal:next' }, h('b', { text: `${attText(attLang(), 'next')} · ` }), attText(attLang(), 'nextAt', { n: n.level, what: n.rewards.map(r => rewardName(attLang(), r)).join(', ') }));
@@ -1681,7 +1692,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.5').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.6').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {
@@ -1710,7 +1721,7 @@ export function createMenu(rootEl, deps = {}) {
             stat(h('span', tx('stat.health')), c.hp / 1.4, String(c.hp)),
             stat(h('span', tx('stat.armor')), c.armor * 1.3, String(c.armor)),
             stat(h('span', tx('stat.speed')), (c.spd - 0.7) * 180, `${Math.round(c.spd * 100)} %`)),
-          c.regen ? h('div', { class: 'fzm-trait', text: L('m.regen') }) : null,
+          c.medUse ? h('div', { class: 'fzm-trait', text: L('m.medfast') }) : null,
           h('div', { class: 'fzm-card-foot' }, on
             ? button('fzm-btn--block fzm-btn--on', `class:${c.id}`, h('span', tx('shop.selected')), null, { disabled: true })
             : button('fzm-btn--block', `class:${c.id}`, h('span', tx('shop.choose')), () => {
@@ -1742,7 +1753,7 @@ export function createMenu(rootEl, deps = {}) {
         h('div', { class: 'fzm-reward-row' },
           h('div', { class: 'fzm-gain' }, h('b', { 'data-end': 'cr', text: `+${num(e.animated ? e.credits : 0)} ₡` }), h('span', tx('end.credits'))),
           h('div', { class: 'fzm-gain' }, h('b', { 'data-end': 'xp', text: `+${num(e.animated ? e.xp : 0)} XP` }), h('span', { text: L('m.xp') }))),
-        e.firstWin ? h('p', { class: 'fzm-firstwin', 'data-fid': 'end:firstwin', role: 'status', text: T('end.firstWin', { n: num(e.firstWin) }) }) : null,       // [eco]
+        (() => { try { const b = e.payout ? payoutBlock({ result: e, profile, lang: attLang(), nameOf: o => outfitName(o) }) : null; if (b) return b; } catch (err) { console.warn('[eco2] payout block', err); } return e.firstWin ? h('p', { class: 'fzm-firstwin', 'data-fid': 'end:firstwin', role: 'status', text: T('end.firstWin', { n: num(e.firstWin) }) }) : null; })(),       // [eco2] the breakdown replaces the single first-win line
         h('div', { class: 'fzm-levelup', 'data-end': 'up', hidden: !(up && e.animated), text: `${L('m.levelUp')} · ${L('m.levelN', { n: lvlAfter })} · ${rankName(lvlAfter)}` }),
         e.unlocks && e.unlocks.length ? rewardBlock(e.unlocks, attLang) : null,
         h('div', { class: 'fzm-lvl' },
@@ -1752,7 +1763,7 @@ export function createMenu(rootEl, deps = {}) {
       (() => { try { return globalThis.FZPass && globalThis.FZPass.endBlock ? globalThis.FZPass.endBlock('menu') : null; } catch { return null; } })(),       // passe de saison (pass.js)
       (() => { try { return globalThis.FZReplay && globalThis.FZReplay.endBlock ? globalThis.FZReplay.endBlock('menu') : null; } catch { return null; } })(),       // meilleur moment (replay-rec.js)
       h('div', { class: 'fzm-end-actions' },
-        button('fzm-btn--primary', 'end:again', online ? L('m.backLobby') : h('span', tx('end.again')), guard(endAgain)),
+        button('fzm-btn--primary', 'end:again', online ? L('m.backLobby') : h('span', null, h('span', tx('end.again')), h('span', { text: againHint(profile, attLang()) })), guard(endAgain)),       // [eco2] REJOUER keeps the session streak (10-minute window) and says what it carries
         button('', 'end:back', h('span', tx('end.back')), guard(endBack)),
         online && st.room ? extPart('endInvite', st.room) : null));       // the room goes on: invite friends (online-ui.js)
   }
@@ -1970,7 +1981,7 @@ export function createMenu(rootEl, deps = {}) {
         won: r.won === true ? true : r.won === false ? false : null,
         title: typeof r.title === 'string' ? r.title : '',
         stats: Array.isArray(r.stats) ? r.stats.filter(s => s && typeof s === 'object').slice(0, 8) : [],
-        credits, xp, xpAfter, xpBefore: Math.max(0, xpAfter - xp), firstWin: Math.max(0, Math.floor(+r.firstWin || 0)),       // [eco] first win of the day, already inside credits
+        credits, xp, xpAfter, xpBefore: Math.max(0, xpAfter - xp), firstWin: Math.max(0, Math.floor(+r.firstWin || 0)), payout: r.payout || null,       // [eco] first win of the day, already inside credits
         cfg: st.lastCfg || (engine && engine.cfg) || null, animated: false,
       };
       try { st.end.unlocks = rewardLines(profile, attLang); } catch { st.end.unlocks = []; }

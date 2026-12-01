@@ -1,7 +1,7 @@
 // FRONT ZÉRO — engine helper: in-match HUD. Markup is injected into the hud root; styles live in next.html.
 // Every DOM write is cached: nothing is touched when the value did not change.
 import * as THREE from 'three';
-import { scopeReticle } from './attachments-optics.js?v=rc9.5';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
+import { scopeReticle } from './attachments-optics.js?v=rc9.6';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
 
 /* Strings missing from i18n.js (fr, en, es, de, pt, it). */
 const L = {
@@ -42,6 +42,7 @@ const L = {
   admMute: ['Chat coupé par un administrateur', 'Chat muted by an administrator', 'Chat silenciado por un administrador', 'Chat von einem Administrator stummgeschaltet', 'Chat silenciado por um administrador', 'Chat silenziata da un amministratore'],
   admUnmute: ['Chat rétabli', 'Chat restored', 'Chat restablecido', 'Chat wieder aktiv', 'Chat restabelecido', 'Chat ripristinata'],
   admTp: ['Téléporté par un administrateur', 'Teleported by an administrator', 'Teletransportado por un administrador', 'Von einem Administrator teleportiert', 'Teletransportado por um administrador', 'Teletrasportato da un amministratore'],
+  admWait: ['En attente de l’administrateur', 'Waiting for the administrator', 'Esperando al administrador', 'Warten auf den Administrator', 'À espera do administrador', 'In attesa dell’amministratore'],
   admWatch: ['ADMIN · SPECTATEUR INVISIBLE', 'ADMIN · INVISIBLE SPECTATOR', 'ADMIN · ESPECTADOR INVISIBLE', 'ADMIN · UNSICHTBARER ZUSCHAUER', 'ADMIN · ESPECTADOR INVISÍVEL', 'ADMIN · SPETTATORE INVISIBILE'],
   admFree: ['Caméra libre', 'Free camera', 'Cámara libre', 'Freie Kamera', 'Câmara livre', 'Telecamera libera'],
   admKeys: ['Clic : suivant · Clic droit : précédent · F : caméra libre', 'Click: next · Right click: previous · F: free camera', 'Clic: siguiente · Clic derecho: anterior · F: cámara libre', 'Klick: nächster · Rechtsklick: vorheriger · F: freie Kamera', 'Clique: seguinte · Clique direito: anterior · F: câmara livre', 'Clic: successivo · Clic destro: precedente · F: telecamera libera'],
@@ -53,7 +54,34 @@ const ADM_CSS = `#hud [data-h="admp"]{position:absolute;inset:0;z-index:30;displ
 #hud [data-h="admp"] span{font-size:clamp(17px,2vw,21px);color:#ffcf7a;overflow-wrap:anywhere}#hud [data-h="admp"] small{font-size:clamp(15px,1.7vw,18px);color:#a5a18a}
 #hud [data-h="admf"]{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 16px;font:800 clamp(15px,1.9vw,20px) "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.12em;color:#9fd2ff;background:rgba(10,20,30,.72);border:1px solid rgba(159,210,255,.55);pointer-events:none;white-space:nowrap}
 #hud.fz-watch [data-h="vit"],#hud.fz-watch [data-h="wp"],#hud.fz-watch [data-h="cross"],#hud.fz-watch [data-h="earn"],#hud.fz-watch [data-h="vig"],#hud.fz-watch [data-h="hint"],#hud.fz-watch [data-h="dmg"],#hud.fz-watch [data-h="lock"]{display:none!important}
-#hud.fz-watch [data-h="spec"]{color:#f0ae2e}`;
+#hud.fz-watch [data-h="spec"]{color:#f0ae2e}
+#hud [data-h="pause"].fz-admpause [data-h="ptitle"],#hud [data-h="pause"].fz-admpause [data-h="resume"]{display:none!important}
+#hud [data-h="pause"].fz-admpause [data-h="pmain"]{overflow:auto;justify-content:safe center}
+#hud [data-h="pmain"] [data-h="admp"]{position:static;inset:auto;z-index:auto;flex:none;width:min(640px,100%);padding:0;background:none}
+#hud [data-h="pmain"] [data-h="admp"]>div{width:100%;box-sizing:border-box}
+#hud [data-h="admw"]{display:flex;align-items:center;justify-content:center;gap:10px;min-width:min(280px,80vw);padding:10px 24px;box-sizing:border-box;font:700 18px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a5a18a;border:1px dashed rgba(201,185,143,.35);background:rgba(0,0,0,.25);cursor:default;user-select:none}
+#hud [data-h="admw"] i{flex:none;width:9px;height:9px;border-radius:50%;background:#f0ae2e;animation:fz-admw 1.4s ease-in-out infinite}
+@keyframes fz-admw{50%{opacity:.25}}
+#hud.fz-watch [data-h="admp"]{inset:auto 0 auto 0;top:118px;background:none;pointer-events:none}
+@media (max-height:500px){#hud [data-h="pmain"] [data-h="admp"]>div{padding:10px 14px;gap:4px}#hud [data-h="pmain"] [data-h="admp"] b{font-size:clamp(18px,4.2vh,24px)}#hud [data-h="pmain"] [data-h="admp"] span{font-size:16px}#hud [data-h="pmain"] [data-h="admp"] small{display:none}#hud [data-h="admw"]{padding:6px 18px;font-size:15px}}
+#hud [data-h="pmain"] [data-h="bug"],html.fz2 #hud [data-h="pmain"] [data-h="bug"]{min-width:0;min-height:44px;padding:4px 14px;font-size:16px;font-weight:600;letter-spacing:.06em;color:#a5a18a;background:none;border:0;border-bottom:1px solid transparent;clip-path:none}
+#hud [data-h="pmain"] [data-h="bug"]:hover,#hud [data-h="pmain"] [data-h="bug"]:focus-visible,html.fz2 #hud [data-h="pmain"] [data-h="bug"]:hover,html.fz2 #hud [data-h="pmain"] [data-h="bug"]:focus-visible{color:#f4ecd8;background:none;border-bottom-color:#f0ae2e}
+@media (prefers-reduced-motion:reduce){#hud [data-h="admw"] i{animation:none}}`;
+/* Safe areas (notch, Dynamic Island, home indicator; the page is viewport-fit=cover): --sai-* are env() with a 0 fallback (a test overrides them on <html>).
+   Edge-anchored pieces are moved with the independent `translate` property, so no existing position rule has to change; centred and full-screen pieces stay put. */
+const SAI_CSS = `:root{--sai-t:env(safe-area-inset-top,0px);--sai-r:env(safe-area-inset-right,0px);--sai-b:env(safe-area-inset-bottom,0px);--sai-l:env(safe-area-inset-left,0px)}
+#hud .fzmm,#hud [data-h="map"],#hud [data-h="fps"],#hud [data-h="obj"]{translate:var(--sai-l) var(--sai-t)}
+#hud [data-h="feed"],#hud [data-h="earn"]{translate:calc(-1 * var(--sai-r)) var(--sai-t)}
+#hud [data-h="top"],#hud .fzc,#hud [data-h="hint"],#hud [data-h="spec"],#hud [data-h="admf"]{translate:calc((var(--sai-l) - var(--sai-r)) / 2) var(--sai-t)}
+#hud [data-h="vit"]{translate:var(--sai-l) calc(-1 * var(--sai-b))}
+#hud [data-h="board"]{max-width:calc(94vw - var(--sai-l) - var(--sai-r))}
+#hud [data-h="wp"]{translate:calc(-1 * var(--sai-r)) calc(-1 * var(--sai-b))}
+html.fzin-touch #hud [data-h="vit"],html.fzin-touch #hud [data-h="wp"]{translate:calc((var(--sai-l) - var(--sai-r)) / 2) calc(-1 * var(--sai-b))}
+#gx-slots,#gx-hot{translate:calc(-1 * var(--sai-r)) calc(-1 * var(--sai-b))}
+#hud [data-h="admp"]{padding:max(16px,var(--sai-t)) max(16px,var(--sai-r)) max(16px,var(--sai-b)) max(16px,var(--sai-l))}
+#hud [data-h="load"],#hud [data-h="pause"]{padding:var(--sai-t) var(--sai-r) var(--sai-b) var(--sai-l)}
+/* phone in landscape: a narrower compass and a smaller minimap leave room for a notch on either side (the scores bar stays clear of the minimap) */
+@media (max-height:500px) and (orientation:landscape){html.fzin-touch.fzt #hud{--fzc-w:min(240px,26vw);--fz-map:clamp(88px,23vh,112px)}html.fzin-touch.fz2.fzt #hud{--fz2-wing:clamp(66px,12.5vw,100px)}}`;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 /** t(key,params): i18n key when it exists, otherwise the local table, fr as fallback. */
 export function makeT(i18n) {
@@ -73,13 +101,13 @@ const TEMPLATE = `
 <div data-h="vit"><span class="n" data-h="hpN">100</span><small data-h="cls"></small><div class="meter" data-h="arm"><u></u></div><div class="meter" data-h="hp"><u></u></div></div>
 <div data-h="wp"><div class="a"><b data-h="am">0</b> <span data-h="mg"></span></div><div data-h="wname"></div><div data-h="gear"></div><div data-h="torch"></div></div>
 <div data-h="board"></div><div data-h="load"></div>
-<div data-h="pause"><div data-h="pmain"><h1 data-h="ptitle"></h1><button data-h="resume"></button><button data-h="opts"></button><button data-h="quit"></button></div><div data-h="pset"><div data-h="psetbody"></div><button data-h="psetback"></button></div></div>`;
+<div data-h="pause"><div data-h="pmain"><h1 data-h="ptitle"></h1><button data-h="resume"></button><button data-h="opts"></button><button data-h="bug" data-fid="pause:bug" type="button"></button><button data-h="quit"></button></div><div data-h="pset"><div data-h="psetbody"></div><button data-h="psetback"></button></div></div>`;
 
 export function createHud(root, { settings, i18n, onResume, onQuit }) {
   const t = makeT(i18n);
   if (!root.querySelector('[data-h="cross"]')) root.innerHTML = TEMPLATE;
   const $ = k => root.querySelector(`[data-h="${k}"]`);
-  const el = {}; for (const k of ['vig', 'scope', 'dmg', 'cross', 'hit', 'nums', 'markers', 'map', 'top', 'sL', 'sR', 'timer', 'center', 'obj', 'earn', 'feed', 'msg', 'prompt', 'loot', 'prog', 'hint', 'spec', 'fps', 'lock', 'vit', 'hpN', 'cls', 'arm', 'hp', 'wp', 'am', 'mg', 'wname', 'gear', 'torch', 'board', 'load', 'pause', 'pmain', 'ptitle', 'resume', 'opts', 'quit', 'pset', 'psetbody', 'psetback']) el[k] = $(k);
+  const el = {}; for (const k of ['vig', 'scope', 'dmg', 'cross', 'hit', 'nums', 'markers', 'map', 'top', 'sL', 'sR', 'timer', 'center', 'obj', 'earn', 'feed', 'msg', 'prompt', 'loot', 'prog', 'hint', 'spec', 'fps', 'lock', 'vit', 'hpN', 'cls', 'arm', 'hp', 'wp', 'am', 'mg', 'wname', 'gear', 'torch', 'board', 'load', 'pause', 'pmain', 'ptitle', 'resume', 'opts', 'bug', 'quit', 'pset', 'psetbody', 'psetback']) el[k] = $(k);
   const tx = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
   const sw = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style[k] = v; } };
   const vis = (e, on) => sw(e, 'display', on ? '' : 'none');
@@ -98,20 +126,31 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
   el.loot.style.cssText = 'left:50%;top:67%;transform:translateX(-50%);font-size:clamp(14px,2.4vw,19px);color:#fff;background:rgba(10,12,8,.74);border:1px solid var(--line);padding:4px 14px;width:max-content;max-width:88vw;text-align:center';
   for (const k of ['msg', 'prompt', 'loot', 'prog', 'hint', 'spec', 'fps', 'lock', 'board', 'load', 'pause', 'obj', 'earn', 'pset', 'gear', 'torch']) vis(el[k], false);
   // [admin-live] the admin pause card and the frozen label (added beside the template, so an older HUD markup keeps working)
+  try { if (!document.getElementById('fz-sai-css')) { const st = document.createElement('style'); st.id = 'fz-sai-css'; st.textContent = SAI_CSS; document.head.append(st); } } catch { /* cosmetic */ }
   try { if (!document.getElementById('fz-adm-css')) { const st = document.createElement('style'); st.id = 'fz-adm-css'; st.textContent = ADM_CSS; document.head.append(st); } } catch { /* cosmetic */ }
   for (const k of ['admp', 'admf']) { let e = root.querySelector('[data-h="' + k + '"]'); if (!e) { e = document.createElement('div'); e.dataset.h = k; root.appendChild(e); } el[k] = e; vis(e, false); }
   el.admp.setAttribute('role', 'alert'); el.admp.dataset.fid = 'hud:admin-pause'; el.admf.dataset.fid = 'hud:admin-frozen';
+  // [admin-live] during an admin pause the notice docks at the top of the pause menu (never over it); REPRENDRE gives way to a disabled waiting line
+  el.admw = document.createElement('div'); el.admw.dataset.h = 'admw'; el.admw.dataset.fid = 'hud:admin-wait'; el.admw.setAttribute('aria-disabled', 'true'); vis(el.admw, false);
   let admReason = null, admOn = false, frozenOn = false;
-  function admText() { el.admp.textContent = ''; const box = document.createElement('div'), b = document.createElement('b'), ic = document.createElement('i'); b.append(ic, t('admPauseT')); box.append(b); if (admReason) { const sp = document.createElement('span'); sp.textContent = t('admPauseR', { r: admReason }); box.append(sp); } const sm = document.createElement('small'); sm.textContent = t('admPauseS'); box.append(sm); el.admp.append(box); el.admf.textContent = t('admFrozenT'); }
+  function admDock(on) {
+    const docked = on && !root.classList.contains('fz-watch');       // the spectating admin keeps a small banner, its own panel stays usable
+    el.pause.classList.toggle('fz-admpause', docked);
+    if (docked) { if (el.admp.parentNode !== el.pmain) el.pmain.insertBefore(el.admp, el.pmain.firstChild); if (el.admw.parentNode !== el.pmain) el.pmain.insertBefore(el.admw, el.opts); }
+    else if (el.admp.parentNode !== root) root.appendChild(el.admp);
+    vis(el.admw, docked);
+  }
+  function admText() { el.admp.textContent = ''; const box = document.createElement('div'), b = document.createElement('b'), ic = document.createElement('i'); b.append(ic, t('admPauseT')); box.append(b); if (admReason) { const sp = document.createElement('span'); sp.textContent = t('admPauseR', { r: admReason }); box.append(sp); } const sm = document.createElement('small'); sm.textContent = t('admPauseS'); box.append(sm); el.admp.append(box); el.admf.textContent = t('admFrozenT'); el.admw.textContent = ''; el.admw.append(document.createElement('i'), t('admWait')); }
   if (i18n && i18n.on) i18n.on('change', () => { if (admOn || frozenOn) admText(); });
 
   function texts() {
-    el.ptitle.textContent = t('pause.title'); el.resume.textContent = t('pause.resume'); el.opts.textContent = t('settings'); el.quit.textContent = t('pause.quit'); el.psetback.textContent = t('back');
+    el.ptitle.textContent = t('pause.title'); el.resume.textContent = t('pause.resume'); el.opts.textContent = t('settings'); el.bug.textContent = t('pause.bug'); el.quit.textContent = t('pause.quit'); el.psetback.textContent = t('back');
   }
   texts(); if (i18n && i18n.on) i18n.on('change', texts);
   const closeSettings = () => { if (unmount) { try { unmount(); } catch { /* ignore */ } unmount = null; } el.psetbody.textContent = ''; vis(el.pset, false); vis(el.pmain, true); };
   el.resume.addEventListener('click', () => onResume && onResume());
   el.quit.addEventListener('click', () => onQuit && onQuit());
+  el.bug.addEventListener('click', () => { import('./bug-report.js?v=rc9.6').then(m => m.open()).catch(e => console.warn('[hud] bug form unavailable', e)); });       // [bugs] a small link under PARAMÈTRES
   el.psetbody.classList.add('fzh-settings');
   el.opts.addEventListener('click', () => { vis(el.pmain, false); vis(el.pset, true); try { unmount = settings.mount(el.psetbody); } catch (e) { console.error('[hud] settings.mount', e); } });
   el.psetback.addEventListener('click', closeSettings);
@@ -180,7 +219,8 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
       const d = document.createElement('div'), a = document.createElement(mineK ? 'b' : 'span'), b = document.createElement(mineV ? 'b' : 'span');
       a.textContent = killer || ''; b.textContent = victim; d.append(a, document.createTextNode(killer ? (head ? ' ⌖ ' : ' ▸ ') : '✕ '), b); addFeed(d);
     },
-    earn(total, n, reason) { vis(el.earn, total > 0); tx(earnB, '+' + total + ' ₡'); if (n) { tx(earnS, '+' + n + (reason ? ' ' + reason : '')); earnT = 2.2; sw(earnS, 'opacity', 1); } else { earnT = 0; sw(earnS, 'opacity', 0); } },
+    earn(total, n, reason) { vis(el.earn, false); return;       // [eco2] no credit is ever shown during a match (payout.js pays at the end)
+      vis(el.earn, total > 0); tx(earnB, '+' + total + ' ₡'); if (n) { tx(earnS, '+' + n + (reason ? ' ' + reason : '')); earnT = 2.2; sw(earnS, 'opacity', 1); } else { earnT = 0; sw(earnS, 'opacity', 0); } },
     invalidate() { crossDirty = true; },
     /** Pickup prompt, separate from the mode's objective prompt (which has priority on the interact key: see promptOn). */
     loot(text) { lootText = text || ''; if (!doorOn) { tx(el.loot, lootText); vis(el.loot, !!lootText); } },
@@ -211,7 +251,9 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
     hint(text) { tx(el.hint, text || ''); vis(el.hint, !!text); },
     spectate(text) { tx(el.spec, text || ''); vis(el.spec, !!text); },
     /** [admin-live] The match paused by an administrator (reason may be empty); frozen label; the spectator's HUD (no vitals, weapon or crosshair). */
-    adminPause(reason, on) { admOn = !!on; admReason = on && reason ? String(reason).slice(0, 200) : null; if (admOn) admText(); vis(el.admp, admOn); },
+    adminPause(reason, on) { admOn = !!on; admReason = on && reason ? String(reason).slice(0, 200) : null; if (admOn) admText(); admDock(admOn); vis(el.admp, admOn); },
+    /** [admin-live] Escape, the pad or the pause button during an admin pause: the way out. */
+    focusQuit() { try { el.quit.focus(); } catch { /* not shown */ } },
     adminFrozen(on) { frozenOn = !!on; if (frozenOn) admText(); vis(el.admf, frozenOn); },
     watchMode(on) { root.classList.toggle('fz-watch', !!on); },
     get adminPaused() { return admOn; },
