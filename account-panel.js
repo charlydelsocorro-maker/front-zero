@@ -216,7 +216,7 @@ export function open(ctx) {
     if (calm) wrap.remove(); else setTimeout(() => wrap.remove(), 190);
     try { if (opener && opener.isConnected) opener.focus(); } catch { /* focus is a nicety */ }
   }
-  const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); return d; };
+  const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); for (const [n, href] of [['Instagram', 'https://www.instagram.com/frontzerogame/'], ['X', 'https://x.com/frontzerogame'], ['YouTube', 'https://www.youtube.com/@frontzerogame'], ['TikTok', 'https://www.tiktok.com/@frontzerogame']]) d.append(mk('a', null, n, { href, target: '_blank', rel: 'noopener', 'data-fid': 'acct:' + n.toLowerCase() })); return d; };       // [social] the game's official accounts
   const say = (text, bad) => { msg = text ? { text, bad: !!bad } : null; const m = box.querySelector('.fzacc-msg'); if (m) m.remove(); if (msg) { const e = mk('div', 'fzacc-msg' + (bad ? ' is-bad' : ''), msg.text, { role: bad ? 'alert' : 'status' }); const h = box.querySelector('h2'); if (h) h.after(e); else box.prepend(e); } };
   const errText = r => { const e = (r && r.err) || 'other'; if (e === 'network' || (r && r.status === 0)) return L('err.network'); if (e === 'rate_limited') return L('err.rate'); if (e === 'bad_token') return L('err.token'); if (e === 'ticket') return L('err.ticket'); if (e === 'too_many_accounts') return L('err.many'); if (e === 'accounts_off') return L('off'); if (e === 'auth') return L('err.auth'); if (e === 'pseudo' && r.why) return L('why.' + r.why); return L('err.other'); };
   function frame(title) { box.textContent = ''; box.classList.remove('is-wide'); box.append(closeBtn, mk('h2', null, title, { id: 'fzacc-h' })); if (msg) say(msg.text, msg.bad); }
@@ -302,7 +302,7 @@ export function open(ctx) {
     catch { return L('savedNow'); }
   }
   let avMod = null;
-  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc9.6').then(m => (avMod = m)));
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc9.7').then(m => (avMod = m)));
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
   const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };
@@ -346,7 +346,7 @@ export function open(ctx) {
       for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, `${nf(b.ec | 0)} Éclats`); if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
     }, () => { if (!closed) { bl.textContent = ''; bl.append(mk('li', null, L('buysErr'))); } });
     box.append(buys);
-    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc9.6').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
+    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc9.7').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
     const syncSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:synced' }), grid = mk('div', 'fzacc-sync');
     const col = (t, l, cls) => { const d = mk('div', cls); d.append(mk('b', null, t), document.createTextNode(l)); return d; };
     grid.append(col(L('onAcc'), L('onAccL')), col(L('onDev'), L('onDevL'), 'is-dev')); syncSec.append(mk('h3', null, L('syncT')), grid); box.append(syncSec);

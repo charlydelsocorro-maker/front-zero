@@ -8,8 +8,8 @@
 // every redraw; typed keys never reach the game), then saved with the camera pose and the aimed point. Notes show as pins coloured by status;
 // a pin jumps to its saved view and shows its photo and comment. Escape and the release-mouse key always give the mouse back.
 import * as THREE from 'three';
-import { MAPS } from './maps.js?v=rc9.6';
-import { MODES } from './data.js?v=rc9.6';
+import { MAPS } from './maps.js?v=rc9.7';
+import { MODES } from './data.js?v=rc9.7';
 
 const TX = {
   tab: ['Cartes', 'Maps'], inspect: ['Inspecter', 'Inspect'], open: ['{n} à traiter', '{n} open'], none: ['aucune note', 'no note'],
@@ -21,7 +21,7 @@ const TX = {
   keyShow: ['Copie-la maintenant dans .deploy/mapnotes-key.txt : elle ne sera plus affichée. Lecture seule : notes et photos.', 'Copy it now into .deploy/mapnotes-key.txt: it will not be shown again. Read-only: notes and pictures.'],
   keyOn: ['Clé active depuis le {d}', 'Key active since {d}'], keyOff: ['Aucune clé de lecture', 'No read key'], copy: ['Copier', 'Copy'], copied: ['Copié', 'Copied'],
   walk: ['Marche', 'Walk'], fly: ['Vol', 'Fly'], quit: ['Quitter', 'Leave'], up: ['Monter', 'Up'], down: ['Descendre', 'Down'],
-  hint: ['Clic : prendre la souris · Échap ou ` : la rendre · F : marche / vol · Espace / Ctrl : monter / descendre · Maj : plus vite · E : porte', 'Click: grab the mouse · Escape or `: free it · F: walk / fly · Space / Ctrl: up / down · Shift: faster · E: door'],
+  hint: ['Clic : prendre la souris · ² ou Échap : la rendre · 1 2 3 4 : noter · F : marche / vol · Espace / Ctrl : monter / descendre · Maj : plus vite · E : porte', 'Click: grab the mouse · ` or Escape: free it · 1 2 3 4: note · F: walk / fly · Space / Ctrl: up / down · Shift: faster · E: door'],
   aimNone: ['Rien visé', 'Nothing aimed at'], dist: ['{d} m', '{d} m'], textPh: ['Ce qu’il faut faire (facultatif, 1000 caractères)', 'What should be done (optional, 1000 characters)'], modeLbl: ['Mode concerné', 'Mode'], allModes: ['Tous les modes', 'All modes'],
   saved: ['Note enregistrée', 'Note saved'], err: ['Erreur : {e}', 'Error: {e}'], busy: ['Quitte ton salon d’abord.', 'Leave your room first.'], by: ['par {p} le {d}', 'by {p} on {d}'], photo: ['Photo de la vue', 'View photo'], close: ['Fermer', 'Close'],
   title: ['Inspecteur', 'Inspector'], noteOf: ['Note du {d}', 'Note of {d}'],
@@ -166,6 +166,16 @@ export function create(ctx) {
     for (const f of offs) { try { f(); } catch { /* gone */ } } offs = [];
     offs.push(g.on('matchStart', () => { if (!g.inspector || !g.inspector.on) return; showOverlay(); if (st.pendingGoto) { const n = st.pendingGoto; st.pendingGoto = null; g.inspector.goTo(n.pose); showNote(n); } }));
     offs.push(g.on('quit', () => endInspect()), g.on('matchEnd', () => endInspect()), g.on('fatal', () => endInspect()), g.on('inspectEsc', () => { try { const b = ov && ov.querySelector('[data-fid="insp:fly"]'); if (b) b.focus(); } catch { /* gone */ } }));
+    // [insp-keys] Owner (2/12/2026): 1 2 3 4 (the row above AZERTY, or the keypad) open À CORRIGER / À AJOUTER / À ENLEVER / À DÉPLACER at once,
+    // mouse grabbed or not; the form then gives the mouse back. Capture phase, so the game never reads them as weapon keys; ignored while a form or note is open or a field has focus.
+    const onKey = e => {
+      if (!ov || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+      const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || ''); if (!m) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!ov.querySelector('.fzi-panel')) openForm(KINDS[+m[1] - 1]);
+    };
+    addEventListener('keydown', onKey, true); offs.push(() => removeEventListener('keydown', onKey, true));
     g.startMatch({ mode: 'ffa', map: mapId, online: false, bots: 0, difficulty: 'normal', inspect: true });
   }
   function endInspect() {
@@ -186,7 +196,7 @@ export function create(ctx) {
     ov.append(h('div', { class: 'fzi-top' }, h('h3', { text: L('title') + ' · ' + mapName(st.inspMap) }), flyB, B(L('quit'), 'insp:quit', () => g.quit(), 'fzi-b is-red')),
       h('div', { class: 'fzi-hint', text: L('hint') }), h('div', { class: 'fzi-dot' }), h('div', { class: 'fzi-aim', 'data-fid': 'insp:aim', text: L('aimNone') }), h('div', { class: 'fzi-pins' }));
     const kinds = h('div', { class: 'fzi-kinds' });
-    for (const k of KINDS) kinds.append(B(L(k), 'insp:kind:' + k, () => openForm(k), 'fzi-b fzi-k-' + k));
+    KINDS.forEach((k, i) => kinds.append(B((touch() ? '' : (i + 1) + ' · ') + L(k), 'insp:kind:' + k, () => openForm(k), 'fzi-b fzi-k-' + k)));       // [insp-keys] the key number on a keyboard
     const hold = (fid, label, name) => { const b = B(label, fid, null, 'fzi-b'); const set = on => { try { g.input.set(name, on); } catch { /* none */ } }; b.addEventListener('pointerdown', e => { e.preventDefault(); set(true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => set(false)); return b; };
     ov.append(kinds, h('div', { class: 'fzi-ud' }, hold('insp:up', L('up'), 'jump'), hold('insp:down', L('down'), 'crouch')));
     document.body.append(ov);

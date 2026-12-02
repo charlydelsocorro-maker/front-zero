@@ -11,6 +11,8 @@
 const KEY = 'frontzero.account';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const DISCORD = 'https://discord.gg/Mq3qs22vUR';       // official server, permanent invite
+// [social] The game's official accounts (2/12/2026), shown after Discord in the hub footer and the account panel.
+export const SOCIALS = [['Instagram', 'https://www.instagram.com/frontzerogame/'], ['X', 'https://x.com/frontzerogame'], ['YouTube', 'https://www.youtube.com/@frontzerogame'], ['TikTok', 'https://www.tiktok.com/@frontzerogame']];
 const TX = {
   google: ['Continuer avec Google', 'Continue with Google', 'Continuar con Google', 'Weiter mit Google', 'Continuar com Google', 'Continua con Google'],
   googleShort: ['Connexion', 'Sign in', 'Entrar', 'Anmelden', 'Entrar', 'Accedi'],
@@ -91,11 +93,11 @@ export function install(deps = {}) {
   }
   const ctx = () => ({ net, engine, i18n, profile, menuRoot, base, readAccount, writeAccount, googleClientId, setCaps, changed, setStatus: s => { if (s !== status) { status = s; draw(); } }, api });
   function loadSync() {
-    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.6').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
+    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.7').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
     return syncLoad;
   }
   function open(focus) {
-    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.6').catch(e => { panelLoad = null; throw e; });
+    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.7').catch(e => { panelLoad = null; throw e; });
     return Promise.all([panelLoad, loadSync()]).then(([m, s]) => m.open({ ...ctx(), sync: s, focus })).catch(e => console.warn('[account] panel unavailable', e));
   }
 
@@ -129,11 +131,12 @@ export function install(deps = {}) {
       const a = el('a', null, { href: href + (li() ? '#en' : ''), target: '_blank', rel: 'noopener', 'data-fid': 'legal:' + k }); a.textContent = L(k); f.append(a);
     }
     const dc = el('a', null, { href: DISCORD, target: '_blank', rel: 'noopener', 'data-fid': 'legal:discord' }); dc.textContent = 'Discord'; f.append(dc);       // the game's official server
-    const bg = el('a', null, { href: '#bug', role: 'button', 'data-fid': 'legal:bug' }); bg.textContent = L('bug'); bg.addEventListener('click', e => { e.preventDefault(); import('./bug-report.js?v=rc9.6').then(b => b.open()).catch(x => console.warn('[bug] form unavailable', x)); }); f.append(bg);       // [bugs] « Signaler un bug »
+    for (const [name, href] of SOCIALS) { const s = el('a', null, { href, target: '_blank', rel: 'noopener', 'data-fid': 'legal:' + name.toLowerCase() }); s.textContent = name; f.append(s); }       // [social]
+    const bg = el('a', null, { href: '#bug', role: 'button', 'data-fid': 'legal:bug' }); bg.textContent = L('bug'); bg.addEventListener('click', e => { e.preventDefault(); import('./bug-report.js?v=rc9.7').then(b => b.open()).catch(x => console.warn('[bug] form unavailable', x)); }); f.append(bg);       // [bugs] « Signaler un bug »
     return f;
   }
   const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0, acc.tok && AVM && profile ? AVM.current(profile) : ''].join('|');
-  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.6').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
+  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.7').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
   function fill(slot, make, k) {
     if (!slot || slot.dataset.k === k) return;
     slot.dataset.k = k; slot.textContent = ''; const n = make(); if (n) slot.append(n);

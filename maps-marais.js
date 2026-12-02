@@ -3,7 +3,7 @@
    au-dessus d'une lagune et le vieux magasin à sel. Sous le marais, des aqueducs de drainage (y = 0) relient la station de pompage aux sorties.
    Relief continu (berges, digue, buttes) : le sol est une fonction lisse ; les collisions la suivent en cellules de 50 cm, le rendu en mailles de 1 m.
    L'eau ne ralentit pas (le moteur n'a pas de profondeur d'eau) : on marche sur le lit à 2,8 m, l'eau opaque à 3,15 m cache les jambes. */
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.6';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.7';
 
 const S = 64, G = .5, N = 256, TC = 2.45, WB = 2.8, WS = 3.15, BASE = 3.75, QY = 3.95, LV = 7.2, DK = 5.4, EHF = 3.8;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -643,5 +643,5 @@ const MARSH_HORIZON = { seed: 91, roll: .45, mid: '#5d6552', far: '#7d8780', roc
 /** Branche la carte sur maps.js (import dynamique depuis main.js : un échec ne touche pas les autres cartes). list=false : tests sans entrée de menu. */
 export function install(M, list = true) {
   M.registerMap({ id: 'marais', build: () => buildMarais(M.Kit), steps: () => maraisSteps(M.Kit), env: MARSH_ENV, mats: archMaterial, meta: list ? { id: 'marais', name: 'Marais de Saulnes', desc: 'Delta brumeux : digue et station de pompage, roselières, péniche à demi coulée, village sur pilotis et aqueducs sous le marais.', env: 'marsh' } : null });
-  import('./map-horizon.js?v=rc9.6').then(h => { if (h && h.HORIZON_THEMES && !h.HORIZON_THEMES.marsh) h.HORIZON_THEMES.marsh = MARSH_HORIZON; }).catch(() => {});
+  import('./map-horizon.js?v=rc9.7').then(h => { if (h && h.HORIZON_THEMES && !h.HORIZON_THEMES.marsh) h.HORIZON_THEMES.marsh = MARSH_HORIZON; }).catch(() => {});
 }

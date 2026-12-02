@@ -5,9 +5,9 @@
 // bought with Éclats, reached in the season pass, or given by the server). Level pictures need no entry: the level is enough.
 // Season pass pictures: once the tier is reached in that season (pass.js save 'frontzero.pass'), the picture is added to avOwned for good.
 // Lobby: the room list only carries names, so the pictures of registered players come from GET /api/avatars?p=… (public, cached 5 minutes).
-import { avatarSvg, avatarEl } from './avatar-art.js?v=rc9.6';
-import * as PS from './pass-season.js?v=rc9.6';
-import './avatar-data.js?v=rc9.6';
+import { avatarSvg, avatarEl } from './avatar-art.js?v=rc9.7';
+import * as PS from './pass-season.js?v=rc9.7';
+import './avatar-data.js?v=rc9.7';
 
 const AD = globalThis.FZAvatarData;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

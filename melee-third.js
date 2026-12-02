@@ -5,9 +5,9 @@
 // Space: the soldier's gun space (origin = top of the pistol grip, barrel toward -Z); the first-person grip centre lands on (0, -.05, .03), as in
 // gun-third.js, so the hand closes on the handle exactly where it closed on the base knife.
 import * as THREE from 'three';
-import { weaponPrims } from './guns.js?v=rc9.6';
-import { attachmentMaterial } from './attachments.js?v=rc9.6';
-import { meleeById, meleeBuilder } from './melee-skins.js?v=rc9.6';
+import { weaponPrims } from './guns.js?v=rc9.7';
+import { attachmentMaterial } from './attachments.js?v=rc9.7';
+import { meleeById, meleeBuilder } from './melee-skins.js?v=rc9.7';
 
 const PAL = { mBl: 'blade', mEd: 'edge', mHd: 'handle', mGd: 'guard', mAc: 'accent', mGl: 'glow' };
 const LIFT = { mBl: 1.18, mEd: 1.3, mHd: 1, mGd: 1.12, mAc: 1.05, mGl: 1.6 };       // the shared material is not metallic: blades a little lighter so they still read as steel
