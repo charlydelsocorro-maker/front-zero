@@ -1,6 +1,6 @@
 // FRONT ZÉRO — menu panel of the equipment slots: one row per slot, each item with its real picture and level. [no-p2w] An item is yours once its level is
 // reached (free, « Débloqué »), or bought EARLIER with credits (« Niv. N · ou X ₡ », profile.gxBuy; never Éclats); the click buys if needed, then equips.
-import './gear-data.js?v=rc9.7';
+import './gear-data.js?v=rc9.8';
 const D = globalThis.FZGearData;
 const NP = { freeNow: ['Débloqué', 'Unlocked', 'Desbloqueado', 'Freigeschaltet', 'Desbloqueado', 'Sbloccato'], bought: ['Acheté', 'Bought', 'Comprado', 'Gekauft', 'Comprado', 'Acquistato'],
   lvlOrBuy: ['Niv. {n} · ou {p} ₡', 'Lv. {n} · or {p} ₡', 'Niv. {n} · o {p} ₡', 'Stufe {n} · oder {p} ₡', 'Nív. {n} · ou {p} ₡', 'Liv. {n} · o {p} ₡'] };       // [no-p2w] fr en es de pt it

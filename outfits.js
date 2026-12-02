@@ -4,34 +4,34 @@
 // Sets are built on demand: a match load builds the first set (it warms the shared shader programs) and the sets already asked for; a set first seen during a
 // match is built one step per frame while that soldier keeps the standard uniform, then put on. All sets share the same shader programs: nothing compiles late.
 // A set may declare `map: '<map id>'` on its colourways (map-themed sets); setOf() reports it, null otherwise.
-export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc9.7';
-import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js?v=rc9.7';
+export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc9.8';
+import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js?v=rc9.8';
 
-const MODULES = ['./outfit-eclipse.js?v=rc9.7', './outfit-colosse.js?v=rc9.7', './outfit-fantome.js?v=rc9.7', './outfit-as.js?v=rc9.7',
-  './outfit-demineur.js?v=rc9.7',
-  './outfit-abysse.js?v=rc9.7', './outfit-blizzard.js?v=rc9.7', './outfit-ronin.js?v=rc9.7', './outfit-sentinelle.js?v=rc9.7',
-  './outfit-map-port.js?v=rc9.7',
-  './outfit-map-depot.js?v=rc9.7',
-  './outfit-map-vieille-ville.js?v=rc9.7',
-  './outfit-map-roqueseche.js?v=rc9.7',
-  './outfit-map-col-blanc.js?v=rc9.7',
-  './outfit-map-bunker.js?v=rc9.7',
-  './outfit-map-sept-vents.js?v=rc9.7',
-  './outfit-map-noirval.js?v=rc9.7',
-  './outfit-map-val-cendre.js?v=rc9.7',
-  './outfit-map-valferrade.js?v=rc9.7',
-  './outfit-map-barrage.js?v=rc9.7',
-  './outfit-map-marais.js?v=rc9.7',
-  './outfit-map-cite.js?v=rc9.7',
-  './outfit-champion.js?v=rc9.7',
-  './outfit-aerostier.js?v=rc9.7',
-  './outfit-enclume.js?v=rc9.7',
-  './outfit-grand-duc.js?v=rc9.7',
-  './outfit-tempete.js?v=rc9.7',       // [prestige-2]
-  './outfit-cristal.js?v=rc9.7',       // [prestige-2]
-  './outfit-chacal.js?v=rc9.7',        // [prestige-3]
-  './outfit-dragon.js?v=rc9.7',        // [prestige-3]
-  './outfit-jaquemart.js?v=rc9.7',     // [robot]
+const MODULES = ['./outfit-eclipse.js?v=rc9.8', './outfit-colosse.js?v=rc9.8', './outfit-fantome.js?v=rc9.8', './outfit-as.js?v=rc9.8',
+  './outfit-demineur.js?v=rc9.8',
+  './outfit-abysse.js?v=rc9.8', './outfit-blizzard.js?v=rc9.8', './outfit-ronin.js?v=rc9.8', './outfit-sentinelle.js?v=rc9.8',
+  './outfit-map-port.js?v=rc9.8',
+  './outfit-map-depot.js?v=rc9.8',
+  './outfit-map-vieille-ville.js?v=rc9.8',
+  './outfit-map-roqueseche.js?v=rc9.8',
+  './outfit-map-col-blanc.js?v=rc9.8',
+  './outfit-map-bunker.js?v=rc9.8',
+  './outfit-map-sept-vents.js?v=rc9.8',
+  './outfit-map-noirval.js?v=rc9.8',
+  './outfit-map-val-cendre.js?v=rc9.8',
+  './outfit-map-valferrade.js?v=rc9.8',
+  './outfit-map-barrage.js?v=rc9.8',
+  './outfit-map-marais.js?v=rc9.8',
+  './outfit-map-cite.js?v=rc9.8',
+  './outfit-champion.js?v=rc9.8',
+  './outfit-aerostier.js?v=rc9.8',
+  './outfit-enclume.js?v=rc9.8',
+  './outfit-grand-duc.js?v=rc9.8',
+  './outfit-tempete.js?v=rc9.8',       // [prestige-2]
+  './outfit-cristal.js?v=rc9.8',       // [prestige-2]
+  './outfit-chacal.js?v=rc9.8',        // [prestige-3]
+  './outfit-dragon.js?v=rc9.8',        // [prestige-3]
+  './outfit-jaquemart.js?v=rc9.8',     // [robot]
 ];
 const mods = [];
 for (const r of await Promise.allSettled(MODULES.map(p => import(p)))) {
@@ -101,7 +101,7 @@ export function attachOutfit(soldier, id, opts) {
   return p;
 }
 // zombie looks (outfit-mutant.js): visual only, never sold, never in OUTFIT_SETS; a failure leaves the stock zombies
-let mutant = null; try { mutant = await import('./outfit-mutant.js?v=rc9.7'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
+let mutant = null; try { mutant = await import('./outfit-mutant.js?v=rc9.8'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
 /** The look of a zombie of this type (the brutes are mutants), or null. */
 export const zombieSkin = (soldier, type, opts) => (mutant ? mutant.zombieSkin(soldier, type, opts) : null);
 /** Builds the zombie looks in small steps (zombie matches, at load). */

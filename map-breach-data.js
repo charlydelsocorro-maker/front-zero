@@ -1,5 +1,5 @@
 // FRONT ZÉRO — breachable panels: the per-map list and the shared rules (browser, server, Node tools). No import/export on purpose
-// (like gear-data.js): the server loads it with require(), the browser with `import './map-breach-data.js?v=rc9.7'` then reads globalThis.FZBreachData.
+// (like gear-data.js): the server loads it with require(), the browser with `import './map-breach-data.js?v=rc9.8'` then reads globalThis.FZBreachData.
 // A panel is a box of wall (or floor) that a breach charge or a C4 can blow out. Its id is its index in panelsFor(map) on every machine.
 //
 // Tagging API for map modules (relief maps, new maps): push a collision solid with `breachable: true` (optional `bkind`:

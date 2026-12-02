@@ -15,7 +15,7 @@
 // near = microphones next to the muzzle (the player's own shots), mid and far = the same weapon recorded from a distance
 // (everyone else; audio.js still applies its distance filter, delay, pan and reverb sends on top).
 
-import { extendSoundManifest } from './weapons-extra.js?v=rc9.7';
+import { extendSoundManifest } from './weapons-extra.js?v=rc9.8';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);

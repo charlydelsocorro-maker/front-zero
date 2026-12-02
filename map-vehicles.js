@@ -5,7 +5,7 @@
    - Ombres portées par un seul lot très simple (LOD2) par modèle ; il ne dessine rien dans la passe couleur.
    - Peinture et usure varient par instance. */
 import * as THREE from 'three';
-import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc9.7';
+import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc9.8';
 
 const NEAR = 15, MID = 40, HYST = 3;
 const PAINT = 0, CANVAS = 5, GLASS = 4;

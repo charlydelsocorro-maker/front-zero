@@ -5,8 +5,8 @@
 // Return: the page comes back with ?pay=ok&sid=cs_… (or ?pay=cancel). The query is removed at once, the server confirms, and the Éclats are added to
 // this device's balance (profile.data.ec) ONCE per session id (localStorage 'frontzero.pay'). The server keeps its own wallet in the account record;
 // the device balance is still the one spent in the shop until the wallet is fully server side.
-import { tx as ecTx, fmtNum } from './eclats.js?v=rc9.7';
-import * as O from './eclats-offers.js?v=rc9.7';
+import { tx as ecTx, fmtNum } from './eclats.js?v=rc9.8';
+import * as O from './eclats-offers.js?v=rc9.8';
 
 const DONE_KEY = 'frontzero.pay';
 const ACC_KEY = 'frontzero.account';

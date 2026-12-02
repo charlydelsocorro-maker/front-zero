@@ -5,7 +5,7 @@
 // - Small shape helpers (rings, frames on a surface, ragged hems).
 // Cosmetic only: nothing here touches hitboxes, speed or stats.
 import * as THREE from 'three';
-import { Mesher, SLOT, BIND, lerp, sstep, clamp, outfitMaterial, HEAD_C, HEAD_R, HEAD_SHAPES, headSurf, noseRelief } from './outfit-kit.js?v=rc9.7';
+import { Mesher, SLOT, BIND, lerp, sstep, clamp, outfitMaterial, HEAD_C, HEAD_R, HEAD_SHAPES, headSurf, noseRelief } from './outfit-kit.js?v=rc9.8';
 
 const TAU = Math.PI * 2;
 

@@ -7,10 +7,10 @@
 // third-person grip was (0, -.05, .03), at the same scale, so the hold, the aim and the shoulder stay where they were.
 import * as THREE from 'three';
 import { ConvexHull } from 'three/addons/math/ConvexHull.js';
-import { weaponPrims } from './guns.js?v=rc9.7';
-import { extraMaterials } from './guns-extra.js?v=rc9.7';
-import { attachmentDraw } from './attachments.js?v=rc9.7';
-import { ALL_WEAPONS } from './data.js?v=rc9.7';
+import { weaponPrims } from './guns.js?v=rc9.8';
+import { extraMaterials } from './guns-extra.js?v=rc9.8';
+import { attachmentDraw } from './attachments.js?v=rc9.8';
+import { ALL_WEAPONS } from './data.js?v=rc9.8';
 
 // first-person materials (guns.js makeMaterials): colour, metalness, roughness. Metals are tamed: a soldier's material has no reflection map
 // of its own, and fully metallic faces would go black away from the light.

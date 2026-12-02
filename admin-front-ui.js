@@ -3,7 +3,7 @@
 // be granted now with each place's rewards, « Exclure du classement » / « Rétablir » (any admin, logged), the exclusions, the hall of fame,
 // and on a TEST SERVER only (the server says test: 1) « Clore la saison (test) ». Card: the title shown and the exclusive grants (season,
 // place, « à venir »); owners give or take an exclusive item (POST /api/admin/edit; the server refuses anyone else: owner_only).
-import './exclusive-data.js?v=rc9.7';
+import './exclusive-data.js?v=rc9.8';
 
 const EX = () => globalThis.FZExclusiveData || null;
 const TX = {

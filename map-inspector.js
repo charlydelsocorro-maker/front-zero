@@ -8,8 +8,8 @@
 // every redraw; typed keys never reach the game), then saved with the camera pose and the aimed point. Notes show as pins coloured by status;
 // a pin jumps to its saved view and shows its photo and comment. Escape and the release-mouse key always give the mouse back.
 import * as THREE from 'three';
-import { MAPS } from './maps.js?v=rc9.7';
-import { MODES } from './data.js?v=rc9.7';
+import { MAPS } from './maps.js?v=rc9.8';
+import { MODES } from './data.js?v=rc9.8';
 
 const TX = {
   tab: ['Cartes', 'Maps'], inspect: ['Inspecter', 'Inspect'], open: ['{n} à traiter', '{n} open'], none: ['aucune note', 'no note'],
@@ -272,14 +272,16 @@ export function create(ctx) {
       const body = { map: st.inspMap, mode: mode.value, rel: PAGE_REL || 'dev', kind, tags: [...tags], text: text.value, pose, ...(aimed ? { aim: aimed } : null), vp: { w: innerWidth, h: innerHeight }, device: matchMedia('(pointer: coarse)').matches ? (Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'tablet') : 'desktop', img: shot };
       if (aimed && aimed.nx === undefined) { delete body.aim.nx; delete body.aim.ny; delete body.aim.nz; }
       const r = await api('POST', '/api/admin/mapnotes', body);
-      if (r.status === 201) { toast(L('saved')); (st.items || (st.items = [])).unshift(r.j.note); drawPins(false); close(); flash(L('saved')); load(); }
+      if (r.status === 201) { toast(L('saved')); (st.items || (st.items = [])).unshift(r.j.note); drawPins(false); close(); grabBack(); flash(L('saved')); load(); }
       else flash(L('err', { e: (r.j && (r.j.path || r.j.err)) || r.status }));
     }
     const p = panel([h('h4', { text: L(kind) }), shot ? h('img', { src: shot, alt: L('photo') }) : null, h('p', { text: aimed ? `${aimed.obj} · ${aimed.mat} · ${aimed.dist.toFixed(1)} m` : L('aimNone') }), tagBox,
-      h('div', { class: 'fzi-row' }, h('span', { text: L('modeLbl') }), mode), text, h('div', { class: 'fzi-row' }, B(L('save'), 'insp:save', save, 'fzi-b is-red'), B(L('cancel'), 'insp:cancel', close, 'fzi-b'))]);
+      h('div', { class: 'fzi-row' }, h('span', { text: L('modeLbl') }), mode), text, h('div', { class: 'fzi-row' }, B(L('save'), 'insp:save', save, 'fzi-b is-red'), B(L('cancel'), 'insp:cancel', () => { close(); grabBack(); }, 'fzi-b'))]);
     p.dataset.fid = 'insp:form';
     setTimeout(() => { try { text.focus(); } catch { /* gone */ } }, 0);
   }
+  // [insp-mouse] Saved or cancelled with a click (or Enter): take the mouse back so the view turns again at once (owner, 2/12). Escape keeps it free.
+  function grabBack() { if (touch()) return; try { const g = game(); if (g && g.inspector && g.inspector.grab) g.inspector.grab(); } catch { /* the next click on the map grabs it */ } }
   function flash(t) { try { const g = game(); g.hud.message(t, { kind: 'info', dur: 2 }); } catch { /* none */ } }
   return { pane, inspect, load, get inspecting() { return st.inspMap; }, destroy() { endInspect(); } };
 }

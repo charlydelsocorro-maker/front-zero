@@ -5,7 +5,7 @@
 // Emblems are drawn from geometry (a laurel wreath, a jewel, the rank in Roman bars): no font, no picture file, original.
 //
 // Use:
-//   import { titleById, titleLabel, titleEmblemSvg, titleBadgeHtml, TITLE_CSS } from './titles-data.js?v=rc9.7';
+//   import { titleById, titleLabel, titleEmblemSvg, titleBadgeHtml, TITLE_CSS } from './titles-data.js?v=rc9.8';
 //   titleLabel('champion-s1', 'fr')                 -> 'Champion du Front · Saison 1'
 //   titleLabel('champion-s1', 'fr', { short: true }) -> 'Champion · S1'
 //   titleEmblemSvg('champion-s1', 18)               -> '<svg …>' (decorative, aria-hidden)
