@@ -3,7 +3,7 @@
 // and on the server (it only ever sees 'knife'). Owner, 1/12/2026: « on fait payer aussi les couteaux, aussi tu peux en faire d'autres :
 // hache, couteaux stylés etc. ». Every model and name is an original design (no game, brand or real knife name).
 // Ownership: the ids ride in the save's cos.fin (synced to the account like the finishes), the worn one in cos.w.mel (shop-ledger.js).
-import { MELEE_PRICE, MELEE_ID, rarityOf, cleanPrice } from './cosmetics.js?v=rc9.8';
+import { MELEE_PRICE, MELEE_ID, rarityOf, cleanPrice } from './cosmetics.js?v=rc9.9';
 
 export const MELEE_BASE = 'knife';
 /** The models (the shop groups their variants under one card). n: fr en es de pt it. tag: what it is. */

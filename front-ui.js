@@ -10,7 +10,7 @@
 // page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
 // podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
 // season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.8';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.9';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
@@ -641,7 +641,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   let RK = null, rkLoad = null;
   function rankMod() {
     if (RK) return Promise.resolve(RK);
-    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc9.8').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc9.9').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
     return rkLoad;
   }
 
@@ -836,7 +836,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc9.8').then(m => {
+  import('./cosmetics.js?v=rc9.9').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -955,7 +955,8 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       room.addEventListener('click', onRoomClick);
       room.addEventListener('pointerover', e => hoverAt(e.target));
       room.addEventListener('pointerleave', () => hoverAt(null));
-      room.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeRoom(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fzw-t')) { e.preventDefault(); select(e.target.closest('.fzw-t').dataset.t); } });
+      room.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeRoom(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fzw-t')) { e.preventDefault(); select(e.target.closest('.fzw-t').dataset.t); }
+        else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-act="reward"]')) { e.preventDefault(); sfx(); openReward(e.target.closest('[data-act="reward"]')); } });       // [podium-voir] a reward card, from the keyboard
     }
     if (focus) sel = focus;
     room.hidden = false; drawRoom(); fetchFront(true).then(refresh);
@@ -1012,10 +1013,24 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     box.innerHTML = RK.announceHtml(h, pub && pub.season, mine, L, (i18n && i18n.lang) || 'fr', nowS(), pend);
     const done = () => { box.remove(); try { if (back && back.isConnected) back.focus({ preventScroll: true }); } catch { /* optional */ } };
     const back = document.activeElement;
-    box.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; sfx(); done(); if (b.dataset.act === 'ann-rank') openRoom(null, 'rank'); });
-    box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } });
+    const gift = b => openReward(b, Number(h.n || String(h.id || '').replace(/\D/g, '')) || 1, null);       // [podium-voir] the outfit, the camo, the Éclats: their viewer over the announcement
+    box.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; sfx(); if (b.dataset.act === 'reward') return gift(b); done(); if (b.dataset.act === 'ann-rank') openRoom(null, 'rank'); });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-act="reward"]')) { e.preventDefault(); sfx(); gift(e.target.closest('[data-act="reward"]')); } });
     document.body.append(box);
     const f = box.querySelector('[data-act="ann-rank"]'); if (f) try { f.focus({ preventScroll: true }); } catch { /* optional */ }
+  }
+  /** [podium-voir] A podium reward (a card under the CLASSEMENT podium, a gift of the announcement) opens its viewer: the outfit or the camo in 3D,
+      the Éclats drawing (front-reward-view.js, loaded on demand). n, items: the season (default: the ranking's). The focus comes back to the card. */
+  function openReward(el, n, items) {
+    const place = Number(el && el.dataset.place), R = rankData.rank;
+    if (!RK || !RK.rewardInfo || !(place >= 1 && place <= 3)) return;
+    if (n === undefined) { n = (R && R.season && R.season.n) || 1; items = R ? R.items : null; }
+    let info = null; try { info = RK.rewardInfo(place, n, items || null, L, (i18n && i18n.lang) || 'fr'); } catch (e) { console.warn('[front] reward', e); }
+    if (!info) return;
+    const again = `${el.closest('.fzk-ann') ? '.fzk-ann' : '#fz-front'} [data-act="reward"][data-place="${place}"]`;       // the 20 s refresh may have redrawn the card
+    import('./front-reward-view.js?v=rc9.9').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
+      onClose: () => { const c = el.isConnected ? el : document.querySelector(again); if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } } }))
+      .catch(e => console.warn('[front] reward viewer unavailable', e));
   }
   function signInOpen() {       // the account panel (account-ui.js): its entry on the home screen or in the top bar
     const b = document.querySelector('[data-fid="acct:open"]') || document.querySelector('.fzacc-chip') || document.querySelector('[data-fid="acct:chip"]');
@@ -1099,6 +1114,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   function drawRoom() {
     if (!room || room.hidden) return;
     const p = state(), SC = '.fzw-body,.fzk,.fzk-list', scrollers = [...room.querySelectorAll(SC)].map(x => x.scrollTop), was = room.dataset.v;
+    const ae = document.activeElement, kept = ae && ae !== room && room.contains(ae) && ae.closest('.fzk') && ae.dataset ? ae.dataset.fid || '' : '';       // [podium-voir]
     const status = serverOld ? L('oldServer') : hasServer === false ? (pub ? L('offline') : L('waiting')) : '';
     room.setAttribute('aria-label', L('title'));
     if (rankOff && view === 'rank') view = 'map';
@@ -1109,6 +1125,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2>${tabs}<div class="fzw-season"><b>${esc(seasonLine(p))}</b>${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>` + body;
       room.dataset.v = 'rank';
       if (was === 'rank') room.querySelectorAll(SC).forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
+      if (was === 'rank' && /^[\w:.-]+$/.test(kept)) { const f = room.querySelector(`.fzk [data-fid="${kept}"]`); if (f) try { f.focus({ preventScroll: true }); } catch { /* optional */ } }       // [podium-voir] the 20 s refresh keeps the keyboard's place (a reward card...)
       return;
     }
     const feed = (p.ev || []).slice().reverse().slice(0, 8).map(e => `<li>${evIcon(e)}<div>${esc(evText(e))}<small>${e.t ? esc(L('ago', { d: dur(nowS() - e.t) })) : ''}</small></div></li>`).join('');
@@ -1135,6 +1152,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (a === 'view') return setView(act.dataset.v === 'rank' ? 'rank' : 'map');       // [front-classement]
       if (a === 'signin') return signInOpen();
       if (a === 'title') return setTitle(act.dataset.title || null);
+      if (a === 'reward') return openReward(act);       // [podium-voir]
       return;
     }
     if (cell) select(cell.dataset.t);
@@ -1260,7 +1278,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc9.8').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc9.9').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1320,7 +1338,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   }, 100);
 
   /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
-  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc9.8').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc9.9').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
 
   const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
   try { globalThis.FZFront = api; } catch { /* menu-flow.js only uses it for its first-visit hint */ }

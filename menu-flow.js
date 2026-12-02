@@ -5,11 +5,11 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit), so every data-fid of rc7 is kept: playmode:solo / playmode:multi are the SOLO and ENTRE AMIS entries of the hub.
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.8';
-import './gear-data.js?v=rc9.8';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc9.8'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc9.9';
+import './gear-data.js?v=rc9.9';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc9.9'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc9.8'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc9.9'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -19,6 +19,9 @@ export function enabled() {
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
+  fsTip: ['Conseil : appuie sur F11 ou passe en plein écran pour une meilleure immersion', 'Tip: press F11 or go full screen for better immersion', 'Consejo: pulsa F11 o pasa a pantalla completa para una mejor inmersión', 'Tipp: Drücke F11 oder wechsle in den Vollbildmodus für mehr Immersion', 'Dica: carrega em F11 ou passa para ecrã inteiro para uma melhor imersão', 'Consiglio: premi F11 o passa a schermo intero per una migliore immersione'],       // [plein-ecran]
+  fsBtn: ['Plein écran', 'Full screen', 'Pantalla completa', 'Vollbild', 'Ecrã inteiro', 'Schermo intero'],
+  fsClose: ['Masquer ce conseil', 'Hide this tip', 'Ocultar este consejo', 'Diesen Tipp ausblenden', 'Ocultar esta dica', 'Nascondi questo consiglio'],
   hubTitle: ['Choisis ta partie', 'Pick your game', 'Elige tu partida', 'Wähle dein Spiel', 'Escolhe a tua partida', 'Scegli la tua partita'],
   quickK: ['En ligne', 'Online', 'En línea', 'Online', 'Online', 'Online'],
   quickT: ['Partie rapide', 'Quick play', 'Partida rápida', 'Schnelles Spiel', 'Partida rápida', 'Partita rapida'],
@@ -377,7 +380,18 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
  .fzm .fzh-hub .fzh-gtext b{font-size:19px}
  .fzm .fzh-hub .fzh-gearbox :is(canvas,img){width:48px;height:48px}
  .fzm .fzh-hub .fzh-row2.has-week .fzh-gearbox{grid-template-columns:48px minmax(0,1fr) auto}
-}`;
+}
+/* [plein-ecran] full-screen tip on the home: one line in the footer row, left of the legal links (fixed, so it never moves the page) */
+.fzm .fzh-fstip{position:fixed;z-index:5;display:flex;align-items:center;gap:10px;box-sizing:border-box;height:30px;padding:0 6px 0 12px;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:14px;font-weight:600;letter-spacing:.02em;line-height:1;color:#f4ecd8;background:rgba(14,13,10,.82);border:1px solid rgba(240,174,46,.35);border-left:3px solid #f0ae2e;white-space:nowrap;visibility:hidden}
+.fzm .fzh-fstip.is-on{visibility:visible}
+.fzm .fzh-fstip b{font-weight:800;color:#f0ae2e}
+.fzm .fzh-fstip button{font:inherit;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#17140a;background:#f0ae2e;border:0;height:22px;padding:0 10px;cursor:pointer}
+.fzm .fzh-fstip button:hover,.fzm .fzh-fstip button:focus-visible{background:#ffc85a;outline:0}
+.fzm .fzh-fstip .fzh-fsx{width:22px;padding:0;font-size:14px;letter-spacing:0;color:#a5a18a;background:transparent}
+.fzm .fzh-fstip .fzh-fsx:hover,.fzm .fzh-fstip .fzh-fsx:focus-visible{color:#f4ecd8;background:rgba(255,255,255,.08)}
+.fzm .fzh-hub.has-fstip .fzh-legal{justify-content:flex-end}
+@media (pointer:coarse),(hover:none),(max-width:900px){.fzm .fzh-fstip{display:none!important}}
+`;
 
 export function create(api, deps = {}) {
   const K = api.kit, h = K.h, st = K.st, profile = K.profile, i18n = deps.i18n;
@@ -531,9 +545,44 @@ export function create(api, deps = {}) {
       h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week),
       h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') }), dc ? dc.chip() : null), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
       h('footer', { class: 'fzh-legal' }));       // filled by account-ui.js: Confidentialité · Mentions légales
+    fsTip(view);       // [plein-ecran]
     coach(quick, gear, front);
     if (dc) setTimeout(() => { try { if (st.screen === 'play' && st.flow === 'hub') dc.maybeShow(); } catch { /* optional */ } }, 400);       // [eco] once per local day, never steals the focus
     return view;
+  }
+
+  /* [plein-ecran] desktop only, not in full screen, until closed with the cross (localStorage). Fixed in the footer row; hidden if it does not fit. */
+  const FS_KEY = 'frontzero.fstip';
+  const isTouchUi = () => { try { return matchMedia('(pointer:coarse)').matches || matchMedia('(hover:none)').matches || innerWidth <= 900; } catch { return false; } };
+  const isFull = () => { try { return !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches; } catch { return false; } };
+  const fsClosed = () => { try { return localStorage.getItem(FS_KEY) === '1'; } catch { return false; } };
+  function fsTip(view) {
+    if (isTouchUi() || fsClosed()) return;
+    const tip = h('div', { class: 'fzh-fstip', role: 'note' });
+    const msg = L('fsTip'), i = msg.indexOf('F11');
+    tip.append(h('span', i < 0 ? { text: msg } : {}));
+    if (i >= 0) { const sp = tip.firstChild; sp.append(msg.slice(0, i)); sp.append(h('b', { text: 'F11' })); sp.append(msg.slice(i + 3)); }
+    const go = h('button', { type: 'button', text: L('fsBtn') });
+    go.addEventListener('click', () => { try { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch { /* refused */ } });
+    const x = h('button', { type: 'button', class: 'fzh-fsx', 'aria-label': L('fsClose'), title: L('fsClose'), text: '✕' });
+    x.addEventListener('click', () => { try { localStorage.setItem(FS_KEY, '1'); } catch { /* private mode */ } tip.remove(); view.classList.remove('has-fstip'); });
+    tip.append(go, x); view.append(tip);
+    const place = () => {
+      if (!tip.isConnected) { removeEventListener('resize', place); document.removeEventListener('fullscreenchange', place); return; }
+      const foot = view.querySelector('.fzh-legal'), main = view.closest('.fzm-main') || view;
+      view.classList.remove('has-fstip'); tip.classList.remove('is-on');
+      if (isTouchUi() || isFull() || !foot) return;
+      const fr = foot.getBoundingClientRect(), mr = main.getBoundingClientRect(), kids = [...foot.children].filter(e => e.getClientRects().length);
+      const tw = tip.offsetWidth, left = Math.round(mr.left + parseFloat(getComputedStyle(foot).paddingLeft || 0) + Math.max(0, (fr.left - mr.left)));
+      const legalW = kids.length ? kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left : 0;
+      const gap = 24, room = fr.width - legalW - gap;
+      if (fr.height < 14 || tw > room || fr.top + (fr.height - 30) / 2 < 0) return;
+      tip.style.left = Math.round(fr.left) + 'px'; tip.style.top = Math.round(fr.top + (fr.height - 30) / 2) + 'px'; void left;
+      view.classList.add('has-fstip'); tip.classList.add('is-on');
+    };
+    addEventListener('resize', place); document.addEventListener('fullscreenchange', place);
+    try { new MutationObserver(() => requestAnimationFrame(place)).observe(view.querySelector('.fzh-legal'), { childList: true }); } catch { /* no footer */ }
+    requestAnimationFrame(place); setTimeout(place, 500); setTimeout(place, 1600);
   }
 
   /* ---------- sub-screens ---------- */

@@ -1,5 +1,5 @@
 // FRONT ZÉRO — bot outfits: the rules, shared by the server (online rooms, room-list.js) and the browser (solo matches, bot-outfits.js).
-// No import/export on purpose (see spawn-guard.js): the server loads it with require(), the browser with `import './bot-outfits-rules.js?v=rc9.8'` (globalThis.FZBotOutfits).
+// No import/export on purpose (see spawn-guard.js): the server loads it with require(), the browser with `import './bot-outfits-rules.js?v=rc9.9'` (globalThis.FZBotOutfits).
 // Each match draws a few outfits from the catalogue (base outfits, map outfits, their colourways), one per set while there are sets enough;
 // the bots of that match share them, the least worn first, so each bot wears a different one when the pool allows it.
 (function (root) {

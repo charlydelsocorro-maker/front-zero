@@ -1,7 +1,7 @@
 /* FRONT ZÉRO : Valferrade, bourg minier au fond d'une vallée de montagne. Trois niveaux : rues du bourg, hauteurs (chevalement, goulottes, toits, voie sur chevalet), galeries de mine.
    Nord : gare de chargement (4,8 m). Centre : le bourg (8,4 m). Sud : carreau de la mine (12 m). Le sol du moteur (y = 0) est celui des galeries.
    Même méthode que Roquesèche : le plan est peint sur une grille de 50 cm (H dessus du terrain, V plafond du vide, B occupation) et tout en découle. */
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.8';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc9.9';
 
 const S = 64, G = .5, N = 256, L1 = 4.8, L2 = 8.4, L3 = 12, ROOF = 11.4, TREAD = .42, RISE = .24, GH = 3.4;
 const run = (dy, t = TREAD, r = RISE) => Math.ceil(dy / r - 1e-6) * t;

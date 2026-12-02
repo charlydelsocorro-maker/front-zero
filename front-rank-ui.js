@@ -4,13 +4,13 @@
 // /api/front/rank (public) and /api/front/rank/me (session) and handles the clicks (data-act). Item names, titles and pictures come from
 // exclusive-data.js (shared with the server). Every drawing here is original; the reward pictures are the game's own shots when they exist
 // (outfit-shots/, weapon-shots/), else the drawings below.
-import { FACTIONS, emblem } from './front-factions.js?v=rc9.8';
-import { avatarSvg } from './avatar-art.js?v=rc9.8';
-import './exclusive-data.js?v=rc9.8';
+import { FACTIONS, emblem } from './front-factions.js?v=rc9.9';
+import { avatarSvg } from './avatar-art.js?v=rc9.9';
+import './exclusive-data.js?v=rc9.9';
 
 const EX = () => globalThis.FZExclusiveData || null;
 let TD = null;       // titles-data.js (the season titles' badges, other agent's file): used when present, else the words of exclusive-data.js
-import('./titles-data.js?v=rc9.8').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; }).catch(() => { TD = null; });
+import('./titles-data.js?v=rc9.9').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; }).catch(() => { TD = null; });
 const tdKnows = id => !!(TD && TD.titleById && TD.titleById(id));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -40,13 +40,21 @@ export const TX = {
   rk_excl: ['Retiré du classement par un administrateur.', 'Removed from the ranking by an administrator.', 'Retirado de la clasificación por un administrador.', 'Von einem Administrator aus der Rangliste entfernt.', 'Retirado da classificação por um administrador.', 'Rimosso dalla classifica da un amministratore.'],
   rk_pick: ['Choisis un camp pour entrer dans le classement.', 'Choose a side to enter the ranking.', 'Elige un bando para entrar en la clasificación.', 'Wähle eine Seite, um in die Rangliste zu kommen.', 'Escolhe um lado para entrar na classificação.', 'Scegli una parte per entrare in classifica.'],
   rk_rew: ['Récompenses de la saison {n}', 'Season {n} rewards', 'Recompensas de la temporada {n}', 'Belohnungen Saison {n}', 'Recompensas da temporada {n}', 'Ricompense della stagione {n}'],
-  rk_r1: ['Tenue exclusive ultra détaillée', 'Exclusive, highly detailed uniform', 'Uniforme exclusivo muy detallado', 'Exklusive, hochdetaillierte Uniform', 'Uniforme exclusivo muito detalhado', 'Uniforme esclusiva molto dettagliata'],
+  rk_r1: ['Tenue exclusive', 'Exclusive uniform', 'Uniforme exclusivo', 'Exklusive Uniform', 'Uniforme exclusivo', 'Uniforme esclusiva'],       // [podium-voir] the owner: no word about the detail
   rk_r2: ['Camouflage exclusif, sur toutes les armes', 'Exclusive camo, on every weapon', 'Camuflaje exclusivo, en todas las armas', 'Exklusive Tarnung, für alle Waffen', 'Camuflagem exclusiva, em todas as armas', 'Mimetica esclusiva, su tutte le armi'],
   rk_r3: ['2 000 Éclats', '2,000 Éclats', '2.000 Éclats', '2.000 Éclats', '2 000 Éclats', '2.000 Éclats'],
   rk_one: ['Un seul exemplaire au monde', 'Only one in the world', 'Un solo ejemplar en el mundo', 'Nur ein Exemplar weltweit', 'Um único exemplar no mundo', 'Un solo esemplare al mondo'],
   rk_never: ['Jamais vendu', 'Never sold', 'Nunca a la venta', 'Nie im Verkauf', 'Nunca vendido', 'Mai in vendita'],
   rk_plus: ['+ titre « {t} » et photo Laurier', '+ title “{t}” and the Laurel picture', '+ título «{t}» y foto Laurel', '+ Titel „{t}“ und Lorbeer-Bild', '+ título «{t}» e foto Louro', '+ titolo «{t}» e foto Alloro'],
   rk_soon: ['Récompense à venir', 'Reward coming soon', 'Recompensa próximamente', 'Belohnung folgt', 'Recompensa em breve', 'Ricompensa in arrivo'],
+  // [podium-voir] the reward cards open a viewer (front-reward-view.js)
+  rv_see: ['Voir', 'View', 'Ver', 'Ansehen', 'Ver', 'Vedi'],
+  rv_aria: ['Voir : {n}', 'View: {n}', 'Ver: {n}', 'Ansehen: {n}', 'Ver: {n}', 'Vedi: {n}'],
+  rv_close: ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Fechar', 'Chiudi'],
+  rv_k: ['Podium · Saison {n}', 'Podium · Season {n}', 'Podio · Temporada {n}', 'Podium · Saison {n}', 'Pódio · Temporada {n}', 'Podio · Stagione {n}'],
+  rv_p1: ['1re place', '1st place', '1.er puesto', '1. Platz', '1.º lugar', '1° posto'],
+  rv_p2: ['2e place', '2nd place', '2.º puesto', '2. Platz', '2.º lugar', '2° posto'],
+  rv_p3: ['3e place', '3rd place', '3.er puesto', '3. Platz', '3.º lugar', '3° posto'],
   rk_fame: ['Tableau d’honneur', 'Hall of fame', 'Cuadro de honor', 'Ehrentafel', 'Quadro de honra', 'Albo d’oro'],
   rk_fameNone: ['Les trois premiers de chaque saison resteront gravés ici.', 'Each season’s top three will stay engraved here.', 'Los tres primeros de cada temporada quedarán grabados aquí.', 'Die ersten drei jeder Saison bleiben hier verewigt.', 'Os três primeiros de cada temporada ficarão gravados aqui.', 'I primi tre di ogni stagione resteranno incisi qui.'],
   rk_season: ['Saison {n}', 'Season {n}', 'Temporada {n}', 'Saison {n}', 'Temporada {n}', 'Stagione {n}'],
@@ -125,6 +133,19 @@ export const CSS = `
 .fzk-rc .tag{justify-self:start;font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#14110a;background:var(--mc);padding:1px 7px}
 .fzk-rc .soon{justify-self:start;font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);border:1px dashed var(--amber);padding:1px 7px}
 .fzk-rc .rk{position:absolute;top:-1px;right:-1px;padding:2px 8px;font-size:14px;font-weight:800;color:#14110a;background:var(--mc)}
+/* [podium-voir] a reward card (and a gift of the season-end announcement) opens its viewer: pointer, lift, ring, the « VOIR » cue */
+.fzk-rc[data-act],.fzk-abox .gift[data-act]{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s,transform .15s}
+.fzk-rc[data-act]:hover,.fzk-rc[data-act]:focus-visible,.fzk-abox .gift[data-act]:hover,.fzk-abox .gift[data-act]:focus-visible{border-color:var(--mc,#f2c14e);box-shadow:0 0 0 1px var(--mc,#f2c14e),0 10px 28px -12px var(--mc,#f2c14e);transform:translateY(-2px)}
+.fzk-rc[data-act]:focus-visible,.fzk-abox .gift[data-act]:focus-visible{box-shadow:0 0 0 2px var(--amber),0 10px 28px -12px var(--mc,#f2c14e)}
+.fzk-rc[data-act]:active,.fzk-abox .gift[data-act]:active{transform:none}
+.fzk-rc[data-act] .fzk-shot>:is(svg,img),.fzk-abox .gift[data-act] .fzk-shot>:is(svg,img){transition:transform .35s ease}
+.fzk-rc[data-act]:hover .fzk-shot>:is(svg,img),.fzk-abox .gift[data-act]:hover .fzk-shot>:is(svg,img){transform:scale(1.045)}
+.fzk-see{position:absolute;right:6px;bottom:6px;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;font-size:12px;font-weight:800;line-height:1.1;letter-spacing:.16em;text-transform:uppercase;color:var(--white);background:rgba(8,9,7,.8);border:1px solid color-mix(in srgb,var(--mc,#f2c14e) 70%,transparent);clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);pointer-events:none}
+.fzk-see svg{flex:none;width:15px;height:15px;color:var(--mc,#f2c14e)}
+:is(.fzk-rc,.fzk-abox .gift)[data-act]:is(:hover,:focus-visible) .fzk-see{color:#14110a;background:var(--mc,#f2c14e)}
+:is(.fzk-rc,.fzk-abox .gift)[data-act]:is(:hover,:focus-visible) .fzk-see svg{color:#14110a}
+@media (prefers-reduced-motion:reduce){:is(.fzk-rc,.fzk-abox .gift)[data-act],:is(.fzk-rc,.fzk-abox .gift)[data-act] .fzk-shot>:is(svg,img){transition:none}:is(.fzk-rc,.fzk-abox .gift)[data-act]:hover,:is(.fzk-rc,.fzk-abox .gift)[data-act] .fzk-shot>:is(svg,img){transform:none!important}}
+html.fzx-rm :is(.fzk-rc,.fzk-abox .gift)[data-act],html.fzx-rm :is(.fzk-rc,.fzk-abox .gift)[data-act] .fzk-shot>:is(svg,img){transition:none;transform:none!important}
 /* my place, my title */
 .fzk-me{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 16px;padding:14px 18px;border:1px solid var(--hair2);background:linear-gradient(90deg,rgba(240,174,46,.14),rgba(14,15,12,.94) 55%)}
 .fzk-me .big{font-size:40px;font-weight:800;color:var(--amber);line-height:1;font-variant-numeric:tabular-nums}
@@ -264,18 +285,26 @@ const fmtN = (n, lang) => { try { return Number(n).toLocaleString(lang || 'fr').
 export function cdParts(ms) { ms = Math.max(0, ms); return { d: Math.floor(ms / 864e5), h: Math.floor(ms % 864e5 / 36e5), m: Math.floor(ms % 36e5 / 6e4), s: Math.floor(ms % 6e4 / 1e3) }; }
 export function cdHtml(ms, L) { const p = cdParts(ms), two = v => String(v).padStart(2, '0'); return `<b>${p.d}</b><i>${esc(L('rk_d'))}</i><b>${two(p.h)}</b><i>${esc(L('rk_h'))}</i><b>${two(p.m)}</b><i>${esc(L('rk_m'))}</i><b>${two(p.s)}</b><i>${esc(L('rk_s'))}</i>`; }
 
-/** One reward card. place 1..3, n: season. */
-function rewardCard(place, n, items, L, lang) {
-  const X = EX(), s = items || (X ? X.season(n) : null); if (!s) return '';
+/** [podium-voir] What the reward of place 1..3 of season n is, for its card and its viewer (front-reward-view.js):
+    { place, n, kind: 'outfit' | 'finish' | 'ec', id, name, sub, art (the drawing, HTML), pic (the game's own shot or null), soon, tag, plus, metal }. */
+export function rewardInfo(place, n, items, L, lang) {
+  const X = EX(), s = items || (X ? X.season(n) : null); if (!s || !(place >= 1 && place <= 3)) return null;
   const ti = s.titles ? s.titles[place - 1] : '', plus = L('rk_plus', { t: titleWords(ti, lang) });
-  let name, sub, art, pic = null, soon = false;
-  if (place === 1) { name = X ? X.itemName(s.outfit.id, lang) : s.outfit.id; sub = L('rk_r1'); art = outfitArt(n); pic = s.outfit.pic; soon = !s.outfit.shipped; }
-  else if (place === 2) { name = X ? X.itemName(s.finish.id, lang) : s.finish.id; sub = L('rk_r2'); art = finishArt(n); pic = s.finish.pic; soon = !s.finish.shipped; }
-  else { name = L('rk_r3'); sub = 'Éclats'; art = eclatsArt(); }
-  const img = pic && !soon ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-  return `<figure class="fzk-rc r${place}" data-fid="front:rank:reward:${place}" style="margin:0"><span class="rk">${place}</span><span class="fzk-shot">${art}${img}</span><b>${esc(name)}</b><small>${esc(sub)}</small>`
-    + (place < 3 ? (soon ? `<span class="soon">${esc(L('rk_soon'))}</span>` : `<span class="tag">${esc(L('rk_one'))}</span>`) : `<span class="tag">${esc(L('rk_never'))}</span>`)
-    + `<small>${esc(plus)}</small></figure>`;
+  let kind, id = null, name, sub, art, pic = null, soon = false;
+  if (place === 1) { kind = 'outfit'; id = s.outfit.id; name = X ? X.itemName(id, lang) : id; sub = L('rk_r1'); art = outfitArt(n); pic = s.outfit.pic; soon = !s.outfit.shipped; }
+  else if (place === 2) { kind = 'finish'; id = s.finish.id; name = X ? X.itemName(id, lang) : id; sub = L('rk_r2'); art = finishArt(n); pic = s.finish.pic; soon = !s.finish.shipped; }
+  else { kind = 'ec'; name = L('rk_r3'); sub = 'Éclats'; art = eclatsArt(); }
+  const tag = place < 3 ? L(soon ? 'rk_soon' : 'rk_one') : L('rk_never');
+  return { place, n, kind, id, name, sub, art, pic: pic && !soon ? pic : null, soon, tag, plus, metal: ['#f2c14e', '#cfd7e0', '#d99a5b'][place - 1] };
+}
+/** The small « VOIR » cue on a picture that opens the viewer (an eye, the word). */
+const seeCue = L => `<span class="fzk-see" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M1.8 12C4.6 6.9 8 4.6 12 4.6s7.4 2.3 10.2 7.4C19.4 17.1 16 19.4 12 19.4S4.6 17.1 1.8 12Z"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>${esc(L('rv_see'))}</span>`;
+/** One reward card (a button: front-ui.js opens the viewer, data-act="reward"). place 1..3, n: season. */
+function rewardCard(place, n, items, L, lang) {
+  const r = rewardInfo(place, n, items, L, lang); if (!r) return '';
+  const img = r.pic ? `<img src="${esc(r.pic)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  return `<div class="fzk-rc r${place}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="${esc(L('rv_aria', { n: r.name }))}" data-act="reward" data-place="${place}" data-fid="front:rank:reward:${place}"><span class="rk">${place}</span><span class="fzk-shot">${r.art}${img}${seeCue(L)}</span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small>`
+    + `<span class="${r.soon ? 'soon' : 'tag'}">${esc(r.tag)}</span><small>${esc(r.plus)}</small></div>`;
 }
 function podiumPlace(place, e, L, lang, meP) {
   const empty = !e, me = e && meP && e.p === meP;
@@ -343,8 +372,10 @@ export function announceHtml(h, next, mine, L, lang, now, pend) {
       const sub = x.kind === 'outfit' ? L('rk_r1') : x.kind === 'finish' ? L('rk_r2') : x.kind === 'title' ? titleWords(x.id, lang) : x.kind === 'avatar' ? L('an_pic') : 'Éclats';
       const art = x.kind === 'outfit' ? outfitArt(n) : x.kind === 'finish' ? finishArt(n) : x.kind === 'ec' ? eclatsArt() : '';
       const pic = x.kind === 'outfit' && s && s.outfit.shipped ? s.outfit.pic : x.kind === 'finish' && s && s.finish.shipped ? s.finish.pic : null;
-      const shot = art ? `<span class="fzk-shot">${art}${pic ? `<img src="${esc(pic)}" alt="" onerror="this.remove()">` : ''}</span>` : `<span class="fzk-shot cen">${x.kind === 'avatar' ? avatarSvg(x.id, 84) : titleTag(x.id, lang)}</span>`;
-      return `<div class="gift" data-gift="${esc(x.kind)}">${shot}<b>${esc(nm)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.pending ? `<small style="color:var(--amber)">${esc(L('rk_soon'))}</small>` : ''}</div>`;
+      const vp = { outfit: 1, finish: 2, ec: 3 }[x.kind] || 0;       // [podium-voir] the outfit, the camo and the Éclats open the viewer too
+      const shot = art ? `<span class="fzk-shot">${art}${pic ? `<img src="${esc(pic)}" alt="" onerror="this.remove()">` : ''}${vp ? seeCue(L) : ''}</span>` : `<span class="fzk-shot cen">${x.kind === 'avatar' ? avatarSvg(x.id, 84) : titleTag(x.id, lang)}</span>`;
+      const btn = vp ? ` role="button" tabindex="0" aria-haspopup="dialog" aria-label="${esc(L('rv_aria', { n: nm }))}" data-act="reward" data-place="${vp}" style="--mc:${['#f2c14e', '#cfd7e0', '#d99a5b'][vp - 1]}"` : '';
+      return `<div class="gift" data-gift="${esc(x.kind)}"${btn}>${shot}<b>${esc(nm)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${x.pending ? `<small style="color:var(--amber)">${esc(L('rk_soon'))}</small>` : ''}</div>`;
     }).join('')}</div>${soon ? `<p class="fzw-note">${esc(L('an_soonAll'))}</p>` : ''}`;
   }
   const head = mine && mine.r ? `<small class="k">${esc(L('an_end', { n }))}</small><h2 class="me">${esc(L('an_me', { r: L('an_r' + mine.r), n }))}</h2>` : `<small class="k">${esc(L('title'))}</small><h2>${esc(L('an_end', { n }))}</h2>`;

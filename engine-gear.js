@@ -1,9 +1,9 @@
 // FRONT ZÉRO — equipment in a match: three slots (lethal, tactical, medical), first-person gestures, thrown and placed objects, smoke, fire, flash,
 // bots' use of it, HUD. The rules live in gear-referee.js (the server's copy online, a local copy in solo). A failure here must never break a match.
 import * as THREE from 'three';
-import './gear-data.js?v=rc9.8';
-import './gear-referee.js?v=rc9.8';
-import { gearModel, gearMaterial } from './gear-models.js?v=rc9.8';
+import './gear-data.js?v=rc9.9';
+import './gear-referee.js?v=rc9.9';
+import { gearModel, gearMaterial } from './gear-models.js?v=rc9.9';
 
 const D = globalThis.FZGearData, R = globalThis.FZGearReferee, { ITEMS } = D;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sat = v => clamp(v, 0, 1), rnd = (a, b) => a + Math.random() * (b - a);
