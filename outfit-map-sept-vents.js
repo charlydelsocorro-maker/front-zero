@@ -4,8 +4,8 @@
 // two marshalling wands in a holster on the right thigh, a radio in a shoulder pouch, a tool lanyard, soft knee pads with a real dome.
 // No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.2';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, softPouch, radio, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc10.2';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.3';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, softPouch, radio, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc10.3';
 
 export const MAP_ID = 'sept-vents', MAP_NAME = 'Piste Sept-Vents';
 // ---------------------------------------------------------------- colourways (the map's own palette first)

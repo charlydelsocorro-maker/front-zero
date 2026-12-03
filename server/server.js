@@ -191,9 +191,11 @@ function resolveStatic(rawUrl) {
 }
 
 const server = http.createServer((req, res) => {
+  try { if (Visits) Visits.mark(req, res); } catch { /* a header only */ }       // [visites] /api/ answers carry Server-Timing: fzv (the page sends its visit only to a server that counts them)
   try { if (Maint && Maint.http(req, res)) return; } catch (e) { console.error('maintenance http', e); }       // /api/maint and /api/maint/live (maint-server.js)
   try { if (MapNotes && MapNotes.http(req, res)) return; } catch (e) { console.error('map notes http', e); }       // /api/admin/mapnotes, /api/mapnotes/* (mapnotes-server.js)       // /api/maint and /api/maint/live (maint-server.js)
   try { if (Stats && Stats.http(req, res)) return; } catch (e) { console.error('stats http', e); }       // /api/stats/*, /api/admin/stats (stats-server.js)
+  try { if (Visits && Visits.http(req, res)) return; } catch (e) { console.error('visits http', e); }       // [visites] /api/visit, /api/admin/visits (visits-server.js)
   try { if (Bugs && Bugs.http(req, res)) return; } catch (e) { console.error('bug reports http', e); }       // /api/bug, /api/bug/mine, /api/admin/bugs, /api/bugs/* (bugs-server.js)
   try { if (Online && Online.http(req, res)) return; } catch (e) { console.error('room list http', e); }       // /api/ping and /api/rooms (room-list.js)
   try { if (Front && Front.http(req, res)) return; } catch (e) { console.error('front http', e); }       // /api/front and /api/front/me (front-war.js)
@@ -1548,6 +1550,10 @@ catch (e) { MapNotes = null; console.warn('map notes unavailable:', e.message); 
 let Stats = null;
 try { const AS = require('../account-store.js'); Stats = require('../stats-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }
 catch (e) { Stats = null; console.warn('stats unavailable:', e.message); }
+/* [visites] site visit statistics for the admins (visits-server.js at the root): the pages' audience beacons, no cookie, no address kept. Without it: no visit counted. */
+let Visits = null;
+try { const AS = require('../account-store.js'); Visits = require('../visits-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, writeAtomicSync: AS.writeAtomicSync, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }
+catch (e) { Visits = null; console.warn('visits unavailable:', e.message); }
 /* bug reports (« SIGNALER UN BUG », bugs-server.js at the root). Without it: no reports. */
 let Bugs = null;
 try { const AS = require('../account-store.js'); Bugs = require('../bugs-server.js')({ dir: AS.dataDir(process.env), writeAtomic: AS.writeAtomic, accounts: () => Accounts, ORIGINS, TRUST_PROXY }); }

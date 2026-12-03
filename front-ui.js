@@ -10,7 +10,7 @@
 // page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
 // podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
 // season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.2';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.3';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
@@ -754,7 +754,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   let RK = null, rkLoad = null;
   function rankMod() {
     if (RK) return Promise.resolve(RK);
-    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.2').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.3').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
     return rkLoad;
   }
 
@@ -950,7 +950,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc10.2').then(m => {
+  import('./cosmetics.js?v=rc10.3').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -1142,7 +1142,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     let info = null; try { info = RK.rewardInfo(place, n, items || null, L, (i18n && i18n.lang) || 'fr'); } catch (e) { console.warn('[front] reward', e); }
     if (!info) return;
     const again = `${el.closest('.fzk-ann') ? '.fzk-ann' : '#fz-front'} [data-act="reward"][data-place="${place}"]`;       // the 20 s refresh may have redrawn the card
-    import('./front-reward-view.js?v=rc10.2').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
+    import('./front-reward-view.js?v=rc10.3').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
       onClose: () => { const c = el.isConnected ? el : document.querySelector(again); if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } } }))
       .catch(e => console.warn('[front] reward viewer unavailable', e));
   }
@@ -1394,7 +1394,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc10.2').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc10.3').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1610,7 +1610,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   }
 
   /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
-  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.2').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.3').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
 
   const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
   api.fd = { play: playFront, line: () => fdLine(state()), get search() { return fq ? { ...fq } : null; }, get match() { return fm ? { ...fm } : null; } };       // [front-direct] tests and the dev console

@@ -2,9 +2,9 @@
 // Offline this module is the referee; online the server owns every drop and pickup (see "loot" in server/server.js) and this module
 // only shows them and asks. Meshes are pooled and share one material, built during the match load: a death allocates no GPU resource.
 import * as THREE from 'three';
-import { createSoldier, wantGun } from './soldier.js?v=rc10.2';
-import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.2';
-import { dropFinishMaterials } from './weapon-skins.js?v=rc10.2';
+import { createSoldier, wantGun } from './soldier.js?v=rc10.3';
+import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.3';
+import { dropFinishMaterials } from './weapon-skins.js?v=rc10.3';
 
 export const LOOT_TTL = 30, LOOT_CAP = 24;
 const POOL = LOOT_CAP + 2, FLY = 0.5, SETTLE = 0.22, NEAR = 1.7, LOOK = 3.4, LOOK_DOT = 0.955, AUTO = 1.4, RETRY = 0.5, BLINK = 4;

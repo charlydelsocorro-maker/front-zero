@@ -2,11 +2,11 @@
 // Door, pane and barrel solids live in the map's solids array (so the grid, mover and rays need no second structure): a solid that is
 // "away" is collapsed under the ground. The nav grid is built with doors and panes away, so a closed door never cuts a path.
 import * as THREE from 'three';
-import { buildLayout } from './maps.js?v=rc10.2';
-import { createMover } from './engine-grid.js?v=rc10.2';
-import { PROP_MAPS, PROP_DEFAULT, BARREL, HEAVY_DOORS, PEN_MAX_THICK, PEN_MIN_LEFT, PEN_LAYERS, powerOf, penCost, deriveProps, deriveGlazing, placeBarrels, drawnBoxes, seeded } from './map-props.js?v=rc10.2';
+import { buildLayout } from './maps.js?v=rc10.3';
+import { createMover } from './engine-grid.js?v=rc10.3';
+import { PROP_MAPS, PROP_DEFAULT, BARREL, HEAVY_DOORS, PEN_MAX_THICK, PEN_MIN_LEFT, PEN_LAYERS, powerOf, penCost, deriveProps, deriveGlazing, placeBarrels, drawnBoxes, seeded } from './map-props.js?v=rc10.3';
 // [vitres] cracks, pieces left in the frame, falling shards, glass on the floor. Loaded on the side: a missing or broken file only brings back the old look.
-let glassMod = null; import('./engine-glass.js?v=rc10.2').then(m => { glassMod = m; }, e => console.warn('[vitres] off:', e && e.message));
+let glassMod = null; import('./engine-glass.js?v=rc10.3').then(m => { glassMod = m; }, e => console.warn('[vitres] off:', e && e.message));
 
 const AWAY = -60, SWING = 1.78, SWING_RATE = 5.2, USE_R = 2.5, USE_DOT = 0.62, MAX_SHARDS = 72, PANE_T = 0.05, LEAF_T = 0.07, EPS = 0.012;
 const SURF = { sand: 0x9a8a68, concrete: 0x8a8880, metal: 0xc8b48a, wood: 0x7a5c3a, snow: 0xe8eef4 };

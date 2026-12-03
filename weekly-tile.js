@@ -4,10 +4,10 @@
 // shop on that item. Cost rules: nothing loads before the menu is up and idle; one small offscreen view per subject in the game's own WebGL
 // context (no second context); drawing stops while the tile is off screen, the tab hidden or paused; the 3D is released when another preview
 // opens (one 3D studio at a time), when a match loads, when the context is lost, or 12 s after the hub was left. Reduced motion: still shots.
-import { studios, stillWanted, fitCanvas, watchShape } from './preview-shots.js?v=rc10.2';
-import { WEAPONS } from './data.js?v=rc10.2';
-import { rarityOf, finishName, pickLang } from './cosmetics.js?v=rc10.2';
-import * as EC from './eclats.js?v=rc10.2';       // [eclats] the week's epic and legendary items are priced in Éclats
+import { studios, stillWanted, fitCanvas, watchShape } from './preview-shots.js?v=rc10.3';
+import { WEAPONS } from './data.js?v=rc10.3';
+import { rarityOf, finishName, pickLang } from './cosmetics.js?v=rc10.3';
+import * as EC from './eclats.js?v=rc10.3';       // [eclats] the week's epic and legendary items are priced in Éclats
 
 const CSS = `
 /* the hub's second row: equipment | this tile | the Front band (the band keeps its two-row form, its map narrower below 1560 px) */
@@ -139,7 +139,7 @@ export function createWeeklyTile(deps) {
 
   /* ---------- data, then 3D ---------- */
   async function load() {
-    const shop = await import('./shop-ui.js?v=rc10.2'); if (dead) return null;
+    const shop = await import('./shop-ui.js?v=rc10.3'); if (dead) return null;
     const wk = await shop.weeklyShowcase(); if (dead) return null;
     week = wk.week; pictures = wk.pictures || new Set();
     const f = wk.items[0], other = f ? wk.items.find(x => x !== f && x.kind !== f.kind) : null;
