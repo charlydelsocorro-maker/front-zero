@@ -2,7 +2,7 @@
 // drawcord waist, a hood up with a fur ruff round the face, wide ski goggles over a knitted face gaiter, insulated trousers with knee patches and snow gaiters
 // over the boots, padded over-gloves, a rucksack with a rolled sleeping mat and a pair of snowshoes strapped on. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.3';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.4';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.88, 0, 0, .8], cloth2: [.93, 0, 0, 1], plate: [.9, 0, 0, .7], accent: [.97, 0, 0, .7], plate2: [.6, .05, 0, 0], visor: [.06, .6, .03, 0] };

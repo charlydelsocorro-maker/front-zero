@@ -12,7 +12,7 @@
      POST /api/admin/unban  {id}                                -> {ok, was}   was: a ban was running
      POST /api/admin/kick   {id}                                -> {kicked}    the account's game sockets leave their room and are closed now
      GET  /api/admin/online                                     -> {rooms:[{code, mode, map, state, pub, match, players:[{name, acct?|guest}], bots}], sockets, accounts}
-     GET  /api/admin/log                                        -> {items}     the last 100 log lines, newest first
+     GET  /api/admin/log                                        -> {items}     the last 100 log lines, newest first ([ventes] 'sales_*' lines: owners only)
      POST /api/admin/edit   {id, ops:[{kind, field, value}], note?}  -> {account, changes}   1..24 changes in one revision (FIELDS below)
    A ban is stored in the account record (account-store.js setBan): ban = { until: ms | null (permanent), reason, by: admin id, at: ms }. It is enforced
    by account-server.js (sign-in, pseudo creation, every authenticated call: 403 {err:'banned', until, reason}; game socket: create / join / quick
@@ -198,7 +198,7 @@ function createAdmin(api) {
       av: typeof p.av === 'string' ? p.av : null,
       owned: { weapons: arr(p.weapons), outfits: arr(p.outfits), fin: arr(cos.fin), out: arr(cos.out), gx: arr(p.gxOwned), att: arr(p.attOwned), av: arr(p.avOwned) },
       wstats: isObj(p.wstats) ? p.wstats : {},
-      wallet: { ec: w && Number.isFinite(w.ec) ? Math.max(0, Math.floor(w.ec)) : 0, bought: w && Array.isArray(w.bought) ? w.bought.slice(-5).map(b => ({ pack: b.pack, ec: b.ec, cents: b.cents, test: !!b.test, at: b.at })) : [], n: w && Array.isArray(w.bought) ? w.bought.length : 0 },
+      wallet: { ec: w && Number.isFinite(w.ec) ? Math.max(0, Math.floor(w.ec)) : 0, bought: w && Array.isArray(w.bought) ? w.bought.slice(-5).map(b => ({ pack: b.pack, ec: b.ec, cents: b.cents, test: !!b.test, at: b.at })) : [], n: w && Array.isArray(w.bought) ? w.bought.length : 0, plus: (() => { try { return w ? require('./plus-server.js').adminView(w, t) : null; } catch { return null; } })() /* [front-plus] FRONT+ status */ },
       rep: isObj(p.rep) ? p.rep : null,
       adj: Array.isArray(rec.adj) ? rec.adj.filter(isObj).slice(-12).reverse().map(a => ({ id: a.id, kind: a.kind, field: a.field, value: a.value, at: a.at || null, ack: a.ack || null })) : [],
       // [front-classement] exclusive grants (pending: « récompense à venir ») and the title shown next to the pseudo
@@ -318,7 +318,7 @@ function createAdmin(api) {
   }
   async function logView(ctx, s, extra) {
     ctx.req.resume();
-    return ctx.end(200, { v: 1, items: await tail(LOG_LINES), ...extra });
+    return ctx.end(200, { v: 1, items: (await tail(LOG_LINES)).filter(e => isOwner(s.id) || !/^sales_/.test(String(e.action))), ...extra });       // [ventes] the VENTES tab's lines (URSSAF rates): owners only
   }
 
   /* ---------- editing ---------- */

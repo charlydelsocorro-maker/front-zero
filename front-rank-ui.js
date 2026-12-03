@@ -4,13 +4,13 @@
 // /api/front/rank (public) and /api/front/rank/me (session) and handles the clicks (data-act). Item names, titles and pictures come from
 // exclusive-data.js (shared with the server). Every drawing here is original; the reward pictures are the game's own shots when they exist
 // (outfit-shots/, weapon-shots/), else the drawings below.
-import { FACTIONS, emblem } from './front-factions.js?v=rc10.3';
-import { avatarSvg } from './avatar-art.js?v=rc10.3';
-import './exclusive-data.js?v=rc10.3';
+import { FACTIONS, emblem } from './front-factions.js?v=rc10.4';
+import { avatarSvg } from './avatar-art.js?v=rc10.4';
+import './exclusive-data.js?v=rc10.4';
 
 const EX = () => globalThis.FZExclusiveData || null;
 let TD = null;       // titles-data.js (the season titles' badges, other agent's file): used when present, else the words of exclusive-data.js
-import('./titles-data.js?v=rc10.3').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; }).catch(() => { TD = null; });
+import('./titles-data.js?v=rc10.4').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; }).catch(() => { TD = null; });
 const tdKnows = id => !!(TD && TD.titleById && TD.titleById(id));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

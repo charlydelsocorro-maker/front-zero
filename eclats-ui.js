@@ -2,15 +2,18 @@
 // « pas assez d'Éclats » message. Loaded on demand (eclats.js openPacks), nothing here runs in a match.
 // PAYMENT (eclats-pay.js + pay-server.js): a pack's buy button is live only when the server says this account may pay (GET /api/pay/wallet open:true:
 // a Stripe key is set, and in test mode only for admin accounts). It then opens Stripe's own checkout page; otherwise it stays DISABLED (« Bientôt disponible »).
-// FRONT+ (subscription) is not sold yet: its button stays disabled. Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
-// The other live buttons are the FRONT+ daily claim (reachable once FRONT+ was started with the dev hook __fz.devFrontPlus) and Back.
+// Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
+// [front-plus] FRONT+ (4,99 € a month, plus-server.js): live when the server says so (GET /api/pay/wallet plus.available, and the account may pay):
+// its own unticked consent box (subscription wording: monthly renewal, cancel from the game, the month started not refunded, withdrawal waived),
+// then « S’abonner » opens Stripe (eclats-pay.js startPlus). Subscribed: « Actif jusqu’au … » (or « Résilié, actif jusqu’au … »), the 30-day strip
+// and the daily +20 Éclats claim (server). Guests: « Connecte-toi pour t’abonner ». Otherwise « Bientôt disponible ». Cancelling: « Mon compte ».
 // [paiement-reel] Before Stripe: an unticked, required box « J’accepte les CGV et je demande l’accès immédiat aux Éclats ; je renonce ainsi à mon droit
 // de rétractation » (link to cgv.html); a Pay button pressed without it shows why and focuses the box; the server refuses checkout without it too.
 // The CGV link also sits next to « Prix TTC ». Signed in, the balance shown is the server wallet's (eclats-wallet.js mirrors it into the save).
-import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc10.3';
-import { SPRITE, art } from './eclats-art.js?v=rc10.3';
-import * as O from './eclats-offers.js?v=rc10.3';
-import { payInfo, startCheckout, payText, cgvHref } from './eclats-pay.js?v=rc10.3';
+import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc10.4';
+import { SPRITE, art } from './eclats-art.js?v=rc10.4';
+import * as O from './eclats-offers.js?v=rc10.4';
+import { payInfo, startCheckout, payText, cgvHref, startPlus, isSignedIn } from './eclats-pay.js?v=rc10.4';
 
 const CSS = `
 .fz-ecs{--bg:#0c0e0a;--pan:#151812;--pan2:#1c2018;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a8a48d;--white:#f4ecd8;--amber:#f0ae2e;--green:#9fd26a;
@@ -83,6 +86,7 @@ html.fzm-bar .fz-ecs-top .fz-ecs-bal{display:none}
 .fz-ecs-days{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;margin:0;padding:0;list-style:none}
 .fz-ecs-days li{height:8px;background:rgba(201,185,143,.2)}.fz-ecs-days li.is-on{background:var(--amber)}.fz-ecs-days li.is-today{box-shadow:0 0 0 1px var(--white)}
 .fz-ecs-claim{min-height:46px;padding:0 16px;background:var(--amber);border:0;color:#17140a;font-size:17px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}.fz-ecs-claim:hover{background:#ffc041}.fz-ecs-claim[disabled]{background:rgba(201,185,143,.16);color:var(--sand);cursor:default}
+.fz-ecs-manage{font-size:14.5px;color:var(--dim)}.fz-ecs-pconsent{margin:4px 0 0}.fz-ecs-pmsg{margin:0}       /* [front-plus] */
 .fz-ecs-fixed{margin:16px 0 0;font-size:15.5px;font-weight:600;color:var(--sand)}
 .fz-ecs-note{margin:10px 0 0;padding:12px 16px;border-left:3px solid var(--amber);background:rgba(240,174,46,.08);font-size:17px;font-weight:600;color:var(--white)}
 .fz-ecs-vat{margin:8px 2px 0;font-size:14px;color:var(--dim)}
@@ -141,9 +145,12 @@ export async function openPacks(deps) {
   const { profile, i18n, onClose, settings } = deps, sfx = deps.sfx || (() => {}), lang = () => (i18n && i18n.lang) || 'fr';
   const now = () => Date.now();
   let closed = false, timerEl = null, sig = '', tick = 0;
-  let pay = { open: false };       // server answer (eclats-pay.js payInfo): may this account pay, test or live, first purchase
+  let pay = { open: false }, payWhy = isSignedIn() ? '' : 'guest';       // [boutique-raison] payWhy: why the buttons are closed ('' = still asking)       // server answer (eclats-pay.js payInfo): may this account pay, test or live, first purchase
   let payMsg = '';
   let consented = false, needConsent = false;       // [paiement-reel] the CGV box: unticked each time the screen opens
+  let plusOk = false, plusNeed = false, plusMsg = '';       // [front-plus] the FRONT+ box (subscription wording): unticked each time the screen opens
+  const srvPlus = () => { const W = globalThis.FZWallet; return W && W.mode === 'server' && W.plus && typeof W.plus === 'object' ? W.plus : pay.plus && typeof pay.plus === 'object' ? pay.plus : null; };
+  const LOC = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'], fmtDay = t => { try { return new Date(t).toLocaleDateString(LOC[Math.max(0, ['fr', 'en', 'es', 'de', 'pt', 'it'].indexOf(lang()))], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const root = el('div', { class: 'fz-ecs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('title', lang()), 'data-fid': 'eclats:screen' });
   const balEl = el('div', { class: 'fz-ecs-bal', 'data-fid': 'eclats:balance' });
   const drawBal = () => balEl.replaceChildren(el('small', { text: tx('balance', lang()) }), el('b', null, amountEl('eclats', balanceOf(profile), lang())));
@@ -151,7 +158,7 @@ export async function openPacks(deps) {
   const applyMotion = () => root.classList.toggle('is-rm', reduced());
   const fmtT = ms => { const p = O.parts(ms); return `${p.d > 0 ? `${p.d} ${tx('dayU', lang())} ` : ''}${pad(p.h)}:${pad(p.m)}:${pad(p.s)}`; };
   const ctx = () => { const w = O.weekend(now()); return { first: pay.open && typeof pay.first === 'boolean' ? pay.first : O.isFirst(profile), weekend: w.on, w }; };
-  const signature = () => { const c = ctx(), pl = O.plusStatus(profile, now()); return [c.first, c.weekend, pl.active, pl.canClaim, pl.claims, pl.ended].join('|'); };
+  const signature = () => { const c = ctx(), pl = O.plusStatus(profile, now()), sp = srvPlus(); return [c.first, c.weekend, pl.active, pl.canClaim, pl.claims, pl.ended, sp ? [sp.available, sp.active, sp.canClaim, sp.cancel, sp.claims, sp.until, sp.fail].join(',') : '-'].join('|'); };       // [front-plus] + the server's FRONT+
   const best = O.bestId();
 
   function pack(p, k, c) {
@@ -172,9 +179,11 @@ export async function openPacks(deps) {
         el('div', { class: 'fz-ecs-price', 'data-fid': `eclats:price:${p.id}` }, fmtEuro(p.cents, lg))),
       buyBtn(p, lg));
   }
+  /** [boutique-raison] the text of a closed button: a guest, an expired session or no answer from the server say so; « Bientôt disponible » only when the server really closed payment. */
+  const soonKey = () => ({ '': 'soonWait', guest: 'soonGuest', auth: 'soonAuth', net: 'soonNet' })[payWhy] || 'soon';
   /** Live only when the server opened payment for this account; otherwise disabled « Bientôt disponible ». */
   function buyBtn(p, lg) {
-    if (!pay.open) return el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': `eclats:buy:${p.id}`, text: tx('soon', lg) });
+    if (!pay.open) return el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': `eclats:buy:${p.id}`, 'data-why': payWhy || 'wait', text: tx(soonKey(), lg) });
     const label = payText('pay', lg, { price: fmtEuro(p.cents, lg) });
     return el('button', { type: 'button', class: 'fz-ecs-buy is-live', 'data-fid': `eclats:buy:${p.id}`, 'aria-describedby': 'fz-ecs-consent-t', text: label, onclick: async e => {
       const b = e.currentTarget; if (b.disabled) return;
@@ -209,32 +218,71 @@ export async function openPacks(deps) {
   }
 
   function plus() {
-    const lg = lang(), P = O.OFFERS.PLUS, st = O.plusStatus(profile, now()), same = O.samePricePack();
-    const price = fmtEuro(P.cents, lg);
-    const liveBox = st.active ? el('div', { class: 'fz-ecs-live', 'data-fid': 'eclats:plus-live' },
+    const lg = lang(), P = O.OFFERS.PLUS, same = O.samePricePack(), guest = !isSignedIn(), sp = guest ? null : srvPlus();       // [front-plus] the server's FRONT+ for an account
+    const st = guest ? O.plusStatus(profile, now()) : { active: false };       // a guest: only the dev month of __fz.devFrontPlus (local), as before
+    const price = fmtEuro(sp && sp.cents > 0 ? sp.cents : P.cents, lg);
+    let liveBox = null;
+    if (sp && (sp.active || sp.fail)) {
+      const days = sp.days || P.days;
+      liveBox = el('div', { class: 'fz-ecs-live', 'data-fid': 'eclats:plus-live' },
+        el('b', { text: tx('plusOn', lg) }),
+        el('span', { 'data-fid': 'eclats:plus-until', text: sp.active ? payText(sp.cancel ? 'plusUntilC' : 'plusUntil', lg, { d: fmtDay(sp.until) }) : payText('plusPastDue', lg) }),
+        sp.inWin ? el('span', { 'data-fid': 'eclats:plus-day', text: tx('plusDay', lg, { d: sp.day, n: days, got: fmtNum(sp.got || 0, lg) }) }) : null,
+        sp.inWin ? el('ol', { class: 'fz-ecs-days', 'aria-hidden': 'true' }, Array.from({ length: days }, (_, i) => el('li', { class: i < sp.claims ? 'is-on' : i === sp.day - 1 ? 'is-today' : '' }))) : null,
+        sp.active && sp.inWin ? (sp.canClaim ? el('button', { type: 'button', class: 'fz-ecs-claim', 'data-fid': 'eclats:plus-claim', onclick: claimPlus, text: tx('plusClaim', lg, { n: sp.daily || P.daily }) })
+          : el('button', { type: 'button', class: 'fz-ecs-claim', disabled: true, 'data-fid': 'eclats:plus-claim', text: tx('plusClaimed', lg) })) : null,
+        el('small', { class: 'fz-ecs-manage', 'data-fid': 'eclats:plus-manage', text: payText('plusManage', lg) }));
+    } else if (st.active) liveBox = el('div', { class: 'fz-ecs-live', 'data-fid': 'eclats:plus-live' },
       el('b', { text: tx('plusOn', lg) }), el('span', { 'data-fid': 'eclats:plus-day', text: tx('plusDay', lg, { d: st.day, n: P.days, got: fmtNum(st.got, lg) }) }),
       el('ol', { class: 'fz-ecs-days', 'aria-hidden': 'true' }, Array.from({ length: P.days }, (_, i) => el('li', { class: i < st.claims ? 'is-on' : i === st.day - 1 ? 'is-today' : '' }))),
       st.canClaim ? el('button', { type: 'button', class: 'fz-ecs-claim', 'data-fid': 'eclats:plus-claim', onclick: claimPlus, text: tx('plusClaim', lg, { n: P.daily }) })
-        : el('button', { type: 'button', class: 'fz-ecs-claim', disabled: true, 'data-fid': 'eclats:plus-claim', text: tx('plusClaimed', lg) })) : null;
-    return el('article', { class: 'fz-ecs-plus', tabindex: '0', 'data-fid': 'eclats:plus', 'aria-label': `FRONT+ · ${tx('plusPrice', lg, { price })}` },
+        : el('button', { type: 'button', class: 'fz-ecs-claim', disabled: true, 'data-fid': 'eclats:plus-claim', text: tx('plusClaimed', lg) }));
+    const subscribed = !!(sp && (sp.active || sp.fail)), live = !guest && !subscribed && pay.open && !!(sp && sp.available);
+    let action = null;
+    if (guest) action = el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': 'eclats:buy:plus', text: payText('loginPlus', lg) });
+    else if (live) action = el('button', { type: 'button', class: 'fz-ecs-buy is-live', 'data-fid': 'eclats:buy:plus', 'aria-describedby': 'fz-ecs-pconsent-t', text: payText('subscribe', lg, { price }), onclick: async e => {
+      const b = e.currentTarget; if (b.disabled) return;
+      if (!plusOk) { plusNeed = true; plusMsg = ''; render(); dyn.querySelector('[data-fid="eclats:plus-consent-box"]')?.focus(); return; }       // the box first: never Stripe without it
+      b.disabled = true; b.textContent = payText('opening', lg); sfx('ui');
+      const r = await startPlus(true);
+      if (!r.ok && !closed) {
+        if (r.err === 'cgv') { plusOk = false; plusMsg = payText('cgvOld', lang()); }
+        else if (r.err === 'plus_active') { plusMsg = payText('plusHave', lang()); const W = globalThis.FZWallet; if (W && W.refresh) W.refresh().then(() => { if (!closed) render(); }).catch(() => {}); }
+        else plusMsg = payText('payErr', lang());
+        render();
+      }
+    } });
+    else if (!subscribed) action = el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': 'eclats:buy:plus', 'data-why': payWhy || 'wait', text: tx(pay.open ? 'soon' : soonKey(), lg) });       // [boutique-raison] open but FRONT+ not sold: « Bientôt disponible »
+    return el('article', { class: 'fz-ecs-plus', tabindex: '0', 'data-fid': 'eclats:plus', 'data-state': guest ? 'guest' : subscribed ? (sp.active ? (sp.cancel ? 'cancelled' : 'active') : 'past_due') : live ? 'open' : 'soon', 'aria-label': `FRONT+ · ${tx('plusPrice', lg, { price })}` },
       el('span', { class: 'fz-ecs-badge', 'data-fid': 'eclats:plus-badge' }, 'FRONT+'),
       el('div', { class: 'fz-ecs-art', 'aria-hidden': 'true', style: 'position:relative;overflow:hidden;contain:paint;max-height:380px', html: art(4) }),
       el('div', { class: 'fz-ecs-pbody' },
         el('h3', null, 'FRONT+', el('small', { text: tx('plusKind', lg) })),
         el('ul', { class: 'fz-ecs-list' },
-          el('li', { 'data-fid': 'eclats:plus-now', text: tx('plusNow', lg, { n: fmtNum(P.instant, lg) }) }),
-          el('li', { 'data-fid': 'eclats:plus-daily', text: tx('plusDaily', lg, { n: P.daily, d: P.days, max: fmtNum(P.daily * P.days, lg) }) })),
+          el('li', { 'data-fid': 'eclats:plus-now', text: tx('plusNow', lg, { n: fmtNum(sp && sp.instant || P.instant, lg) }) }),
+          el('li', { 'data-fid': 'eclats:plus-daily', text: tx('plusDaily', lg, { n: sp && sp.daily || P.daily, d: sp && sp.days || P.days, max: fmtNum((sp && sp.daily || P.daily) * (sp && sp.days || P.days), lg) }) }),
+          el('li', { 'data-fid': 'eclats:plus-perks', text: payText('plusPerks', lg, { xp: sp && sp.xp || 10 }) })),
         el('div', { class: 'fz-ecs-ptotal', 'data-fid': 'eclats:plus-total' }, tx('plusTotal', lg, { n: fmtNum(O.plusMax(), lg) })),
         same ? el('div', { class: 'fz-ecs-pvs', 'data-fid': 'eclats:plus-vs', text: tx('plusVs', lg, { n: O.plusRatio(), price: fmtEuro(same.cents, lg) }) }) : null,
         liveBox,
-        el('div', { class: 'fz-ecs-prow' }, el('div', { class: 'fz-ecs-pprice', 'data-fid': 'eclats:plus-price', text: tx('plusPrice', lg, { price }) }),
-          // DISABLED on purpose: the subscription cannot be bought in this step.
-          el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': 'eclats:buy:plus', text: tx('soon', lg) })),
+        live ? plusConsent(price) : null,
+        plusMsg ? el('p', { class: 'fz-ecs-consent-e fz-ecs-pmsg', role: 'alert', 'data-fid': 'eclats:plus-msg', text: plusMsg }) : null,
+        el('div', { class: 'fz-ecs-prow' }, el('div', { class: 'fz-ecs-pprice', 'data-fid': 'eclats:plus-price', text: tx('plusPrice', lg, { price }) }), action),
         el('div', { class: 'fz-ecs-renew', 'data-fid': 'eclats:plus-renew', text: tx('plusRenew', lg) })));
   }
-  function claimPlus() {
-    const W = globalThis.FZWallet;
-    if (W && W.mode === 'server') { W.earn('plus').then(r => { if (r.ok) sfx('buy'); }).catch(() => {}); return; }       // [paiement-reel] signed in: only a FRONT+ month the SERVER knows pays (none is sold yet)
+  /** [front-plus] FRONT+'s own consent box (unticked, required): CGV, the monthly renewal until cancelled, immediate access, withdrawal waived. */
+  function plusConsent(price) {
+    const lg = lang(), parts = payText('consentPlus', lg, { price }).split('{cgv}');
+    const box = el('input', { type: 'checkbox', id: 'fz-ecs-pconsent-c', 'data-fid': 'eclats:plus-consent-box', 'aria-describedby': plusNeed ? 'fz-ecs-pconsent-e' : null, onchange: e => { plusOk = !!e.currentTarget.checked; if (plusOk) plusNeed = false; const w = e.currentTarget.closest('.fz-ecs-consent'); if (w) { w.classList.toggle('is-need', plusNeed); const er = w.querySelector('.fz-ecs-consent-e'); if (er && !plusNeed) er.remove(); } } });
+    box.checked = plusOk;
+    const link = el('a', { href: cgvHref(lg), target: '_blank', rel: 'noopener', 'data-fid': 'eclats:plus-cgv', text: payText('cgv', lg) });
+    return el('div', { class: `fz-ecs-consent fz-ecs-pconsent${plusNeed ? ' is-need' : ''}`, 'data-fid': 'eclats:plus-consent' },
+      el('label', { for: 'fz-ecs-pconsent-c' }, box, el('span', { id: 'fz-ecs-pconsent-t' }, parts[0] || '', link, parts[1] || '')),
+      plusNeed ? el('p', { class: 'fz-ecs-consent-e', id: 'fz-ecs-pconsent-e', role: 'alert', 'data-fid': 'eclats:plus-consent-need', text: payText('consentNeed', lg) }) : null);
+  }
+  function claimPlus(e) {
+    const W = globalThis.FZWallet, b = e && e.currentTarget;
+    if (W && W.mode === 'server') { if (b) b.disabled = true; W.earn('plus').then(r => { if (r.ok) sfx('buy'); if (!closed) render(); }).catch(() => { if (b) b.disabled = false; }); return; }       // [paiement-reel] signed in: only a FRONT+ month the SERVER knows pays
     const r = O.claimPlus(profile, now()); if (r.ok) sfx('buy');
   }
 
@@ -246,7 +294,7 @@ export async function openPacks(deps) {
       el('div', { class: 'fz-ecs-grid', role: 'list' }, PACKS.map((p, k) => { const a = pack(p, k, c); a.setAttribute('role', 'listitem'); return a; })), plus());
   }
   const close = () => {
-    if (closed) return; closed = true; live = null; clearInterval(tick); document.removeEventListener('keydown', onKey, true); if (off) off(); if (offSet) offSet(); root.remove();
+    if (closed) return; closed = true; live = null; clearInterval(tick); document.removeEventListener('keydown', onKey, true); if (off) off(); if (offW) offW(); if (offSet) offSet(); root.remove();
     if (opener && opener.isConnected) { try { opener.focus({ preventScroll: true }); } catch { /* optional */ } }
     if (onClose) { try { onClose(); } catch (e) { console.warn('[eclats] close', e); } }
   };
@@ -254,6 +302,7 @@ export async function openPacks(deps) {
   const opener = document.activeElement;
   document.addEventListener('keydown', onKey, true);
   const off = profile && profile.on ? profile.on(() => { if (!closed) { drawBal(); render(); } }) : null;
+  const offW = globalThis.FZWallet && globalThis.FZWallet.on ? globalThis.FZWallet.on(() => { if (!closed && signature() !== sig) render(); }) : null;       // [front-plus] the server's FRONT+ changed (claim, cancel, a new month)
   const offSet = settings && settings.on ? (() => { const f = p => { if (p === 'gameplay.reducedMotion') applyMotion(); }; settings.on('change', f); return () => { try { settings.off && settings.off('change', f); } catch { /* optional */ } }; })() : null;
   root.append(SPRITE ? el('div', { html: SPRITE, 'aria-hidden': 'true', style: 'position:absolute;width:0;height:0;overflow:hidden' }) : null,
     el('div', { class: 'fz-ecs-top' }, el('button', { type: 'button', class: 'fz-ecs-back', 'data-fid': 'eclats:close', onclick: () => { sfx('ui'); close(); } }, tx('back', lang())), el('h2', { text: tx('title', lang()) }), balEl),
@@ -264,7 +313,7 @@ export async function openPacks(deps) {
       el('p', { class: 'fz-ecs-note', 'data-fid': 'eclats:note', text: tx('note', lang()) }),
       el('p', { class: 'fz-ecs-vat' }, tx('vat', lang()), ' · ', el('a', { href: cgvHref(lang()), target: '_blank', rel: 'noopener', 'data-fid': 'eclats:cgv-foot', text: payText('cgvLong', lang()) }))));       // [paiement-reel] the CGV, always reachable here
   applyMotion(); drawBal(); render(); document.body.append(root);
-  payInfo().then(s => { if (closed || !s || !s.open) return; pay = s; render(); }).catch(() => { /* stays « Bientôt disponible » */ });
+  payInfo().then(s => { if (closed || !s) return; const w = s.why || (s.open ? '' : 'off'), redraw = s.open || w !== payWhy; payWhy = w; if (s.open) pay = s; if (redraw) render(); }).catch(() => { if (!closed) { payWhy = 'net'; render(); } });       // [boutique-raison]
   // The countdown is read from the real clock every second (never a looping number); a change of state (window opens or closes, a new day for the claim) redraws the cards.
   tick = setInterval(() => {
     if (closed) return;

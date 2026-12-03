@@ -30,7 +30,12 @@ const TX = {
   balance: ['Ton solde', 'Your balance', 'Tu saldo', 'Dein Guthaben', 'O teu saldo', 'Il tuo saldo'],
   back: ['Retour', 'Back', 'Volver', 'Zurück', 'Voltar', 'Indietro'],
   soon: ['Bientôt disponible', 'Coming soon', 'Próximamente', 'Bald verfügbar', 'Brevemente', 'Presto disponibile'],
-  note: ['Paiement sécurisé bientôt disponible. Les Éclats sont liés à ton compte.', 'Secure payment coming soon. Éclats are tied to your account.', 'Pago seguro próximamente. Los Éclats están vinculados a tu cuenta.', 'Sichere Zahlung bald verfügbar. Éclats sind an Dein Konto gebunden.', 'Pagamento seguro brevemente. Os Éclats ficam ligados à tua conta.', 'Pagamento sicuro presto disponibile. Gli Éclats sono legati al tuo account.'],
+  // [boutique-raison] the real reason on a closed buy button
+  soonGuest: ['Connecte-toi pour acheter', 'Sign in to buy', 'Inicia sesión para comprar', 'Melde dich an, um zu kaufen', 'Entra para comprar', 'Accedi per acquistare'],
+  soonAuth: ['Reconnecte-toi pour acheter', 'Sign in again to buy', 'Vuelve a iniciar sesión para comprar', 'Melde dich erneut an, um zu kaufen', 'Entra de novo para comprar', 'Accedi di nuovo per acquistare'],
+  soonWait: ['Vérification…', 'Checking…', 'Comprobando…', 'Wird geprüft…', 'A verificar…', 'Verifica in corso…'],
+  soonNet: ['Serveur injoignable, réessaie', 'Server unreachable, try again', 'Servidor inaccesible, reinténtalo', 'Server nicht erreichbar, versuch es erneut', 'Servidor inacessível, tenta de novo', 'Server non raggiungibile, riprova'],
+  note: ['Paiement sécurisé par Stripe. Les Éclats sont liés à ton compte.', 'Secure payment by Stripe. Éclats are tied to your account.', 'Pago seguro con Stripe. Los Éclats están vinculados a tu cuenta.', 'Sichere Zahlung über Stripe. Éclats sind an Dein Konto gebunden.', 'Pagamento seguro com Stripe. Os Éclats ficam ligados à tua conta.', 'Pagamento sicuro con Stripe. Gli Éclats sono legati al tuo account.'],   // [paiement-ouvert] payments are live since 3/12
   vat: ['Prix TTC', 'Prices include tax', 'Precios con impuestos', 'Preise inkl. MwSt.', 'Preços com impostos', 'Prezzi IVA inclusa'],
   popular: ['Le plus populaire', 'Most popular', 'El más popular', 'Am beliebtesten', 'O mais popular', 'Il più popolare'],
   best: ['Meilleure offre', 'Best value', 'Mejor oferta', 'Bestes Angebot', 'Melhor oferta', 'Offerta migliore'],
@@ -122,5 +127,5 @@ export const amountText = (cur, n, lang) => `${fmtNum(n, lang)} ${cur === 'eclat
 export const balanceOf = profile => Math.max(0, Math.floor(+(profile && profile.data && profile.data.ec) || 0));
 /** Opens the « Obtenir des Éclats » screen (eclats-ui.js, loaded on demand). deps: { profile, i18n, engine?, sfx?, onClose? }. Resolves the screen or null. */
 export async function openPacks(deps) {
-  try { const m = await import('./eclats-ui.js?v=rc10.3'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
+  try { const m = await import('./eclats-ui.js?v=rc10.4'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
 }

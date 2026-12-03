@@ -2,7 +2,7 @@
 // shooting glasses, a ghillie mantle and a short back drape covered in burlap strips that sway, a slim chest rig with a rangefinder pouch,
 // soft elbow and knee pads with a real dome. The strips lie within a few centimetres of the body: the outline stays a soldier's, never a bush.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, stitchLine, buckleAt, webbingRow, panel, makeClothDef, clothSkin, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc10.3';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, stitchLine, buckleAt, webbingRow, panel, makeClothDef, clothSkin, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc10.4';
 
 const TAU = Math.PI * 2;
 const FIBRE = [.96, 0, 0, .6];        // burlap: rough, woven, no sheen

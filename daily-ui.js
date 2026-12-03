@@ -1,10 +1,10 @@
 // [eco] FRONT ZÉRO — the 7-day login streak card of the home hub. A small closable card (never a blocking dialog: no backdrop, the menu
 // stays usable behind it), opened by itself once a day, and a chip on the hub to open it again while today's reward is not taken.
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
-import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.3';
-import * as EC from './eclats.js?v=rc10.3';       // [eclats] day 7 also gives Éclats
-import { boostLeft, PAY } from './payout.js?v=rc10.3';       // [eco2] new-recruit boost
-import * as OF from './eclats-offers.js?v=rc10.3';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
+import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.4';
+import * as EC from './eclats.js?v=rc10.4';       // [eclats] day 7 also gives Éclats
+import { boostLeft, PAY } from './payout.js?v=rc10.4';       // [eco2] new-recruit boost
+import * as OF from './eclats-offers.js?v=rc10.4';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -77,7 +77,8 @@ export function createDaily({ profile, root, i18n, sfx, toast, visible, now = ()
     card.append(days);
     try { const bl = boostLeft(profile); if (bl > 0 && bl <= PAY.BOOST_N) card.append(el('p', { class: 'fzd-note', 'data-fid': 'daily:boost', text: L('boost', { n: bl }) })); } catch { /* optional */ }       // [eco2]
     // [eclats] FRONT+ (dev activation only while buying is disabled): the 40 Éclats of the day can be claimed from here too, once per calendar day
-    try { const pl = OF.plusStatus(profile, now()); if (pl.canClaim) card.append(el('button', { type: 'button', class: 'fzd-go fzd-plus', 'data-fid': 'daily:plus', text: EC.tx('plusDaily1', lang(), { n: OF.OFFERS.PLUS.daily }), onclick: () => { const r = OF.claimPlus(profile, now()); if (r.ok) { play('buy'); try { toast && toast(EC.tx('plusGot', lang(), { n: r.eclats })); } catch { /* optional */ } } draw(); } })); } catch { /* optional */ }
+    try { const X = globalThis.FZPlus, sp = globalThis.FZWallet && globalThis.FZWallet.mode === 'server' && X ? X.status() : null; if (sp && sp.canClaim) card.append(el('button', { type: 'button', class: 'fzd-go fzd-plus', 'data-fid': 'daily:plus', text: EC.tx('plusDaily1', lang(), { n: sp.daily || OF.OFFERS.PLUS.daily }), onclick: e => { e.currentTarget.disabled = true; X.claim().then(r => { if (r.ok) { play('buy'); try { toast && toast(EC.tx('plusGot', lang(), { n: r.add })); } catch { /* optional */ } } draw(); }, () => draw()); } })); } catch { /* [front-plus] signed in: the SERVER's FRONT+ (plus-ui.js) */ }
+    try { const pl = OF.plusStatus(profile, now()); if (pl.canClaim && !(globalThis.FZWallet && globalThis.FZWallet.mode === 'server')) card.append(el('button', { type: 'button', class: 'fzd-go fzd-plus', 'data-fid': 'daily:plus', text: EC.tx('plusDaily1', lang(), { n: OF.OFFERS.PLUS.daily }), onclick: () => { const r = OF.claimPlus(profile, now()); if (r.ok) { play('buy'); try { toast && toast(EC.tx('plusGot', lang(), { n: r.eclats })); } catch { /* optional */ } } draw(); } })); } catch { /* optional */ }
     if (s.claimed) {
       card.append(el('p', { class: 'fzd-note', role: 'status', text: gotNow ? `${L('got', { n: nf(gotNow) })}${gotEc ? ' · ' + EC.tx('gift', lang(), { n: nf(gotEc) }) : ''} · ${L('back', { n: nf(s.tomorrowReward) })}` : L('back', { n: nf(s.tomorrowReward) }) }));
     } else {

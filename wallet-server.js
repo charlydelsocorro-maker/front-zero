@@ -4,6 +4,8 @@
      - the Éclats balance (rec.wallet.ec): Stripe purchases (pay-server.js credit), the season pass and login-streak rewards (POST /api/pay/earn,
        amounts read from the page's own tables: pass-season.js REWARDS, economy.js LOGIN_EC), FRONT+ daily claims (only once a subscription exists
        on the server: none is sold yet, nothing here starts one), admin edits and season rewards (account-store.js serverUpdate -> hooks);
+       [front-plus] FRONT+ is sold now (plus-server.js, Stripe subscription): it plugs in with usePlus (the view of w.plus, the daily claim only on a
+       login day of a PAID month, its monthly camos as premium ids) and changes the wallet through plusTx (400 É per paid month, refunds);
      - every Éclats purchase (POST /api/pay/buy): the price is computed HERE with the page's own tables and functions (cosmetics.js outfitPrice,
        buildSets, setQuote, melee-skins.js, data.js OUTFITS, pass-season.js) plus wallet-outfits.js (the outfit modules' declarations, which need
        three.js and cannot load here: generated from the page by .handoff/paiement-reel/gen-outfits.cjs, compared by a browser test). The page
@@ -79,7 +81,9 @@ function createWallet(api) {
     return { COS, MEL, DATA, PS, ECO, OF, raw, outfitOf, item, kind, sets, passReq, TEST: DATA.TEST_UNLOCK_ALL === true, gen: RAW.gen || null };
   }
   /** The wallet entry an id needs to be owned: itself (sold for Éclats), the commission (officer-track item), or null (not premium). */
-  const need = id => (!C || typeof id !== 'string' ? null : C.item.has(id) ? id : C.passReq.get(id) || null);
+  const need = id => (!C || typeof id !== 'string' ? null : C.item.has(id) ? id : C.passReq.get(id) || (PX && PX.isCamo(id) ? id : null));       // [front-plus] a FRONT+ monthly camo: owned only once granted
+  /* [front-plus] plus-server.js (the FRONT+ subscription) plugs in here: its view of w.plus, the daily claim, its camo ids. null: the old behaviour. */
+  let PX = null;
   const isPremium = id => !!need(id);
 
   /* ---------- the record ---------- */
@@ -157,13 +161,13 @@ function createWallet(api) {
   const ownView = w => w.own.map(id => ({ id, k: C.kind.get(id) || 'finish' }));
   const importOpen = w => !!w.mig && now() - w.mig.at < CAP.IMPORT_DAYS * DAY && (w.mig.cap === null || w.mig.val + w.mig.ec < w.mig.cap);
   const migView = w => (w.mig ? { at: w.mig.at, kind: w.mig.kind, imp: importOpen(w) ? 1 : 0 } : null);
-  const catalogue = () => [...[...C.item].map(([id, v]) => [id, v.k, v.price]), ...[...C.passReq].map(([id, req]) => [id, C.kind.get(id), 0, req])];
+  const catalogue = () => [...[...C.item].map(([id, v]) => [id, v.k, v.price]), ...[...C.passReq].map(([id, req]) => [id, C.kind.get(id), 0, req]), ...(PX ? PX.camoIds().map(id => [id, 'finish', 0, id]) : [])];       // [front-plus] the FRONT+ camos: never sold, owned once granted
   function plusView(w) {
     if (!isObj(w.plus)) return null;
     const P = C.OF.OFFERS.PLUS, today = C.PS.dayNumber(now()), day = today - w.plus.start + 1;
     return { day: Math.min(P.days, Math.max(1, day)), active: day >= 1 && day <= P.days, claims: w.plus.claims | 0, got: w.plus.got | 0, today: today <= (w.plus.last | 0) ? 1 : 0 };
   }
-  function brief(w) { return { srv: 1, ec: w.ec, debt: w.debt | 0, own: ownView(w), mig: migView(w), plus: plusView(w) }; }
+  function brief(w) { return { srv: 1, ec: w.ec, debt: w.debt | 0, own: ownView(w), mig: migView(w), plus: PX ? PX.view(w) : plusView(w) }; }       // [front-plus] plus-server.js view when it is there
   /** GET /api/pay/wallet (its server part). Migrates on the first call. -> { srv: 0 } while the tables are not loaded. */
   async function view(id, opts = {}) {
     if (!(await isReady())) return { srv: 0 };
@@ -239,6 +243,9 @@ function createWallet(api) {
         amount = C.ECO.ECO.LOGIN_EC[6] | 0; if (!amount) return no('unknown', 404);
         key = 'streak:' + day;
         if (!w.earn[key] && Object.keys(w.earn).some(k => k.startsWith('streak:') && day - Number(k.slice(7)) < STREAK_GAP && Number(k.slice(7)) - day < STREAK_GAP)) return no('streak');       // one day-7 gift per 7 days
+      } else if (b.src === 'plus' && PX) {       // [front-plus] only on a login day of a PAID FRONT+ month (plus-server.js claim)
+        const g = PX.claim(w); if (g.err) return no(g.err);
+        key = g.key; amount = g.amount;
       } else if (b.src === 'plus') {
         if (!isObj(w.plus)) return no('no_plus');
         const P = C.OF.OFFERS.PLUS, today = C.PS.dayNumber(now()), day = today - w.plus.start + 1;
@@ -475,7 +482,18 @@ function createWallet(api) {
     ready, isReady, view, buy, earn, importLocal, credit, consent, reverse, stripFor, showOk, isPremium, routes, guestWallet, hooks, CAP,
     passOffer, passCents, ownsItem, grantPaid,       // [passe-799] the commission in euros (pay-server.js)
     get on() { return !!C; }, get tables() { return C; },
-    /** For a future subscription (Stripe Billing) only: starts a FRONT+ month on the server. Not reachable from any route today. */
+    /** [front-plus] plus-server.js plugs its view, daily claim and camo ids in: x = { view(w), claim(w) -> { key, amount } | { err }, isCamo(id), camoIds() }. */
+    usePlus(x) { PX = x && typeof x.view === 'function' && typeof x.claim === 'function' && typeof x.isCamo === 'function' && typeof x.camoIds === 'function' ? x : null; },
+    /** [front-plus] One synchronous change of an account's wallet for plus-server.js (migrated first), with the ledger's own tools.
+        fn({ rec, w, add(n) -> paid, led(k, d, extra), log(entry) }) -> { dirty, out }. -> { out, saved } | null (no account, tables not loaded). */
+    plusTx(accId, fn) {
+      if (!C) return null;
+      let out = null;
+      const r = store.walletTx(accId, rec => { const d0 = ensure(rec), w = rec.wallet; const res = fn({ rec, w, add: n => add(w, n), led: (k, d, x) => led(w, k, d, x), log }) || {}; out = res.out; return { dirty: d0 || !!res.dirty }; });
+      if (!r) return null;
+      return { out, saved: r.saved || Promise.resolve() };
+    },
+    /** For a future subscription (Stripe Billing) only: starts a FRONT+ month on the server. Not reachable from any route today. [front-plus] superseded by plus-server.js (kept for older tests). */
     startPlus(accId) { if (!C) return null; return store.walletTx(accId, rec => { ensure(rec); const w = rec.wallet; w.plus = { start: C.PS.dayNumber(now()), last: 0, claims: 0, got: 0 }; add(w, C.OF.OFFERS.PLUS.instant); led(w, 'earn', C.OF.OFFERS.PLUS.instant, { r: 'plus:start' }); log({ acc: rec.id, k: 'plus_start' }); return { dirty: true }; }); },
   };
 }

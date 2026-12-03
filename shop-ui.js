@@ -4,19 +4,19 @@
 // [no-p2w] NO PAY-TO-WIN (owner, 01/12): the shop sells cosmetics only (finishes, outfits, their sets). The weapons and equipment tabs are gone: every weapon is
 // free for everyone, equipment and accessories are earned by level (ARSENAL in the menu). The legend says so on every tab.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.3';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.3';
-import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.3';       // [armes-1p] the « Mêlée » tab: looks for the base knife
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.4';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.4';
+import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.4';       // [armes-1p] the « Mêlée » tab: looks for the base knife
 /* [champion-s1] exclusive rewards of the living front (never sold): a lock and « Exclusif — récompense du Front vivant, saison N » until owned */
 const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
 const lockEl = () => { const s = document.createElement('span'); s.style.display = 'inline-flex'; s.innerHTML = LOCK_SVG; return s.firstChild; };
-import * as EC from './eclats.js?v=rc10.3';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.3';
-import { createWeaponPreview } from './guns.js?v=rc10.3';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.3';
-import { createSoldier, outfitHook } from './soldier.js?v=rc10.3';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.3';
-import './gear-data.js?v=rc10.3';
+import * as EC from './eclats.js?v=rc10.4';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.4';
+import { createWeaponPreview } from './guns.js?v=rc10.4';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.4';
+import { createSoldier, outfitHook } from './soldier.js?v=rc10.4';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.4';
+import './gear-data.js?v=rc10.4';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -347,7 +347,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.3'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.4'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -388,10 +388,10 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js?v=rc10.3'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc10.4'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
   let gvMod = null, gv = null;       // [shop-groups] TENUES and REVÊTEMENTS: one card per model, its page with every variant (shop-groups-ui.js); without it, the flat list
-  try { gvMod = await import('./shop-groups-ui.js?v=rc10.3'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
+  try { gvMod = await import('./shop-groups-ui.js?v=rc10.4'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
   const gvSafe = (fn, fb) => { try { return fn(); } catch (e) { console.warn('[shop] models', e); return fb; } };
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;
@@ -518,7 +518,9 @@ export async function openShop(deps) {
   const swatchJobs = [];
   let swatchRun = false;
   const pumpSwatches = () => { if (swatchRun) return; swatchRun = true; const step = () => { if (closed || !swatchJobs.length) { swatchRun = false; return; } const j = swatchJobs.shift(); if (j.c.isConnected) { try { drawSwatch(j.c, j.id); } catch { /* the card keeps its colour */ } } setTimeout(step, 0); }; setTimeout(step, 0); };
-  const priceText = q => (q.exclusive ? pickLang(EXCLUSIVE_TEXT.mark, lang()) : q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
+  const plusItem = q => !!q && q.kind === 'finish' && (finishById(q.id) || {}).source === 'plus';       // [front-plus] a FRONT+ monthly camo (plus-camo.js): « FRONT+ », never « Passe · palier — »
+  const PLUS_ONLY = ['Offert aux abonnés FRONT+ : le camouflage de chaque mois payé, gardé pour toujours.', 'Given to FRONT+ subscribers: the camo of each month paid, kept forever.', 'Para los suscriptores FRONT+: el camuflaje de cada mes pagado, para siempre.', 'Für FRONT+-Abonnenten: die Tarnung jedes bezahlten Monats, für immer.', 'Oferecido aos subscritores FRONT+: a camuflagem de cada mês pago, para sempre.', 'Per gli abbonati FRONT+: la mimetica di ogni mese pagato, per sempre.'];
+  const priceText = q => (q.exclusive ? pickLang(EXCLUSIVE_TEXT.mark, lang()) : q.notSold && plusItem(q) ? 'FRONT+' : q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
   const priceNode = q => (q.notSold || q.cost === 0 ? priceText(q) : EC.amountEl(q.cur, q.cost, lang()));       // [eclats] Éclats: number + shard icon, credits: number + ₡
   const premium = q => q.cur === 'eclats' && !q.notSold;
   const limitedText = () => { const ms = Math.max(0, week.end - Date.now()), h = Math.floor(ms / 36e5); return h >= 24 ? EC.tx('limited', lang(), { d: Math.floor(h / 24) }) : EC.tx('limitedH', lang(), { h: Math.max(1, h) }); };       // « Part dans 3 j »
@@ -550,7 +552,7 @@ export async function openShop(deps) {
     const pic = picture(it); if (st.tab === 'weekly' && fresh.has(key)) pic.append(el('span', { class: 'fzs-new', text: T('store.new') }));
     if (st.tab === 'weekly' && premium(q) && !mine(q)) pic.append(el('span', { class: 'fzs-lim', 'data-fid': 'shop:limited', text: limitedText() }));       // [eclats] limited time: the countdown of the week
     if (q.exclusive && !mine(q)) pic.append(el('span', { class: 'fzs-exclmark', 'data-fid': 'shop:exclusive' }, lockEl(), pickLang(EXCLUSIVE_TEXT.mark, lang())));       // [champion-s1] locked until owned
-    else if (q.notSold && !q.exclusive) pic.append(el('span', { class: 'fzs-passmark', text: T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
+    else if (q.notSold && !q.exclusive) pic.append(el('span', { class: 'fzs-passmark', text: plusItem(q) ? 'FRONT+' : T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
     else if (mine(q)) pic.append(el('span', { class: 'fzs-ownmark', 'aria-hidden': 'true', text: '✓' }));
     const sub = st.tab === 'weekly' ? `${kindName(it)} · ${it.sub}` : it.sub;       // [menus-0112] the week mixes kinds: say what each one is
     return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}${q.exclusive ? ' is-excl' + (mine(q) ? '' : ' is-locked') : q.notSold ? ' is-pass' : premium(q) ? ' is-ec' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
@@ -633,6 +635,8 @@ export async function openShop(deps) {
       else out.push(isOn(it) ? el('button', { type: 'button', class: 'fzs-btn done', disabled: true, 'data-fid': 'shop:equip' }, T('store.equipped')) : eq(T('store.equipSet'), () => { const ok = profile.wearOutfit(it.set.outfit); profile.equipFin(profile.data.primary, it.set.finishes[0]); const sec = it.set.finishes[1] || it.set.finishes[0]; profile.equipFin(profile.data.secondary, sec); return ok; }));
     } else if (q.exclusive) {       // [champion-s1] never sold: where it comes from, locked
       out.push(el('p', { class: 'fzs-desc fzs-excl', 'data-fid': 'shop:exclusive-only' }, lockEl(), el('span', { text: `${exclusiveLabel(it.f || it.o, lang())}. ${pickLang(EXCLUSIVE_TEXT.locked, lang())}` })));
+    } else if (q.notSold && plusItem(q)) {       // [front-plus] a FRONT+ camo: where it comes from (no pass button)
+      out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:plusonly', text: pickLang(PLUS_ONLY, lang()) }));
     } else if (q.notSold) {       // [menus-0112] a pass item: where it comes from, and the way to the pass
       out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
       const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass')));
@@ -640,7 +644,7 @@ export async function openShop(deps) {
     else if (!q.levelOk) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.levelReq', { n: q.level })));
     else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, q.cur === 'eclats' ? EC.tx('missingShort', lang(), { n: num(q.missing) }) : T('store.missing', { n: num(q.missing) }))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
     else out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-buy', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, el('span', { text: T('store.buy') }), el('span', { class: 'fzs-buyp' }, ' · ', priceNode(q))));       // [menus-0112] the price on the button: ACHETER · 3 000 ₡
-    if (owned && q.notSold && !q.exclusive && !mine(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
+    if (owned && q.notSold && !q.exclusive && !mine(q) && !plusItem(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
     return out;
   }
   /** [menus-0112] « Voir le passe »: the menu's pass tab (deps.openPass), or back to the pass this shop was opened from. */

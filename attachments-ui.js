@@ -1,8 +1,8 @@
 // FRONT ZÉRO — arsenal customisation screen and level rewards. Opened from menu.js; keeps its own DOM and scoped CSS.
-import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc10.3';
-import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc10.3';
-import { DICTS } from './i18n.js?v=rc10.3';
-import { attachShotControls, stillWanted } from './preview-shots.js?v=rc10.3';       // [vitrine] cinematic shots instead of the drag
+import { WEAPONS, TEST_UNLOCK_ALL } from './data.js?v=rc10.4';
+import { ATTACHMENTS, ATT_SLOTS, slotsOf, applyAttachments, attText, rewardName, unlockLine, XP_PER_LEVEL } from './attachments.js?v=rc10.4';
+import { DICTS } from './i18n.js?v=rc10.4';
+import { attachShotControls, stillWanted } from './preview-shots.js?v=rc10.4';       // [vitrine] cinematic shots instead of the drag
 
 const CSS = `
 .fza{position:fixed;inset:0;z-index:60;background:#0f1211;color:#e8e4d8;overflow-y:auto;font:14px/1.4 inherit;-webkit-overflow-scrolling:touch}
@@ -145,7 +145,7 @@ export function openCustomizer({ weaponId, profile, lang, gunSvg, gunShot, sfx, 
   async function start3d() {
     if (!glCanvas || engine.running || engine.loading) return;
     try {
-      const { createWeaponPreview } = await import('./guns.js?v=rc10.3'); if (closed) return;
+      const { createWeaponPreview } = await import('./guns.js?v=rc10.4'); if (closed) return;
       const box = view.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       draw3d.width = Math.max(320, Math.min(720, Math.round((box.width || 520) * dpr))); draw3d.height = Math.round(draw3d.width / 2.2);
       const p = createWeaponPreview(engine.internals.renderer, draw3d, def, { motion: !stillWanted(null), onShot: ctl.sync, tag: 'arsenal' }); preview = p; if (ctl.paused) p.shots.rest();

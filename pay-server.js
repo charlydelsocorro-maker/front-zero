@@ -42,7 +42,13 @@
      POST /api/pay/webhook                  Stripe -> server, signed (Stripe-Signature, HMAC-SHA256): checkout.session.completed / async_payment_succeeded,
                                             charge.refunded, charge.dispute.created, charge.dispute.closed
    Log: <data dir>/pay-log.jsonl, append only: { t, at, acc, sid, pack, ec, cents, test, via: 'confirm' | 'webhook' } (one line = one purchase:
-   stats-server.js counts them). Consents, refunds and every wallet change: <data dir>/wallet-log.jsonl (wallet-server.js). */
+   stats-server.js counts them). Consents, refunds and every wallet change: <data dir>/wallet-log.jsonl (wallet-server.js).
+   [ventes] ADMIN › VENTES (sales-server.js) listens through hooks: hooks.sale({ acc, sid, pi, at, cents, test }) once per new sale (it then reads the
+   Stripe fee), hooks.event(type, obj) for each verified refund / dispute event of this server's mode (before any other check). stripeGet(path): GET
+   only, on /payment_intents, /charges, /balance_transactions and /checkout/sessions/<id> (with one expand[]), for that module.
+   [front-plus] FRONT+ (4,99 € a month, Stripe subscription): plus-server.js, built here after the wallet with this file's Stripe caller. Its routes
+   (/api/pay/plus/*) join these; the webhook hands it invoice.*, customer.subscription.* and Checkout Sessions in subscription mode; a refund or
+   dispute of a charge without pack metadata is offered to it first (a FRONT+ month's payment). CGV_VERSION 2026-12-03 adds its article. */
 
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
@@ -55,7 +61,7 @@ const PACKS = Object.freeze([
 ]);
 const OFFERS = Object.freeze({ BASE_RATE: 100, WEEKEND_POINTS: 15 });
 /** [paiement-reel] The version of the CGV in force (cgv.html shows the same date). A new version: change both; older pages are then asked to reload. */
-const CGV_VERSION = '2026-12-02';
+const CGV_VERSION = '2026-12-03';       // [front-plus] 3/12: the FRONT+ subscription (article 6 bis)
 const SID_RE = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 const ACC_RE = /^[a-f0-9]{32}$/, PI_RE = /^pi_[A-Za-z0-9]{6,120}$/, CH_RE = /^ch_[A-Za-z0-9]{6,120}$|^py_[A-Za-z0-9]{6,120}$/;
 const STRIPE_API = 'https://api.stripe.com/v1';
@@ -120,6 +126,12 @@ function createPay(api) {
   const brief = w => ({ ec: w.ec || 0, bought: (w.bought || []).slice(-10).map(b => ({ pack: b.pack, ec: b.ec, cents: b.cents, test: !!b.test, at: b.at, ...(b.rev ? { rev: b.rev.why } : null), ...(b.item ? { item: b.item } : null) })) });
   /** [passe-799] The packs bought (the commission paid in euros does not use up the first-purchase bonus). */
   const packsOf = w => (w.bought || []).filter(b => b && !b.item);
+  /* [ventes] ADMIN › VENTES (sales-server.js) sets these: a failure there never touches a payment */
+  const hooks = { sale: null, event: null };
+  const tell = (k, ...a) => { const f = hooks[k]; if (typeof f !== 'function') return; try { f(...a); } catch (e) { console.error('[pay] sales hook', k, e && e.message); } };
+  /* [front-plus] FRONT+, the monthly subscription (plus-server.js): its routes, its webhook events, its refunds. Without the file: FRONT+ « Bientôt disponible ». */
+  let Plus = null;
+  if (W) { try { Plus = require('./plus-server.js').createPlus({ env, store, now, W, stripe, mode, canPay, CGV_VERSION, shape, withSession, body, allowAcct, payLog: log, tell, hideKeys, probeDelay: api.plusProbeDelay }); } catch (e) { Plus = null; console.error('[pay] FRONT+ unavailable:', e.message); } }
 
   async function stripe(method, p, params) {
     if (mode === 'off' || typeof fetchFn !== 'function') return { ok: false, status: 0, j: { error: { message: 'payment off' } } };
@@ -149,7 +161,7 @@ function createPay(api) {
     const e = { sid: cs.id, pack: p.id, ec, cents: p.cents, test: !cs.livemode, at: now(), pi: typeof cs.payment_intent === 'string' ? cs.payment_intent : undefined, via };
     const r = W ? W.credit(acc, e) : store.payCredit(acc, e);
     if (!r) return { err: 'account' };
-    if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: p.id, ec, cents: p.cents, test: !cs.livemode, via }); console.log(`[pay] +${ec} Éclats (${p.id}, ${mode}) via ${via}`); }
+    if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: p.id, ec, cents: p.cents, test: !cs.livemode, via }); console.log(`[pay] +${ec} Éclats (${p.id}, ${mode}) via ${via}`); tell('sale', { acc, sid: cs.id, pi: e.pi, at: r.entry.at, cents: p.cents, test: !cs.livemode }); }       // [ventes]
     return r;
   }
   /** [passe-799] A paid session of the commission (checked like a pack: paid, same mode, same account, amount and currency). -> as credit() */
@@ -160,7 +172,7 @@ function createPay(api) {
     if (!(W.passCents(season) > 0)) return { err: 'mismatch' };       // a season that is not sold in euros
     const r = W.grantPaid(acc, { sid: cs.id, item, cents, test: !cs.livemode, at: now(), pi: typeof cs.payment_intent === 'string' ? cs.payment_intent : undefined, via });
     if (!r) return { err: 'account' };
-    if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: item, item, ec: 0, cents, test: !cs.livemode, via }); console.log(`[pay] ${item} paid in euros (${mode}) via ${via}${r.already ? ': ALREADY OWNED, refund this payment by hand in Stripe' : ''}`); }
+    if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: item, item, ec: 0, cents, test: !cs.livemode, via }); console.log(`[pay] ${item} paid in euros (${mode}) via ${via}${r.already ? ': ALREADY OWNED, refund this payment by hand in Stripe' : ''}`); tell('sale', { acc, sid: cs.id, pi: typeof cs.payment_intent === 'string' ? cs.payment_intent : undefined, at: r.entry.at, cents, test: !cs.livemode }); }       // [ventes]
     return r;
   }
 
@@ -263,8 +275,10 @@ function createPay(api) {
   async function reversal(type, obj) {
     if (!W || !isObj(obj)) return 200;
     if (!!obj.livemode !== (mode === 'live')) return 200;
+    tell('event', type, obj);       // [ventes] refunds (partial ones too) and disputes, for ADMIN › VENTES
     if (type === 'charge.refunded' && !obj.refunded) { console.warn('[pay] partial refund, Éclats left as they are (handle by hand):', obj.id, obj.amount_refunded, '/', obj.amount); return 200; }
     if (type === 'charge.dispute.closed' && obj.status !== 'won') return 200;
+    if (Plus && !(isObj(obj.metadata) && ACC_RE.test(String(obj.metadata.acc || '')))) { const pr = await Plus.reversal(type, obj); if (pr !== null) return pr; }       // [front-plus] a FRONT+ month's payment (it carries no pack metadata)
     const o = await ownerOf(obj); if (!o) { console.warn('[pay] refund or dispute of an unknown payment:', type, obj.id); return 200; }
     if (o.retry) return 500;
     const why = type === 'charge.refunded' ? 'refund' : 'dispute', back = type === 'charge.dispute.closed';
@@ -293,7 +307,10 @@ function createPay(api) {
       const type = ev && ev.type, obj = ev && ev.data && ev.data.object;
       try {
         if (isObj(ev) && ev.livemode !== undefined && !!ev.livemode !== (mode === 'live')) { console.warn('[pay] webhook event of the other mode ignored:', type); return done(200, { received: true }); }       // [paiement-reel]
-        if (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded') {
+        if (Plus && Plus.handles(type, obj)) {       // [front-plus] invoice.*, customer.subscription.*, a Checkout Session in subscription mode
+          const code = await Plus.event(ev);
+          if (code !== 200) return done(code, { err: 'retry' });
+        } else if (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded') {
           if (W) await W.isReady();
           const c = credit(obj, 'webhook');
           if (c.err === 'wallet_loading') return done(500, { err: 'retry' });       // [passe-799] the commission needs the wallet tables: Stripe sends it again
@@ -311,7 +328,9 @@ function createPay(api) {
 
   return {
     mode, webhook, quote, weekendOn, wallet: W, CGV_VERSION,
-    routes: { 'GET /api/pay/wallet': ['read', wallet], 'POST /api/pay/checkout': ['write', checkout], 'POST /api/pay/confirm': ['write', confirm], ...(W ? W.routes({ withSession, body, shape }) : null) },
+    hooks, stripeGet: p => (typeof p === 'string' && /^\/(payment_intents|charges|balance_transactions|checkout\/sessions)\/[A-Za-z0-9_]{6,220}(\?expand%5B%5D=[a-z_.]{3,60})?$/.test(p) ? stripe('GET', p) : Promise.resolve({ ok: false, status: 0, j: {} })),       // [ventes]
+    routes: { 'GET /api/pay/wallet': ['read', wallet], 'POST /api/pay/checkout': ['write', checkout], 'POST /api/pay/confirm': ['write', confirm], ...(W ? W.routes({ withSession, body, shape }) : null), ...(Plus ? Plus.routes : null) },       // [front-plus] /api/pay/plus/*
+    plus: Plus,       // [front-plus]
   };
 }
 

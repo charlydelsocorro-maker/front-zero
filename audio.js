@@ -1287,7 +1287,7 @@ export function createAudio() {
         buildGraph();
         applyEnvironment(.02);
         alive = true;
-        if (typeof document === 'object') import('./audio-samples.js?v=rc10.3').then((m) => { const bank = m.createSampleBank({ report }); bank.prime(smpWant); bank.attach(ctx); smp = bank; }).catch(report);
+        if (typeof document === 'object') import('./audio-samples.js?v=rc10.4').then((m) => { const bank = m.createSampleBank({ report }); bank.prime(smpWant); bank.attach(ctx); smp = bank; }).catch(report);
         renderWeapons().catch((e) => { report(e); resolveReady(); });
         warmBanks();
         if (wanted.length) a.preload(wanted.splice(0));

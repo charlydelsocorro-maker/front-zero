@@ -5,7 +5,7 @@
    Sud : le lit de la rivière (0 m), corniche ouest (3,6 m), poste de transformation sur la terrasse est (6 m), crête ouest et butte est (15,2 m) reliées par une passerelle.
    Le relief est peint sur une grille de 50 cm (H dessus, T type) par des « tailles » successives ; les parois suivent les contours lissés de la grille.
    Le sol du moteur (y = 0) est celui du lit et des galeries basses. */
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.3';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.4';
 
 const S = 72, G = .5, N = 288, NN = N * N, FACE = 2.6;
 const RIV = 0, LEDGE = 4.8, SWY = 6, BERM = 8.4, WFL = 8.2, WAT = 9.3, SHORE = 9.6, TOP = 12, RIDGE = 15.2, HIGH = 22;

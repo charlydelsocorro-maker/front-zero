@@ -4,11 +4,11 @@
 // [no-p2w] NO PAY-TO-WIN (owner, 01/12): every weapon is free for everyone from the start; accessories and equipment are free at their level (earned by
 // playing) or bought EARLIER with credits (attBuy / gxBuy; never Éclats). Real money never reaches an advantage: the paid pass track gives no credits.
 // The weapons a save « owned » stay in it (real.weapons) and change nothing. Does not depend on TEST_UNLOCK_ALL.
-import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js?v=rc10.3';
-import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS,migrateAtt,legacyOnly,attPrice,ATT_DATA_V} from './attachments.js?v=rc10.3';
-import './gear-data.js?v=rc10.3';
-import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js?v=rc10.3';
-import {attachLedger} from './shop-ledger.js?v=rc10.3';
+import {WEAPONS,OUTFITS,CLASSES,RANKS,TEST_UNLOCK_ALL,WEAPON_LEVELS} from './data.js?v=rc10.4';
+import {sanitize,applyAttachments,attUnlocked,rewardsAt,nextReward,levelOfXp,ATTACHMENTS,migrateAtt,legacyOnly,attPrice,ATT_DATA_V} from './attachments.js?v=rc10.4';
+import './gear-data.js?v=rc10.4';
+import {cleanCos,outfitPrice,currencyOf} from './cosmetics.js?v=rc10.4';
+import {attachLedger} from './shop-ledger.js?v=rc10.4';
 const GX=globalThis.FZGearData;
 const KEY='frontzero',DEF={cr:500,xp:0,ec:0,weapons:['ar','p9','frag'],outfits:['desert'],primary:'ar',secondary:'p9',gear:'frag',outfit:'desert',cls:'assaut',name:''};
 const LISTS={weapon:WEAPONS,outfit:OUTFITS,class:CLASSES};

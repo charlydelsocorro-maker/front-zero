@@ -50,7 +50,9 @@
    identity link, the titles and the admin Front tab are front-rank.js routes (api.front: the living front of server.js).
    [paiement-reel] The Éclats wallet is the server's (wallet-server.js, built by pay-server.js): PUT /api/me and a new account's guest profile lose every
    premium id (sold for Éclats) the wallet does not own, like the exclusive ids; exclOk also hides an unowned premium item online (TEST_UNLOCK_ALL off).
-   The export lists the wallet (purchases with their consent, premium items, history). api.payFetch: tests only (a fake Stripe). */
+   The export lists the wallet (purchases with their consent, premium items, history). api.payFetch: tests only (a fake Stripe).
+   [ventes] ADMIN › VENTES (sales-server.js, owners only): GET /api/admin/sales, POST /api/admin/sales/rate, GET /api/admin/sales/csv; built after
+   pay-server.js, whose hooks tell it each new sale and each refund / dispute. */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
@@ -226,6 +228,7 @@ function createAccounts(api = {}) {
       ...(Pay ? Pay.routes : null),       // /api/pay/* (pay-server.js: Stripe Checkout, Éclats)
       ...(Rank ? Rank.routes : null),       // [front-classement] /api/front/rank, /api/front/link, titles, /api/admin/front (front-rank.js)
       ...(Guests ? Guests.routes : null),       // [admin-live] /api/admin/guests, /api/admin/guest/*, /api/admin/bans (guest-admin.js)
+      ...(Sales ? Sales.routes : null),       // [ventes] /api/admin/sales, /api/admin/sales/rate, /api/admin/sales/csv (sales-server.js, owners only)
     };
     const r = routes[req.method + ' ' + route];
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
@@ -260,6 +263,9 @@ function createAccounts(api = {}) {
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
   if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), isStaff: id => !!(Admin && Admin.isAdmin(id)), fetch: api.payFetch }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
+  /* ---------- [ventes] ADMIN › VENTES (sales-server.js, owners only): sales, Stripe fees, URSSAF estimate, totals, CSV. Without it: no tab. ---------- */
+  let Sales = null;
+  if (store && Admin) { try { Sales = require('./sales-server.js').createSales({ env, store, now, Admin, Pay, body, shape, allowAcct, writeAtomic }); } catch (e) { Sales = null; console.warn('[accounts] sales tab unavailable:', e.message); } }
   /* ---------- [front-classement] season ranking, top-3 rewards, titles (front-rank.js; api.front: the living front). Without it: no ranking. ---------- */
   let Rank = null;
   if (store && api.front) { try { Rank = require('./front-rank.js').createRank({ env, store, now, front: api.front, Admin, withSession, body, shape, allowAcct, writeAtomic }); } catch (e) { Rank = null; console.warn('[accounts] front ranking unavailable:', e.message); } }
@@ -384,7 +390,7 @@ function createAccounts(api = {}) {
     });
   }
   function del(ctx) {
-    return withSession(ctx, async s => { ctx.req.resume(); await store.remove(s.id); ctx.end(200, { v: 1, deleted: 1 }); }, false);
+    return withSession(ctx, async s => { ctx.req.resume(); try { if (Pay && Pay.plus && Pay.plus.onDelete) await Pay.plus.onDelete(s.id); } catch (e) { console.error('[accounts] FRONT+ on deletion:', e && e.message); } /* [front-plus] a running FRONT+ subscription ends at Stripe first (never blocks the deletion) */ await store.remove(s.id); ctx.end(200, { v: 1, deleted: 1 }); }, false);
   }
   function exportData(ctx) {
     return withSession(ctx, s => {
@@ -398,7 +404,7 @@ function createAccounts(api = {}) {
         profile: rec.profile,
         recent_addresses: { stored_as: 'salted HMAC-SHA256 of the address, never the address itself; the last 6, kept 30 days; used only to enforce a total ban', count: Array.isArray(rec.ips) ? rec.ips.length : 0 },
         wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at), ...(b.cgv ? { cgv_version: b.cgv, consent_at: iso(b.cons) } : null), ...(b.rev ? { taken_back: b.rev.why, taken_back_at: iso(b.rev.at) } : null), ...(b.item ? { item: b.item } : null) /* [passe-799] the commission paid in euros */ })),
-          ...(rec.wallet.v === 2 ? { premium_items: (rec.wallet.own || []).slice(), debt: rec.wallet.debt || 0, history: (rec.wallet.led || []).map(l => ({ at: iso(l.at), kind: l.k, change: l.d, balance: l.b, ...(l.i ? { item: l.i } : null) })), consents: (rec.wallet.cons || []).map(c => ({ at: iso(c.at), cgv_version: c.cgv, pack: c.pack })) } : null) } : null,       // [paiement-reel] the server wallet
+          ...(rec.wallet.v === 2 ? { premium_items: (rec.wallet.own || []).slice(), debt: rec.wallet.debt || 0, history: (rec.wallet.led || []).map(l => ({ at: iso(l.at), kind: l.k, change: l.d, balance: l.b, ...(l.i ? { item: l.i } : null) })), consents: (rec.wallet.cons || []).map(c => ({ at: iso(c.at), cgv_version: c.cgv, pack: c.pack })), ...(rec.wallet.plus ? { front_plus: (() => { try { return require('./plus-server.js').exportOf(rec.wallet, now()); } catch { return null; } })() } : null) /* [front-plus] the FRONT+ months */ } : null) } : null,       // [paiement-reel] the server wallet
         bug_reports: (() => { try { const B = api.bugs && api.bugs(); return B && B.exportFor ? B.exportFor(rec.id) : []; } catch { return []; } })(),       // [bugs] bugs-server.js: number, date, category, text, steps, status, reply, screenshot attached
         adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
@@ -480,7 +486,7 @@ function createAccounts(api = {}) {
     const pk = store.peekSession(tok); if (!pk || store.banOf(pk.id) || !(Admin && Admin.isAdmin(pk.id))) return null;
     return pk.id;
   }
-  return { http, onJoinMsg, adminOf, exclOk, isExcl: id => !!EX && EX.isExclusive(id), excl: EX, rank: () => Rank, revoked, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, handlers: Guests ? Guests.handlers : {}, guests: Guests, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (store) await store.close(); } };
+  return { http, onJoinMsg, adminOf, exclOk, isExcl: id => !!EX && EX.isExclusive(id), excl: EX, rank: () => Rank, revoked, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, handlers: Guests ? Guests.handlers : {}, guests: Guests, sales: Sales, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (Sales) { try { await Sales.flush(); } catch { /* [ventes] a cache */ } } if (store) await store.close(); } };
 }
 
 module.exports = createAccounts;

@@ -14,12 +14,12 @@
 // (an owner may edit their own account). Ban dialog: « Bannissement total » (account + Google identity + recent addresses + devices), with its limits.
 // [admin-live] EN LIGNE: live control of rooms and matches (admin-live-ui.js, loaded here): watch as an invisible spectator, join, pause / resume,
 // end, banner messages, per-player orders, and the maintenance mode. Refreshed every 4 s while the tab is open.
-import { WEAPONS, OUTFITS } from './data.js?v=rc10.3';
-import { FINISHES, finishName } from './cosmetics.js?v=rc10.3';
-import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc10.3';
-import { avatarSvg } from './avatar-art.js?v=rc10.3';
-import './avatar-data.js?v=rc10.3';
-import './gear-data.js?v=rc10.3';
+import { WEAPONS, OUTFITS } from './data.js?v=rc10.4';
+import { FINISHES, finishName } from './cosmetics.js?v=rc10.4';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc10.4';
+import { avatarSvg } from './avatar-art.js?v=rc10.4';
+import './avatar-data.js?v=rc10.4';
+import './gear-data.js?v=rc10.4';
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 const TX = {
   admin: ['Admin', 'Admin'], open: ['Ouvrir l’administration', 'Open the admin panel'], title: ['Administration', 'Administration'],
@@ -92,7 +92,8 @@ const TX = {
   lv_freeze: ['gelé', 'frozen'], lv_unfreeze: ['dégelé', 'unfrozen'], lv_tp: ['amené à l’admin', 'brought to the admin'], lv_goto: ['admin envoyé vers lui', 'admin sent to them'], lv_kill: ['tué', 'killed'], lv_respawn: ['réapparition', 'respawn'],
   lv_spec: ['passé spectateur', 'moved to spectators'], lv_team: ['équipe changée', 'team switched'], lv_kick: ['expulsé du salon', 'kicked from the room'], lv_mute: ['chat coupé', 'chat muted'], lv_unmute: ['chat rétabli', 'chat restored'],
   mt_start: ['lancée', 'started'], mt_end: ['terminée', 'ended'], mt_extend: ['prolongée', 'extended'],
-  tabVisits: ['Visites', 'Visites'],       // [visites] French only
+  tabVisits: ['Visites', 'Visites'],       // [visites] French only, like VENTES
+  tabSales: ['Ventes', 'Ventes'], aSales: ['Ventes', 'Ventes'], logRate: ['taux URSSAF {a} → {b} · versement libératoire {c} → {d}', 'taux URSSAF {a} → {b} · versement libératoire {c} → {d}'],       // [ventes] owners only, French only
 };
 const DURS = ['1h', '1d', '7d', '30d', 'perm'];
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
@@ -366,7 +367,7 @@ export function install(deps = {}) {
   const st = { tab: 'accounts', q: '', items: null, total: 0, qErr: false, sel: null, card: null, cardErr: null, online: null, log: null, busy: false, roster: null, owner: false, you: null };
   /* [admin-live] live control (admin-live-ui.js): created once its module has loaded; the ONLINE tab falls back to the plain list without it */
   let live = null;
-  import('./admin-live-ui.js?v=rc10.3').then(m => {
+  import('./admin-live-ui.js?v=rc10.4').then(m => {
     live = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, net: deps.net, refresh: () => { if (panel && st.tab === 'online') loadOnline(); }, close: () => close(), open: tab => open(tab), h, modeName, mapName, nf, L,
       render: () => render(), you: () => (st.online && st.online.you) || null, at: () => (st.online && st.online.at) || null,
       selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
@@ -374,22 +375,30 @@ export function install(deps = {}) {
   }).catch(e => console.warn('[admin] live control unavailable', e));
   /* [admin-live] CARTES tab: the map inspector and its notes (map-inspector.js): without it, no tab */
   let maps = null;
-  import('./map-inspector.js?v=rc10.3').then(m => { maps = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, net: deps.net, render: () => render(), close: () => close(), open: tab => open(tab) }); if (panel) render(); }).catch(e => console.warn('[admin] map inspector unavailable', e));
+  import('./map-inspector.js?v=rc10.4').then(m => { maps = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, net: deps.net, render: () => render(), close: () => close(), open: tab => open(tab) }); if (panel) render(); }).catch(e => console.warn('[admin] map inspector unavailable', e));
   /* [admin-live] INVITÉS and BANNIS tabs: players without an account, every total ban (guest-admin-ui.js): without it, no tabs */
   let guests = null;
-  import('./guest-admin-ui.js?v=rc10.3').then(m => { guests = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, mapName, render: () => render(), open: tab => open(tab), watch: code => { if (live) live.watch(code); } }); if (panel) render(); }).catch(e => console.warn('[admin] guests unavailable', e));
+  import('./guest-admin-ui.js?v=rc10.4').then(m => { guests = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, mapName, render: () => render(), open: tab => open(tab), watch: code => { if (live) live.watch(code); } }); if (panel) render(); }).catch(e => console.warn('[admin] guests unavailable', e));
   /* [stats] STATS tab: activity, retention, economy, money from the match statistics (stats-admin-ui.js): without it, no tab */
   let stats = null;
-  import('./stats-admin-ui.js?v=rc10.3').then(m => { stats = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, render: () => render() }); if (panel) render(); }).catch(e => console.warn('[admin] stats unavailable', e));
+  import('./stats-admin-ui.js?v=rc10.4').then(m => { stats = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, render: () => render() }); if (panel) render(); }).catch(e => console.warn('[admin] stats unavailable', e));
+  /* [ventes] VENTES tab (sales-admin-ui.js): OWNERS only. Loaded once GET /api/admin/admins said owner: true (loadRoster), never for another admin;
+     the server refuses anyone else anyway (sales-server.js). Without the file: no tab. */
+  let sales = null, salesP = null;
+  function loadSales() {
+    if (salesP) return;
+    salesP = import('./sales-admin-ui.js?v=rc10.4').then(m => { sales = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); })
+      .catch(e => { salesP = null; console.warn('[admin] sales tab unavailable', e); });
+  }
   /* [visites] VISITES tab: the site's audience (visits-admin-ui.js, GET /api/admin/visits; the STATS rule: owners and named admins). Without it: no tab. */
   let visits = null;
-  import('./visits-admin-ui.js?v=rc10.3').then(m => { visits = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); }).catch(e => console.warn('[admin] visits tab unavailable', e));
+  import('./visits-admin-ui.js?v=rc10.4').then(m => { visits = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); }).catch(e => console.warn('[admin] visits tab unavailable', e));
   /* [bugs] BUGS tab: the players' bug reports (bug-admin.js), with a badge of the new ones: without it, no tab */
   let bugs = null;
-  import('./bug-admin.js?v=rc10.3').then(m => { bugs = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, render: () => render() }); bugs.count(); if (panel) render(); }).catch(e => console.warn('[admin] bug reports unavailable', e));
+  import('./bug-admin.js?v=rc10.4').then(m => { bugs = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, render: () => render() }); bugs.count(); if (panel) render(); }).catch(e => console.warn('[admin] bug reports unavailable', e));
   /* [front-classement] FRONT tab and the exclusive items of a card (admin-front-ui.js): without it, no tab and the card as before */
   let front = null;
-  import('./admin-front-ui.js?v=rc10.3').then(m => {
+  import('./admin-front-ui.js?v=rc10.4').then(m => {
     front = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, L, lang: () => (li() ? 'en' : 'fr'), render: () => render(), nf, fmt, fmtDay, pic: (a, b, c) => pic(a, b, c), errText: r => errText(r), st,
       selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
     if (panel) render();
@@ -451,7 +460,7 @@ export function install(deps = {}) {
   function setTab(t) {
     if (st.tab === t) return;
     st.tab = t; clearInterval(onlineT); onlineT = 0; render();
-    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster(); if (t === 'front' && front) front.load(); if (t === 'maps' && maps) maps.load(); if (t === 'bugs' && bugs) bugs.load(); if (t === 'guests' && guests) guests.load(); if (t === 'bans' && guests) guests.loadBans(); if (t === 'stats' && stats) stats.load(); if (t === 'visits' && visits) visits.load();       /* [visites] */
+    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster(); if (t === 'front' && front) front.load(); if (t === 'maps' && maps) maps.load(); if (t === 'bugs' && bugs) bugs.load(); if (t === 'guests' && guests) guests.load(); if (t === 'bans' && guests) guests.loadBans(); if (t === 'stats' && stats) stats.load(); if (t === 'sales' && sales) sales.load(); if (t === 'visits' && visits) visits.load();       // [visites]
   }
   function render() {
     if (!panel) return;
@@ -459,10 +468,10 @@ export function install(deps = {}) {
     const keepSel = keep && typeof document.activeElement.selectionStart === 'number' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;       // [admin-live] a field being typed in keeps its caret across the redraw
     const head = panel.querySelector('.fzadm-head'); head.textContent = '';
     const tabs = h('div', { class: 'fzadm-tabs', role: 'tablist', 'aria-label': L('title') });
-    for (const [id, k] of [['accounts', 'tabAccounts'], ...(guests ? [['guests', 'tabGuests']] : []), ['online', 'tabOnline'], ['admins', 'tabAdmins'], ...(front ? [['front', 'tabFront']] : []), ...(maps ? [['maps', 'tabMaps']] : []), ...(bugs ? [['bugs', 'tabBugs']] : []), ...(stats ? [['stats', 'tabStats']] : []), ...(visits ? [['visits', 'tabVisits']] : []), ...(guests ? [['bans', 'tabBans']] : []), ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, onclick: () => setTab(id) }, L(k), id === 'bugs' && bugs && bugs.badge() ? h('span', { class: 'fzbg-badge', 'data-fid': 'admin:bugs-badge', 'aria-label': bugs.badge() + ' new', text: String(bugs.badge()) }) : null));
+    for (const [id, k] of [['accounts', 'tabAccounts'], ...(guests ? [['guests', 'tabGuests']] : []), ['online', 'tabOnline'], ['admins', 'tabAdmins'], ...(front ? [['front', 'tabFront']] : []), ...(maps ? [['maps', 'tabMaps']] : []), ...(bugs ? [['bugs', 'tabBugs']] : []), ...(stats ? [['stats', 'tabStats']] : []), ...(sales && st.owner ? [['sales', 'tabSales']] : []), ...(visits ? [['visits', 'tabVisits']] : []), ...(guests ? [['bans', 'tabBans']] : []), ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, onclick: () => setTab(id) }, L(k), id === 'bugs' && bugs && bugs.badge() ? h('span', { class: 'fzbg-badge', 'data-fid': 'admin:bugs-badge', 'aria-label': bugs.badge() + ' new', text: String(bugs.badge()) }) : null));
     head.append(h('h2', { id: 'fzadm-t' }, icon(), L('title')), tabs, h('button', { type: 'button', class: 'fzadm-x', 'aria-label': L('close'), title: L('close'), 'data-fid': 'admin:close', text: '×', onclick: close }));
     body.textContent = '';
-    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : st.tab === 'front' && front ? front.pane() : st.tab === 'maps' && maps ? maps.pane() : st.tab === 'bugs' && bugs ? bugs.pane() : st.tab === 'guests' && guests ? guests.paneGuests() : st.tab === 'bans' && guests ? guests.paneBans() : st.tab === 'stats' && stats ? stats.pane() : st.tab === 'visits' && visits ? visits.pane() : paneLog());
+    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : st.tab === 'front' && front ? front.pane() : st.tab === 'maps' && maps ? maps.pane() : st.tab === 'bugs' && bugs ? bugs.pane() : st.tab === 'guests' && guests ? guests.paneGuests() : st.tab === 'bans' && guests ? guests.paneBans() : st.tab === 'stats' && stats ? stats.pane() : st.tab === 'sales' && sales && st.owner ? sales.pane() : st.tab === 'visits' && visits ? visits.pane() : paneLog());
     if (!layer) refocus(keep, keepSel);
   }
 
@@ -534,6 +543,9 @@ export function install(deps = {}) {
     const w = a.wallet || null, rp = a.rep || null;
     if (w || rp) notes.push(h('p', { class: 'fzadm-note', 'data-fid': 'admin:wallet' }, h('b', { text: L('walletT') + ' — ' }), L('walletLine', { ec: nf(w ? w.ec : 0), n: nf(w ? w.n : 0) }), h('br'), h('b', { text: L('rep') + ' — ' }),
       rp ? L('repLine', { ec: nf(rp.ec), pt: rp.pt, pp: rp.pp ? L('officerShort') : '', sd: rp.sd }) : L('noReport')));
+    if (w && w.plus) { const P = w.plus, en = !!li(), d = P.until ? fmt(P.until) : '—', back = (P.per || []).filter(x => x.rev && !x.back).length;       // [front-plus] FRONT+ (plus-server.js adminView): state, months paid, the subscription id
+      const state = P.active ? (P.cancel ? (en ? `cancelled, active until ${d}` : `résilié, actif jusqu’au ${d}`) : (en ? `active until ${d}` : `actif jusqu’au ${d}`)) : P.st === 'past_due' ? (en ? 'payment failed (Stripe retries)' : 'paiement refusé (Stripe réessaie)') : (en ? 'ended' : 'terminé');
+      notes.push(h('p', { class: 'fzadm-note' + (P.active ? ' is-on' : ''), 'data-fid': 'admin:plus' }, h('b', { text: 'FRONT+ — ' }), `${state} · ${en ? 'months paid' : 'mois payés'} : ${P.months}${back ? ` · ${back} ${en ? 'taken back' : 'repris'}` : ''}${P.test ? ' · test' : ''}${P.sub ? ` · ${P.sub}` : ''}`)); }
     if (Array.isArray(a.adj) && a.adj.length) notes.push(h('div', { 'data-fid': 'admin:adj' }, h('p', { class: 'fzadm-hint', text: L('adjT') }), h('ul', { class: 'fzadm-adj' },
       a.adj.slice(0, 6).map(x => h('li', { class: x.ack ? 'is-ack' : null }, h('b', { text: adjText(x) }), h('span', { text: `${fmt(x.at)} · ${x.ack ? L('adjAck', { d: fmt(x.ack) }) : L('adjWait')}` }))))));
     const own = !!a.owner, self = !!st.you && st.you === a.id, safe = own && !self;
@@ -571,7 +583,7 @@ export function install(deps = {}) {
   async function loadRoster() {       // silent: an older server has no roster route
     const r = await api('GET', '/api/admin/admins');
     if (!panel) return;
-    if (r.status === 200 && Array.isArray(r.j.items)) { st.roster = r.j.items; st.owner = !!r.j.owner; st.you = typeof r.j.you === 'string' ? r.j.you : null; if (st.tab === 'admins' || st.sel) render(); }
+    if (r.status === 200 && Array.isArray(r.j.items)) { st.roster = r.j.items; st.owner = !!r.j.owner; st.you = typeof r.j.you === 'string' ? r.j.you : null; if (st.owner) loadSales(); if (st.tab === 'admins' || st.sel) render(); }       // [ventes] owners: the VENTES tab
     else if (r.status === 403 && r.j && r.j.err === 'forbidden') denied();
   }
   function paneAdmins() {
@@ -722,7 +734,7 @@ export function install(deps = {}) {
     function bodyItems() {
       const c = CATS.find(x => x.k === cat), all = c.list();
       const cats = h('div', { class: 'fzadm-cats', role: 'group' }, CATS.map(x => h('button', { type: 'button', 'aria-pressed': x.k === cat ? 'true' : 'false', 'data-fid': 'admin:ed:cat:' + x.k, text: L(x.t), onclick: () => { cat = x.k; filt = ''; draw('admin:ed:cat:' + x.k); } })));
-      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc10.3').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
+      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc10.4').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
       const fin = h('input', { type: 'text', 'data-fid': 'admin:ed:filter', placeholder: L('filter'), 'aria-label': L('filter'), maxlength: '30' }); fin.value = filt;
       fin.addEventListener('input', () => { filt = fin.value; paintList(); });
       const listEl = h('div', { class: 'fzadm-items', 'data-fid': 'admin:ed:items' }), count = h('p', { class: 'fzadm-hint' });
@@ -853,16 +865,17 @@ export function install(deps = {}) {
     if (st.log && !st.log.length) list.append(h('li', { class: 'fzadm-hint', text: L('logEmpty') }));
     for (const e of st.log || []) {
       if (!isObj(e)) continue;
-      const d = isObj(e.details) ? e.details : {}, lvA = /^(live|maint)_[a-z]+$/.test(String(e.action)) ? String(e.action) : null, frA = /^front_[a-z_]+$/.test(String(e.action)), gsA = /^(guest_[a-z]+|ban_shared)$/.test(String(e.action)), act = gsA ? 'guest' : frA ? 'front' : lvA ? (lvA.startsWith('maint') ? 'maint' : 'live') : ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
+      const d = isObj(e.details) ? e.details : {}, lvA = /^(live|maint)_[a-z]+$/.test(String(e.action)) ? String(e.action) : null, frA = /^front_[a-z_]+$/.test(String(e.action)), gsA = /^(guest_[a-z]+|ban_shared)$/.test(String(e.action)), slA = /^sales_[a-z_]+$/.test(String(e.action)), act = slA ? 'sales' : gsA ? 'guest' : frA ? 'front' : lvA ? (lvA.startsWith('maint') ? 'maint' : 'live') : ['ban', 'unban', 'kick', 'edit', 'adjust', 'promote', 'demote'].includes(e.action) ? e.action : 'kick';
       const parts = [];
       if (frA) { parts.push(String(e.action).slice(6).replace(/_/g, ' ')); if (d.season) parts.push(d.season); if (d.rank) parts.push('#' + d.rank); if (Array.isArray(d.pod)) parts.push(d.pod.map(x => x.r + '. ' + x.pseudo).join(', ')); if (Array.isArray(d.items)) parts.push(d.items.map(x => (x.kind === 'ec' ? x.value + ' Éclats' : x.id) + (x.pending ? ' (à venir)' : '')).join(', ')); if (d.reason) parts.push(L('reason', { r: d.reason })); }       // [front-classement]
       if (lvA) { const k = (lvA.startsWith('maint') ? 'mt_' : 'lv_') + lvA.split('_')[1]; parts.push(TX[k] ? L(k) : lvA); if (d.room) parts.push(d.room); if (d.reason) parts.push(L('reason', { r: d.reason })); if (d.text) parts.push('« ' + d.text + ' »'); if (d.msg) parts.push('« ' + d.msg + ' »'); if (Number.isFinite(d.notice)) parts.push(d.notice + ' min / ' + d.dur + ' min'); }
       if (act === 'ban') { if (d.total) parts.push(L('logTotal', { i: d.ips | 0, s: d.skippedIps | 0 })); parts.push(L('logDur', { d: L(DUR_TX[d.dur] || 'dperm').toLowerCase() })); if (d.reason) parts.push(L('reason', { r: d.reason })); }
-      if (act === 'guest' && guests) parts.push(...guests.logParts(e));       // [admin-live] guest-admin-ui.js
+      if (act === 'guest' && guests) parts.push(...guests.logParts(e));
+      if (act === 'sales' && Array.isArray(d.urssaf) && Array.isArray(d.vl)) { const pc = v => (Number.isFinite(v) ? String(v).replace('.', ',') + ' %' : 'non indiqué'); parts.push(L('logRate', { a: pc(d.urssaf[0]), b: pc(d.urssaf[1]), c: pc(d.vl[0]), d: pc(d.vl[1]) })); }       // [ventes] owners only (server)       // [admin-live] guest-admin-ui.js
       if (act === 'unban' && d.was === false) parts.push(L('logWas'));
       if (Number.isFinite(d.kicked) && d.kicked > 0) parts.push(L('logKicked', { n: d.kicked }));
       if ((act === 'edit' || act === 'adjust') && Array.isArray(d.changes)) { parts.push(L('logChanges', { n: d.changes.length, f: d.changes.slice(0, 4).map(c => isObj(c) ? adjText(c) : '').join(' ; ') + (d.changes.length > 4 ? ' …' : '') })); if (d.note) parts.push(d.note); }
-      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'guest' ? (e.action === 'ban_shared' ? 'banTotal' : 'aGuest') : act === 'front' ? 'aFront' : act === 'live' ? 'aLive' : act === 'maint' ? 'aMaint' : act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
+      list.append(h('li', null, h('time', { datetime: e.t || '', text: fmt(e.at) }), h('span', { class: 'la ' + act, text: L(act === 'sales' ? 'aSales' : act === 'guest' ? (e.action === 'ban_shared' ? 'banTotal' : 'aGuest') : act === 'front' ? 'aFront' : act === 'live' ? 'aLive' : act === 'maint' ? 'aMaint' : act === 'ban' ? (d.total ? 'banTotal' : 'aBan') : act === 'unban' ? 'aUnban' : act === 'edit' || act === 'adjust' ? 'aEdit' : act === 'promote' ? 'aPromote' : act === 'demote' ? 'aDemote' : 'aKick') }),
         h('span', { class: 'lt' }, h('b', { text: String(e.pseudo || e.target || '?') }), ' ', L('logBy', { who: e.adminPseudo || String(e.admin || '').slice(0, 8) }), parts.length ? h('small', { text: parts.join(' · ') }) : null)));
     }
     return h('div', { class: 'fzadm-pane', role: 'tabpanel' }, h('div', { class: 'fzadm-col' }, bar, list));
@@ -871,7 +884,7 @@ export function install(deps = {}) {
   /** The server said no (no longer an admin, session gone): the entry goes away. */
   function denied() { setTimeout(() => { close(); destroy(); }, 1600); }
   function destroy() {
-    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ } try { if (maps) maps.destroy(); } catch { /* gone */ } try { if (guests) guests.destroy(); } catch { /* gone */ } try { if (stats) stats.destroy(); } catch { /* gone */ } try { if (visits) visits.destroy(); } catch { /* [visites] gone */ }
+    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ } try { if (maps) maps.destroy(); } catch { /* gone */ } try { if (guests) guests.destroy(); } catch { /* gone */ } try { if (stats) stats.destroy(); } catch { /* gone */ } try { if (sales) sales.destroy(); } catch { /* gone */ } try { if (visits) visits.destroy(); } catch { /* [visites] gone */ }
     if (btn) { btn.remove(); btn = null; }
     if (btnHub) { btnHub.remove(); btnHub = null; }
   }
