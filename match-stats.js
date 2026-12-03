@@ -7,9 +7,9 @@
 // balance going down while an item arrives in the profile (an admin change or a merge from another device is not a purchase and is skipped).
 // Who: the account session (Authorization header) or this device's random guest id (guest-link.js), which the server keeps only as a salted
 // fingerprint. No address, no device detail. Old servers answer 404: nothing breaks, nothing is retried.
-import { guestId } from './guest-link.js?v=rc10.1';
-import { FINISHES } from './cosmetics.js?v=rc10.1';
-import { OUTFITS } from './data.js?v=rc10.1';
+import { guestId } from './guest-link.js?v=rc10.2';
+import { FINISHES } from './cosmetics.js?v=rc10.2';
+import { OUTFITS } from './data.js?v=rc10.2';
 
 const ACC_KEY = 'frontzero.account', PASS_KEY = 'frontzero.pass';
 const PARTS = ['part', 'win', 'draw', 'perf', 'streak', 'first', 'boost', 'solo'];

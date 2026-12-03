@@ -4,8 +4,8 @@
 // knee pads), a gas detector clipped high on the chest, a radio on the shoulder strap, an escape-hood pouch and a pipe wrench in a loop on the belt,
 // leather gauntlets, boots with a metatarsal guard. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.1';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, radio, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc10.1';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.2';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, radio, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips } from './outfit-maps-lib.js?v=rc10.2';
 
 export const MAP_ID = 'noirval', MAP_NAME = 'Raffinerie Noirval';
 // ---------------------------------------------------------------- colourways (the map's own palette first)

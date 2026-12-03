@@ -3,7 +3,7 @@
 // move freely (its tails follow the thighs); a plate carrier showing at the chest; knee-high boots; a folded ballistic shield with a viewport strapped
 // on the back. Inside the soldier's hitbox. No insignia, rank or text.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.1';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.2';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.86, 0, 0, .85], cloth2: [.8, 0, 0, .5], plate: [.42, .12, 0, 0], plate2: [.5, .1, 0, 0], rubber: [.42, 0, 0, .1], visor: [.06, .55, .03, 0] };

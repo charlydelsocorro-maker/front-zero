@@ -3,13 +3,13 @@
 // outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
-import { OUTFITS } from './data.js?v=rc10.1';
-import { rarityOf, outfitRarity, notSold, pickLang, isExclusive, exclusiveLabel, EXCLUSIVE_TEXT } from './cosmetics.js?v=rc10.1';
+import { OUTFITS } from './data.js?v=rc10.2';
+import { rarityOf, outfitRarity, notSold, pickLang, isExclusive, exclusiveLabel, EXCLUSIVE_TEXT } from './cosmetics.js?v=rc10.2';
 /* [champion-s1] an exclusive reward of the living front: a lock and « Exclusif — récompense du Front vivant, saison N » until owned; never « Voir en boutique » */
 const LOCK_SVG = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
 const lockEl = () => { const s = document.createElement('span'); s.innerHTML = LOCK_SVG; return s.firstChild; };
-import * as EC from './eclats.js?v=rc10.1';       // [eclats] epic and legendary outfits are priced in Éclats
-import { fitCanvas, watchShape } from './preview-shots.js?v=rc10.1';       // [menus-0112] the preview keeps its box's shape
+import * as EC from './eclats.js?v=rc10.2';       // [eclats] epic and legendary outfits are priced in Éclats
+import { fitCanvas, watchShape } from './preview-shots.js?v=rc10.2';       // [menus-0112] the preview keeps its box's shape
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -253,7 +253,7 @@ export function createWardrobe(deps) {
   }
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
-    const [fits, shop, soldier, skins, groups] = await Promise.all([import('./outfits.js?v=rc10.1'), import('./shop-ui.js?v=rc10.1'), import('./soldier.js?v=rc10.1'), import('./weapon-skins.js?v=rc10.1'), import('./shop-groups.js?v=rc10.1').catch(e => { console.warn('[wardrobe] models unavailable', e); return null; })]);
+    const [fits, shop, soldier, skins, groups] = await Promise.all([import('./outfits.js?v=rc10.2'), import('./shop-ui.js?v=rc10.2'), import('./soldier.js?v=rc10.2'), import('./weapon-skins.js?v=rc10.2'), import('./shop-groups.js?v=rc10.2').catch(e => { console.warn('[wardrobe] models unavailable', e); return null; })]);
     M = { fits, shop, soldier, skins, groups };       // groups: [shop-groups] the shop's models (null: the rows of before)
     if (!soldier.outfitHook.attach && fits.attachOutfit) soldier.outfitHook.attach = fits.attachOutfit;
     // season-pass colourways register when the menu is idle: wait until the registry stops growing (2 s at most)

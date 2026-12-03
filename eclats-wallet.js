@@ -29,7 +29,7 @@ let readyRes = null; const ready = new Promise(r => { readyRes = r; });
 const subs = new Set(), emit = () => subs.forEach(f => { try { f(st); } catch (e) { console.warn('[wallet] listener', e); } });
 
 async function syncReady(ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = acc && acc.sync; if (s && typeof s.call === 'function') return s; await sleep(150); } return null; }
-async function pass() { if (!PS) PS = await import('./pass-season.js?v=rc10.1'); return PS; }
+async function pass() { if (!PS) PS = await import('./pass-season.js?v=rc10.2'); return PS; }
 
 function take(j) {
   st.ec = Math.max(0, j.ec | 0); st.debt = Math.max(0, j.debt | 0); st.own = new Map((Array.isArray(j.own) ? j.own : []).filter(o => isObj(o) && typeof o.id === 'string').map(o => [o.id, o.k]));

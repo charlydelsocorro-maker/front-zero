@@ -1,7 +1,7 @@
 // FRONT ZÉRO — static game data shared by every module. Display names are French defaults; prefer i18n keys when they exist.
 // Every weapon is an original fictional design (archetypes only, no real brand or model name).
-import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.1';
-import './gear-data.js?v=rc10.1';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
+import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.2';
+import './gear-data.js?v=rc10.2';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
 //
 // Weapon fields
 //  slot   0 primary, 1 secondary, 2 gear (thrown, own key)
@@ -65,7 +65,7 @@ export const ARSENAL_PREVIEW=typeof location==='undefined'||/[?&]arsenal=1(&|$)/
 export const WEAPONS=ARSENAL_PREVIEW?ALL_WEAPONS:ALL_WEAPONS.filter(w=>LIVE_IDS.has(w.id));
 // TEST MODE (temporary, asked by the players while they test): every weapon and outfit counts as owned.
 // Purchases already made stay saved; set to false to go back to the normal shop.
-export const TEST_UNLOCK_ALL=true;
+export const TEST_UNLOCK_ALL=false;
 export const WEAPON_CATS=[
  {id:'assault',name:'Fusils d’assaut'},{id:'smg',name:'Mitraillettes'},{id:'shotgun',name:'Fusils à pompe'},{id:'lmg',name:'Mitrailleuses'},
  {id:'sniper',name:'Précision'},{id:'launcher',name:'Lanceurs'},{id:'special',name:'Spécial'},{id:'pistol',name:'Armes de poing'},{id:'melee',name:'Corps à corps'},{id:'gear',name:'Équipement'},
