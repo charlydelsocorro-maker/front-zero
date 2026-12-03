@@ -3,10 +3,10 @@
 // appear one by one with a count-up, the total, then what the player is working towards: the cheapest credit item, the next accessory, and the
 // session streak bonus that waits for the next match (with the real time it holds until: no fake timer).
 // The count-up plays once per payout; a re-render of the screen shows the final numbers at once. Timers stop by themselves when the block leaves the page.
-import { streakInfo } from './payout.js?v=rc10.4';
-import { OUTFITS } from './data.js?v=rc10.4';
-import { FINISHES, finishName } from './cosmetics.js?v=rc10.4';
-import { nextReward, rewardName, attPrice, ATTACHMENTS } from './attachments.js?v=rc10.4';
+import { streakInfo } from './payout.js?v=rc10.5';
+import { OUTFITS } from './data.js?v=rc10.5';
+import { FINISHES, finishName } from './cosmetics.js?v=rc10.5';
+import { nextReward, rewardName, attPrice, ATTACHMENTS } from './attachments.js?v=rc10.5';
 
 const TXT = {
   fr: { boost: 'Bonus nouvelle recrue ×2 ({n}/{of})', title: 'Paie de fin de partie', part: 'Participation', win: 'Victoire', draw: 'Match nul', perf: 'Performance', streak: 'Série de parties +{pct} %', first: 'Première victoire du jour', solo: 'Partie hors ligne ×0,5', total: 'Total', none: 'Quitter avant la fin ne rapporte rien et casse la série.', goal: 'Encore {n} ₡ pour {name}', goalOk: '{name} : tu peux l’acheter ({n} ₡)', acc: 'Niveau {lv} : {what}', accBuy: ' · ou {what} dès maintenant pour {n} ₡', streakNext: 'Série : la prochaine partie rapporte +{pct} % si elle commence avant {time}', streakMax: 'Série au maximum : +{pct} % si la prochaine partie commence avant {time}', streakNone: 'Enchaîne les parties (moins de 10 min entre deux) : +10 % la 2e, jusqu’à +50 %.', online: 'En ligne, une partie rapporte le double.' },

@@ -7,7 +7,7 @@
 //     settle and its seen ids, the same mechanism as an account's adjustments), then confirmed to the server ({t:'gack', ids}).
 //   - {t:'adm', op:'guest', rename: {name, reason}}: the pseudo changed by an admin (offensive name): saved in the profile, with a notice.
 //   - {t:'adm', op:'guest', mute: 1|0}: chat muted or allowed again (a notice).
-import { settle, readSeen } from './account-adjust.js?v=rc10.4';
+import { settle, readSeen } from './account-adjust.js?v=rc10.5';
 
 const KEY = 'frontzero.gid', RE = /^g[A-Za-z0-9_-]{22}$/;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

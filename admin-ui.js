@@ -14,12 +14,12 @@
 // (an owner may edit their own account). Ban dialog: « Bannissement total » (account + Google identity + recent addresses + devices), with its limits.
 // [admin-live] EN LIGNE: live control of rooms and matches (admin-live-ui.js, loaded here): watch as an invisible spectator, join, pause / resume,
 // end, banner messages, per-player orders, and the maintenance mode. Refreshed every 4 s while the tab is open.
-import { WEAPONS, OUTFITS } from './data.js?v=rc10.4';
-import { FINISHES, finishName } from './cosmetics.js?v=rc10.4';
-import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc10.4';
-import { avatarSvg } from './avatar-art.js?v=rc10.4';
-import './avatar-data.js?v=rc10.4';
-import './gear-data.js?v=rc10.4';
+import { WEAPONS, OUTFITS } from './data.js?v=rc10.5';
+import { FINISHES, finishName } from './cosmetics.js?v=rc10.5';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc10.5';
+import { avatarSvg } from './avatar-art.js?v=rc10.5';
+import './avatar-data.js?v=rc10.5';
+import './gear-data.js?v=rc10.5';
 const LOCALES = { fr: 'fr-FR', en: 'en-GB' };
 const TX = {
   admin: ['Admin', 'Admin'], open: ['Ouvrir l’administration', 'Open the admin panel'], title: ['Administration', 'Administration'],
@@ -93,6 +93,7 @@ const TX = {
   lv_spec: ['passé spectateur', 'moved to spectators'], lv_team: ['équipe changée', 'team switched'], lv_kick: ['expulsé du salon', 'kicked from the room'], lv_mute: ['chat coupé', 'chat muted'], lv_unmute: ['chat rétabli', 'chat restored'],
   mt_start: ['lancée', 'started'], mt_end: ['terminée', 'ended'], mt_extend: ['prolongée', 'extended'],
   tabVisits: ['Visites', 'Visites'],       // [visites] French only, like VENTES
+  tabMail: ['Mails', 'Mails'],       // [mails] owners only, French only
   tabSales: ['Ventes', 'Ventes'], aSales: ['Ventes', 'Ventes'], logRate: ['taux URSSAF {a} → {b} · versement libératoire {c} → {d}', 'taux URSSAF {a} → {b} · versement libératoire {c} → {d}'],       // [ventes] owners only, French only
 };
 const DURS = ['1h', '1d', '7d', '30d', 'perm'];
@@ -367,7 +368,7 @@ export function install(deps = {}) {
   const st = { tab: 'accounts', q: '', items: null, total: 0, qErr: false, sel: null, card: null, cardErr: null, online: null, log: null, busy: false, roster: null, owner: false, you: null };
   /* [admin-live] live control (admin-live-ui.js): created once its module has loaded; the ONLINE tab falls back to the plain list without it */
   let live = null;
-  import('./admin-live-ui.js?v=rc10.4').then(m => {
+  import('./admin-live-ui.js?v=rc10.5').then(m => {
     live = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, net: deps.net, refresh: () => { if (panel && st.tab === 'online') loadOnline(); }, close: () => close(), open: tab => open(tab), h, modeName, mapName, nf, L,
       render: () => render(), you: () => (st.online && st.online.you) || null, at: () => (st.online && st.online.at) || null,
       selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
@@ -375,30 +376,36 @@ export function install(deps = {}) {
   }).catch(e => console.warn('[admin] live control unavailable', e));
   /* [admin-live] CARTES tab: the map inspector and its notes (map-inspector.js): without it, no tab */
   let maps = null;
-  import('./map-inspector.js?v=rc10.4').then(m => { maps = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, net: deps.net, render: () => render(), close: () => close(), open: tab => open(tab) }); if (panel) render(); }).catch(e => console.warn('[admin] map inspector unavailable', e));
+  import('./map-inspector.js?v=rc10.5').then(m => { maps = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, net: deps.net, render: () => render(), close: () => close(), open: tab => open(tab) }); if (panel) render(); }).catch(e => console.warn('[admin] map inspector unavailable', e));
   /* [admin-live] INVITÉS and BANNIS tabs: players without an account, every total ban (guest-admin-ui.js): without it, no tabs */
   let guests = null;
-  import('./guest-admin-ui.js?v=rc10.4').then(m => { guests = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, mapName, render: () => render(), open: tab => open(tab), watch: code => { if (live) live.watch(code); } }); if (panel) render(); }).catch(e => console.warn('[admin] guests unavailable', e));
+  import('./guest-admin-ui.js?v=rc10.5').then(m => { guests = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, mapName, render: () => render(), open: tab => open(tab), watch: code => { if (live) live.watch(code); } }); if (panel) render(); }).catch(e => console.warn('[admin] guests unavailable', e));
   /* [stats] STATS tab: activity, retention, economy, money from the match statistics (stats-admin-ui.js): without it, no tab */
   let stats = null;
-  import('./stats-admin-ui.js?v=rc10.4').then(m => { stats = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, render: () => render() }); if (panel) render(); }).catch(e => console.warn('[admin] stats unavailable', e));
+  import('./stats-admin-ui.js?v=rc10.5').then(m => { stats = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, modeName, render: () => render() }); if (panel) render(); }).catch(e => console.warn('[admin] stats unavailable', e));
   /* [ventes] VENTES tab (sales-admin-ui.js): OWNERS only. Loaded once GET /api/admin/admins said owner: true (loadRoster), never for another admin;
      the server refuses anyone else anyway (sales-server.js). Without the file: no tab. */
   let sales = null, salesP = null;
   function loadSales() {
     if (salesP) return;
-    salesP = import('./sales-admin-ui.js?v=rc10.4').then(m => { sales = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); })
+    salesP = import('./sales-admin-ui.js?v=rc10.5').then(m => { sales = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); })
       .catch(e => { salesP = null; console.warn('[admin] sales tab unavailable', e); });
+  }
+  let mail = null, mailP = null;       // [mails] owners only: the e-mails tab (mail-admin-ui.js), loaded like the sales tab
+  function loadMail() {
+    if (mailP) return;
+    mailP = import('./mail-admin-ui.js?v=rc10.5').then(m => { mail = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); })
+      .catch(e => { mailP = null; console.warn('[admin] mail tab unavailable', e); });
   }
   /* [visites] VISITES tab: the site's audience (visits-admin-ui.js, GET /api/admin/visits; the STATS rule: owners and named admins). Without it: no tab. */
   let visits = null;
-  import('./visits-admin-ui.js?v=rc10.4').then(m => { visits = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); }).catch(e => console.warn('[admin] visits tab unavailable', e));
+  import('./visits-admin-ui.js?v=rc10.5').then(m => { visits = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, render: () => render(), errText: r => errText(r) }); if (panel) render(); }).catch(e => console.warn('[admin] visits tab unavailable', e));
   /* [bugs] BUGS tab: the players' bug reports (bug-admin.js), with a badge of the new ones: without it, no tab */
   let bugs = null;
-  import('./bug-admin.js?v=rc10.4').then(m => { bugs = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, render: () => render() }); bugs.count(); if (panel) render(); }).catch(e => console.warn('[admin] bug reports unavailable', e));
+  import('./bug-admin.js?v=rc10.5').then(m => { bugs = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), i18n, h, render: () => render() }); bugs.count(); if (panel) render(); }).catch(e => console.warn('[admin] bug reports unavailable', e));
   /* [front-classement] FRONT tab and the exclusive items of a card (admin-front-ui.js): without it, no tab and the card as before */
   let front = null;
-  import('./admin-front-ui.js?v=rc10.4').then(m => {
+  import('./admin-front-ui.js?v=rc10.5').then(m => {
     front = m.create({ api: (a, b, c) => api(a, b, c), toast: (t, e) => toast(t, e), h, L, lang: () => (li() ? 'en' : 'fr'), render: () => render(), nf, fmt, fmtDay, pic: (a, b, c) => pic(a, b, c), errText: r => errText(r), st,
       selectAccount: id => { st.tab = 'accounts'; clearInterval(onlineT); onlineT = 0; if (!st.items) search(st.q); select(id); } });
     if (panel) render();
@@ -460,7 +467,7 @@ export function install(deps = {}) {
   function setTab(t) {
     if (st.tab === t) return;
     st.tab = t; clearInterval(onlineT); onlineT = 0; render();
-    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster(); if (t === 'front' && front) front.load(); if (t === 'maps' && maps) maps.load(); if (t === 'bugs' && bugs) bugs.load(); if (t === 'guests' && guests) guests.load(); if (t === 'bans' && guests) guests.loadBans(); if (t === 'stats' && stats) stats.load(); if (t === 'sales' && sales) sales.load(); if (t === 'visits' && visits) visits.load();       // [visites]
+    if (t === 'online') loadOnline(); if (t === 'log') loadLog(); if (t === 'accounts' && !st.items) search(st.q); if (t === 'admins') loadRoster(); if (t === 'front' && front) front.load(); if (t === 'maps' && maps) maps.load(); if (t === 'bugs' && bugs) bugs.load(); if (t === 'guests' && guests) guests.load(); if (t === 'bans' && guests) guests.loadBans(); if (t === 'stats' && stats) stats.load(); if (t === 'sales' && sales) sales.load(); if (t === 'mail' && mail) mail.load(); if (t === 'visits' && visits) visits.load();       // [visites] [mails]
   }
   function render() {
     if (!panel) return;
@@ -468,10 +475,10 @@ export function install(deps = {}) {
     const keepSel = keep && typeof document.activeElement.selectionStart === 'number' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;       // [admin-live] a field being typed in keeps its caret across the redraw
     const head = panel.querySelector('.fzadm-head'); head.textContent = '';
     const tabs = h('div', { class: 'fzadm-tabs', role: 'tablist', 'aria-label': L('title') });
-    for (const [id, k] of [['accounts', 'tabAccounts'], ...(guests ? [['guests', 'tabGuests']] : []), ['online', 'tabOnline'], ['admins', 'tabAdmins'], ...(front ? [['front', 'tabFront']] : []), ...(maps ? [['maps', 'tabMaps']] : []), ...(bugs ? [['bugs', 'tabBugs']] : []), ...(stats ? [['stats', 'tabStats']] : []), ...(sales && st.owner ? [['sales', 'tabSales']] : []), ...(visits ? [['visits', 'tabVisits']] : []), ...(guests ? [['bans', 'tabBans']] : []), ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, onclick: () => setTab(id) }, L(k), id === 'bugs' && bugs && bugs.badge() ? h('span', { class: 'fzbg-badge', 'data-fid': 'admin:bugs-badge', 'aria-label': bugs.badge() + ' new', text: String(bugs.badge()) }) : null));
+    for (const [id, k] of [['accounts', 'tabAccounts'], ...(guests ? [['guests', 'tabGuests']] : []), ['online', 'tabOnline'], ['admins', 'tabAdmins'], ...(front ? [['front', 'tabFront']] : []), ...(maps ? [['maps', 'tabMaps']] : []), ...(bugs ? [['bugs', 'tabBugs']] : []), ...(stats ? [['stats', 'tabStats']] : []), ...(sales && st.owner ? [['sales', 'tabSales']] : []), ...(visits ? [['visits', 'tabVisits']] : []), ...(mail && st.owner ? [['mail', 'tabMail']] : []), ...(guests ? [['bans', 'tabBans']] : []), ['log', 'tabLog']]) tabs.append(h('button', { type: 'button', role: 'tab', class: 'fzadm-tab', 'aria-selected': st.tab === id ? 'true' : 'false', 'data-fid': 'admin:tab:' + id, onclick: () => setTab(id) }, L(k), id === 'bugs' && bugs && bugs.badge() ? h('span', { class: 'fzbg-badge', 'data-fid': 'admin:bugs-badge', 'aria-label': bugs.badge() + ' new', text: String(bugs.badge()) }) : null));       // [mails] + the owners-only MAILS tab, right after VISITES
     head.append(h('h2', { id: 'fzadm-t' }, icon(), L('title')), tabs, h('button', { type: 'button', class: 'fzadm-x', 'aria-label': L('close'), title: L('close'), 'data-fid': 'admin:close', text: '×', onclick: close }));
     body.textContent = '';
-    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : st.tab === 'front' && front ? front.pane() : st.tab === 'maps' && maps ? maps.pane() : st.tab === 'bugs' && bugs ? bugs.pane() : st.tab === 'guests' && guests ? guests.paneGuests() : st.tab === 'bans' && guests ? guests.paneBans() : st.tab === 'stats' && stats ? stats.pane() : st.tab === 'sales' && sales && st.owner ? sales.pane() : st.tab === 'visits' && visits ? visits.pane() : paneLog());
+    body.append(st.tab === 'accounts' ? paneAccounts() : st.tab === 'online' ? paneOnline() : st.tab === 'admins' ? paneAdmins() : st.tab === 'front' && front ? front.pane() : st.tab === 'maps' && maps ? maps.pane() : st.tab === 'bugs' && bugs ? bugs.pane() : st.tab === 'guests' && guests ? guests.paneGuests() : st.tab === 'bans' && guests ? guests.paneBans() : st.tab === 'stats' && stats ? stats.pane() : st.tab === 'sales' && sales && st.owner ? sales.pane() : st.tab === 'mail' && mail && st.owner ? mail.pane() : st.tab === 'visits' && visits ? visits.pane() : paneLog());       // [mails] MAILS pane
     if (!layer) refocus(keep, keepSel);
   }
 
@@ -583,7 +590,7 @@ export function install(deps = {}) {
   async function loadRoster() {       // silent: an older server has no roster route
     const r = await api('GET', '/api/admin/admins');
     if (!panel) return;
-    if (r.status === 200 && Array.isArray(r.j.items)) { st.roster = r.j.items; st.owner = !!r.j.owner; st.you = typeof r.j.you === 'string' ? r.j.you : null; if (st.owner) loadSales(); if (st.tab === 'admins' || st.sel) render(); }       // [ventes] owners: the VENTES tab
+    if (r.status === 200 && Array.isArray(r.j.items)) { st.roster = r.j.items; st.owner = !!r.j.owner; st.you = typeof r.j.you === 'string' ? r.j.you : null; if (st.owner) { loadSales(); loadMail(); } if (st.tab === 'admins' || st.sel) render(); }       // [ventes] owners: the VENTES tab · [mails] and the MAILS tab
     else if (r.status === 403 && r.j && r.j.err === 'forbidden') denied();
   }
   function paneAdmins() {
@@ -734,7 +741,7 @@ export function install(deps = {}) {
     function bodyItems() {
       const c = CATS.find(x => x.k === cat), all = c.list();
       const cats = h('div', { class: 'fzadm-cats', role: 'group' }, CATS.map(x => h('button', { type: 'button', 'aria-pressed': x.k === cat ? 'true' : 'false', 'data-fid': 'admin:ed:cat:' + x.k, text: L(x.t), onclick: () => { cat = x.k; filt = ''; draw('admin:ed:cat:' + x.k); } })));
-      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc10.4').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
+      if (!all) return [cats, h('button', { type: 'button', class: 'fzadm-act', 'data-fid': 'admin:ed:load-sets', text: L('loadSets'), onclick: () => { import('./outfits.js?v=rc10.5').then(m => { if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; draw(); }, () => toast(L('errNet'), true)); } })];
       const fin = h('input', { type: 'text', 'data-fid': 'admin:ed:filter', placeholder: L('filter'), 'aria-label': L('filter'), maxlength: '30' }); fin.value = filt;
       fin.addEventListener('input', () => { filt = fin.value; paintList(); });
       const listEl = h('div', { class: 'fzadm-items', 'data-fid': 'admin:ed:items' }), count = h('p', { class: 'fzadm-hint' });
@@ -884,7 +891,7 @@ export function install(deps = {}) {
   /** The server said no (no longer an admin, session gone): the entry goes away. */
   function denied() { setTimeout(() => { close(); destroy(); }, 1600); }
   function destroy() {
-    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ } try { if (maps) maps.destroy(); } catch { /* gone */ } try { if (guests) guests.destroy(); } catch { /* gone */ } try { if (stats) stats.destroy(); } catch { /* gone */ } try { if (sales) sales.destroy(); } catch { /* gone */ } try { if (visits) visits.destroy(); } catch { /* [visites] gone */ }
+    close(); mo.disconnect(); try { if (offLang) offLang(); } catch { /* gone */ } try { if (live) live.destroy(); } catch { /* gone */ } try { if (maps) maps.destroy(); } catch { /* gone */ } try { if (guests) guests.destroy(); } catch { /* gone */ } try { if (stats) stats.destroy(); } catch { /* gone */ } try { if (sales) sales.destroy(); } catch { /* gone */ } try { if (mail) mail.destroy(); } catch { /* [mails] gone */ } try { if (visits) visits.destroy(); } catch { /* [visites] gone */ }
     if (btn) { btn.remove(); btn = null; }
     if (btnHub) { btnHub.remove(); btnHub = null; }
   }

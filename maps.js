@@ -2,12 +2,13 @@
    Partie 1 : kit de layout pur (aucune dépendance DOM/WebGL, testable sous Node).
    Partie 2 : les cartes.  Partie 3 : rendu three.js (createWorld). */
 import * as THREE from 'three';
-/* Horizon (map-horizon.js) : purement visuel, chargé à part ; s'il manque ou échoue, l'ancien décor lointain reste. */let hzMod=null;const hzReady=import('./map-horizon.js?v=rc10.4').then(m=>{hzMod=m}).catch(()=>{});
-/* Véhicules du contour (map-vehicles.js) : purement visuel ; s'il manque ou échoue, les anciens véhicules restent. */let vzMod=null;const vzReady=import('./map-vehicles.js?v=rc10.4').then(m=>{vzMod=m}).catch(()=>{});
-/* Adoucissement (map-soften.js) : rendu seul, ne touche ni au layout ni aux collisions ; s'il manque ou échoue, le maillage d'origine reste. */let sfMod=null;const sfReady=import('./map-soften.js?v=rc10.4').then(m=>{sfMod=m}).catch(()=>{});
-/* Fentes (map-seams.js) : ferme les fentes fines entre murs, dalles et cadres, rendu et collision ensemble ; s'il manque ou échoue, la carte reste telle quelle. */let smMod=null;const smReady=import('./map-seams.js?v=rc10.4').then(m=>{smMod=m}).catch(()=>{});const seal=L=>{if(smMod&&L)try{return smMod.seal(L)||L}catch(e){console.warn('[seams]',e)}return L};
-/* Brèches (map-breach.js) : découpe les panneaux destructibles dans les murs et les dessine ; s'il manque ou échoue, la carte reste telle quelle. */let bkMod=null;const bkReady=import('./map-breach.js?v=rc10.4').then(m=>{bkMod=m}).catch(()=>{});const bkCarve=(L,id)=>{if(bkMod&&L)try{return bkMod.carve(L,id)||L}catch(e){console.warn('[breach]',e)}return L};
-/* [eau] Eau (engine-water.js) : vagues, reflets, rives ; s'il manque ou échoue, l'eau d'avant reste. */let wtMod=null;const wtReady=import('./engine-water.js?v=rc10.4').then(m=>{wtMod=m}).catch(()=>{});
+/* [notes-1203] pièces réutilisables (conteneur qu'on visite, escalier sur structure) : pur, sans three ; voir map-pieces.js ; import écrit en clair pour que le graphe des imports (outil speed/graph.cjs) le voie */ import { openContainer, openStairs, detailedVehicle, clothesLine, propKit } from './map-pieces.js?v=rc10.5';
+/* Horizon (map-horizon.js) : purement visuel, chargé à part ; s'il manque ou échoue, l'ancien décor lointain reste. */let hzMod=null;const hzReady=import('./map-horizon.js?v=rc10.5').then(m=>{hzMod=m}).catch(()=>{});
+/* Véhicules du contour (map-vehicles.js) : purement visuel ; s'il manque ou échoue, les anciens véhicules restent. */let vzMod=null;const vzReady=import('./map-vehicles.js?v=rc10.5').then(m=>{vzMod=m}).catch(()=>{});
+/* Adoucissement (map-soften.js) : rendu seul, ne touche ni au layout ni aux collisions ; s'il manque ou échoue, le maillage d'origine reste. */let sfMod=null;const sfReady=import('./map-soften.js?v=rc10.5').then(m=>{sfMod=m}).catch(()=>{});
+/* Fentes (map-seams.js) : ferme les fentes fines entre murs, dalles et cadres, rendu et collision ensemble ; s'il manque ou échoue, la carte reste telle quelle. */let smMod=null;const smReady=import('./map-seams.js?v=rc10.5').then(m=>{smMod=m}).catch(()=>{});const seal=L=>{if(smMod&&L)try{return smMod.seal(L)||L}catch(e){console.warn('[seams]',e)}return L};
+/* Brèches (map-breach.js) : découpe les panneaux destructibles dans les murs et les dessine ; s'il manque ou échoue, la carte reste telle quelle. */let bkMod=null;const bkReady=import('./map-breach.js?v=rc10.5').then(m=>{bkMod=m}).catch(()=>{});const bkCarve=(L,id)=>{if(bkMod&&L)try{return bkMod.carve(L,id)||L}catch(e){console.warn('[breach]',e)}return L};
+/* [eau] Eau (engine-water.js) : vagues, reflets, rives ; s'il manque ou échoue, l'eau d'avant reste. */let wtMod=null;const wtReady=import('./engine-water.js?v=rc10.5').then(m=>{wtMod=m}).catch(()=>{});
 
 export const MAPS=[
  {id:'depot',name:'Dépôt 7',desc:'Base militaire du désert : hangar traversant, tranchées de sacs, tour de guet et longues lignes de tir.',env:'desert'},
@@ -111,7 +112,7 @@ class Kit{
  apc(x,z,rot){const hx=rot?3:1.45,hz=rot?1.45:3;this.box(x-hx,x+hx,.35,1.75,z-hz,z+hz,'paint');this.vis(x-hx*.75,x+hx*.75,1.75,2.25,z-hz*.75,z+hz*.75,'paint');this.dcyl(x,2.5,z,.62,.5,'burn',10);this.dcyl(rot?x+1.6:x,2.55,rot?z:z+1.6,.07,2.6,'steel',8,rot?0:Math.PI/2,rot?Math.PI/2:0);
   for(const s of[-1,1])for(const u of[-2,-.7,.7,2]){const px=rot?x+u:x+s*(hx+.02),pz=rot?z+s*(hz+.02):z+u;this.dcyl(px,.5,pz,.5,.36,'rubber',12,rot?Math.PI/2:0,rot?0:Math.PI/2)}this.col(x-hx-.2,x+hx+.2,0,1.75,z-hz-.2,z+hz+.2,'metal');this.col(x-hx*.75,x+hx*.75,1.75,2.25,z-hz*.75,z+hz*.75,'metal');this.col(x-.6,x+.6,2.25,2.75,z-.6,z+.6,'metal')}
  /* gravats décoratifs le long des bases de murs (petit clutter sans collision) */
- scatter(n,kind='rubble'){const g=this.solids.filter(s=>s.y0===0&&s.x1-s.x0>1.2&&s.x1-s.x0<30&&s.z1-s.z0<30);for(let i=0;i<n&&g.length;i++){const c=g[Math.floor(this.r()*g.length)],side=Math.floor(this.r()*4),u=this.r(),off=this.r()**2*1.1+.06,x=side<2?c.x0+(c.x1-c.x0)*u:side===2?c.x0-off:c.x1+off,z=side>=2?c.z0+(c.z1-c.z0)*u:side===0?c.z0-off:c.z1+off;if(Math.abs(x)>this.size||Math.abs(z)>this.size)continue;this.inst.push({k:kind,x,y:0,z,s:this.rnd(.05,kind==='shrub'?.12:.2),ry:this.r()*6})}}
+ scatter(n,kind='rubble'){const g=this.solids.filter(s=>(s.y0===0||s.scat)&&/* [notes-1203] scat : marche ajourée ou plancher de conteneur posés à la place d'un ancien bloc au sol, même liste donc mêmes gravats */s.x1-s.x0>1.2&&s.x1-s.x0<30&&s.z1-s.z0<30);for(let i=0;i<n&&g.length;i++){const c=g[Math.floor(this.r()*g.length)],side=Math.floor(this.r()*4),u=this.r(),off=this.r()**2*1.1+.06,x=side<2?c.x0+(c.x1-c.x0)*u:side===2?c.x0-off:c.x1+off,z=side>=2?c.z0+(c.z1-c.z0)*u:side===0?c.z0-off:c.z1+off;if(Math.abs(x)>this.size||Math.abs(z)>this.size)continue;this.inst.push({k:kind,x,y:0,z,s:this.rnd(.05,kind==='shrub'?.12:.2),ry:this.r()*6})}}
  free(x,z,m){return this.solids.every(s=>x<s.x0-m||x>s.x1+m||z<s.z0-m||z>s.z1+m)}
  far(n,rMin,rMax,hMin,hMax,m='far'){for(let i=0;i<n;i++){const a=this.r()*6.283,r=this.rnd(rMin,rMax),w=this.rnd(8,25),d=this.rnd(8,22),h=this.rnd(hMin,hMax),x=Math.cos(a)*r,z=Math.sin(a)*r;this.dbox(x,0,z,w,h,d,m,a);if(this.r()<.6)this.dbox(x+this.rnd(-2,2),h,z+this.rnd(-2,2),w*this.rnd(.25,.6),this.rnd(2,8),d*.4,m,a)}}
 }
@@ -158,7 +159,7 @@ const VEH={
  cart:{L:2.4,W:1.25,H:1.52,f(P,o={}){const m=o.m||'pipeY';P.b(-1.2,1.2,.32,.48,-.6,.6,'steel');P.b(-1.1,.3,.48,.9,-.58,.58,m);P.b(-1.2,-1.12,.48,1.5,-.54,.54,'steel');P.b(-1.2,-1.1,1.42,1.5,-.58,.58,'rubber');for(const s of[-1,1])P.b(.32,1.2,.48,.72,s*.56-.03,s*.56+.03,'steel');P.b(.5,1.1,.5,.92,-.36,.36,'crate');P.wheels([-.75,.75],1.08,.2,.14)}},
 };
 /* [objc] Avion de ligne du contour (Sept-Vents) : l'ancien assemblage de cylindres et de boîtes (cône de queue évasé, dérive détachée, roues de voiture, sans ailes) laisse la place au fuselage de vehicle-models.js (fuselage effilé, dérive et empennage attachés, trains d'avion), recopié dans le lot « pal » de la carte avec ses couleurs de sommets. Même emprise L × W, même orientation que map-vehicles.js (qui le dessine lui-même là où il est activé : ces opérations sont alors sautées comme les autres vh). Repli : l'ancien modèle si vehicle-models.js n'est pas chargé. */
-let vmMod=null;const vmReady=import('./vehicle-models.js?v=rc10.4').then(m=>{vmMod=m}).catch(()=>{});void vmReady;const vmGeo=new Map();
+let vmMod=null;const vmReady=import('./vehicle-models.js?v=rc10.5').then(m=>{vmMod=m}).catch(()=>{});void vmReady;const vmGeo=new Map();
 function vmFuselage(P,o){if(!vmMod||!vmMod.buildVehicle)return false;const wreck=!!o.burnt,pal=[0xd9d6cc,0xc4c6c6,0xd4cdbc],h=Math.abs(Math.sin(P.ox*12.9898+P.oz*78.233)*43758.5453)%1,paint=pal[Math.floor(h*3)%3],key=paint+'|'+wreck;let e=vmGeo.get(key);
  if(!e){try{const v=vmMod.buildVehicle('fuselage',{lod:1,wreck,seed:1,paint,doors:false}),g=vmMod.vehicleStaticGeometry(v),bb=v.bounds;e={p:g.attributes.position.array,n:g.attributes.normal.array,c:g.attributes.color?g.attributes.color.array:null,u:g.attributes.uv?g.attributes.uv.array:null,i:g.index.array,cx:(bb.min.x+bb.max.x)/2,cz:(bb.min.z+bb.max.z)/2,sx:bb.max.x-bb.min.x,sz:bb.max.z-bb.min.z};vmGeo.set(key,e)}catch(err){return false}}
  const k=Math.min(1,(30-.02)/e.sz,(5.6-.02)/e.sx),a=P.ry+Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),nV=e.p.length/3,pp=new Float32Array(nV*3),nn=new Float32Array(nV*3),cc=new Float32Array(nV*3),uu=new Float32Array(nV*2);let x0=1e9,x1=-1e9,y1=0,z0=1e9,z1=-1e9;
@@ -344,10 +345,10 @@ const BT={
 function mapDepot(){const k=new Kit('desert',52,7007);k.limit('sand');
  // Hangar traversant : grandes portes E/O, portes piétons N/S, mezzanine nord
  const hz=10;k.room(-16,16,-hz,hz,0,7.6,{xn:[D(0,6.5,4.4)],xp:[D(0,6.5,4.4)],zn:[D(-9,3.2,2.8),D(9,3.2,2.8)],zp:[D(-9,3.2,2.8),D(9,3.2,2.8)]},'corr',.4);
- k.box(-16.6,16.6,7.6,8.1,-hz-.6,hz+.6,'rust').roof=1;/* [toits] */for(let x=-14;x<=14;x+=4){k.dbox(x,6.9,0,.25,.5,19.2,'steel');k.dbox(x,8.1,0,.4,.35,21,'steel')}
+ k.box(-16.6,16.6,7.6,8.1,-hz-.6,hz+.6,'rust').roof=1;/* [toits] *//* [notes-1203] hangar couvert (engine-ambient : plus de câble accroché sous l'avancée du toit, note « cable ») */(k.covered||(k.covered=[])).push({x0:-16.7,x1:16.7,y0:0,y1:8.15,z0:-hz-.7,z1:hz+.7});for(let x=-14;x<=14;x+=4){k.dbox(x,6.9,0,.25,.5,19.2,'steel');k.dbox(x,8.1,0,.4,.35,21,'steel')}
  for(const x of[-15.2,15.2]){for(const z of[-3.7,3.25])k.box(x-.275,x+.275,0,4.6,z,z+.45,'frame',{surface:'metal'});k.box(x-.275,x+.275,4.4,4.6,-3.25,3.25,'frame',{surface:'metal'})}
  k.slab(-15.6,15.6,6,9.6,3.2,'plate',.25);k.rail(-6.3,6.4,5.93,6,3.2);k.rail(-15.6,-12.6,5.93,6,3.2);k.rail(12.6,15.6,5.93,6,3.2);
- k.stairs(-12.4,5.05,1.8,'x+',0,3.2,'plate');k.stairs(12.4,5.05,1.8,'x-',0,3.2,'plate');
+ /* [notes-1203] escaliers de la mezzanine sur limons et poteaux (c'étaient deux blocs de tôle pleins) ; rampe côté hangar, on sort vers la mezzanine */openStairs(k,-12.4,5.05,1.8,'x+',0,3.2,'plate',{rails:'z-'});openStairs(k,12.4,5.05,1.8,'x-',0,3.2,'plate',{rails:'z-'});
  for(const x of[-11,-6,6,11])k.dbox(x,0,8.8,.2,3,.2,'steel');
  k.truck(-5,-5.5,true,false);k.crate(7,-6.5,1.6);k.crate(8.7,-6.3,1.2);k.crate(7.4,-6.5,1.2,1.2,1.6);k.crate(-9.5,2.5,1.4);k.crate(9,2.5,1.4);k.crate(10.6,3.5,1.1);
  for(const p of[[13.5,-7.5],[12.7,-8.4],[-13.8,-8]])k.barrel(...p);
@@ -367,11 +368,11 @@ function mapDepot(){const k=new Kit('desert',52,7007);k.limit('sand');
  // Tour de guet (plateforme 5.2 m, escalier)
  const tx0=-44,tx1=-38,tz0=-47.5,tz1=-41.5;for(const[a,b]of[[tx0,tz0],[tx1-.4,tz0],[tx0,tz1-.4],[tx1-.4,tz1-.4]])k.box(a,a+.4,0,5,b,b+.4,'woodD');
  k.slab(tx0,tx1,tz0,tz1,5.2,'wood',.25);k.box(tx0,tx1,5.2,6.2,tz0,tz0+.3,'sandbag');k.box(tx0,tx0+.3,5.2,6.2,tz0+.3,tz1,'sandbag');k.box(tx1-.3,tx1,5.2,6.2,tz0+.3,tz1-.3,'sandbag');k.box(tx0+.3,-42,5.2,6.2,tz1-.3,tz1,'sandbag');
- k.stairs(-41,-32.8,1.8,'z-',0,5.2,'woodD');/* [objc] poteaux du toit posés sur le plancher (5,2) : ils partaient du haut des sacs (6,2), celui du nord-est pendait au-dessus de l'arrivée de l'escalier ; collision fine */for(const[a,b]of[[tx0,tz0],[tx1-.2,tz0],[tx0,tz1-.2],[tx1-.2,tz1-.2]]){k.dbox(a+.1,5.2,b+.1,.12,2.9,.12,'woodD');k.col(a+.04,a+.16,5.2,8.1,b+.04,b+.16,'wood')}k.dbox(-41,8.1,-44.5,6.8,.18,6.8,'corr');
+ /* [notes-1203] escalier de la tour en bois sur limons et poteaux */openStairs(k,-41,-32.8,1.8,'z-',0,5.2,'woodD',{frame:'woodD',rails:['x-','x+']});/* [objc] poteaux du toit posés sur le plancher (5,2) : ils partaient du haut des sacs (6,2), celui du nord-est pendait au-dessus de l'arrivée de l'escalier ; collision fine */for(const[a,b]of[[tx0,tz0],[tx1-.2,tz0],[tx0,tz1-.2],[tx1-.2,tz1-.2]]){k.dbox(a+.1,5.2,b+.1,.12,2.9,.12,'woodD');k.col(a+.04,a+.16,5.2,8.1,b+.04,b+.16,'wood')}k.dbox(-41,8.1,-44.5,6.8,.18,6.8,'corr');
  k.dbox(-41,7.6,-47.2,.5,.3,.4,'lampW');k.light(-41,7.4,-44.5,0xfff0cf,6,12,0);
  // Véhicules, conteneurs, citernes, jerseys
  k.truck(-4,-36,true,true);k.truck(18,36,false,true);k.apc(26,-38,true);k.apc(-26,36,false);
- for(const[x,z,r,y,c]of[[-28,-16,0,0,0],[-28,-16,0,2.6,2],[28,16,0,0,1],[24,-32,1,0,3],[-10,36,0,0,2],[45,32,1,0,0],[45,32,1,2.6,1],[-6,-46,0,0,1]])k.container(x,z,r,y,c);
+ /* [notes-1203] conteneurs au sol : on entre dedans (porte entrouverte, d = bout des portes) ; ceux du dessus restent fermés */for(const[x,z,r,y,c,d]of[[-28,-16,0,0,0,1],[-28,-16,0,2.6,2],[28,16,0,0,1,-1],[24,-32,1,0,3,1],[-10,36,0,0,2,1],[45,32,1,0,0,-1],[45,32,1,2.6,1],[-6,-46,0,0,1,1]])y?k.container(x,z,r,y,c):openContainer(k,x,z,r,y,c,{door:d});
  for(const[x,z]of[[41.2,40],[46.6,40]]){k.dcyl(x,1.7,z,1.7,5.2,'barrel',18,0,Math.PI/2);k.col(x-2.6,x+2.6,0,3.4,z-1.7,z+1.7,'metal');/* citernes couchées posées sur le sol (elles s'enfonçaient de 10 cm) ; 5,2 m, à l'est du poste : elles traversaient son mur et se pénétraient (MAP QA) */k.box(x-2.3,x-1.7,0,1,z-1.4,z+1.4,'conc');k.box(x+1.7,x+2.3,0,1,z-1.4,z+1.4,'conc')}
  for(const[a,b,c,d]of[[-2,2,-17,-16.3],[-2,2,16.3,17],[-21,-20.3,-2,2],[20.3,21,-2,2],[14,18,44,44.7],[-18,-14,-44.7,-44]])k.jersey(a,b,c,d);
  for(const[a,b,c,d]of[[-10,-6,-21,-20.2],[6,10,20.2,21],[20,24,10,10.8],[-24,-20,-10.8,-10]])k.bags(a,b,c,d);
@@ -441,22 +442,23 @@ function mapPort(){const k=new Kit('port',56,1312);const S=56;
  k.water=S+.8;
  // Entrepôt traversant (NO)
  k.room(-48,-18,-48,-24,0,7,{zp:[D(-40,5,4.2),D(-26,5,4.2)],xp:[D(-36,3,2.8),D(-30,2.4,2.5)],xn:[D(-36,2.4)],zn:[D(-33,2.4)]},'corr',.35);
- k.box(-48.5,-17.5,7,7.4,-48.5,-23.5,'rust').roof=1;/* [toits] */for(let x=-46;x<=-20;x+=4)k.dbox(x,6.3,-36,.2,.6,24,'steel');
+ k.box(-48.5,-17.5,7,7.4,-48.5,-23.5,'rust').roof=1;/* [toits] *//* [notes-1203] entrepôt couvert, comme le hangar du Dépôt */(k.covered||(k.covered=[])).push({x0:-48.6,x1:-17.4,y0:0,y1:7.45,z0:-48.6,z1:-23.4});for(let x=-46;x<=-20;x+=4)k.dbox(x,6.3,-36,.2,.6,24,'steel');
  for(const z of[-43.5,-28.5]){k.col(-40,-23,0,3.2,z-.55,z+.55,'metal');/* rayonnage dessiné (c'était un pavé d'acier lisse, MAP QA) : âme pleine au milieu (la collision est pleine), trois tablettes, montants, caisses des deux côtés */k.vis(-40,-23,.14,3.14,z-.03,z+.03,'corr');for(const y of[.08,1.55,3.14])k.vis(-40,-23,y,y+.06,z-.55,z+.55,'plate');for(let i=0;i<=6;i++)for(const s of[-1,1])k.dbox(-39.96+i*16.92/6,0,z+s*.51,.08,3.2,.08,'steel');let i=0;for(let x=-39;x<=-24;x+=2.2,i++)for(const s of[-1,1]){const q=(i*.37+(s>0?.5:0))%1;k.dbox(x+s*.25,.14,z+s*.27,1.05,.75+.35*q,.42,'crate');if(q>.25)k.dbox(x-s*.35,1.61,z+s*.27,.85,.6+.3*(1-q),.42,'crate')}}
- k.slab(-47.6,-42.5,-47.6,-24.4,3.2,'plate',.2);k.rail(-42.5,-42.43,-47.6,-36,3.2);k.rail(-42.5,-42.43,-29.8,-24.4,3.2);k.stairs(-41.6,-30,1.8,'z-',0,3.2,'plate');
+ k.slab(-47.6,-42.5,-47.6,-24.4,3.2,'plate',.2);k.rail(-42.5,-42.43,-47.6,-36,3.2);k.rail(-42.5,-42.43,-29.8,-24.4,3.2);/* [notes-1203] escalier de la mezzanine sur limons et poteaux ; rampe côté entrepôt, on sort vers la mezzanine */openStairs(k,-41.6,-30,1.8,'z-',0,3.2,'plate',{rails:'x+'});
  for(const x of[-38,-30,-22])k.dbox(x,6.5,-36,1.6,.1,.4,'lampW');k.light(-33,5.8,-36,0xdfe8ff,22,22,1);
  // Parc à conteneurs : rangées avec allées, piles de 1 ou 2
  const xs=[-8,1,10,19,28,37,46],zs=[-41,-34.6,-28.2,-21.8,-15.4,-9,-2.6];let ci=0;
- for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++){const h=(i*7+j*5)%9;if(h===4||(j===3&&i%2===0)||(i===3&&j===5)||(i===6&&j===0))continue;const two=(i+j)%3===0;k.container(xs[i],zs[j],false,0,ci++);if(two)k.container(xs[i],zs[j],false,2.6,ci++)}
+ for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++){const h=(i*7+j*5)%9;if(h===4||(j===3&&i%2===0)||(i===3&&j===5)||(i===6&&j===0))continue;const two=(i+j)%3===0;/* [notes-1203] conteneurs au sol ouverts, portes vers +x */openContainer(k,xs[i],zs[j],false,0,ci++,{door:1});if(two)k.container(xs[i],zs[j],false,2.6,ci++)}
  // Coursives au-dessus des allées (y 3.4) avec escaliers
  const cw=(z,x0,x1)=>{k.slab(x0,x1,z-.9,z+.9,3.4,'plate',.15);for(const[a,b]of[[x0,22.6],[24.4,x1]]){k.rail(a,b,z-.97,z-.9,3.4);k.rail(a,b,z+.9,z+.97,3.4)}for(let x=x0;x<=x1;x+=6.5)for(const s of[-1,1])k.box(x,x+.14,0,3.25,z+s*.9-.07,z+s*.9+.07,'steel')};
- cw(-31.4,-4,42);k.stairs(-9.1,-31.4,1.8,'x+',0,3.4,'plate');k.stairs(47.1,-31.4,1.8,'x-',0,3.4,'plate');
- cw(-12.2,-4,42);k.stairs(-9.1,-12.2,1.8,'x+',0,3.4,'plate');k.stairs(47.1,-12.2,1.8,'x-',0,3.4,'plate');
+ /* [notes-1203] escaliers des coursives sur limons et poteaux, rampes des deux côtés (on sort dans l'axe) */const cst={rails:['z-','z+']};
+ cw(-31.4,-4,42);openStairs(k,-9.1,-31.4,1.8,'x+',0,3.4,'plate',cst);openStairs(k,47.1,-31.4,1.8,'x-',0,3.4,'plate',cst);
+ cw(-12.2,-4,42);openStairs(k,-9.1,-12.2,1.8,'x+',0,3.4,'plate',cst);openStairs(k,47.1,-12.2,1.8,'x-',0,3.4,'plate',cst);
  k.slab(22.6,24.4,-30.5,-13.1,3.4,'plate',.15);k.rail(22.53,22.6,-30.5,-13.1,3.4);k.rail(24.4,24.47,-30.5,-13.1,3.4);
  // Quai : grues portiques, bittes, palettes, chariot élévateur
  const crane=(x)=>{for(const a of[x-6,x+6])for(const z of[34,48]){k.box(a-.5,a+.5,0,1,z-.6,z+.6,'rust');k.dbox(a,1,z,.7,20,.7,'paint');k.col(a-.35,a+.35,1,21,z-.35,z+.35,'metal')}for(const z of[34,48])k.dbox(x,20,z,13,1.2,1,'paint');k.dbox(x,21.2,41,13.5,1.4,30,'paint');k.dbox(x,22.6,27,3,2,3,'frame');/* [fix-1130] vrai conteneur suspendu au chariot : mêmes matériaux/UV que k.container, palonnier et 4 câbles (décor haut, sans collision) */{const y0=15.2,y1=y0+2.6,zc=27,hx=3.05,hz=1.22;k.vis(x-hx,x+hx,y0,y1,zc-hz,zc+hz,'cont1',{fit:1});for(const s of[-1,1])k.vis(x+s*(hx-.06)-.06,x+s*(hx-.06)+.06,y1-.1,y1+.02,zc-hz-.03,zc+hz+.03,'steel');k.vis(x-hx,x+hx,y1,y1+.2,zc-.5,zc+.5,'steel');for(const s of[-1,1])k.vis(x+s*(hx-.2)-.2,x+s*(hx-.2)+.2,y1,y1+.2,zc-hz,zc+hz,'steel');k.vis(x-3.2,x+3.2,20.75,21.2,zc-.6,zc+.6,'steel');for(const a of[-2.8,2.8])for(const b of[-.55,.55])k.dcyl(x+a,y1+.2,zc+b,.035,20.75-y1-.2,'steel',5)}k.dbox(x,21.4,58,1,.3,.3,'lampR')};
  crane(-24);crane(14);k.light(-24,18,41,0xffc070,40,40,0);k.light(14,18,41,0xffc070,40,40,0);
- for(const[x,z,y,c]of[[-44,38,0,1],[-44,38,2.6,2],[34,22,0,2],[46,42,0,0],[-8,24,0,3],[2,24,0,0],[2,24,2.6,1]])k.container(x,z,false,y,c);
+ /* [notes-1203] conteneurs du quai ouverts (d = bout des portes) ; celui qui fume reste fermé (le feu est dedans) */for(const[x,z,y,c,d]of[[-44,38,0,1,1],[-44,38,2.6,2],[34,22,0,2,-1],[46,42,0,0,-1],[-8,24,0,3,0],[2,24,0,0,1],[2,24,2.6,1]])y||!d?k.container(x,z,false,y,c):openContainer(k,x,z,false,y,c,{door:d});
  for(const p of[[-36,22],[-34.6,22.3],[30,48],[-2,46],[44,24.5],[20,24]])k.crate(...p,1.3);
  for(const p of[[-14,30],[-13.3,30.7],[8,44],[24,30],[50,14],[-50,14]])k.barrel(...p,'rust');
  k.box(-28.5,-25.5,0,1.9,14,15.4,'paint');k.dbox(-25.4,0,14.7,.12,2.6,1,'steel');k.dbox(-27,1.9,14.7,1.6,.9,1.2,'glass');k.col(-25.5,-25.34,0,2.6,14.2,15.2,'metal');k.col(-27.8,-26.2,1.9,2.8,14.1,15.3,'metal');
@@ -469,7 +471,12 @@ function mapPort(){const k=new Kit('port',56,1312);const S=56;
  k.far(40,70,150,8,30,'farU');k.paths.push({pts:[[-56,8],[56,8]],w:5,c:'#2c2c2e'},{pts:[[-12,-56],[-12,56]],w:4.5,c:'#2c2c2e'});k.paints.push({t:'quay'});
  for(const[x,z,s,c]of[[-80,-70,10,0x2a2622],[90,-30,8,0x342e2a]])k.fume(x,z,s,c,60);k.fume(-8,24,1.2,0x2a2828,9);
  for(const p of[[-52,-52],[52,52],[-52,52],[30,-52],[-52,0],[52,0],[0,52],[-10,-52],[-33,-36],[-12,40],[30,30],[5,-25],[24,-38],[-12,0],[46,-40],[28,6]])k.sp(...p);
- k.scatter(140,'rubble');dress(k,BT["port"],9202);return k}
+ k.scatter(140,'rubble');
+ /* [notes-1203] entrepôt garni (note « vide ») : chariot élévateur chargé, piles de palettes, charges filmées, caisses et fûts des deux côtés de l'allée centrale ; l'allée z -37,5..-34,5 (porte est -> porte ouest, apparition -33,-36), le pied de l'escalier et les bouts des rayonnages restent libres. Après les gravats (k.r inchangé), avant l'ameublement qui les voit. */
+ {const P=propKit(k);P.forklift(-29.6,-40.55,0,'x-',true);P.pallet(-34.6,-41.6,0,'x+',6);P.pallet(-33.25,-41.6,0,'x+',3);P.wrapped(-37.4,-41.55,0,'x+',1.15);P.wrapped(-37.4,-40.6,0,'x+',.95);
+  P.crate(-24.6,-41.6,0,1.1,1.1,1.1);P.crate(-24.5,-41.55,1.1,.9,.8,.9);P.crate(-25.95,-41.85,0,.9,.9,.9);P.barrel(-26.95,-42.3,0);P.barrel(-26.95,-41.6,0,0x6b3a2a);
+  P.wrapped(-36.6,-30,0,'x+',1.2);P.wrapped(-35.35,-30,0,'x+',.9);{const t=P.pallet(-31.9,-30.2,0,'x+',1);P.crate(-32.15,-30.2,t,.6,.5,.6);P.crate(-31.55,-30.15,t,.5,.45,.55)}P.crate(-26.6,-30.3,0,1.2,1,1);P.crate(-26.7,-30.3,1,.9,.8,.8);P.wrapped(-29.2,-32.6,0,'z+',1.05);P.done()}
+ dress(k,BT["port"],9202);return k}
 
 function mapBunker(){const k=new Kit('bunker',40,909);const S=40,G=.5,N=S*2/G,TOP=7.4,ceil=new Float32Array(N*N);
  const carve=(x0,x1,z0,z1,h)=>{for(let i=Math.round((x0+S)/G);i<Math.round((x1+S)/G);i++)for(let j=Math.round((z0+S)/G);j<Math.round((z1+S)/G);j++)if(!ceil[i*N+j])ceil[i*N+j]=h};
@@ -694,14 +701,28 @@ function mapVal(){const S=88,k=new Kit('valley',S,5519);k.chunk=60;k.perimeter(6
   for(const[x,z,t]of[[32,-56,1.6],[66,-57,1.6],[44,-68,3.2],[74,-68,3.2],[34,-80,4.8]])tree(k,s*x,z,t,.9,(x+z)%2?'leafA':'leaf')}
  // Places, murets, charrettes, couverts
  for(const[x0,x1,z0,z1]of[[-34,-22,29,29.8],[22,34,-29.8,-29],[-62,-58,-24,-20],[58,62,20,24],[-36,-34,-22,-14],[34,36,14,22],[-82,-70,28,28.8],[70,82,-28.8,-28],[-58,-46,54,54.8],[46,58,-54.8,-54],[-30,-20,56,56.8],[20,30,62,62.8],[-78,-70,62,62.8],[66,78,70,70.8],[-46,-34,70,70.8],[36,50,78,78.8]])k.box(x0,x1,0,1.05,z0,z1,'stone');
- k.truck(-26,-20,false,true);k.truck(44,28,true,false);k.apc(-62,28,true);k.apc(60,-30,false);for(const[x,z]of[[-30,18],[30,-18],[-20,-28],[22,30],[-62,-22],[62,4],[-40,6],[40,-22],[-24,50],[26,52],[-70,54],[70,62],[-54,74],[54,74]])k.crate(x,z,1.5);for(const p of[[-29,17],[29,-16.6],[-44,28],[44,-30]])k.barrel(...p);
+ /* [notes-1203] véhicules détaillés (note « plus de détails des véhicules ») : modèles de vehicle-models.js via map-vehicles, collisions taillées sur le modèle au même rang que celles du Kit */detailedVehicle(k,'truck',-26,-20,false,{burnt:1});detailedVehicle(k,'truck',44,28,true);detailedVehicle(k,'apc',-62,28,true);detailedVehicle(k,'apc',60,-30,false);for(const[x,z]of[[-30,18],[30,-18],[-20,-28],[22,30],[-62,-22],[62,4],[-40,6],[40,-22],[-24,50],[26,52],[-70,54],[70,62],[-54,74],[54,74]])k.crate(x,z,1.5);for(const p of[[-29,17],[29,-16.6],[-44,28],[44,-30]])k.barrel(...p);
  for(const[x,z,m]of[[-84,-20,'leaf'],[-58,-26,'leafA'],[-19.5,-49.5,'leaf'],[-84,30,'leafA'],[-52,30,'leaf'],[-26,6,'leafA'],[-66,58,'leaf'],[-40,62,'leafA'],[-26,76,'leaf'],[-58,80,'leafA'],[-76,76,'leaf'],[84,18,'leaf'],[58,-26,'leafA'],[24,44,'leaf'],[84,-32,'leafA'],[52,-30,'leaf'],[26,-6,'leafA'],[66,56,'leaf'],[40,62,'leafA'],[26,78,'leaf'],[58,82,'leafA'],[76,78,'leaf']])if(k.free(x,z,.9))tree(k,x,z,0,k.rnd(.9,1.25),m);
  k.dbox(0,3.8,3,.2,.3,.2,'lampA');k.dcyl(0,3.2,3,.05,1.2,'steel',5);k.light(0,3.9,1,0xffc890,8,14,2);k.light(-52,2.4,-40,0xffc080,5,10,2);k.light(52,2.4,40,0xffc080,5,10,2);for(const[x,z]of[[-52,-40],[52,40],[-48,16],[48,-16]]){/* suspendues sous le plafond (elles étaient noyées dans la dalle, MAP QA) */k.dbox(x,2.5,z,.25,.12,.25,'lampA');k.glow(x,z,3.6,'#ffb46a',.2)}
  // Sol : lit de rivière, chemins
  k.paints.push({t:'rect',x0:-7,x1:7,z0:-S-2,z1:S+2,c:'rgba(150,146,128,.72)'},{t:'rect',x0:-3,x1:3,z0:-S-2,z1:S+2,c:'rgba(112,120,112,.35)'});k.paths.push({pts:[[-88,26],[-22,26],[-22,0],[-17,0]],w:4,c:'#6e6248'},{pts:[[88,-26],[22,-26],[22,0],[17,0]],w:4,c:'#6e6248'},{pts:[[-62,-48],[-62,50]],w:3,c:'#6e6248'},{pts:[[62,-48],[62,50]],w:3,c:'#6e6248'},{pts:[[-60,58],[60,58]],w:3.5,c:'#6e6248'});
  for(let i=0;i<34;i++){const a=i/34*6.283+.1,r=k.rnd(124,172),h=k.rnd(46,104),R=k.rnd(34,62),x=Math.cos(a)*r,z=Math.sin(a)*r;k.ops.push({t:'c',x,y:h/2-2,z,r:R,r2:0,h,m:'farR',seg:7,rx:0,rz:0},{t:'c',x,y:h*.86-2,z,r:R*.285,r2:0,h:h*.28,m:'farS',seg:7,rx:0,rz:0})}
  for(const p of[[-85,-26],[-84,4],[-85,28],[-66,-27],[-62,4],[-84,52],[-44,56],[-62,60],[85,-26],[84,-4],[85,28],[66,27],[62,-4],[84,52],[44,56],[62,60],[0,-28],[1,22],[-22,-10],[22,10],[0,-68],[0,70],[-30,24],[30,-24]])k.sp(...p);
- k.scatter(180,'rubble');k.scatter(150,'shrub');k.inst=k.inst.filter(i=>i.k!=='shrub'||!H.some(([a,b,c,d])=>(i.x>a&&i.x<b&&i.z>c&&i.z<d)||(i.x>-b&&i.x<-a&&i.z>-d&&i.z<-c)));return k}
+ k.scatter(180,'rubble');k.scatter(150,'shrub');k.inst=k.inst.filter(i=>i.k!=='shrub'||!H.some(([a,b,c,d])=>(i.x>a&&i.x<b&&i.z>c&&i.z<d)||(i.x>-b&&i.x<-a&&i.z>-d&&i.z<-c)));valDress(k);return k}
+/* [notes-1203] Val-Cendre, notes du 3/12 : linge et câbles entre les maisons (« plus de câbles et linge étendu, remplir la hauteur »), terrasses de 1,6 m garnies, champs du sud garnis (appentis à foin, balles rondes, tracteur détaillé). Posé après tous les tirages de la carte (k.r) : arbres, gravats et buissons ne bougent pas. */
+function valDress(k){
+ /* linge : rive ouest, pattes au nu des murs entre deux fenêtres de l'étage (y 4,75 à 5,6), puis la même chose en symétrie centrale comme les maisons ; w = 0 : câble seul */
+ const LN=[[-66,-41.9,-58,-41.9,5],[-66,-38.1,-58,-38.1,4.8],[-46,-41.9,-38,-41.9,4.9],[-46,-38.1,-38,-38.1,5.5,0],[-64,-9.9,-52,-9.9,5],[-64,-6.1,-52,-6.1,4.75],[-66,14.1,-54,14.1,4.9],[-66,17.9,-54,17.9,5.4,0],[-60,40.1,-44,40.1,5.1],[-60,43.9,-44,43.9,5.5,0],[-71.9,-2,-73.9,10,5],[-47.9,-2,-46.1,10,4.9],[-70.1,22,-70.35,36,5],[-73.9,-34,-71.9,-14,5.6,0],[-50.1,-34,-47.9,-14,5.6,0]];
+ let sd=1;for(const s of[1,-1])for(const[a,b,c,d,y,w]of LN)clothesLine(k,s*a,s*b,s*c,s*d,y,{wash:w!==0,seed:sd++});
+ /* terrasses de 1,6 m (symétrie gauche-droite comme les terrasses) : étal, bûchers contre le mur de la terrasse haute, sacs de sable au bord, caisses et fûts ; paliers des escaliers et arbres dégagés */
+ for(const s of[-1,1]){const X=x=>s*-x,bx=(a,b)=>[Math.min(X(a),X(b)),Math.max(X(a),X(b))],y=1.6;let P=propKit(k);
+  P.stall(X(-45),-56.5,y,'x+',5);P.barrel(X(-42.1),-61.35,y);P.barrel(X(-41.45),-60.75,y,0x6b4a30);P.crate(X(-38.8),-60.9,y,1.1,1.1,1.1);P.crate(X(-38.7),-60.85,y+1.1,.8,.72,.8);P.crate(X(-40.15),-61.3,y,.9,.8,.8);P.done();
+  P=propKit(k);P.woodpile(X(-54.5),-61.5,y,'x+',4,1.1,.9);P.done();P=propKit(k);P.woodpile(X(-82),-61.5,y,'x+',3,1.2,.9);P.crate(X(-79.4),-61.2,y,1,1,1);P.barrel(X(-78.4),-61.4,y);P.done();
+  {const[a,b]=bx(-41,-37);k.box(a,b,y,y+.9,-51.3,-50.5,'sandbag')}{const[a,b]=bx(-41,-40.3);k.box(a,b,y,y+.9,-52.6,-51.3,'sandbag')}}
+ /* champs du sud (symétrie gauche-droite comme les champs) : appentis à foin derrière le muret, tas de bois, balles rondes, tracteur ; routes, apparitions et arbres dégagés */
+ for(const s of[1,-1]){const X=x=>s*x;let P=propKit(k);P.shed(X(45),83.4,0,'x-',8,6.4);P.woodpile(X(49.6),83.4,0,s>0?'z-':'z+',4,1.2,.8);P.done();
+  P=propKit(k);for(const[x,z,a]of[[72,66,'x'],[75.8,64.4,'y'],[80.5,73,'y']])P.hay(X(x),z,0,a);P.done();P=propKit(k);for(const[x,z,a]of[[34,68,'z'],[52,66,'x'],[53.5,67.2,'y']])P.hay(X(x),z,0,a);P.done();
+  detailedVehicle(k,'tractor',X(61),74,true,{flip:s<0})}}
 /* cartes ajoutées par module (voir registerMap) */let extMat=null;const LSTEPS={};const LAYOUT={'depot':mapDepot,'vieille-ville':mapVille,'port':mapPort,'bunker':mapBunker,'col-blanc':mapCol,'sept-vents':mapAir,'noirval':mapRaf,'val-cendre':mapVal};
 export{Kit};export function registerMap(o){LAYOUT[o.id]=o.build;if(o.steps)LSTEPS[o.id]=o.steps;if(o.env)Object.assign(ENV,o.env);if(o.mats)extMat=o.mats;if(o.meta&&!MAPS.some(m=>m.id===o.id))MAPS.push(o.meta)}/* Layout pur (sans three) : utile aux tests headless. */
 export function buildLayout(id){const f=LAYOUT[id];if(!f)throw new Error('Carte inconnue : '+id);return bkCarve(seal(f()),id)}

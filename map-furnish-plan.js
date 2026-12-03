@@ -3,8 +3,8 @@
 // garde des meubles qui tiennent dans ses murs. Mêmes tirages sur tous les postes (seeded) : les collisions sont les mêmes partout.
 // Règles : dos au mur (2 cm), posé sur le sol, jamais devant une porte, un escalier, une trémie, une brèche, un point d'apparition ;
 // sous une fenêtre seulement un meuble bas ; un passage de 0,9 m reste libre entre toutes les entrées d'une pièce.
-import { createGrid } from './engine-grid.js?v=rc10.4';
-import { drawnBoxes, seeded } from './map-props.js?v=rc10.4';
+import { createGrid } from './engine-grid.js?v=rc10.5';
+import { drawnBoxes, seeded } from './map-props.js?v=rc10.5';
 
 const CS = 0.5, HEAD = 1.9, BODY = 0.45;
 const ROOM = 0, PORTAL = 1, WALL = 2, WIN = 3, LOW = 4, DROP = 5, OTHER = 6;
@@ -168,6 +168,8 @@ export function* planFurnitureSteps(o) {       /* [meubles] generator: the loade
     R.h = NH[R.nodes[0]];
     for (const a of R.nodes) { sx += cx(NI[a]); sz += cx(NJ[a]); hs.push(NC[a] - R.h); for (let d = 0; d < 4; d++) { const t = et[a * 4 + d]; if (t === WALL || t === WIN || t === LOW || t === OTHER) closed++; else if (t === DROP || (t === PORTAL && !indoor[nb[a * 4 + d]])) open++; } }
     hs.sort((p, r) => p - r); R.ceil = hs[hs.length >> 1]; R.cx = sx / n; R.cz = sz / n; R.area = n * CS * CS;
+    if (o.L && o.L.cargo && o.L.cargo.some(q => R.cx > q.x0 && R.cx < q.x1 && R.cz > q.z0 && R.cz < q.z1 && R.h >= q.y0 - .05 && R.h < q.y1)) { skip(R, 'cargo'); continue; }       // [notes-1203] intérieur de conteneur ouvert (openContainer de map-pieces.js) : sa cargaison est posée par la carte ; sauté avant pickTheme, aucun tirage consommé
+    if (o.L && o.L.noFurnish && o.L.noFurnish.some(q => R.cx > q.x0 && R.cx < q.x1 && R.cz > q.z0 && R.cz < q.z1 && R.h >= q.y0 - .05 && R.h < q.y1)) { skip(R, 'shed'); continue; }       // [notes-1203] appentis ouvert (propKit.shed de map-pieces.js) : pas de tapis ni de table dans le foin ; sauté avant tout tirage       // [notes-1203] intérieur de conteneur (map-pieces.js) : il a déjà son chargement ; sauté avant tout tirage, les autres pièces gardent leurs meubles
     if (closed < (closed + open) * .56 || R.ceil > 12) { { const tc = [0, 0, 0, 0, 0, 0, 0], ind = [0, 0]; for (const a of R.nodes) for (let d = 0; d < 4; d++) { const t = et[a * 4 + d]; tc[t]++; if (t === PORTAL) ind[indoor[nb[a * 4 + d]]]++; } skip(R, 'open ' + (closed / Math.max(1, closed + open)).toFixed(2) + ' ' + tc.join('/') + ' in' + ind.join('/')); } continue; }
     /* points à garder libres : entrées, passages étroits, bords de trémie, garde-corps */
     const keep = [], isNarrow = new Set();

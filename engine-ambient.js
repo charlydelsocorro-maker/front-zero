@@ -7,7 +7,7 @@ import * as THREE from 'three';
 const ENVS = {  // flags, cables, laundry, birds, gulls, steam, sparks, leaves, aircraft, wind [x,z], cloth colours
   desert: { flags: 4, cables: 3, laundry: 0, birds: 7, steam: 0, sparks: 0, leaves: 0, air: 1, wind: [.75, .35], cloth: [0x6d5f42, 0x7d3f2c, 0x59603e] },
   urban: { flags: 3, cables: 7, laundry: 16, birds: 10, steam: 0, sparks: 0, leaves: 8, air: 1, wind: [.45, -.3], cloth: [0x9a917c, 0x6f7a80, 0x8a4f3a, 0xb3a98f] },
-  port: { flags: 3, cables: 4, laundry: 0, birds: 0, gulls: 12, steam: 2, sparks: 0, leaves: 0, air: 1, crane: [[-24, 19.6, 28, 54], [14, 19.6, 54, 28]], wind: [-.8, .5], cloth: [0x41546a, 0x8a3b2c, 0xa39a84] },
+  port: { flags: 3, cables: 4, laundry: 0, birds: 0, gulls: 12, steam: 2, sparks: 0, leaves: 0, air: 1, /* [notes-1203] no moving crane load: the map draws its own textured container under each crane */ wind: [-.8, .5], cloth: [0x41546a, 0x8a3b2c, 0xa39a84] },
   bunker: { flags: 0, cables: 0, laundry: 0, birds: 0, steam: 3, sparks: 6, leaves: 0, air: 0, wind: [.08, .05], cloth: [0x555555] },
   snow: { flags: 3, cables: 3, laundry: 0, birds: 6, steam: 0, sparks: 0, leaves: 0, air: 1, wind: [.9, .25], cloth: [0x8c3a2c, 0x4a5a6c] },
   airbase: { flags: 5, cables: 3, laundry: 0, birds: 5, steam: 0, sparks: 0, leaves: 0, air: 2, wind: [1, .15], cloth: [0xc26a2a, 0xb8b09a, 0x5a6248] },
@@ -136,7 +136,7 @@ export function install({ engine: E, settings }) {
       const [ax, bx] = span(a.x0, a.x1, b.x0, b.x1), [az, bz] = span(a.z0, a.z1, b.z0, b.z1), d = Math.hypot(bx - ax, bz - az); if (d < 3.5 || d > 17) continue;
       const y = Math.min(a.y1, b.y1) - .25 + R() * .15, sag = .25 + d * .028; let ok = true;
       try { ok = E.los(ax + (bx - ax) * .04, y, az + (bz - az) * .04, ax + (bx - ax) * .96, y - sag * .6, az + (bz - az) * .96); } catch { ok = false; }
-      if (!ok || y < 2.6 || !openSky(ax, y, az, W) || !openSky(bx, y, bz, W) || !openSky((ax + bx) / 2, y - sag, (az + bz) / 2, W)) continue; n++;
+      if (!ok || y < 2.6 || y < a.y0 + .05 || y < b.y0 + .05 || !openSky(ax, y, az, W) || !openSky(bx, y, bz, W) || !openSky((ax + bx) / 2, y - sag, (az + bz) / 2, W)) continue; n++;  // [notes-1203] a cable end must sit on its roof solid, never under a thin overhang
       const yaw = Math.atan2(-(bz - az), bx - ax), ph = R() * 6.3;
       put(P.cable, ax, y, az, yaw, d, 1, 1, tint(0x23221e), ph, 1, sag, K_CABLE);
       if (hung < D.laundry && d > 4.5) {

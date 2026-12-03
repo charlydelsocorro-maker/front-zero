@@ -137,10 +137,12 @@ function subEnd(sub) {
   return e ? e * 1000 : 0;
 }
 
-/** api: { env, store, now, W (server wallet), stripe(method, path, params), mode, canPay(id), CGV_VERSION, shape, withSession, body, allowAcct, payLog(entry), tell(k, ...), hideKeys } */
+/** api: { env, store, now, W (server wallet), stripe(method, path, params), mode, canPay(id), CGV_VERSION, shape, withSession, body, allowAcct, payLog(entry), tell(k, ...), hideKeys, mail?(kind, data) [mails] } */
 function createPlus(api) {
   const { env, store, W, stripe, mode, canPay, CGV_VERSION, shape, withSession, body, allowAcct } = api;
   const now = api.now || Date.now, payLog = api.payLog || (() => {}), tell = api.tell || (() => {}), hideKeys = api.hideKeys || (s => String(s || ''));
+  const mail = (kind, data) => { try { if (typeof api.mail === 'function') api.mail(kind, data); } catch (e) { console.error('[plus] mail', kind, e && e.message); } };       // [mails] pay-server.js -> mail-server.js; never blocks FRONT+
+  const refOf = s => { try { return require('./mail-server.js').refOf(s); } catch { return ''; } };       // [mails] the order reference shown in the mails
   const SWITCH_OFF = String(env.FZ_PLUS || '').trim() === '0';       // the owner's switch: FZ_PLUS=0 keeps FRONT+ « Bientôt disponible »
   const conf = () => { const o = W && W.tables && W.tables.OF && W.tables.OF.OFFERS && W.tables.OF.OFFERS.PLUS; return isObj(o) && o.cents > 0 ? o : DEF; };
   const wlog = (entry) => { const f = store && store.dir ? path.join(store.dir, 'wallet-log.jsonl') : null; if (!f) return; const at = Number.isFinite(entry.at) ? entry.at : now(); fs.appendFile(f, JSON.stringify({ t: new Date(at).toISOString(), ...entry, at }) + '\n', e => { if (e) console.error('[plus] log', e.message); }); };
@@ -279,7 +281,7 @@ function createPlus(api) {
   }
   /** A subscription's state (event or a fresh read): status, cancel at period end, period end. at: time of that state. */
   function applySub(acc, sub, at, deleted) {
-    return W.plusTx(acc, ({ rec, w, log }) => {
+    const r = W.plusTx(acc, ({ rec, w, log }) => {
       const p = normP(w), t = now();
       if (p.sub && p.sub !== sub.id) {
         if (p.st !== 'canceled' && (activeOf(summary(p), t) || (RUNNING.has(p.st) && !(p.cancel && t >= int(p.end))))) return { out: deleted || sub.status === 'canceled' ? { old: true } : { second: true } };
@@ -290,13 +292,23 @@ function createPlus(api) {
       if (p.st === 'canceled' && p.sub === sub.id && !deleted && sub.status !== 'canceled') return { out: { old: true } };       // a cancelled subscription never comes back
       const st = deleted ? 'canceled' : String(sub.status || '').slice(0, 24) || p.st || null, cancel = !deleted && (!!sub.cancel_at_period_end || !!sub.cancel_at), end = subEnd(sub) || int(p.end);
       const changed = p.sub !== sub.id || p.st !== st || !!p.cancel !== cancel || int(p.end) !== end;
+      const was = { sub: p.sub, st: p.st, cancel: !!p.cancel };       // [mails] the state before, for the cancellation / end mails
       p.acc = rec.id; p.sub = sub.id; const cus = idOf(sub.customer); if (CUS_RE.test(cus)) p.cus = cus;
       p.st = st; p.cancel = cancel; p.end = end; p.seen = Math.max(int(p.seen), at); p.test = !sub.livemode;
       if (st === 'active') delete p.fail;
       if (deleted) p.endedAt = at;
       if (changed) log({ acc: rec.id, k: 'plus_sub', sub: sub.id, st, cancel, end, at });
-      return { dirty: true, out: { ok: true, changed, p } };
+      return { dirty: true, out: { ok: true, changed, p, was } };
     });
+    mailSub(acc, r);       // [mails]
+    return r;
+  }
+  /** [mails] Cancellation confirmed, subscription ended: one mail each (mail-server.js keys: subscription + end date / subscription). */
+  function mailSub(acc, r) {
+    const o = r && r.out; if (!o || !o.ok || !o.changed || !o.was || !o.p) return;
+    const p = o.p, was = o.was; if (!p.sub || was.sub !== p.sub) return;
+    if (p.st === 'canceled' && was.st !== 'canceled' && ['active', 'past_due', 'unpaid', 'trialing'].includes(was.st)) mail('plus_end', { acc, key: p.sub, end: int(p.endedAt) || now() });
+    else if (p.cancel && !was.cancel && p.st !== 'canceled' && int(p.end) > now()) mail('plus_cancel', { acc, key: p.sub + ':' + int(p.end), end: int(p.end) });
   }
 
   /* ---------- whose is it ---------- */
@@ -361,6 +373,8 @@ function createPlus(api) {
       payLog({ at: e.at, acc: who.acc, sid: inv.id, pack: 'plus', item: 'plus', ec: e.ec, cents: e.cents, test: e.test, via });
       tell('sale', { acc: who.acc, sid: inv.id, pi: pay.pi || undefined, at: e.at, cents: e.cents, test: e.test });       // [ventes] (an invoice id: its tab lists Checkout Sessions only today)
       console.log(`[plus] +${e.ec} Éclats and ${e.camo}: a FRONT+ month paid (${mode}) via ${via}`);
+      { const p = r.out.p || {}, md = invMeta(inv) || {}, first = inv.billing_reason ? inv.billing_reason === 'subscription_create' : !(Array.isArray(p.per) && p.per.length > 1);       // [mails] activated / renewed
+        mail(first ? 'plus_on' : 'plus_renew', { acc: who.acc, key: inv.id, email: typeof inv.customer_email === 'string' ? inv.customer_email : null, cents: e.cents, at: e.at, from: e.from, to: e.to, next: !p.cancel && int(p.end) > e.at ? int(p.end) : 0, camoId: e.camo, ref: refOf(inv.id), sref: pay.pi || inv.id, cgv: md.cgv || CGV_VERSION, consentAt: Date.parse(md.consent_at) || e.at }); }
     }
     return 200;
   }
@@ -459,6 +473,10 @@ function createPlus(api) {
     if (r.out.err) { console.warn('[plus]', why, 'of a FRONT+ payment that gave nothing (no month found):', obj.id); return 200; }
     if (r.out.p) noteAcc(acc, r.out.p);
     if (!r.out.dup) console.log(`[plus] ${back ? 'dispute won: a FRONT+ month given back' : why + ': a FRONT+ month taken back (' + r.out.taken + ' Éclats and its camo)'} (${mode})${why === 'dispute' && !back ? '; consider cancelling that subscription in Stripe' : ''}`);
+    if (!r.out.dup && why === 'refund' && !back) {       // [mails] refunds only (a dispute is the bank's business)
+      const ent = r.out.p && Array.isArray(r.out.p.per) ? r.out.p.per.find(x => isObj(x) && ((inv && x.inv === inv) || (pi && x.pi === pi) || (ch && x.ch === ch))) : null, invId = inv || (ent && ent.inv) || null;
+      mail('refund', { acc, key: invId || pi || ch, email: (isObj(obj.billing_details) && obj.billing_details.email) || obj.receipt_email || null, what: 'plus', cents: int(obj.amount_refunded), at: now(), taken: int(r.out.taken), debt: int(r.out.debt), ref: refOf(invId || pi || ch), sref: pi || invId || ch });
+    }
     return 200;
   }
 

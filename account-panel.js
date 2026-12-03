@@ -4,6 +4,8 @@
 // [admin-2] « Mon compte »: profile picture (« Changer de photo » opens the picker of avatars.js: the game's own pictures only), pseudo, member
 // since, level with its XP bar, credits, Éclats, the Éclats purchases (GET /api/pay/wallet), and what is kept on the account vs on this device.
 // Links to confidentialite.html and mentions-legales.html. Six languages. Escape closes it without touching the menu behind.
+// [mails] When the server sends mails (GET /api/mail/info): the news box (unticked) at sign-up, an « E-mails » section (masked address, the
+// same box to change one's mind, « Ajouter mon adresse Google maintenant » for an older account) and the keep text that mentions the address.
 const GIS_URL = 'https://accounts.google.com/gsi/client';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {
@@ -58,6 +60,19 @@ const TX = {
   legal: ['Mentions légales', 'Legal notice', 'Aviso legal', 'Impressum', 'Aviso legal', 'Note legali'],
   cgv: ['CGV', 'Terms of Sale', 'Condiciones de venta', 'AGB', 'Condições de venda', 'Condizioni di vendita'],       // [paiement-reel] cgv.html
   mine: ['Mon compte', 'My account', 'Mi cuenta', 'Mein Konto', 'A minha conta', 'Il mio account'],
+  /* [mails] e-mails (mail-server.js): shown only when the server's mail system is on. mailConsent = mail-templates.js CONSENT, word for word (a test checks it). */
+  keepMail: ['On garde ton pseudo, ta progression de jeu et ton adresse Google (chiffrée), pour les e-mails liés à ton compte et à tes achats. Jamais ton nom ni ta photo.', 'We keep your nickname, your game progress and your Google address (encrypted), for emails about your account and your purchases. Never your name or your picture.', 'Guardamos tu apodo, tu progreso de juego y tu dirección de Google (cifrada), para los correos sobre tu cuenta y tus compras. Nunca tu nombre ni tu foto.', 'Wir speichern deinen Spielernamen, deinen Spielfortschritt und deine Google-Adresse (verschlüsselt), für E-Mails zu deinem Konto und deinen Käufen. Niemals deinen Namen oder dein Foto.', 'Guardamos o teu nome de jogador, o teu progresso e o teu endereço Google (cifrado), para os e-mails sobre a tua conta e as tuas compras. Nunca o teu nome nem a tua foto.', 'Conserviamo il tuo nickname, i tuoi progressi e il tuo indirizzo Google (cifrato), per le e-mail sul tuo account e sui tuoi acquisti. Mai il tuo nome né la tua foto.'],
+  mailConsent: ['Recevoir par e-mail les nouvelles du front (saisons, nouveautés). Désinscription en un clic.', 'Get news from the front by email (seasons, new features). Unsubscribe in one click.', 'Recibir por correo las noticias del frente (temporadas, novedades). Baja con un solo clic.', 'Neuigkeiten von der Front per E-Mail erhalten (Saisons, Neuheiten). Abmeldung mit einem Klick.', 'Receber por e-mail as notícias da frente (temporadas, novidades). Cancelamento com um clique.', 'Ricevere via e-mail le notizie dal fronte (stagioni, novità). Disiscrizione con un clic.'],
+  mailT: ['E-mails', 'Emails', 'Correos', 'E-Mails', 'E-mails', 'E-mail'],
+  mailHas: ['Adresse : {m}', 'Address: {m}', 'Dirección: {m}', 'Adresse: {m}', 'Endereço: {m}', 'Indirizzo: {m}'],
+  mailNone: ['Ton adresse Google sera ajoutée à ta prochaine connexion avec Google.', 'Your Google address will be added the next time you sign in with Google.', 'Tu dirección de Google se añadirá la próxima vez que inicies sesión con Google.', 'Deine Google-Adresse wird bei deiner nächsten Anmeldung mit Google hinzugefügt.', 'O teu endereço Google será adicionado na próxima vez que entrares com o Google.', 'Il tuo indirizzo Google verrà aggiunto al prossimo accesso con Google.'],
+  mailAdd: ['Ajouter mon adresse Google maintenant', 'Add my Google address now', 'Añadir mi dirección de Google ahora', 'Meine Google-Adresse jetzt hinzufügen', 'Adicionar já o meu endereço Google', 'Aggiungi ora il mio indirizzo Google'],
+  mailSvc: ['Tu reçois les e-mails liés à ton compte et à tes achats (bienvenue, confirmations de commande). Jamais de publicité sans ton accord.', 'You get emails about your account and your purchases (welcome, order confirmations). Never advertising without your consent.', 'Recibes los correos sobre tu cuenta y tus compras (bienvenida, confirmaciones de pedido). Nunca publicidad sin tu permiso.', 'Du erhältst E-Mails zu deinem Konto und deinen Käufen (Willkommen, Bestellbestätigungen). Niemals Werbung ohne deine Zustimmung.', 'Recebes os e-mails sobre a tua conta e as tuas compras (boas-vindas, confirmações de encomenda). Nunca publicidade sem o teu acordo.', 'Ricevi le e-mail sul tuo account e sui tuoi acquisti (benvenuto, conferme d’ordine). Mai pubblicità senza il tuo consenso.'],
+  mailSaved: ['Préférence enregistrée.', 'Preference saved.', 'Preferencia guardada.', 'Einstellung gespeichert.', 'Preferência guardada.', 'Preferenza salvata.'],
+  mailAdded: ['Adresse ajoutée.', 'Address added.', 'Dirección añadida.', 'Adresse hinzugefügt.', 'Endereço adicionado.', 'Indirizzo aggiunto.'],
+  mailOther: ['Ce compte Google n’est pas celui de ton compte FRONT ZÉRO.', 'This Google account is not the one of your FRONT ZÉRO account.', 'Esta cuenta de Google no es la de tu cuenta de FRONT ZÉRO.', 'Dieses Google-Konto gehört nicht zu deinem FRONT ZÉRO-Konto.', 'Esta conta Google não é a da tua conta FRONT ZÉRO.', 'Questo account Google non è quello del tuo account FRONT ZÉRO.'],
+  mailUnver: ['Google n’a pas confirmé cette adresse : elle n’est pas enregistrée.', 'Google has not confirmed this address: it is not saved.', 'Google no ha confirmado esta dirección: no se guarda.', 'Google hat diese Adresse nicht bestätigt: Sie wird nicht gespeichert.', 'O Google não confirmou este endereço: não é guardado.', 'Google non ha confermato questo indirizzo: non viene salvato.'],
+  mailBounce: ['Le dernier e-mail n’a pas pu être livré à cette adresse.', 'The last email could not be delivered to this address.', 'El último correo no se pudo entregar en esta dirección.', 'Die letzte E-Mail konnte an diese Adresse nicht zugestellt werden.', 'O último e-mail não pôde ser entregue neste endereço.', 'L’ultima e-mail non è stata recapitata a questo indirizzo.'],
   since: ['Membre depuis le {d}', 'Member since {d}', 'Miembro desde el {d}', 'Mitglied seit {d}', 'Membro desde {d}', 'Membro dal {d}'],
   change: ['Changer de photo', 'Change picture', 'Cambiar foto', 'Bild ändern', 'Mudar foto', 'Cambia immagine'],
   avT: ['Photo de profil', 'Profile picture', 'Foto de perfil', 'Profilbild', 'Foto de perfil', 'Immagine del profilo'],
@@ -169,10 +184,16 @@ const CSS = `
 .fzacc-back{justify-self:start;min-height:40px;padding:0 12px;font:inherit;font-size:16px;font-weight:700;letter-spacing:.06em;color:#d8c9a3;background:none;border:1px solid rgba(201,185,143,.3);cursor:pointer}
 .fzacc-back:hover,.fzacc-back:focus-visible{border-color:#f0ae2e;color:#f4ecd8;outline:0}
 @media (max-width:560px){.fzacc-sync{grid-template-columns:1fr}.fzacc-avbtn,.fzacc-avbtn .fzav{width:64px;height:64px}}
+.fzacc-chk{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:8px 10px;font-size:18px;line-height:1.3;color:#e6dcc0;background:rgba(255,255,255,.03);border:1px solid rgba(201,185,143,.16);cursor:pointer}
+.fzacc-chk input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#f0ae2e;cursor:pointer}
+.fzacc-chk:hover,.fzacc-chk:focus-within{border-color:rgba(240,174,46,.55)}.fzacc-chk[hidden]{display:none}
+.fzacc-mail{font-size:17px;color:#f4ecd8;overflow-wrap:anywhere}.fzacc-mailgis{display:flex;justify-content:flex-start;min-height:48px}
 @media (prefers-reduced-motion:reduce){.fzacc-box,.fzacc-spin{animation:none}#fzacc-panel,#fzacc-panel.is-out .fzacc-box,.fzacc-act,.fzacc-act svg,.fzacc-dzb,.fzacc-dz>button svg{transition:none}}
 `;
 
 let gisLoad = null, gisInit = '', current = null, prompted = false, onCred = null;       // GIS is initialised once per page: its callback goes to the panel open now
+let mailInfo = null;       // [mails] GET /api/mail/info, once per page: { on, cv } (off, missing or unreachable: { on: false } and nothing about mails is shown)
+const mailOn = sync => (mailInfo || (mailInfo = sync.call('GET', '/api/mail/info', undefined, { noAuth: true }).then(r => (r && r.status === 200 && r.j && r.j.on ? { on: true, cv: String(r.j.cv || '') } : { on: false }), () => ({ on: false })).then(v => { if (!v.on) setTimeout(() => { mailInfo = null; }, 60e3); return v; })));
 function loadGis() {
   const ok = () => !!(window.google && window.google.accounts && window.google.accounts.id);
   if (ok()) return Promise.resolve(window.google.accounts.id);
@@ -229,7 +250,8 @@ export function open(ctx) {
     const P = profile && profile.data ? profile.data : { cr: 0 };
     const hero = mk('div', 'fzacc-hero'); hero.append(mk('h3', null, L('heroT'))); const ben = mk('ul', 'fzacc-ben');
     for (const [ic, k] of [['dev', 'b1'], ['tag', 'b2'], ['free', 'b3']]) { const li2 = mk('li'); li2.append(ico(ic), mk('span', null, L(k))); ben.append(li2); }
-    box.append(hero, ben, mk('p', 'fzacc-small', L('keep')));
+    const keepP = mk('p', 'fzacc-small', L('keep')); box.append(hero, ben, keepP);
+    mailOn(sync).then(m => { if (m.on && !closed) keepP.textContent = L('keepMail'); });       // [mails] the address is kept only when the mail system is on
     const slot = mk('div', 'fzacc-gis', null, { 'data-fid': 'acct:gis' }); slot.append(mk('span', 'fzacc-wait', L('loading'))); box.append(slot);
     let local = false; try { local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)|\.local$/i.test(location.hostname); } catch { local = false; }
     if (local) box.append(mk('p', 'fzacc-small', L('localNote')));
@@ -268,7 +290,12 @@ export function open(ctx) {
     const field = mk('div', 'fzacc-field'); field.append(mk('label', null, L('pseudoT'), { for: 'fzacc-pseudo', class: 'fzacc-small' }), inp, mk('p', 'fzacc-small', L('pseudoH'), { id: 'fzacc-ph' }), st);
     const go = btn(L('create'), 'is-main', 'acct:create', submit), no = btn(L('cancel'), '', 'acct:cancel', () => { say(''); guest(); });
     const row = mk('div', 'fzacc-row'); row.append(go, no);
-    box.append(field, row, mk('p', 'fzacc-small', L('minors')), links());
+    /* [mails] the news box: UNticked, shown only when the server sends mails; the address itself is for the account's own mails (keepMail) */
+    const news = mk('input', null, null, { type: 'checkbox', id: 'fzacc-news', 'data-fid': 'acct:news-signup' }), newsL = mk('label', 'fzacc-chk', null, { for: 'fzacc-news', hidden: '' });
+    newsL.append(news, mk('span', null, L('mailConsent'))); news.checked = false;
+    const keepN = mk('p', 'fzacc-small', L('keepMail'), { hidden: '' });
+    mailOn(sync).then(m => { if (m.on && !closed) { newsL.removeAttribute('hidden'); keepN.removeAttribute('hidden'); } });
+    box.append(field, newsL, row, keepN, mk('p', 'fzacc-small', L('minors')), links());
     let t = 0, seq = 0;
     const local = v => /^[A-Za-z0-9_-]{3,16}$/.test(v);
     const show = (text, cls) => { st.textContent = text; st.className = 'fzacc-st' + (cls ? ' ' + cls : ''); };
@@ -287,7 +314,11 @@ export function open(ctx) {
       const r = await sync.createAccount(ticket, v);
       if (closed) return;
       go.disabled = false; no.disabled = false;
-      if (r.ok) { say(L('welcome', { p: v })); return signedIn(); }
+      if (r.ok) {
+        { const m = await mailOn(sync); if (m.on) { const b = { lang: LANGS[li()], from: 'signup', ...(news.checked ? { mkt: true, cv: m.cv } : null) }; await sync.call('PUT', '/api/me/mail', b).catch(() => null); } }       // [mails] the mail language, and the news only if ticked
+        if (closed) return;
+        say(L('welcome', { p: v })); return signedIn();
+      }
       if (r.err === 'pseudo') { show(L('why.' + (r.why || 'format')), 'is-bad'); inp.focus(); return; }
       if (r.err === 'ticket') { say(L('err.ticket'), true); return guest(); }
       say(errText(r), true);
@@ -304,7 +335,7 @@ export function open(ctx) {
     catch { return L('savedNow'); }
   }
   let avMod = null;
-  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc10.4').then(m => (avMod = m)));
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc10.5').then(m => (avMod = m)));
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
   const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };
@@ -348,8 +379,9 @@ export function open(ctx) {
       for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, b.item ? L('passBuy', { n: String(b.item).replace(/^pass:s/, '') }) : `${nf(b.ec | 0)} Éclats`); /* [passe-799] */ if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
     }, () => { if (!closed) { bl.textContent = ''; bl.append(mk('li', null, L('buysErr'))); } });
     box.append(buys);
-    { const plusSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:plus', hidden: '' }); box.insertBefore(plusSec, buys); import('./plus-ui.js?v=rc10.4').then(m => m.accountSection(plusSec, { sync, i18n })).catch(() => plusSec.remove()); }       // [front-plus] « FRONT+ »: actif jusqu'au …, Résilier / Réactiver, the months paid (the section stays out when the account never had it)
-    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc10.4').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
+    { const plusSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:plus', hidden: '' }); box.insertBefore(plusSec, buys); import('./plus-ui.js?v=rc10.5').then(m => m.accountSection(plusSec, { sync, i18n })).catch(() => plusSec.remove()); }       // [front-plus] « FRONT+ »: actif jusqu'au …, Résilier / Réactiver, the months paid (the section stays out when the account never had it)
+    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc10.5').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
+    { const mailSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:mail' }); box.append(mailSec); mailSection(mailSec); }       // [mails] « E-mails » (removed when the server sends no mail)
     const syncSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:synced' }), grid = mk('div', 'fzacc-sync');
     const col = (t, l, cls) => { const d = mk('div', cls); d.append(mk('b', null, t), document.createTextNode(l)); return d; };
     grid.append(col(L('onAcc'), L('onAccL')), col(L('onDev'), L('onDevL'), 'is-dev')); syncSec.append(mk('h3', null, L('syncT')), grid); box.append(syncSec);
@@ -362,6 +394,56 @@ export function open(ctx) {
     tg.addEventListener('click', () => { const o = !dz.classList.contains('is-open'); dz.classList.toggle('is-open', o); tg.setAttribute('aria-expanded', String(o)); if (o) dzb.removeAttribute('inert'); else dzb.setAttribute('inert', ''); });
     const del = btn(L('delete'), 'is-danger', 'acct:delete', confirmDelete); dzi.append(del); dz.append(tg, dzb);
     box.append(mk('div', 'fzacc-sep'), dz, links());
+  }
+  /* ---------- [mails] « E-mails »: the address (masked), the news box, adding the Google address of an older account now ---------- */
+  async function mailSection(sec) {
+    // [mails] ONE request: GET /api/me/mail carries « on » and the text version too (no /api/mail/info before it); « off » is remembered like mailOn's
+    if (mailInfo) { const m0 = await mailInfo; if (closed || view !== 'in' || !sec.isConnected) return; if (!m0.on) { sec.remove(); return; } }
+    const r = await sync.call('GET', '/api/me/mail'); if (closed || view !== 'in' || !sec.isConnected) return;
+    if (r.status !== 200 || !r.j || !r.j.on) { if (r.status === 200 && r.j && r.j.on === false && !mailInfo) { mailInfo = Promise.resolve({ on: false }); setTimeout(() => { mailInfo = null; }, 60e3); } sec.remove(); return; }
+    const m = { on: true, cv: String(r.j.cv || '') }; if (!mailInfo) mailInfo = Promise.resolve(m);
+    let st = r.j;
+    if (st.lang !== LANGS[li()]) sync.call('PUT', '/api/me/mail', { lang: LANGS[li()] }).then(x => { if (x.status === 200 && x.j && x.j.on) st = x.j; });       // the mails follow the game's language
+    function draw() {
+      sec.textContent = ''; sec.append(mk('h3', null, L('mailT')));
+      if (st.has) sec.append(mk('div', 'fzacc-mail', L('mailHas', { m: st.mask }), { 'data-fid': 'acct:mail-addr' }));
+      else { const add = btn(L('mailAdd'), '', 'acct:mail-add', () => linkGoogle(add)), rw = mk('div', 'fzacc-row'); rw.append(add); sec.append(mk('p', 'fzacc-small', L('mailNone')), rw); }
+      if (st.bounced) sec.append(mk('p', 'fzacc-small', L('mailBounce')));
+      sec.append(mk('p', 'fzacc-small', L('mailSvc')));
+      const cb = mk('input', null, null, { type: 'checkbox', id: 'fzacc-news2', 'data-fid': 'acct:news' }); cb.checked = !!st.mkt;
+      const lab = mk('label', 'fzacc-chk', null, { for: 'fzacc-news2' }); lab.append(cb, mk('span', null, L('mailConsent')));
+      const stl = mk('div', 'fzacc-st', '', { 'aria-live': 'polite' });
+      cb.addEventListener('change', async () => {
+        const want = cb.checked; cb.disabled = true;
+        const x = await sync.call('PUT', '/api/me/mail', want ? { mkt: true, cv: m.cv, lang: LANGS[li()], from: 'settings' } : { mkt: false });
+        cb.disabled = false; if (closed) return;
+        if (x.status === 200 && x.j && x.j.on) { st = x.j; cb.checked = !!st.mkt; stl.textContent = L('mailSaved'); stl.className = 'fzacc-st is-ok'; return; }
+        if (x.j && x.j.err === 'cv') mailInfo = null;       // the box's text changed on the server: the page reloads it next time
+        cb.checked = !want; stl.textContent = errText({ ...(x.j || {}), status: x.status }); stl.className = 'fzacc-st is-bad';
+      });
+      sec.append(lab, stl);
+    }
+    function linkGoogle(add) {
+      const cid = googleClientId(); if (!cid || add.disabled) return;
+      add.disabled = true;
+      const slot = mk('div', 'fzacc-mailgis', null, { 'data-fid': 'acct:mail-gis' }); slot.append(mk('span', 'fzacc-wait', L('loading'))); add.after(slot);
+      loadGis().then(id => {
+        if (closed || view !== 'in') return;
+        if (gisInit !== cid) { id.initialize({ client_id: cid, callback: g => { if (onCred) onCred(g); }, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, context: 'signin', itp_support: true, use_fedcm_for_prompt: true }); gisInit = cid; }
+        onCred = async g => {
+          if (closed || !g || typeof g.credential !== 'string') return;
+          onCred = onCredential;
+          const x = await sync.call('POST', '/api/me/mail/google', { credential: g.credential });
+          if (closed || view !== 'in') return;
+          if (x.status === 200 && x.j && x.j.on) { st = x.j; say(L('mailAdded')); draw(); return; }
+          add.disabled = false; slot.remove();
+          say(x.j && x.j.err === 'other_google_account' ? L('mailOther') : x.j && x.j.err === 'unverified' ? L('mailUnver') : errText({ ...(x.j || {}), status: x.status }), true);
+        };
+        slot.textContent = '';
+        id.renderButton(slot, { type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: 280, locale: LANGS[li()] });
+      }, () => { if (closed) return; slot.textContent = ''; slot.append(mk('span', 'fzacc-wait', L('gisFail'))); add.disabled = false; });
+    }
+    draw();
   }
   /* ---------- the profile picture: the game's own set only (avatars.js) ---------- */
   function avatarView() {

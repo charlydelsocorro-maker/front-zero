@@ -1,7 +1,7 @@
 'use strict';
 /* FRONT ZÉRO — Google sign-in, server side: checks a Google ID token (the "credential" that Google Identity Services hands to the page)
    with no package, only node:crypto.
-     const v = createVerifier({ clientId, source });   await v.verify(idToken) -> { sub, iat, exp, jti }   (throws AuthError with .code)
+     const v = createVerifier({ clientId, source });   await v.verify(idToken) -> { sub, iat, exp, jti, email, email_verified }   (throws AuthError with .code; [mails] email: null when absent)
    Checks, in order: compact JWT shape and size; header alg exactly RS256 (so "none", HS256 and every other alg are refused before any
    key is looked at); a kid; the key with that kid in the key set (RSA, at least 2048 bits); the RS256 signature; iss is accounts.google.com
    or https://accounts.google.com; aud is exactly our client ID (azp too when present); exp and iat (and nbf when present) with 60 s of skew;
@@ -124,7 +124,9 @@ function createVerifier({ clientId, source, now = Date.now }) {
     if (payload.exp <= payload.iat || payload.exp - payload.iat > 24 * 3600) fail('exp');
     if (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || payload.nbf > t + SKEW_S)) fail('nbf');
     if (typeof payload.sub !== 'string' || !SUB.test(payload.sub)) fail('sub');
-    return { sub: payload.sub, iat: payload.iat, exp: payload.exp, jti: typeof payload.jti === 'string' && payload.jti.length <= 128 ? payload.jti : null };
+    const email = typeof payload.email === 'string' && payload.email.length <= 254 && /^[\x21-\x7e]+@[\x21-\x7e]+$/.test(payload.email) ? payload.email : null;       // [mails] read only by mail-server.js (kept only when the mail system is on)
+    return { sub: payload.sub, iat: payload.iat, exp: payload.exp, jti: typeof payload.jti === 'string' && payload.jti.length <= 128 ? payload.jti : null,
+      email, email_verified: !!email && (payload.email_verified === true || payload.email_verified === 'true') };
   }
   return { verify, clientId, source: source.name || 'custom' };
 }

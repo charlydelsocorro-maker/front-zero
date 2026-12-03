@@ -1,10 +1,10 @@
 // [eco] FRONT ZÉRO — the 7-day login streak card of the home hub. A small closable card (never a blocking dialog: no backdrop, the menu
 // stays usable behind it), opened by itself once a day, and a chip on the hub to open it again while today's reward is not taken.
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
-import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.4';
-import * as EC from './eclats.js?v=rc10.4';       // [eclats] day 7 also gives Éclats
-import { boostLeft, PAY } from './payout.js?v=rc10.4';       // [eco2] new-recruit boost
-import * as OF from './eclats-offers.js?v=rc10.4';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
+import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.5';
+import * as EC from './eclats.js?v=rc10.5';       // [eclats] day 7 also gives Éclats
+import { boostLeft, PAY } from './payout.js?v=rc10.5';       // [eco2] new-recruit boost
+import * as OF from './eclats-offers.js?v=rc10.5';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it

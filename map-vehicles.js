@@ -5,7 +5,7 @@
    - Ombres portées par un seul lot très simple (LOD2) par modèle ; il ne dessine rien dans la passe couleur.
    - Peinture et usure varient par instance. */
 import * as THREE from 'three';
-import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc10.4';
+import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc10.5';
 
 const NEAR = 15, MID = 40, HYST = 3;
 const PAINT = 0, CANVAS = 5, GLASS = 4;
@@ -62,7 +62,8 @@ const m4 = new THREE.Matrix4(), mR = new THREE.Matrix4(), mS = new THREE.Matrix4
 
 /* Une carte : begin() -> prepare() (générateur, avant la boucle des opérations) -> attach(root) -> update(camera) à chaque image. */
 export function begin(L, E) {
-  if (!PROVEN.has(L.env)) return null;
+  /* [notes-1203] une carte peut demander les modèles détaillés pour ses propres véhicules (k.vzOn, posé par detailedVehicle de map-pieces.js) */
+  if (!PROVEN.has(L.env) && !L.vzOn) return null;
   const list = L.vehicles || [], envKey = L.env, models = new Map(), meshes = [];
   let lastCam = null; const run = { ok: false, models: [], tick: 0, stats: { vehicles: list.length, models: 0, meshes: 0 } };
   run.prepare = function* () {

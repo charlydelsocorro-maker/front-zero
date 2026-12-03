@@ -1,5 +1,5 @@
 // FRONT ZÉRO — Zone mode: rules shared by the browser and the server (circle timeline, crate contents, match size).
-// No import/export on purpose: the server loads it with require(), the browser with `import './zone-rules.js?v=rc10.4'` (globalThis.FZZoneRules).
+// No import/export on purpose: the server loads it with require(), the browser with `import './zone-rules.js?v=rc10.5'` (globalThis.FZZoneRules).
 (function (root) {
   'use strict';
   const TIERS = [

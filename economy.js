@@ -20,7 +20,7 @@
 //   shown = day number the login card was last opened by itself (once a day)
 //   paid  = keys of the contracts already paid in credits (a clock moved back never pays one twice)
 // A clock moved BACK never grants twice: a claim needs today > last (and today > fw). The latest date ever recorded wins.
-import { dayNumber } from './pass-season.js?v=rc10.4';
+import { dayNumber } from './pass-season.js?v=rc10.5';
 
 export const ECO = Object.freeze({
   KILL_K: 0.3,                      // was ×3 in modes.js (players asked for faster unlocks); now a third of the base amounts

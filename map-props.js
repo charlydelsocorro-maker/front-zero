@@ -84,7 +84,7 @@ export function deriveProps(L) {
   (L.solids || []).forEach((s, i) => {
     const m = byBox.get(s.x0 + '|' + s.x1 + '|' + s.y0 + '|' + s.y1 + '|' + s.z0 + '|' + s.z1);
     const r = m !== undefined ? PEN_RATE[m] : undefined;
-    rates[i] = r !== undefined ? r : (SURF_RATE[s.surface] || 0);
+    rates[i] = s.penR !== undefined ? s.penR : r !== undefined ? r : (SURF_RATE[s.surface] || 0);       // [notes-1203] penR : taux posé par la pièce elle-même (coque de conteneur : arrête les balles comme l'ancien bloc)
   });
   return { doors, windows, rates };
 }

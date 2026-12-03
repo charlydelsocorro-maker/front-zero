@@ -2,11 +2,11 @@
 // Door, pane and barrel solids live in the map's solids array (so the grid, mover and rays need no second structure): a solid that is
 // "away" is collapsed under the ground. The nav grid is built with doors and panes away, so a closed door never cuts a path.
 import * as THREE from 'three';
-import { buildLayout } from './maps.js?v=rc10.4';
-import { createMover } from './engine-grid.js?v=rc10.4';
-import { PROP_MAPS, PROP_DEFAULT, BARREL, HEAVY_DOORS, PEN_MAX_THICK, PEN_MIN_LEFT, PEN_LAYERS, powerOf, penCost, deriveProps, deriveGlazing, placeBarrels, drawnBoxes, seeded } from './map-props.js?v=rc10.4';
+import { buildLayout } from './maps.js?v=rc10.5';
+import { createMover } from './engine-grid.js?v=rc10.5';
+import { PROP_MAPS, PROP_DEFAULT, BARREL, HEAVY_DOORS, PEN_MAX_THICK, PEN_MIN_LEFT, PEN_LAYERS, powerOf, penCost, deriveProps, deriveGlazing, placeBarrels, drawnBoxes, seeded } from './map-props.js?v=rc10.5';
 // [vitres] cracks, pieces left in the frame, falling shards, glass on the floor. Loaded on the side: a missing or broken file only brings back the old look.
-let glassMod = null; import('./engine-glass.js?v=rc10.4').then(m => { glassMod = m; }, e => console.warn('[vitres] off:', e && e.message));
+let glassMod = null; import('./engine-glass.js?v=rc10.5').then(m => { glassMod = m; }, e => console.warn('[vitres] off:', e && e.message));
 
 const AWAY = -60, SWING = 1.78, SWING_RATE = 5.2, USE_R = 2.5, USE_DOT = 0.62, MAX_SHARDS = 72, PANE_T = 0.05, LEAF_T = 0.07, EPS = 0.012;
 const SURF = { sand: 0x9a8a68, concrete: 0x8a8880, metal: 0xc8b48a, wood: 0x7a5c3a, snow: 0xe8eef4 };
@@ -195,7 +195,8 @@ export function createProps(ctx) {
       }
       const nWin = panes.length; addGlazing(deriveGlazing(L));       // ids after the real windows
       let drawn = null; try { drawn = drawnBoxes(L); } catch { /* the collision test alone */ }       // [objc] barrels also keep out of drawn walls
-      for (const q of placeBarrels(id, cfg, grid, ctx.world.size, ctx.world.spawns, D.doors.concat(heavy), drawn)) {
+      const cargoDoors = (L.cargo || []).map(q => ({ ax: 'x', a: q.dx, b: q.dx, c: q.dz }));       // [notes-1203] devant les portes des conteneurs qu'on visite : pas de baril
+      for (const q of placeBarrels(id, cfg, grid, ctx.world.size, ctx.world.spawns, D.doors.concat(heavy, cargoDoors), drawn)) {
         const k = BARREL[q.kind], s = sol(q.x - k.r, q.x + k.r, q.y, q.y + k.h, q.z - k.r, q.z + k.r, 'metal', 0); show(s);
         const b = { id: barrels.length, kind: q.kind, k, x: q.x, y: q.y, z: q.z, s, hp: k.hp, state: 0, fuse: 0, by: null, gen: 0, fireT: 0, slot: 0 }; s.prop = b; barrels.push(b); solids.push(s);
       }

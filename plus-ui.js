@@ -9,8 +9,8 @@
 //   - globalThis.FZPlus: status() (the server's view, or null), claim(), cancel(), resume(), xpBonus(xp) (game.js: +10 % of a match's XP while
 //     active), on(fn). accountSection(sec, deps) is the « FRONT+ » part of « Mon compte » (account-panel.js): state, « Résilier FRONT+ » (two steps)
 //     or « Réactiver », the months paid.
-import './plus-camo.js?v=rc10.4';
-import { registerFinishes } from './cosmetics.js?v=rc10.4';
+import './plus-camo.js?v=rc10.5';
+import { registerFinishes } from './cosmetics.js?v=rc10.5';
 
 const CAMO = globalThis.FZPlusCamo || null;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'], LOCALES = ['fr-FR', 'en-GB', 'es-ES', 'de-DE', 'pt-PT', 'it-IT'];

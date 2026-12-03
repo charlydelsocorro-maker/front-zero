@@ -50,7 +50,10 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <div class="box">
 <ul>
 <li>Tu peux jouer <strong>sans compte</strong>. Ta progression reste alors dans ton navigateur ; pour les parties en ligne, le serveur garde seulement de quoi modérer (identifiant d’invité aléatoire, pseudo, empreinte d’adresse ; voir le tableau).</li>
-<li>Avec un compte (connexion avec Google), nous gardons <strong>un pseudo, ta progression de jeu et une empreinte de ton identifiant Google</strong>. Jamais ton adresse e-mail, ton nom ni ta photo.</li>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<li>Avec un compte (connexion avec Google), nous gardons <strong>un pseudo, ta progression de jeu, une empreinte de ton identifiant Google et ton adresse e-mail Google</strong> (chiffrée), pour t’écrire au sujet de ton compte et de tes achats. Jamais ton nom ni ta photo.</li>
+<li>Les <strong>nouvelles du front par e-mail</strong> (saisons, nouveautés) : seulement si tu coches la case prévue, jamais cochée d’avance ; au plus un e-mail par semaine ; désinscription en un clic en bas de chacun de ces e-mails ou dans le panneau Compte.</li>
+<!-- [/mails] -->
 <li>Dans le jeu, le panneau Compte permet à tout moment de <strong>télécharger tes données</strong> ou de <strong>supprimer ton compte</strong>.</li>
 <!-- [visites] texte proposé (statistiques de visites), à valider par le propriétaire avant publication -->
 <li>Pas de publicité, pas de revente de données, pas d’outil de mesure d’audience d’une autre société : nous comptons nous-mêmes les visites du site, <strong>sans cookie</strong> et sans garder ton adresse IP (voir le tableau).</li>
@@ -70,6 +73,11 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Progression : crédits, expérience, armes, tenues et équipements possédés ou choisis, accessoires, finitions, statistiques par arme</td><td>Retrouver ta progression sur tous tes appareils</td><td>Tant que le compte existe</td></tr>
 <tr><td>Dates de création, de dernière mise à jour et de dernière connexion</td><td>Fonctionnement du compte, suppression des comptes abandonnés</td><td>Tant que le compte existe</td></tr>
 <tr><td>Sessions de connexion (le serveur ne garde que l’empreinte SHA-256 du jeton ; le jeton lui-même reste dans ton navigateur)</td><td>Rester connecté sans repasser par Google</td><td>90 jours au plus</td></tr>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<tr><td>Adresse e-mail de ton compte Google, seulement si Google indique qu’elle est vérifiée (reçue à la création du compte ou, pour un compte plus ancien, à ta prochaine connexion avec Google), chiffrée sur le disque du serveur (AES-256-GCM) ; la langue de tes e-mails ; la date à laquelle nous l’avons reçue</td><td>T’envoyer les e-mails liés à ton compte et à tes achats : bienvenue, confirmation de commande (Éclats, brevet d’officier), FRONT+ (activation, renouvellement, résiliation, fin), remboursement. Jamais vendue, transmise seulement à notre prestataire d’envoi, jamais montrée aux administrateurs ; les journaux du serveur n’en gardent qu’une empreinte</td><td>Tant que le compte existe ; effacée immédiatement quand le compte est supprimé (par toi, par un administrateur ou automatiquement après 3 ans sans connexion)</td></tr>
+<tr><td>Ton choix pour les nouvelles du front par e-mail : oui ou non, date et version exacte du texte de la case cochée, endroit où tu l’as cochée (création du compte ou panneau Compte), date de désinscription ; un jeton de désinscription aléatoire ; la date du dernier e-mail de nouvelles et la liste des nouvelles déjà envoyées ; si ta messagerie a refusé ton adresse</td><td>Ne t’écrire que si tu l’as demandé, au plus une fois par semaine, jamais entre 21 h et 9 h (heure de Paris) ni si tu as joué dans les 3 derniers jours ; ne jamais envoyer deux fois la même nouvelle ; prouver ton accord ; te désinscrire en un clic sans te reconnecter</td><td>Tant que le compte existe ; effacé avec le compte</td></tr>
+<tr><td>E-mails en attente d’envoi : le type d’e-mail, la langue, ce qu’il contient (par exemple l’article, le montant et la référence d’une commande) ; pour un achat fait par un compte qui n’a pas encore d’adresse, l’adresse saisie chez Stripe pour le reçu, chiffrée. Pour éviter les doublons : une marque « déjà envoyé » (type d’e-mail et identifiant aléatoire du compte ou du paiement, sans adresse)</td><td>Envoyer chaque e-mail une seule fois, même si le serveur redémarre ou si le prestataire d’envoi est momentanément indisponible</td><td>Jusqu’à l’envoi, 7 jours au plus ; l’adresse saisie chez Stripe ne sert qu’à cet e-mail et est effacée dès son envoi ; les marques « déjà envoyé » : 400 jours</td></tr>
+<!-- [/mails] -->
 <tr><td>Adresse IP</td><td>Limiter les abus (nombre de requêtes, de comptes créés)</td><td>Gardée en mémoire seulement, quelques minutes (24 h pour la limite de création de comptes) ; jamais écrite par le jeu</td></tr>
 <tr><td>Empreinte des adresses IP (compte connecté)</td><td>Appliquer un bannissement total décidé par un administrateur (bloquer les adresses d’un compte banni pour tricherie ou abus)</td><td>Les 6 dernières adresses d’un compte, gardées 30 jours sous forme d’empreinte salée (jamais l’adresse en clair) ; effacées avec le compte ; utilisées uniquement pour un bannissement total</td></tr>
 <tr><td>Signalement de bug (facultatif, formulaire « Signaler un bug ») : catégorie, ton texte, les étapes que tu décris, une capture d’écran du jeu si tu choisis de la joindre, et ce que le formulaire t’affiche avant l’envoi (version du jeu, carte et mode en partie, taille d’écran, type d’appareil, famille de navigateur, qualité graphique, images par seconde, ping, langue, dernières erreurs de la console sans les adresses complètes) ; ton pseudo si tu es connecté. N’y écris pas d’informations personnelles</td><td>Trouver et corriger le problème, et te répondre dans « Mon compte » si tu es connecté</td><td>90 jours, puis effacé automatiquement ; détaché de ton compte si tu le supprimes ; lu seulement par le propriétaire du jeu, les administrateurs qu’il a nommés et le développeur qui corrige le jeu ; effacé plus tôt sur demande par le formulaire de contact</td></tr>
@@ -84,19 +92,25 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Achats d’Éclats (compte connecté) : paquet, nombre d’Éclats, montant, date, identifiant de la session de paiement Stripe, paiement réel ou de test, date et version des CGV acceptées ; ton solde d’Éclats, les objets premium obtenus et l’historique de ces changements (achats, récompenses, reprises après remboursement)</td><td>Livrer ce que tu achètes, une seule fois, et le garder sur tous tes appareils ; prouver ton accord aux CGV et ta renonciation au droit de rétractation ; traiter un remboursement ou une contestation</td><td>Tant que le compte existe ; le journal des paiements et des opérations (identifiant de compte aléatoire, sans pseudo ni nom) est gardé <strong>10 ans</strong> pour les obligations comptables de l’éditeur, même après la suppression du compte</td></tr>
 </tbody>
 </table></div>
-<p>Nous n’enregistrons <strong>pas</strong> : ton adresse e-mail, ton nom, ta photo, ton identifiant Google en clair, ta date de naissance, ni tes données de carte. Le paiement des Éclats se fait sur la page de <strong>Stripe</strong>, qui reçoit seule ta carte (ou Apple Pay, Google Pay) et l’adresse e-mail que tu y saisis pour le reçu, selon <a href="https://stripe.com/fr/privacy" rel="noopener">sa politique de confidentialité</a>.</p>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<p>Nous n’enregistrons <strong>pas</strong> : ton nom, ta photo, ton identifiant Google en clair, ta date de naissance, ni tes données de carte. Le paiement des Éclats se fait sur la page de <strong>Stripe</strong>, qui reçoit seule ta carte (ou Apple Pay, Google Pay) et l’adresse e-mail que tu y saisis pour le reçu, selon <a href="https://stripe.com/fr/privacy" rel="noopener">sa politique de confidentialité</a>. Si ton compte n’a pas encore d’adresse e-mail, nous utilisons une seule fois l’adresse saisie chez Stripe pour t’envoyer la confirmation de commande, sans la garder.</p>
+<!-- [/mails] -->
 <p><strong>Pendant une partie en ligne</strong>, le serveur reçoit en direct ce qu’il faut pour faire jouer tout le monde ensemble (position, tirs, pseudo, équipement visible). Ces informations ne sont pas conservées après la partie.</p>
 <p><strong>Le Front</strong> (la guerre de territoires) utilise un identifiant aléatoire créé par ton navigateur, sans lien avec ton identité, avec ton camp et tes points de saison.</p>
 <p><strong>Sur ton appareil</strong>, le jeu utilise le stockage local du navigateur pour tes réglages, ta progression, ton identifiant d’invité et, si tu es connecté, ton jeton de session. Il n’utilise pas de cookie, sauf la marque de bannissement décrite plus haut, posée seulement après un bannissement total. Tu peux tout effacer depuis les réglages de ton navigateur.</p>
 
 <h2>3. Base légale</h2>
 <p>Le compte est le service que tu demandes en le créant : nous traitons ces données pour te le fournir (article 6.1.b du RGPD). La limitation des abus, la modération des invités, les bannissements et les statistiques de partie (l’équilibre du jeu) reposent sur notre intérêt légitime à protéger le jeu et ses joueurs (article 6.1.f). Les achats sont traités pour exécuter la vente (article 6.1.b) ; le journal des paiements est gardé pour respecter nos obligations comptables (article 6.1.c).</p>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<p>Les e-mails liés à ton compte et à tes achats (bienvenue, confirmation de commande, FRONT+, remboursement) font partie du service et de la vente : ils sont envoyés pour te les fournir (article 6.1.b). Les nouvelles du front par e-mail reposent sur ton <strong>consentement</strong> (article 6.1.a du RGPD et article L34-5 du Code des postes et des communications électroniques) : tu le donnes en cochant une case qui n’est jamais cochée d’avance, et tu peux le retirer à tout moment, aussi simplement, sans que cela change rien à ton compte.</p>
+<!-- [/mails] -->
 <!-- [visites] texte proposé (statistiques de visites), à valider par le propriétaire avant publication -->
 <p>Les statistiques de visites du site reposent sur notre intérêt légitime à connaître la fréquentation du site pour l’améliorer (article 6.1.f). Elles sont faites par notre propre serveur, servent uniquement à produire des statistiques anonymes pour l’éditeur, ne sont recoupées avec aucune autre donnée (ni ton compte, ni tes parties) et ne sont transmises à personne : cette mesure est conçue pour respecter les conditions que la CNIL fixe pour la mesure d’audience dispensée de consentement. Tu peux t’y opposer à tout moment en activant « Do Not Track » ou « Global Privacy Control » dans ton navigateur : plus rien n’est alors envoyé.</p>
 <!-- [/visites] -->
 
 <h2>4. La connexion avec Google</h2>
-<p>Le service de connexion de Google (<code>accounts.google.com</code>) n’est chargé que lorsque tu ouvres le panneau Compte. Google sait alors que tu te connectes à FRONT ZÉRO et peut utiliser ses propres cookies, selon <a href="https://policies.google.com/privacy" rel="noopener">sa politique de confidentialité</a>. Google transmet au jeu un jeton signé qui contient notamment ton identifiant, ton e-mail, ton nom et ta photo : notre serveur vérifie ce jeton, en garde uniquement l’empreinte de l’identifiant et oublie tout le reste aussitôt.</p>
+<p>Le service de connexion de Google (<code>accounts.google.com</code>) n’est chargé que lorsque tu ouvres le panneau Compte. Google sait alors que tu te connectes à FRONT ZÉRO et peut utiliser ses propres cookies, selon <a href="https://policies.google.com/privacy" rel="noopener">sa politique de confidentialité</a>. Google transmet au jeu un jeton signé qui contient notamment ton identifiant, ton e-mail, ton nom et ta photo : notre serveur vérifie ce jeton, en garde l’empreinte de l’identifiant et ton adresse e-mail (seulement si Google indique qu’elle est vérifiée), et oublie aussitôt ton nom et ta photo. Si ton compte existait avant l’arrivée des e-mails, ton adresse est enregistrée à ta prochaine connexion avec Google, ou plus tôt si tu le demandes depuis le panneau Compte (« Ajouter mon adresse Google maintenant »).</p>
+<!-- [mails] fin de paragraphe modifiée : adresse e-mail gardée -->
 
 <h2>5. Où sont les données</h2>
 <ul>
@@ -104,8 +118,11 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <li><strong>Pages du jeu</strong> : GitHub Pages (GitHub, Inc.). Comme tout hébergeur web, GitHub reçoit ton adresse IP quand tu ouvres les pages.</li>
 <li><strong>Connexion</strong> : Google.</li>
 <li><strong>Paiement</strong> : Stripe (Stripe Payments Europe, Ltd., Irlande).</li>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<li><strong>Envoi des e-mails</strong> : OVHcloud (OVH SAS, Roubaix, France), qui héberge la boîte <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> et transmet nos e-mails depuis ses serveurs en France (Union européenne). OVHcloud agit pour notre compte et ne reçoit que ce qu’il faut pour remettre chaque e-mail (ton adresse et le contenu de l’e-mail). Les images des e-mails viennent du site du jeu ; aucun pixel de suivi, rien ne sert à savoir si tu as ouvert un e-mail. Les liens des e-mails portent une étiquette de campagne (par exemple <code>utm_campaign=welcome</code>), comptée dans les statistiques de visites sans lien avec ton compte ni ton adresse.</li>
+<!-- [/mails] -->
 </ul>
-<p>Ces sociétés sont établies aux États-Unis. Quand des données y sont transférées, c’est dans le cadre des garanties qu’elles proposent (cadre de protection des données UE–États-Unis ou clauses contractuelles types de la Commission européenne).</p>
+<p>Hormis OVHcloud (France), ces sociétés sont établies aux États-Unis. Quand des données y sont transférées, c’est dans le cadre des garanties qu’elles proposent (cadre de protection des données UE–États-Unis ou clauses contractuelles types de la Commission européenne).</p>
 
 <h2>6. Combien de temps</h2>
 <ul>
@@ -120,6 +137,9 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <li>Statistiques de visites du site : le détail des visites, 14 jours ; des totaux par jour, sans donnée par personne, 25 mois.</li>
 <!-- [/visites] -->
 <li>Achats d’Éclats : avec le compte ; le journal des paiements, 10 ans (obligations comptables).</li>
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<li>Adresse e-mail et choix pour les nouvelles : avec le compte, effacés à sa suppression. E-mails en attente : jusqu’à l’envoi, 7 jours au plus. Marques « déjà envoyé » (sans adresse) : 400 jours.</li>
+<!-- [/mails] -->
 </ul>
 
 <h2>7. Tes droits</h2>
@@ -131,6 +151,9 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <!-- [visites] texte proposé (statistiques de visites), à valider par le propriétaire avant publication -->
 <li><strong>Statistiques de visites</strong> : active « Do Not Track » ou « Global Privacy Control » dans ton navigateur pour ne plus être compté. Comme rien ne relie une visite à ton nom, à ton compte ou à ton appareil d’un jour à l’autre, nous ne pouvons pas retrouver tes visites passées pour te les donner ou les effacer : elles disparaissent d’elles-mêmes au bout de 14 jours.</li>
 <!-- [/visites] -->
+<!-- [mails] texte proposé (e-mails aux joueurs), à valider par le propriétaire avant publication -->
+<li><strong>E-mails</strong> : pour ne plus recevoir les nouvelles du front, clique sur « Se désinscrire en un clic » en bas de n’importe lequel de ces e-mails (sans te connecter), décoche la case dans le panneau Compte, ou écris à <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>. Les e-mails liés à ton compte et à tes achats s’arrêtent quand tu supprimes ton compte, ce qui efface aussi ton adresse. « Télécharger mes données » contient ton adresse et ton choix pour les nouvelles.</li>
+<!-- [/mails] -->
 <li><strong>Réclamation</strong> : tu peux saisir la CNIL (<a href="https://www.cnil.fr" rel="noopener">cnil.fr</a>).</li>
 </ul>
 
@@ -138,7 +161,8 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <p>Le jeu peut se jouer sans compte, à tout âge. Créer un compte passe par un compte Google, avec l’âge minimum que Google fixe dans chaque pays. <strong>En France, si tu as moins de 15 ans, il faut l’accord d’un parent</strong> (ou d’un autre titulaire de l’autorité parentale) avant de créer un compte. Un parent peut demander la suppression du compte de son enfant par le <a href="mentions-legales.html#contact">formulaire de contact</a>, ou la faire lui-même depuis le jeu.</p>
 
 <h2>9. Sécurité</h2>
-<p>Les échanges avec le serveur sont chiffrés (HTTPS et WSS). Les jetons de session sont des nombres aléatoires de 256 bits dont le serveur ne garde que l’empreinte. Chaque compte est enregistré dans son propre fichier, écrit de façon atomique. Le jeu ne voit jamais tes données de carte : elles restent chez Stripe.</p>
+<p>Les échanges avec le serveur sont chiffrés (HTTPS et WSS). Les jetons de session sont des nombres aléatoires de 256 bits dont le serveur ne garde que l’empreinte. Chaque compte est enregistré dans son propre fichier, écrit de façon atomique. Le jeu ne voit jamais tes données de carte : elles restent chez Stripe. Ton adresse e-mail est chiffrée sur le disque (AES-256-GCM) et n’apparaît jamais dans les journaux du serveur ; les e-mails partent par une connexion chiffrée (TLS) vers OVHcloud.</p>
+<!-- [mails] dernière phrase ajoutée -->
 
 <h2>10. Modifications</h2>
 <p>Si cette politique change, la date en haut de page change aussi. Un changement important sera annoncé dans le jeu.</p>
@@ -152,7 +176,10 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <div class="box">
 <ul>
 <li>You can play <strong>without an account</strong>. Your progress then stays in your browser; for online matches the server keeps only what moderation needs (a random guest id, your nickname, an address fingerprint; see the table).</li>
-<li>With an account (sign-in with Google), we keep <strong>a nickname, your game progress and a fingerprint of your Google account id</strong>. Never your email address, your name or your picture.</li>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<li>With an account (sign-in with Google), we keep <strong>a nickname, your game progress, a fingerprint of your Google account id and your Google email address</strong> (encrypted), to write to you about your account and your purchases. Never your name or your picture.</li>
+<li><strong>News from the front by email</strong> (seasons, new features): only if you tick the box for it, never ticked in advance; at most one email a week; unsubscribe in one click at the bottom of each of those emails or in the Account panel.</li>
+<!-- [/mails] -->
 <li>In the game, the Account panel lets you <strong>download your data</strong> or <strong>delete your account</strong> at any time.</li>
 <!-- [visites] proposed text (site visit statistics), to be approved by the owner before release -->
 <li>No advertising, no sale of data, no audience-measurement tool from another company: we count the site’s visits ourselves, <strong>without cookies</strong> and without keeping your IP address (see the table).</li>
@@ -172,6 +199,11 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Progress: credits, experience, weapons, outfits and equipment owned or selected, attachments, finishes, per-weapon statistics</td><td>To give you your progress on every device</td><td>As long as the account exists</td></tr>
 <tr><td>Dates of creation, last update and last sign-in</td><td>Running the account, removing abandoned accounts</td><td>As long as the account exists</td></tr>
 <tr><td>Sign-in sessions (the server keeps only the SHA-256 fingerprint of the token; the token itself stays in your browser)</td><td>Staying signed in without going through Google again</td><td>90 days at most</td></tr>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<tr><td>The email address of your Google account, only if Google says it is verified (received when the account is created or, for an older account, at your next sign-in with Google), encrypted on the server’s disk (AES-256-GCM); the language of your emails; the date we received it</td><td>Sending you the emails about your account and your purchases: welcome, order confirmation (Éclats, officer’s commission), FRONT+ (activation, renewal, cancellation, end), refund. Never sold, passed only to our sending provider, never shown to administrators; the server’s logs keep only a fingerprint of it</td><td>As long as the account exists; erased at once when the account is deleted (by you, by an administrator or automatically after 3 years without sign-in)</td></tr>
+<tr><td>Your choice about news from the front by email: yes or no, date and exact version of the text of the box you ticked, where you ticked it (account creation or Account panel), unsubscribe date; a random unsubscribe token; the date of the last news email and the list of news already sent; whether your mailbox refused your address</td><td>Writing to you only if you asked, at most once a week, never between 9 pm and 9 am (Paris time) nor if you played in the last 3 days; never sending the same news twice; proving your consent; letting you unsubscribe in one click without signing in</td><td>As long as the account exists; erased with the account</td></tr>
+<tr><td>Emails waiting to be sent: the type of email, the language, what it contains (for example the item, amount and reference of an order); for a purchase made by an account that has no address yet, the address entered at Stripe for the receipt, encrypted. To avoid duplicates: an “already sent” mark (type of email and random id of the account or payment, no address)</td><td>Sending each email exactly once, even if the server restarts or the sending provider is briefly unavailable</td><td>Until sent, 7 days at most; the address entered at Stripe serves only that email and is erased once it is sent; “already sent” marks: 400 days</td></tr>
+<!-- [/mails] -->
 <tr><td>IP address</td><td>Limiting abuse (number of requests, of accounts created)</td><td>Held in memory only, for a few minutes (24 h for the account-creation limit); never written by the game</td></tr>
 <tr><td>Fingerprint of IP addresses (signed-in account)</td><td>Enforcing a total ban decided by an administrator (blocking the addresses of an account banned for cheating or abuse)</td><td>The last 6 addresses of an account, kept 30 days as a salted hash (never the address itself); deleted with the account; used only for a total ban</td></tr>
 <tr><td>Bug report (optional, « Report a bug » form): category, your text, the steps you describe, a screenshot of the game if you choose to attach one, and what the form shows you before sending (game version, map and mode in a match, screen size, device type, browser family, graphics quality, frames per second, ping, language, the last console errors without full addresses); your nickname if you are signed in. Do not write personal information in it</td><td>Finding and fixing the problem, and answering you in “My account” if you are signed in</td><td>90 days, then deleted automatically; detached from your account if you delete it; read only by the game’s owner, the administrators they named and the developer who fixes the game; deleted earlier on request through the contact form</td></tr>
@@ -186,19 +218,25 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <tr><td>Éclats purchases (signed-in account): pack, number of Éclats, amount, date, Stripe payment session id, real or test payment, date and version of the Terms of Sale accepted; your Éclats balance, the premium items obtained and the history of these changes (purchases, rewards, amounts taken back after a refund)</td><td>Delivering what you buy, once, and keeping it on all your devices; proving your consent to the Terms of Sale and your waiver of the right of withdrawal; handling a refund or a dispute</td><td>As long as the account exists; the log of payments and operations (random account id, no nickname or name) is kept <strong>10 years</strong> for the publisher’s accounting obligations, even after the account is deleted</td></tr>
 </tbody>
 </table></div>
-<p>We do <strong>not</strong> record your email address, your name, your picture, your plain Google account id, your date of birth, or your card details. Éclats are paid on <strong>Stripe</strong>’s page, which alone receives your card (or Apple Pay, Google Pay) and the email address you enter there for the receipt, under <a href="https://stripe.com/privacy" rel="noopener">its privacy policy</a>.</p>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<p>We do <strong>not</strong> record your name, your picture, your plain Google account id, your date of birth, or your card details. Éclats are paid on <strong>Stripe</strong>’s page, which alone receives your card (or Apple Pay, Google Pay) and the email address you enter there for the receipt, under <a href="https://stripe.com/privacy" rel="noopener">its privacy policy</a>. If your account has no email address yet, we use the address you entered at Stripe once, to send you the order confirmation, without keeping it.</p>
+<!-- [/mails] -->
 <p><strong>During an online match</strong>, the server receives live what it needs to let everyone play together (position, shots, nickname, visible equipment). This is not kept after the match.</p>
 <p><strong>The Front</strong> (the territory war) uses a random identifier made by your browser, not linked to your identity, together with your side and season points.</p>
 <p><strong>On your device</strong>, the game uses the browser’s local storage for your settings, your progress, your guest id and, when signed in, your session token. It uses no cookie, except the ban mark described above, set only after a total ban. You can clear it all from your browser settings.</p>
 
 <h2>3. Legal basis</h2>
 <p>The account is the service you ask for when you create it: we process this data to provide it (Article 6(1)(b) GDPR). Abuse limits, the moderation of guests, bans and match statistics (game balance) rest on our legitimate interest in protecting the game and its players (Article 6(1)(f)). Purchases are processed to perform the sale (Article 6(1)(b)); the payment log is kept to meet our accounting obligations (Article 6(1)(c)).</p>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<p>Emails about your account and your purchases (welcome, order confirmation, FRONT+, refund) are part of the service and of the sale: they are sent to provide them (Article 6(1)(b)). News from the front by email rests on your <strong>consent</strong> (Article 6(1)(a) GDPR and Article L34-5 of the French Post and Electronic Communications Code): you give it by ticking a box that is never ticked in advance, and you can withdraw it at any time, just as easily, without any effect on your account.</p>
+<!-- [/mails] -->
 <!-- [visites] proposed text (site visit statistics), to be approved by the owner before release -->
 <p>Site visit statistics rest on our legitimate interest in knowing how the site is visited in order to improve it (Article 6(1)(f)). They are made by our own server, only produce anonymous statistics for the publisher, are not combined with any other data (neither your account nor your matches) and are passed to no one: this measurement is designed to meet the conditions the CNIL (the French data protection authority) sets for audience measurement exempt from consent. You can object at any time by turning on « Do Not Track » or « Global Privacy Control » in your browser: nothing is sent any more.</p>
 <!-- [/visites] -->
 
 <h2>4. Signing in with Google</h2>
-<p>Google’s sign-in service (<code>accounts.google.com</code>) is only loaded when you open the Account panel. Google then knows you are signing in to FRONT ZÉRO and may use its own cookies, under <a href="https://policies.google.com/privacy" rel="noopener">its privacy policy</a>. Google hands the game a signed token that includes your account id, email, name and picture: our server checks the token, keeps only the fingerprint of the id and forgets the rest straight away.</p>
+<p>Google’s sign-in service (<code>accounts.google.com</code>) is only loaded when you open the Account panel. Google then knows you are signing in to FRONT ZÉRO and may use its own cookies, under <a href="https://policies.google.com/privacy" rel="noopener">its privacy policy</a>. Google hands the game a signed token that includes your account id, email, name and picture: our server checks the token, keeps the fingerprint of the id and your email address (only if Google says it is verified), and forgets your name and picture straight away. If your account existed before emails were introduced, your address is recorded at your next sign-in with Google, or sooner if you ask for it in the Account panel (“Add my Google address now”).</p>
+<!-- [mails] end of paragraph changed: email address kept -->
 
 <h2>5. Where the data is</h2>
 <ul>
@@ -206,8 +244,11 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <li><strong>Game pages</strong>: GitHub Pages (GitHub, Inc.). Like any web host, GitHub receives your IP address when you open the pages.</li>
 <li><strong>Sign-in</strong>: Google.</li>
 <li><strong>Payment</strong>: Stripe (Stripe Payments Europe, Ltd., Ireland).</li>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<li><strong>Sending emails</strong>: OVHcloud (OVH SAS, Roubaix, France), which hosts the <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> mailbox and sends our emails from its servers in France (European Union). OVHcloud acts on our behalf and receives only what it needs to deliver each email (your address and the email’s content). The images in the emails come from the game’s site; no tracking pixel, nothing tells us whether you opened an email. Links in the emails carry a campaign tag (for example <code>utm_campaign=welcome</code>), counted in the visit statistics with no link to your account or address.</li>
+<!-- [/mails] -->
 </ul>
-<p>These companies are based in the United States. Where data is transferred there, it is under the safeguards they offer (EU–US Data Privacy Framework or the European Commission’s standard contractual clauses).</p>
+<p>Apart from OVHcloud (France), these companies are based in the United States. Where data is transferred there, it is under the safeguards they offer (EU–US Data Privacy Framework or the European Commission’s standard contractual clauses).</p>
 
 <h2>6. How long</h2>
 <ul>
@@ -222,6 +263,9 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <li>Site visit statistics: the detail of visits, 14 days; daily totals, with no data about any person, 25 months.</li>
 <!-- [/visites] -->
 <li>Éclats purchases: with the account; the payment log, 10 years (accounting obligations).</li>
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<li>Email address and news choice: with the account, erased when it is deleted. Emails waiting to be sent: until sent, 7 days at most. “Already sent” marks (no address): 400 days.</li>
+<!-- [/mails] -->
 </ul>
 
 <h2>7. Your rights</h2>
@@ -233,6 +277,9 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <!-- [visites] proposed text (site visit statistics), to be approved by the owner before release -->
 <li><strong>Visit statistics</strong>: turn on « Do Not Track » or « Global Privacy Control » in your browser to stop being counted. As nothing links a visit to your name, your account or your device from one day to the next, we cannot find your past visits to give them to you or erase them: they disappear on their own after 14 days.</li>
 <!-- [/visites] -->
+<!-- [mails] proposed text (emails to players), to be approved by the owner before release -->
+<li><strong>Emails</strong>: to stop getting news from the front, click “Unsubscribe in one click” at the bottom of any of those emails (no sign-in needed), untick the box in the Account panel, or write to <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>. Emails about your account and your purchases stop when you delete your account, which also erases your address. “Download my data” includes your address and your news choice.</li>
+<!-- [/mails] -->
 <li><strong>Complaints</strong>: you may contact your data protection authority (in France, the CNIL: <a href="https://www.cnil.fr" rel="noopener">cnil.fr</a>).</li>
 </ul>
 
@@ -240,7 +287,8 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <p>The game can be played without an account, at any age. Creating an account requires a Google account, with the minimum age Google sets in each country. <strong>In France, if you are under 15, a parent (or another holder of parental authority) must agree</strong> before you create an account. A parent can ask for their child’s account to be deleted through the <a href="mentions-legales.html#contact">contact form</a>, or delete it from the game.</p>
 
 <h2>9. Security</h2>
-<p>Traffic with the server is encrypted (HTTPS and WSS). Session tokens are 256-bit random numbers of which the server keeps only a fingerprint. Each account is saved in its own file, written atomically. The game never sees your card details: they stay with Stripe.</p>
+<p>Traffic with the server is encrypted (HTTPS and WSS). Session tokens are 256-bit random numbers of which the server keeps only a fingerprint. Each account is saved in its own file, written atomically. The game never sees your card details: they stay with Stripe. Your email address is encrypted on disk (AES-256-GCM) and never appears in the server’s logs; emails leave over an encrypted connection (TLS) to OVHcloud.</p>
+<!-- [mails] last sentence added -->
 
 <h2>10. Changes</h2>
 <p>If this policy changes, the date at the top changes too. Any important change will be announced in the game.</p>

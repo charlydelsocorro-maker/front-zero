@@ -24,7 +24,8 @@
      (one of the granted titles, or absent). Both live only here: PUT /api/me strips what is not granted, the game server checks meta.ex.
    [paiement-reel] wallet: the Éclats wallet. v: 2 = the server wallet (wallet-server.js: balance, ledger, premium items owned, consents), the only
      authority for a signed-in account; without v (older record): { ec, bought } (Éclats credited by payments and admins), migrated at its first touch.
-   Never stored: email, name, picture, the raw Google id, raw session tokens (only their SHA-256).
+   Never stored here: email, name, picture, the raw Google id, raw session tokens (only their SHA-256). [mails] When the mail system is on,
+     mail-server.js keeps the account's Google address apart (<dir>/mail/contacts, encrypted) and forgets it through onRemove (deletion, purge).
    Sessions: 32 random bytes (base64url) given to the client once; 90 days; a session used more than 7 days after it was made is
    replaced by a new one (the old one keeps working 60 s for requests already on their way); at most 8 per account.
    Memory: the indexes (Google hash, pseudo, session hashes) for every account, full records only for the last 256 used. */
@@ -267,8 +268,10 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     const w = writing.get(id); if (w) await w.catch(() => {});
     await fsp.rm(fileOf(id), { force: true });
     fsyncDirSync(accDir);
+    for (const f of removeHooks) { try { f(id); } catch (e) { console.error('[accounts] removal hook:', e && e.message); } }       // [mails] mail-server.js forgets the address
     return true;
   }
+  const removeHooks = new Set();       // [mails] onRemove(fn): fn(id) after an account is deleted (by its owner, an admin or the 3-year purge)
   /** Admin (admin-server.js): sets or clears (null) the account's ban. -> { rec, saved } or null (no such account). */
   function setBan(id, ban) {
     const rec = get(id); if (!rec) return null;
@@ -413,6 +416,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
     get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj, ipHash, noteIp, recentIps,
     setWalletHooks, walletTx, ownsPremium,       // [paiement-reel]
+    onRemove: f => { if (typeof f === 'function') removeHooks.add(f); return () => removeHooks.delete(f); },       // [mails]
     exclOf, hasExcl, titleOf, titlesOf, exclList, setTitle, metaOf: id => { const m = typeof id === 'string' ? meta.get(id) : null; return m && !gone.has(id) ? { pseudo: m.pseudo, av: m.av, ban: banLive(m.ban, now()), ti: titleOf(id) } : null; },       // [front-classement]
     get pendingWrites() { return pending.size + writing.size; },
   };

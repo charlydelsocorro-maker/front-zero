@@ -176,7 +176,7 @@ function createAccounts(api = {}) {
     b.n = Math.min(cap, b.n + (t - b.at) / 1000 * rate); b.at = t;
     if (b.n < 1) return false; b.n -= 1; return true;
   }
-  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3], live: [0.5, 10], adm: [5, 30] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };
+  const allow = (ip, kind) => { const [rate, cap] = { auth: [0.1, 6], write: [0.5, 10], read: [1, 12], contact: [1 / 120, 3], live: [0.5, 10], adm: [5, 30], mail: [0.5, 10] }[kind]; return bucket(byIp, kind + '|' + ip, rate, cap); };       // [mails] « mail »: the e-mail routes' own bucket, so they never take a token from the game's reads and writes
   const allowAcct = id => { const t = now(); let e = byAcct.get(id); if (!e) byAcct.set(id, e = { n: 6, at: t }); e.n = Math.min(6, e.n + (t - e.at) / 1000 * 0.5); e.at = t; if (e.n < 1) return false; e.n -= 1; return true; };
 
   function originOk(req) {
@@ -204,10 +204,11 @@ function createAccounts(api = {}) {
   /** -> true when the request was one of ours (answered or being answered). */
   function http(req, res) {
     const url = String(req.url || '');
-    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars') && !url.startsWith('/api/bans/') && !url.startsWith('/api/front/rank') && !url.startsWith('/api/front/link') && !url.startsWith('/api/titles')) return false;
+    if (url.startsWith('/mail/')) { if (!Mail) return false; const mip = (TRUST_PROXY ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || (req.socket && req.socket.remoteAddress) || '?'; return Mail.page(req, res, mip, allow); }       // [mails] the unsubscribe page (a top-level page or a mail app's one-click POST: no Origin check)
+    if (!url.startsWith('/api/auth/') && !url.startsWith('/api/me') && !url.startsWith('/api/account') && !url.startsWith('/api/contact') && !url.startsWith('/api/admin/') && !url.startsWith('/api/pay/') && !url.startsWith('/api/avatars') && !url.startsWith('/api/bans/') && !url.startsWith('/api/front/rank') && !url.startsWith('/api/front/link') && !url.startsWith('/api/titles') && !url.startsWith('/api/mail/')) return false;
     let u; try { u = new URL(url, 'http://x'); } catch { return false; }
     const route = u.pathname;
-    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/me/titles', '/api/account', '/api/account/export', '/api/contact', '/api/avatars', '/api/bans/check', '/api/front/rank', '/api/front/rank/me', '/api/front/link', '/api/titles'].includes(route)) {
+    if (!['/api/auth/google', '/api/auth/pseudo', '/api/auth/logout', '/api/me', '/api/me/live', '/api/me/titles', '/api/account', '/api/account/export', '/api/contact', '/api/avatars', '/api/bans/check', '/api/front/rank', '/api/front/rank/me', '/api/front/link', '/api/titles', '/api/me/mail', '/api/me/mail/google', '/api/mail/info'].includes(route)) {
       if (route !== '/api/me' && !route.startsWith('/api/auth/') && !route.startsWith('/api/account') && !route.startsWith('/api/admin/') && !route.startsWith('/api/pay/')) return false;       // e.g. /api/members or /api/contacts: not ours
     }
     const o = originOk(req);
@@ -229,6 +230,7 @@ function createAccounts(api = {}) {
       ...(Rank ? Rank.routes : null),       // [front-classement] /api/front/rank, /api/front/link, titles, /api/admin/front (front-rank.js)
       ...(Guests ? Guests.routes : null),       // [admin-live] /api/admin/guests, /api/admin/guest/*, /api/admin/bans (guest-admin.js)
       ...(Sales ? Sales.routes : null),       // [ventes] /api/admin/sales, /api/admin/sales/rate, /api/admin/sales/csv (sales-server.js, owners only)
+      ...(Mail ? Mail.routes : null),       // [mails] /api/mail/info, /api/me/mail, /api/me/mail/google, /api/admin/mail* (mail-server.js)
     };
     const r = routes[req.method + ' ' + route];
     if (!r) { const known = Object.keys(routes).filter(k => k.endsWith(' ' + route)).map(k => k.split(' ')[0]); req.resume(); end(known.length ? 405 : 404, { err: known.length ? 'method' : 'not_found' }, known.length ? { Allow: known.join(', ') + ', OPTIONS' } : null); return true; }
@@ -260,9 +262,12 @@ function createAccounts(api = {}) {
   /* ---------- [admin-live] guests (guest-admin.js): the players without an account, for the admins (INVITÉS). Without it: guests as before. ---------- */
   let Guests = null;
   if (store && Admin) { try { Guests = require('./guest-admin.js').createGuests({ env, store, now, bans: Bans, sockets: api.sockets, send: api.send, leave: api.leave, sendRoom: api.sendRoom, sendScore: api.sendScore, gate: Admin.gate, logAs: Admin.logAs, pseudoOf: Admin.pseudoOf, isAdmin: id => Admin.isAdmin(id), body, shape, allowAcct, writeAtomic }); } catch (e) { Guests = null; console.warn('[accounts] guests unavailable:', e.message); } }
+  /* ---------- [mails] player e-mails (mail-server.js; FZ_MAIL_PASS). Off or missing: no address kept, no mail, everything else as before. ---------- */
+  let Mail = null;
+  if (store) { try { Mail = require('./mail-server.js').createMail({ env, store, now, front: api.front, Admin, auth, withSession, body, shape, allowAcct }); } catch (e) { Mail = null; console.warn('[accounts] mails unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
-  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), isStaff: id => !!(Admin && Admin.isAdmin(id)), fetch: api.payFetch }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
+  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), isStaff: id => !!(Admin && Admin.isAdmin(id)), fetch: api.payFetch, mail: () => Mail /* [mails] */ }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
   /* ---------- [ventes] ADMIN › VENTES (sales-server.js, owners only): sales, Stripe fees, URSSAF estimate, totals, CSV. Without it: no tab. ---------- */
   let Sales = null;
   if (store && Admin) { try { Sales = require('./sales-server.js').createSales({ env, store, now, Admin, Pay, body, shape, allowAcct, writeAtomic }); } catch (e) { Sales = null; console.warn('[accounts] sales tab unavailable:', e.message); } }
@@ -281,9 +286,9 @@ function createAccounts(api = {}) {
     { const ban = banOfSub(sh); if (ban) return ctx.end(403, banned(ban)); }       // suspended account: no new session
     { const ib = ipBan(ctx.ip), mine = ib ? store.findBySub(sh) : null; if (ib && !(mine && Admin && Admin.isAdmin(mine))) return ctx.end(403, { v: 1, err: 'banned', until: ib.until, reason: '', ipban: 1 }); }       // [admin-live] an address of a total ban: only an admin's own Google identity signs in there
     const s = store.signIn(sh);
-    if (s) { try { store.noteIp(s.rec.id, ctx.ip); } catch { /* a nicety */ } await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
+    if (s) { try { store.noteIp(s.rec.id, ctx.ip); } catch { /* a nicety */ } try { if (Mail) Mail.onGoogle(s.rec.id, claims, ctx.req.headers['accept-language']); } catch (e) { console.error('[accounts] mail address:', e && e.message); } /* [mails] the verified Google address, kept only when mails are on */ await s.saved; return ctx.end(200, { v: 1, tok: s.session.tok, exp: s.session.exp, pseudo: s.rec.pseudo, rev: s.rec.rev }); }
     const ticket = crypto.randomBytes(32).toString('base64url'), exp = now() + 10 * 60e3;
-    tickets.set(sha256(ticket), { sh, exp });
+    tickets.set(sha256(ticket), { sh, exp, ...(Mail && Mail.capturing && claims.email_verified && claims.email ? { em: claims.email, lg: String(ctx.req.headers['accept-language'] || '').slice(0, 200) } : null) });       // [mails] em: in memory, for the account about to be made (10 min at most)
     return ctx.end(200, { v: 1, need: 'pseudo', ticket, exp });
   }
   function pseudoFree(ctx) {
@@ -314,6 +319,7 @@ function createAccounts(api = {}) {
     try { store.noteIp(r.rec.id, ctx.ip); } catch { /* a nicety */ }
     if (day && now() - day.at < 864e5) day.n++; else newPerIp.set(ctx.ip, { n: 1, at: now() });
     await r.saved;
+    try { if (Mail) Mail.signup(r.rec.id, tk.em || null, tk.lg || ctx.req.headers['accept-language']); } catch (e) { console.error('[accounts] welcome mail:', e && e.message); }       // [mails] address + one welcome mail (never blocks the account)
     return ctx.end(201, { v: 1, tok: r.session.tok, exp: r.session.exp, pseudo: r.rec.pseudo, rev: r.rec.rev });
   }
   function logout(ctx) {
@@ -409,6 +415,7 @@ function createAccounts(api = {}) {
         adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
       };
+      { const em = (() => { try { return Mail ? Mail.exportOf(rec.id) : null; } catch { return null; } })(); if (em) { out.email = em; out.not_stored = out.not_stored.filter(x => x !== 'email address'); } }       // [mails] the address and the news consent (mail-server.js)
       ctx.end(200, out, { 'Content-Disposition': `attachment; filename="front-zero-${rec.pseudo}.json"` });
     }, false);
   }
@@ -486,7 +493,7 @@ function createAccounts(api = {}) {
     const pk = store.peekSession(tok); if (!pk || store.banOf(pk.id) || !(Admin && Admin.isAdmin(pk.id))) return null;
     return pk.id;
   }
-  return { http, onJoinMsg, adminOf, exclOk, isExcl: id => !!EX && EX.isExclusive(id), excl: EX, rank: () => Rank, revoked, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, handlers: Guests ? Guests.handlers : {}, guests: Guests, sales: Sales, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (Sales) { try { await Sales.flush(); } catch { /* [ventes] a cache */ } } if (store) await store.close(); } };
+  return { http, onJoinMsg, adminOf, exclOk, isExcl: id => !!EX && EX.isExclusive(id), excl: EX, rank: () => Rank, revoked, isOwner: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), store, mode: auth.mode, checkProfile, isAdmin: id => !!(Admin && Admin.isAdmin(id)), admin: Admin, adjust: (id, ops, by) => (Admin && Admin.adjust ? Admin.adjust(id, ops, by) : null), wake, bans: Bans, handlers: Guests ? Guests.handlers : {}, guests: Guests, sales: Sales, get liveCount() { let n = 0; for (const s of waiting.values()) n += s.size; return n; }, close: async () => { clearInterval(sweep); clearInterval(liveSweep); for (const id of [...waiting.keys()]) wake(id); if (Sales) { try { await Sales.flush(); } catch { /* [ventes] a cache */ } } if (Mail) { try { await Mail.close(); } catch { /* [mails] the queue is saved at exit too */ } } if (store) await store.close(); }, mail: () => Mail };
 }
 
 module.exports = createAccounts;

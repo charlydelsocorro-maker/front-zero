@@ -107,7 +107,7 @@ function verifySig(raw, header, secret, nowMs, tolerance = 300) {
 /** The mode a key belongs to: 'test' | 'live' | 'off'. */
 const modeOf = key => (/^(sk|rk)_test_/.test(key) ? 'test' : /^(sk|rk)_live_/.test(key) ? 'live' : 'off');
 
-/** api: { env, store, now, shape, withSession, body, allowAcct, isAdmin, isStaff?, fetch? } */
+/** api: { env, store, now, shape, withSession, body, allowAcct, isAdmin, isStaff?, fetch?, mail? ([mails] () => mail-server.js or null) } */
 function createPay(api) {
   const { env, store, shape, withSession, body, allowAcct } = api, now = api.now || Date.now, fetchFn = api.fetch || globalThis.fetch;
   const isAdmin = api.isAdmin || (() => false);
@@ -129,9 +129,13 @@ function createPay(api) {
   /* [ventes] ADMIN › VENTES (sales-server.js) sets these: a failure there never touches a payment */
   const hooks = { sale: null, event: null };
   const tell = (k, ...a) => { const f = hooks[k]; if (typeof f !== 'function') return; try { f(...a); } catch (e) { console.error('[pay] sales hook', k, e && e.message); } };
+  /** [mails] A service mail (mail-server.js): never blocks nor breaks a payment. */
+  const mail = (kind, data) => { try { const M = typeof api.mail === 'function' ? api.mail() : null; if (M && M.on) M.event(kind, data); } catch (e) { console.error('[pay] mail', kind, e && e.message); } };
+  const refSeed = (pi, id) => (typeof pi === 'string' && pi ? pi : id);       // [mails] the order reference comes from the PaymentIntent (the refund knows only it)
+  const refOf = s => { try { return require('./mail-server.js').refOf(s); } catch { return ''; } };       // [mails] the order reference shown in the mails
   /* [front-plus] FRONT+, the monthly subscription (plus-server.js): its routes, its webhook events, its refunds. Without the file: FRONT+ « Bientôt disponible ». */
   let Plus = null;
-  if (W) { try { Plus = require('./plus-server.js').createPlus({ env, store, now, W, stripe, mode, canPay, CGV_VERSION, shape, withSession, body, allowAcct, payLog: log, tell, hideKeys, probeDelay: api.plusProbeDelay }); } catch (e) { Plus = null; console.error('[pay] FRONT+ unavailable:', e.message); } }
+  if (W) { try { Plus = require('./plus-server.js').createPlus({ env, store, now, W, stripe, mode, canPay, CGV_VERSION, shape, withSession, body, allowAcct, payLog: log, tell, hideKeys, probeDelay: api.plusProbeDelay, mail }); } catch (e) { Plus = null; console.error('[pay] FRONT+ unavailable:', e.message); } }       // [mails] passes mail() to FRONT+
 
   async function stripe(method, p, params) {
     if (mode === 'off' || typeof fetchFn !== 'function') return { ok: false, status: 0, j: { error: { message: 'payment off' } } };
@@ -162,6 +166,7 @@ function createPay(api) {
     const r = W ? W.credit(acc, e) : store.payCredit(acc, e);
     if (!r) return { err: 'account' };
     if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: p.id, ec, cents: p.cents, test: !cs.livemode, via }); console.log(`[pay] +${ec} Éclats (${p.id}, ${mode}) via ${via}`); tell('sale', { acc, sid: cs.id, pi: e.pi, at: r.entry.at, cents: p.cents, test: !cs.livemode }); }       // [ventes]
+    if (!r.dup) mail('order', { acc, key: cs.id, email: isObj(cs.customer_details) ? cs.customer_details.email : null, item: 'pack', ec, base: Math.floor(Number(md.base)) || ec, offered: Math.max(0, Math.floor(Number(md.offered)) || 0), first: String(md.first) === '1', cents: p.cents, at: r.entry.at, ref: refOf(refSeed(e.pi, cs.id)), sref: e.pi || cs.id, cgv: md.cgv || CGV_VERSION, consentAt: Date.parse(md.consent_at) || r.entry.at });       // [mails]
     return r;
   }
   /** [passe-799] A paid session of the commission (checked like a pack: paid, same mode, same account, amount and currency). -> as credit() */
@@ -173,6 +178,7 @@ function createPay(api) {
     const r = W.grantPaid(acc, { sid: cs.id, item, cents, test: !cs.livemode, at: now(), pi: typeof cs.payment_intent === 'string' ? cs.payment_intent : undefined, via });
     if (!r) return { err: 'account' };
     if (!r.dup) { log({ at: r.entry.at, acc, sid: cs.id, pack: item, item, ec: 0, cents, test: !cs.livemode, via }); console.log(`[pay] ${item} paid in euros (${mode}) via ${via}${r.already ? ': ALREADY OWNED, refund this payment by hand in Stripe' : ''}`); tell('sale', { acc, sid: cs.id, pi: typeof cs.payment_intent === 'string' ? cs.payment_intent : undefined, at: r.entry.at, cents, test: !cs.livemode }); }       // [ventes]
+    if (!r.dup && !r.already) { const pi = typeof cs.payment_intent === 'string' ? cs.payment_intent : ''; mail('order', { acc, key: cs.id, email: isObj(cs.customer_details) ? cs.customer_details.email : null, item: 'pass', seasonId: season, cents, at: r.entry.at, ref: refOf(refSeed(pi, cs.id)), sref: pi || cs.id, cgv: md.cgv || CGV_VERSION, consentAt: Date.parse(md.consent_at) || r.entry.at }); }       // [mails] (already owned: refunded by hand, no « obtained » mail)
     return r;
   }
 
@@ -287,6 +293,7 @@ function createPay(api) {
     if (r && r.saved) await r.saved;
     if (r && r.ok && !r.dup) console.log(`[pay] ${item ? (back ? 'dispute won: commission given back' : why + ': commission taken back') : back ? 'dispute won: Éclats given back' : why + ': Éclats taken back'} (${item || o.md.pack || '?'}, ${mode})`);
     else if (r && r.err) console.warn('[pay]', why, 'not applied:', r.err, obj.id);
+    if (r && r.ok && !r.dup && why === 'refund') mail('refund', { acc: o.acc, key: o.pi, email: (isObj(obj.billing_details) && obj.billing_details.email) || obj.receipt_email || null, what: item ? 'pass' : 'pack', ec: Math.floor(Number(o.md.ec)) || 0, base: Math.floor(Number(o.md.base)) || 0, cents: Math.floor(Number(obj.amount_refunded)) || 0, at: now(), taken: Math.floor(Number(r.taken)) || 0, debt: Math.floor(Number(r.debt)) || 0, ref: refOf(o.pi), sref: o.pi });       // [mails] refunds only (a dispute is the bank's business)
     return 200;
   }
 
