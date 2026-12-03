@@ -20,7 +20,15 @@
      server -> {t:'front', op:'me', me}                   identity, side, season contribution, switch rules
      server -> {t:'front', op:'rule', map, rule, obj, dmg} at a match start (and to a late joiner): this match's special rule and damage
      server -> {t:'front', op:'match', ...}               after the match: what it did to the front for this player
-   HTTP: GET /api/front (public state, cached 2 s, CORS, rate-limited), POST /api/front/me (text/plain JSON body {id, sig?, side?, sw?}). */
+   HTTP: GET /api/front (public state, cached 2 s, CORS, rate-limited), POST /api/front/me (text/plain JSON body {id, sig?, side?, sw?}).
+   [front-direct] The front is its own online mode (the owner, 2/12): only the FRONT LINE can be played. For a side, a territory is 'attack'
+   (enemy or neutral, touching one of its territories, never a capital) or 'defend' (its own, touching the enemy); everything else is locked
+   (behind the lines, out of reach, the capitals). A click in the war room sends {t:'fq', map}: the player's side (its signed identity) must be
+   able to play that territory, else 'front_locked'; it joins the running front match of that territory that has a seat for its side and started
+   recently enough for it to count, or creates one (TDM, the two sides are the two teams, bots fill to 6 v 6, 10 min, starts at once, no lobby,
+   no end vote, never listed). An online match on a territory that is not on the player's front line gives no front points (why 'locked').
+   Additions: welcome.fq = 1 and op 'me'.fq = 1; client -> {t:'fq', map, name, cls?, bc?}; server -> {t:'front', op:'fx', map, side, rel, code, ...}
+   (or an error: front_locked | front_side | front_identity | front_map); GET /api/front: line = 1 and terr[].pl (the sides that can play it). */
 
 const crypto = require('crypto');
 const { createStore, memoryStore } = require('./front-store.js');
@@ -60,6 +68,10 @@ const R = {
   heat: { perFlip: 40, halfLifeH: 72, d1: 60, d2: 160 },               // war damage: control units moved + flips, half-life 3 days
   switchCooldownMs: 48 * H, switchLockMs: WEEK, newIdsPerIpDay: 6,
   rewardMin: 60, objectives: 2,
+  /* [front-direct] the front's own matches: Team deathmatch (no setup sent by a client, joinable at any time, every map), 12 soldiers = 6 v 6
+     (the two sides; at most 6 humans per side, bots for the rest), 10 minutes (the 2-minute minimum and the presence rule fit), newcomers only
+     during the first 40 % of a match (so they are present for over half of it and count), lockAll: off the front line, no online match counts. */
+  fx: { mode: 'tdm', size: 12, side: 6, ms: 600e3, join: 0.4, lockAll: true },
 };
 const RULE_IDS = ['fog', 'dark', 'respawn', 'ammo'];
 const TWISTS = ['revanche', 'brulee', 'inverse'];
@@ -125,6 +137,7 @@ function freshState(t, cfg, prev) {
     tot: { A: 0, B: 0 }, h24: [], hourAt: Math.floor(t / H) * H, pop: 0, ctr: { A: t, B: t },
     players: prev ? prev.players : {}, ev: [], hist: prev ? prev.hist : [],
     acct: prev && prev.acct ? prev.acct : {}, rx: prev && prev.rx ? prev.rx : {}, fame: prev && Array.isArray(prev.fame) ? prev.fame : [],       // [front-classement] links, ranking exclusions, hall of fame: kept across seasons
+    ...(prev && prev.lc ? { lc: prev.lc } : null),       // [reset-lancement] the launch calendar (front-launch.js): kept across seasons
   };
   rollWeek(st, t);
   pushEv(st, { t, k: 'season', season: s.id, twist });
@@ -139,6 +152,14 @@ function relation(st, side, map) {
   if (tr.cap) return null;
   for (const n of ADJ[map]) if (st.terr[n].own === side) return 'attack';
   return null;
+}
+/** [front-direct] The front line of a side: 'attack' (relation 'attack'), 'defend' (its own territory that the enemy can attack: touching the
+    enemy, never a capital) or null (locked). Only these territories can be played (front matches, points). Same rule in front-ui.js (frontLine). */
+function playable(st, side, map) {
+  if (!isSide(side) || !st.terr[map]) return null;
+  const rel = relation(st, side, map);
+  if (rel === 'attack') return 'attack';
+  return rel === 'own' && relation(st, other(side), map) === 'attack' ? 'defend' : null;
 }
 const kOf = st => R.k0 * Math.pow(Math.max(1, (st.pop || 0) / 2), R.kExp);
 function contested(tr, t) {
@@ -297,6 +318,8 @@ function publicView(st, t) {
     if (contested(tr, t)) o.c = 1;
     const att = []; for (const s of ['A', 'B']) if (relation(st, s, id) === 'attack') att.push(s);
     if (att.length) o.att = att;
+    const pl = []; for (const s of ['A', 'B']) if (playable(st, s, id)) pl.push(s);       // [front-direct] the sides whose front line it is on
+    if (pl.length) o.pl = pl;
     const ob = st.off.find(x => x.map === id); if (ob) o.obj = ob.rule;
     return o;
   });
@@ -307,6 +330,7 @@ function publicView(st, t) {
     sides: { A: sideStat('A'), B: sideStat('B') }, terr, adj: ADJ, off: st.off, pop: st.pop,
     ev: st.ev.slice(-12), hist: st.hist.slice(-3).map(h => ({ id: h.id, n: h.n, end: h.end, winner: h.winner, A: h.A, B: h.B, ...(Array.isArray(h.pod) ? { pod: h.pod.map(podPublic) } : null) })),       // pod: the season's top 3 once granted (front-rank.js), never an account id
     rules: { flip: R.flip, objMult: R.objMult, botWeight: R.botWeight, cap: R.capHour },
+    line: 1, fx: { size: R.fx.size, side: R.fx.side, ms: R.fx.ms },       // [front-direct] terr[].pl is given (absent = nobody's front line); the front matches
   };
 }
 /** A podium entry as anybody may see it (front-rank.js writes h.pod): rank, pseudo, picture, side, points, title. */
@@ -335,6 +359,7 @@ function createFrontWar(api) {
   hookExit();
   const { rooms, ORIGINS, TRUST_PROXY, send, LIMITS } = api;
   const T = typeof api.T === 'function' ? api.T : (ms => ms);
+  const FXOK = typeof api.onCreate === 'function' && typeof api.onJoin === 'function' && typeof api.startMatch === 'function';       // [front-direct] an older server.js passes none of them: no front matches
   const env = process.env;
   /* [front-classement] the front's clock: the real time, plus a shift that only a test server can have (FZ_FRONT_CLOCK_SHIFT, ms, and the
      test-mode season close of front-rank.js, forceClose below). Never set on Render. */
@@ -343,6 +368,7 @@ function createFrontWar(api) {
   const now = () => baseNow() + shift;
   const days = clamp(Number(env.FZ_FRONT_DAYS) || (Number(env.FZ_FRONT_WEEKS) ? Number(env.FZ_FRONT_WEEKS) * 7 : SEASON_DAYS), 1, 60);
   const cfg = env.FZ_FRONT_START ? { start: Number(env.FZ_FRONT_START) || S1_START, days } : { start: S1_START, s1End: S1_END, days };
+  const calOf = s => (s && s.lc && Number.isFinite(s.lc.start) ? { start: s.lc.start, s1End: s.lc.s1End, days: s.lc.days || days } : cfg);       // [reset-lancement] after the launch reset, seasons count from it
   if (!env.FZ_FRONT_SECRET) console.warn('[front] FZ_FRONT_SECRET is not set: using the development secret (anyone could forge identities). Set it on a public server.');
   const ids = signer(env.FZ_FRONT_SECRET || DEV_SECRET);
   let store;
@@ -378,7 +404,7 @@ function createFrontWar(api) {
     if (!ready) return;
     const t = now(), before = st;
     const rev = st.rev, wk = st.week, hour = st.hourAt;
-    st = advance(st, t, cfg);
+    st = advance(st, t, calOf(st));       // [reset-lancement] calOf
     if (st !== before || st.week !== wk || st.hourAt !== hour || st.rev !== rev) touch();
   }
   const clock = setInterval(() => { try { tick(); } catch (e) { console.error('[front] tick', e); } }, 30000); clock.unref();
@@ -442,7 +468,7 @@ function createFrontWar(api) {
       p.fc = true;
       if (r.id && !r.code) { const pl = st.players[r.id]; p.front = { id: r.id, side: pl ? pl.s : null }; }
       else if (r.code === 'bad_sig' || r.code === 'bad_id' || r.code === 'taken') p.front = null;
-      send(p, { t: 'front', op: 'me', ...(r.code ? { code: r.code } : null), id: r.id || null, sig: r.sig || null, me: r.me || { side: null } });
+      send(p, { t: 'front', op: 'me', ...(r.code ? { code: r.code } : null), id: r.id || null, sig: r.sig || null, me: r.me || { side: null }, ...(FXOK ? { fq: 1 } : null) });       // fq [front-direct]: this server runs front matches
       if (p.room && p.room.match && p.room.match.fr) sendRule(p, p.room);
     });
   }
@@ -459,6 +485,8 @@ function createFrontWar(api) {
       const m = room.match; if (!m) return;
       const tr = st.terr[room.map], t = now();
       m.fr = { at: t, rule: ruleOf(room.map), dmg: tr ? dmgOf(tr) : 0, own: tr ? tr.own : null, seen: new Map(), obj: new Map(), dom: null, bomb: null, def: null, told: new Set() };
+      if (ready && tr) m.fr.pl = { A: playable(st, 'A', room.map), B: playable(st, 'B', room.map) };       // [front-direct] the front line when the match began
+      if (room.fx && m.mode === R.fx.mode && m.startedAt) { m.endsAt = m.startedAt + T(R.fx.ms); if (api.sendScore) api.sendScore(room); }       // [front-direct] a front match lasts 10 min (the clients' clock follows the score message)
       for (const q of room.players.values()) { if (!q.bot) m.fr.seen.set(q.id, t); sendRule(q, room); }
     } catch (e) { console.error('[front] start', e); }
   }
@@ -494,6 +522,7 @@ function createFrontWar(api) {
   function onEnd(room, winner, reason, final) {
     try {
       const m = room.match; if (!m) return;
+      if (room.fx) room.fx.over = true;       // [front-direct] a front match is played once: no newcomer, no restart (server.js onStart)
       const fr = m.fr || { at: m.startedAt, rule: null, seen: new Map(), obj: new Map() };
       const t = now(), dur = t - (m.startedAt || fr.at), map = room.map, mode = room.mode;
       const players = [...room.players.values()], humans = players.filter(q => !q.bot);
@@ -537,7 +566,10 @@ function createFrontWar(api) {
       }
       if (!best.size) return;
       whenReady(() => {
+        const plEnd = { A: playable(st, 'A', map), B: playable(st, 'B', map) };       // [front-direct] before any point of this match moves the front
         for (const { q, res, pl } of best.values()) {
+          if (res.why !== 'account' && (R.fx.lockAll || room.fx) && !(fr.pl && fr.pl[res.side]) && !plEnd[res.side]) { res.why = 'locked'; res.raw = 0; res.weight = 0; }       // off this side's front line at the start and at the end (the first reason given)
+          if (!res.why && st.lc && !(fr.at >= st.lc.at)) { res.why = 'reset'; res.raw = 0; res.weight = 0; }       // [reset-lancement] begun before the launch reset: no point in the new season
           if (!res.why) {
             res.mult = (ruleOf(map) ? R.objMult : 1) * underdog(st, res.side);
             let eff = Math.round(res.raw * res.weight * res.mult);
@@ -565,6 +597,76 @@ function createFrontWar(api) {
     } catch (e) { console.error('[front] end', e); }
   }
   const TEAM = mode => mode === 'tdm' || mode === 'dom' || mode === 'bomb';
+
+  /* ---------- [front-direct] the front's own matches ----------
+     {t:'fq', map, name, cls?, bc?} (after 'fid' on this socket): the side of the player's identity must be able to play that territory. Then
+     the running front match of that territory with a free seat for the side (at most R.fx.side humans each) that began less than R.fx.join of
+     its length ago (the newcomer can still be present for over half of it), the fullest first; else a new one: Team deathmatch, private (never
+     listed, never picked by quick play), bots on and filling to R.fx.size, the creator on its side's team, started at once (no lobby, no host
+     to wait for). The sides are the teams: server.js addToRoom puts a late joiner on p.fxSide, joinErr checks every join (also a join by code).
+     No end-of-match vote (mf 0 for its players: room-vote.js runs only when every client has mf): the match ends and the players leave. */
+  const FX = R.fx;
+  const humansOn = (room, s) => { let k = 0; for (const q of room.players.values()) if (!q.bot && q.team === s) k++; return k; };
+  const humansIn = room => { let k = 0; for (const q of room.players.values()) if (!q.bot) k++; return k; };
+  function fxOpen(room, side, t) {
+    const fx = room.fx, m = room.match;
+    if (!fx || fx.over || !m || m.mode !== FX.mode || !m.startedAt) return false;
+    if (t - m.startedAt > T(FX.ms) * FX.join) return false;
+    return humansOn(room, side) < FX.side && humansIn(room) < (api.MAX_PLAYERS || FX.size);
+  }
+  /** server.js onJoin, for a room of the front: null (the joiner may enter; p.fxSide = its team) or the error code. */
+  function joinErr(room, p) {
+    const fx = room && room.fx; if (!fx) return null;
+    if (fx.over || !room.match) return 'room_not_found';
+    const pl = p && p.front && p.front.id ? st.players[p.front.id] : null;
+    if (!pl || !isSide(pl.s)) return 'front_side';
+    if (!playable(st, pl.s, fx.map)) return 'front_locked';
+    if (humansOn(room, pl.s) >= FX.side) return 'room_full';
+    p.fxSide = pl.s;
+    return null;
+  }
+  function fxTell(p, room, side, rel, how) {
+    const m = room.match;
+    send(p, { t: 'front', op: 'fx', map: room.fx.map, side, rel, code: room.code, how, mode: FX.mode, size: FX.size, per: FX.side, left: m && m.endsAt ? Math.max(0, m.endsAt - Date.now()) : 0, h: { A: humansOn(room, 'A'), B: humansOn(room, 'B') } });
+  }
+  function onFq(p, m) {
+    if (!FXOK) return api.reject ? api.reject(p, 'no_front_play') : undefined;
+    const reject = code => { if (api.reject) api.reject(p, code); };       // {t:'error', code}: the war room shows it (the menu ignores the front_* codes)
+    whenReady(() => {
+      try {
+        if (!p.ws) return;       // gone while the front was loading
+        if (p.room) return reject('already_in_room');
+        const map = typeof m.map === 'string' && Object.hasOwn(st.terr, m.map) ? m.map : null;
+        if (!map) return reject('front_map');
+        if (!p.fc || !p.front || !p.front.id) return reject('front_identity');
+        const pl = st.players[p.front.id]; if (!pl || !isSide(pl.s)) return reject('front_side');
+        const side = pl.s, rel = playable(st, side, map);
+        if (!rel) return reject('front_locked');
+        if (typeof m.cls === 'string' && api.CLASSES && Object.hasOwn(api.CLASSES, m.cls)) p.cls = m.cls;       // the first life already with the player's class (no lobby to send it in)
+        const caps = { bc: m.bc === 1 ? 1 : 0, zv: 1, mf: 0 };
+        const t = Date.now(); let pick = null, ps = -Infinity;
+        for (const room of rooms.values()) {
+          if (!room.fx || room.fx.map !== map || !fxOpen(room, side, t)) continue;
+          const s = humansIn(room) * 1000 - (t - room.match.startedAt) / 1000;       // the fullest, then the youngest
+          if (s > ps) { ps = s; pick = room; }
+        }
+        p.fxSide = side;
+        if (pick) {
+          api.onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps });       // onJoin checks joinErr again, then the late join (team = side, spawn protection)
+          if (p.room === pick) fxTell(p, pick, side, rel, 'join');
+          return;
+        }
+        api.onCreate(p, { t: 'create', mode: FX.mode, map, name: m.name, pub: 0, bots: 1, bz: FX.size, ...caps });
+        const room = p.room; if (!room || room.fx) return;       // refused by onCreate (rate, maintenance, server full): it answered
+        room.fx = { map, at: now(), by: side };
+        p.team = side;
+        const on = typeof api.online === 'function' ? api.online() : null;
+        if (on && on.onConfig) on.onConfig(room);       // the bots move to even the sides around the creator (net-bots.js)
+        api.startMatch(room);
+        fxTell(p, room, side, rel, 'new');
+      } catch (e) { console.error('[front] fq', e); if (api.reject) api.reject(p, 'server_error'); }
+    });
+  }
 
   /* ---------- HTTP: GET /api/front, POST /api/front/me ---------- */
   const byIp = new Map();
@@ -645,8 +747,9 @@ function createFrontWar(api) {
   }
 
   return {
-    caps: { front: 1 }, handlers: { fid: ['front', onFid] },
+    caps: { front: 1, ...(FXOK ? { fq: 1 } : null) }, handlers: { fid: ['front', onFid], ...(FXOK ? { fq: ['join', onFq] } : null) },       // fq [front-direct]
     http, onStart, onEnd, respawnMs, finOk,
+    joinErr, playable: (side, map) => playable(st, side, map),       // [front-direct] server.js onJoin; tests
     get state() { return st; }, flushNow: () => (dirty ? store.save(st) : Promise.resolve()), store, tick,
     // [front-classement] for front-rank.js (account side): links, standings, changes to the saved state, the clock
     get ready() { return ready; }, link, standings: () => standingsOf(st), acctOf: fid => byFid.get(fid) || null, fidOf: acct => (st.acct && st.acct[acct]) || null,
@@ -654,8 +757,10 @@ function createFrontWar(api) {
     /** Test servers only (front-rank.js checks the test flag): points of a side on a map, as a match would bring them. -> what happened */
     testPush(side, map, pts) { if (!ready || !isSide(side) || !st.terr[map] || !(pts > 0)) return null; const r = applyPoints(st, side, map, Math.min(1000, pts), now()); touch(); return r; },
     whenReady,
+    /** [reset-lancement] front-launch.js only (the owner's launch reset, after its backup): the fresh season built from this state takes its place. */
+    replaceState(next) { if (!ready || !next || next.v !== 1 || !next.terr || !next.players || !IDS.every(id => next.terr[id])) return false; st = next; reindex(); touch(); return true; },
   };
 }
 
 module.exports = createFrontWar;
-module.exports.core = { IDS, ADJ, CAPITAL, START, R, RULE_IDS, TWISTS, S1_START, S1_END, SEASON_DAYS, CAL, H, DAY, WEEK, seasonAt, seasonByN, migrateCal, standingsOf, freshState, relation, applyPoints, matchPoints, weightOf, underdog, rollWeek, hourly, endSeason, advance, publicView, meView, contested, dmgOf, countOf, kOf, signer, pickTwist };
+module.exports.core = { IDS, ADJ, CAPITAL, START, R, RULE_IDS, TWISTS, S1_START, S1_END, SEASON_DAYS, CAL, H, DAY, WEEK, seasonAt, seasonByN, migrateCal, standingsOf, freshState, relation, playable, applyPoints, matchPoints, weightOf, underdog, rollWeek, hourly, endSeason, advance, publicView, meView, contested, dmgOf, countOf, kOf, signer, pickTwist };

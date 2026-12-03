@@ -10,7 +10,7 @@
 // page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
 // podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
 // season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc9.9';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.0';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
@@ -82,6 +82,34 @@ function buildGeometry() {
 }
 const GEO = buildGeometry();
 
+/* ---------- [front-direct] the front line: only these territories can be played (same rule as front-war.js playable(); a test compares them) ---------- */
+/** terr: [{id, own, cap?}], side 'A' | 'B' -> { id: 'attack' | 'defend' | null }. Attack: enemy or neutral, touching one of ours, never a capital.
+    Defend: ours, touching the enemy (so the enemy can attack it), never a capital. Everything else is locked. */
+export function frontLine(terr, side) {
+  const T = {}, out = {};
+  for (const t of terr || []) if (t && t.id) T[t.id] = t;
+  const foe = side === 'A' ? 'B' : side === 'B' ? 'A' : null, touches = (id, s) => ADJ[id].some(n => T[n] && T[n].own === s);
+  for (const id of IDS) {
+    const t = T[id] || {}; let r = null;
+    if (foe) r = t.own === side ? (!t.cap && touches(id, foe) ? 'defend' : null) : (!t.cap && touches(id, side) ? 'attack' : null);
+    out[id] = r;
+  }
+  return out;
+}
+/** Why a territory is locked for a side: k = 'hq' (its own capital), 'hqFoe' (the enemy's), 'rear' (its own, out of the enemy's reach), 'deep' (the
+    enemy's, behind the line: already captured), 'far' (neutral, out of reach); keys = the neighbours to capture first (one step nearer our lines). */
+export function lockWhy(terr, side, id) {
+  const T = {}; for (const t of terr || []) if (t && t.id) T[t.id] = t;
+  const t = T[id] || {};
+  if (t.cap) return { k: t.own === side ? 'hq' : 'hqFoe', keys: [] };
+  if (t.own === side) return { k: 'rear', keys: [] };
+  const dist = {}, q = [];
+  for (const x of IDS) if (T[x] && T[x].own === side) { dist[x] = 0; q.push(x); }
+  while (q.length) { const a = q.shift(); for (const b of ADJ[a]) if (dist[b] === undefined && T[b] && !T[b].cap && T[b].own !== side) { dist[b] = dist[a] + 1; q.push(b); } }
+  const d = dist[id], keys = d > 1 ? ADJ[id].filter(n => dist[n] === d - 1) : [];
+  return { k: t.own ? 'deep' : 'far', keys };
+}
+
 /* ---------- texts (fr, en, es, de, pt, it) ---------- */
 const TX = {
   title: ['Front vivant', 'Living front', 'Frente vivo', 'Lebende Front', 'Frente viva', 'Fronte vivo'],
@@ -133,8 +161,8 @@ const TX = {
   ev_season: ['Saison {n} : le front se met en place', 'Season {n}: the front takes shape', 'Temporada {n}: el frente se forma', 'Saison {n}: Die Front formiert sich', 'Temporada {n}: a frente forma-se', 'Stagione {n}: il fronte prende forma'],
   ago: ['il y a {d}', '{d} ago', 'hace {d}', 'vor {d}', 'há {d}', '{d} fa'],
   how: ['Comment ça marche', 'How it works', 'Cómo funciona', 'So funktioniert’s', 'Como funciona', 'Come funziona'],
-  how1: ['Victoire, éliminations et objectifs donnent des points de front à ton camp, sur la carte jouée.', 'Wins, eliminations and objectives give front points to your side, on the map played.', 'Victorias, eliminaciones y objetivos dan puntos de frente a tu bando, en el mapa jugado.', 'Siege, Eliminierungen und Ziele geben deiner Seite Frontpunkte auf der gespielten Karte.', 'Vitórias, eliminações e objetivos dão pontos de frente ao teu lado, no mapa jogado.', 'Vittorie, eliminazioni e obiettivi danno punti fronte alla tua parte, sulla mappa giocata.'],
-  how2: ['On ne peut attaquer qu’un territoire au contact de son camp. À 75 % de contrôle, il change de mains.', 'You can only attack a territory touching your side. At 75 % control it changes hands.', 'Solo se puede atacar un territorio en contacto con tu bando. Con el 75 % de control cambia de manos.', 'Angreifen kann man nur Gebiete, die an die eigene Seite grenzen. Bei 75 % Kontrolle wechselt es den Besitzer.', 'Só se pode atacar um território em contacto com o teu lado. Com 75 % de controlo muda de mãos.', 'Si può attaccare solo un territorio a contatto con la propria parte. Al 75 % di controllo cambia mano.'],
+  how1: ['Clique un territoire de ta ligne de front : bataille en ligne aussitôt, 6 contre 6, bots en renfort. Victoire, éliminations et objectifs y donnent des points de front à ton camp.', 'Click a territory on your front line: an online battle at once, 6 v 6, bots fill in. Wins, eliminations and objectives there give front points to your side.', 'Pulsa un territorio de tu línea del frente: batalla en línea al instante, 6 contra 6, bots de refuerzo. Victorias, eliminaciones y objetivos dan puntos de frente a tu bando.', 'Klicke ein Gebiet deiner Frontlinie: sofort eine Online-Schlacht, 6 gegen 6, Bots füllen auf. Siege, Eliminierungen und Ziele geben deiner Seite dort Frontpunkte.', 'Clica num território da tua linha da frente: batalha online de imediato, 6 contra 6, bots de reforço. Vitórias, eliminações e objetivos dão pontos de frente ao teu lado.', 'Clicca un territorio della tua linea del fronte: battaglia online subito, 6 contro 6, bot di rinforzo. Vittorie, eliminazioni e obiettivi danno punti fronte alla tua parte.'],       // [front-direct]
+  how2: ['Seule la ligne de front se joue : les territoires ennemis ou neutres au contact de ton camp (attaque), les tiens au contact de l’ennemi (défense). Le reste est verrouillé. À 75 % de contrôle, un territoire change de mains.', 'Only the front line can be played: enemy or neutral territories touching your side (attack), yours touching the enemy (defence). The rest is locked. At 75 % control a territory changes hands.', 'Solo se juega la línea del frente: territorios enemigos o neutrales en contacto con tu bando (ataque), los tuyos en contacto con el enemigo (defensa). El resto está bloqueado. Con el 75 % de control cambia de manos.', 'Gespielt wird nur an der Frontlinie: feindliche oder neutrale Gebiete an deiner Seite (Angriff), deine an der feindlichen (Verteidigung). Der Rest ist gesperrt. Bei 75 % Kontrolle wechselt ein Gebiet den Besitzer.', 'Só se joga a linha da frente: territórios inimigos ou neutros em contacto com o teu lado (ataque), os teus em contacto com o inimigo (defesa). O resto está bloqueado. Com 75 % de controlo muda de mãos.', 'Si gioca solo la linea del fronte: territori nemici o neutrali a contatto con la tua parte (attacco), i tuoi a contatto con il nemico (difesa). Il resto è bloccato. Al 75 % di controllo un territorio cambia mano.'],       // [front-direct]
   how3: ['Contre des bots, les points comptent moitié. Les parties solo ne comptent jamais.', 'Against bots, points count half. Solo matches never count.', 'Contra bots, los puntos valen la mitad. Las partidas en solitario nunca cuentan.', 'Gegen Bots zählen die Punkte halb. Solo-Matches zählen nie.', 'Contra bots, os pontos contam metade. As partidas a solo nunca contam.', 'Contro i bot i punti valgono metà. Le partite in solitaria non contano mai.'],
   how4: ['Saison de 20 jours, trois offensives. À la fin, le camp qui tient le plus de territoires gagne un revêtement exclusif, jamais vendu.', '20-day season, three offensives. At the end, the side holding more territory wins an exclusive finish, never sold.', 'Temporada de 20 días, tres ofensivas. Al final, el bando con más territorios gana un acabado exclusivo, nunca a la venta.', '20-tägige Saison, drei Offensiven. Am Ende gewinnt die Seite mit mehr Gebieten ein exklusives Finish, nie im Verkauf.', 'Temporada de 20 dias, três ofensivas. No fim, o lado com mais territórios ganha um acabamento exclusivo, nunca vendido.', 'Stagione di 20 giorni, tre offensive. Alla fine la parte con più territori vince una finitura esclusiva, mai in vendita.'],
   how5: ['Classement des comptes : les 3 premiers gagnent une tenue, un camouflage ou 2 000 Éclats, un titre et le laurier, uniques.', 'Account ranking: the top 3 win a uniform, a camo or 2,000 Éclats, a title and the laurel, all unique.', 'Clasificación de cuentas: los 3 primeros ganan un uniforme, un camuflaje o 2.000 Éclats, un título y el laurel, únicos.', 'Kontenrangliste: Die ersten 3 gewinnen eine Uniform, eine Tarnung oder 2.000 Éclats, einen Titel und den Lorbeer, einzigartig.', 'Classificação das contas: os 3 primeiros ganham um uniforme, uma camuflagem ou 2 000 Éclats, um título e o louro, únicos.', 'Classifica degli account: i primi 3 vincono un’uniforme, una mimetica o 2.000 Éclats, un titolo e l’alloro, unici.'],
@@ -189,6 +217,39 @@ const TX = {
   forces: ['Rapport des forces', 'Balance of forces', 'Equilibrio de fuerzas', 'Kräfteverhältnis', 'Relação de forças', 'Rapporto di forze'],
   holds: ['Territoires tenus', 'Territories held', 'Territorios', 'Gehaltene Gebiete', 'Territórios', 'Territori tenuti'],
   sea: ['Golfe du Couchant', 'Gulf of Couchant', 'Golfo del Couchant', 'Golf von Couchant', 'Golfo do Couchant', 'Golfo del Couchant'],
+  /* [front-direct] the front line, the direct match */
+  fd_attack: ['Attaque', 'Attack', 'Ataque', 'Angriff', 'Ataque', 'Attacco'],
+  fd_defend: ['Défense', 'Defence', 'Defensa', 'Verteidigung', 'Defesa', 'Difesa'],
+  fd_goA: ['Attaquer {map}', 'Attack {map}', 'Atacar {map}', '{map} angreifen', 'Atacar {map}', 'Attacca {map}'],
+  fd_goD: ['Défendre {map}', 'Defend {map}', 'Defender {map}', '{map} verteidigen', 'Defender {map}', 'Difendi {map}'],
+  fd_line: ['Ligne de front', 'Front line', 'Línea del frente', 'Frontlinie', 'Linha da frente', 'Linea del fronte'],
+  fd_locked: ['Verrouillé', 'Locked', 'Bloqueado', 'Gesperrt', 'Bloqueado', 'Bloccato'],
+  fd_hint: ['Clique un territoire en surbrillance : tu entres aussitôt dans la bataille.', 'Click a highlighted territory: you go straight into the battle.', 'Pulsa un territorio resaltado: entras directamente en la batalla.', 'Klicke ein hervorgehobenes Gebiet: Du gehst direkt in die Schlacht.', 'Clica num território em destaque: entras logo na batalha.', 'Clicca un territorio evidenziato: entri subito in battaglia.'],
+  fd_battle: ['Bataille en ligne immédiate · {n} contre {n}, bots en renfort · {m} min', 'Instant online battle · {n} v {n}, bots fill in · {m} min', 'Batalla en línea inmediata · {n} contra {n}, bots de refuerzo · {m} min', 'Sofortige Online-Schlacht · {n} gegen {n}, Bots füllen auf · {m} Min', 'Batalha online imediata · {n} contra {n}, bots de reforço · {m} min', 'Battaglia online immediata · {n} contro {n}, bot di rinforzo · {m} min'],
+  fd_or: [' ou ', ' or ', ' o ', ' oder ', ' ou ', ' o '],
+  fd_lk_hq: ['QG de {f} : il ne tombe jamais, aucune bataille ici.', '{f} headquarters: it never falls, no battle here.', 'Cuartel general de {f}: nunca cae, aquí no hay batalla.', 'Hauptquartier von {f}: Es fällt nie, hier gibt es keine Schlacht.', 'Quartel-general de {f}: nunca cai, aqui não há batalha.', 'Quartier generale di {f}: non cade mai, qui nessuna battaglia.'],
+  fd_lk_hqFoe: ['QG de {f} : imprenable.', '{f} headquarters: it cannot be taken.', 'Cuartel general de {f}: inexpugnable.', 'Hauptquartier von {f}: uneinnehmbar.', 'Quartel-general de {f}: inexpugnável.', 'Quartier generale di {f}: inespugnabile.'],
+  fd_lk_rear: ['À l’arrière : l’ennemi ne touche pas ce territoire, rien à défendre ici.', 'Behind the lines: the enemy does not touch this territory, nothing to defend here.', 'En la retaguardia: el enemigo no toca este territorio, nada que defender aquí.', 'Hinter der Front: Der Feind grenzt nicht an dieses Gebiet, hier gibt es nichts zu verteidigen.', 'Na retaguarda: o inimigo não toca este território, nada a defender aqui.', 'Nelle retrovie: il nemico non tocca questo territorio, niente da difendere qui.'],
+  fd_lk_deep: ['Tenu par {f}, derrière la ligne : il a déjà été capturé.', 'Held by {f}, behind the line: it was already captured.', 'En manos de {f}, tras la línea: ya fue capturado.', 'Von {f} gehalten, hinter der Linie: bereits erobert.', 'Nas mãos de {f}, atrás da linha: já foi capturado.', 'Tenuto da {f}, dietro la linea: è già stato conquistato.'],
+  fd_lk_far: ['Hors de portée.', 'Out of reach.', 'Fuera de alcance.', 'Außer Reichweite.', 'Fora de alcance.', 'Fuori portata.'],
+  fd_first: ['Capture d’abord {keys} pour ouvrir la route.', 'Take {keys} first to open the way.', 'Captura primero {keys} para abrir el camino.', 'Erobere zuerst {keys}, um den Weg zu öffnen.', 'Captura primeiro {keys} para abrir caminho.', 'Conquista prima {keys} per aprire la strada.'],
+  fd_noSide: ['Choisis d’abord ton camp : la ligne de front dépend de lui.', 'Choose your side first: the front line depends on it.', 'Elige primero tu bando: la línea del frente depende de él.', 'Wähle zuerst deine Seite: Die Frontlinie hängt davon ab.', 'Escolhe primeiro o teu lado: a linha da frente depende dele.', 'Scegli prima la tua parte: la linea del fronte dipende da essa.'],
+  fd_connect: ['Connexion au serveur…', 'Connecting to the server…', 'Conectando con el servidor…', 'Verbindung zum Server…', 'A ligar ao servidor…', 'Connessione al server…'],
+  fd_search: ['Recherche d’une bataille…', 'Looking for a battle…', 'Buscando una batalla…', 'Suche nach einer Schlacht…', 'À procura de uma batalha…', 'Ricerca di una battaglia…'],
+  fd_found: ['Bataille trouvée · déploiement…', 'Battle found · deploying…', 'Batalla encontrada · despliegue…', 'Schlacht gefunden · Einsatz…', 'Batalha encontrada · a destacar…', 'Battaglia trovata · schieramento…'],
+  fd_joinRun: ['Tu rejoins la bataille en cours', 'You join the battle in progress', 'Te unes a la batalla en curso', 'Du trittst der laufenden Schlacht bei', 'Juntas-te à batalha em curso', 'Ti unisci alla battaglia in corso'],
+  fd_humans: ['{a} {fa} · {b} {fb} · bots en renfort', '{a} {fa} · {b} {fb} · bots fill in', '{a} {fa} · {b} {fb} · bots de refuerzo', '{a} {fa} · {b} {fb} · Bots füllen auf', '{a} {fa} · {b} {fb} · bots de reforço', '{a} {fa} · {b} {fb} · bot di rinforzo'],
+  fd_tdm: ['Match à mort par équipes', 'Team deathmatch', 'Duelo por equipos', 'Team-Deathmatch', 'Combate por equipas', 'Deathmatch a squadre'],
+  fd_err: ['Impossible d’entrer dans la bataille.', 'Could not enter the battle.', 'No se pudo entrar en la batalla.', 'Die Schlacht konnte nicht betreten werden.', 'Não foi possível entrar na batalha.', 'Impossibile entrare in battaglia.'],
+  fd_e_front_locked: ['Ce territoire n’est plus sur ta ligne de front (le front a bougé).', 'This territory is no longer on your front line (the front moved).', 'Este territorio ya no está en tu línea del frente (el frente se movió).', 'Dieses Gebiet liegt nicht mehr an deiner Frontlinie (die Front hat sich bewegt).', 'Este território já não está na tua linha da frente (a frente mudou).', 'Questo territorio non è più sulla tua linea del fronte (il fronte si è spostato).'],
+  fd_e_front_side: ['Le serveur ne connaît pas encore ton camp : réessaie dans un instant.', 'The server does not know your side yet: try again in a moment.', 'El servidor aún no conoce tu bando: inténtalo de nuevo en un momento.', 'Der Server kennt deine Seite noch nicht: Versuche es gleich noch einmal.', 'O servidor ainda não conhece o teu lado: tenta de novo daqui a pouco.', 'Il server non conosce ancora la tua parte: riprova tra un attimo.'],
+  fd_e_connect: ['Serveur injoignable.', 'Server unreachable.', 'Servidor inaccesible.', 'Server nicht erreichbar.', 'Servidor inacessível.', 'Server irraggiungibile.'],
+  fd_e_busy: ['Le serveur est occupé : réessaie dans quelques secondes.', 'The server is busy: try again in a few seconds.', 'El servidor está ocupado: inténtalo de nuevo en unos segundos.', 'Der Server ist ausgelastet: Versuche es in ein paar Sekunden erneut.', 'O servidor está ocupado: tenta de novo daqui a uns segundos.', 'Il server è occupato: riprova tra qualche secondo.'],
+  fd_e_maint: ['Mise à jour en cours : les batailles reprennent dans un instant.', 'Update in progress: battles resume in a moment.', 'Actualización en curso: las batallas vuelven en un momento.', 'Update läuft: Die Schlachten gehen gleich weiter.', 'Atualização em curso: as batalhas voltam daqui a pouco.', 'Aggiornamento in corso: le battaglie riprendono tra poco.'],
+  fd_retry: ['Réessayer', 'Try again', 'Reintentar', 'Erneut versuchen', 'Tentar de novo', 'Riprova'],
+  fd_backFront: ['Retour au front', 'Back to the front', 'Volver al frente', 'Zurück zur Front', 'Voltar à frente', 'Torna al fronte'],
+  w_reset: ['Partie commencée avant le lancement de la saison : ne compte pas.', 'Match started before the season launch: does not count.', 'Partida empezada antes del lanzamiento de la temporada: no cuenta.', 'Match vor dem Saisonstart begonnen: zählt nicht.', 'Partida começada antes do lançamento da temporada: não conta.', 'Partita iniziata prima del lancio della stagione: non conta.'],       // [reset-lancement]
+  w_locked: ['Territoire hors de ta ligne de front : ne compte pas.', 'Territory off your front line: does not count.', 'Territorio fuera de tu línea del frente: no cuenta.', 'Gebiet außerhalb deiner Frontlinie: zählt nicht.', 'Território fora da tua linha da frente: não conta.', 'Territorio fuori dalla tua linea del fronte: non conta.'],
 };
 
 /* ---------- small helpers ---------- */
@@ -209,7 +270,7 @@ function localState(now) {
 
 /* ---------- styles ---------- */
 const CSS = `
-.fzw-band,.fzw,.fzw-pick,.fzw-contrib,.fzw-obj,.fzk-ann{--A:${FACTIONS.A.main};--Al:${FACTIONS.A.light};--Ad:${FACTIONS.A.dark};--B:${FACTIONS.B.main};--Bl:${FACTIONS.B.light};--Bd:${FACTIONS.B.dark};--amber:#f0ae2e;--hair:rgba(236,226,198,.17);--hair2:rgba(236,226,198,.36);--sand:#e9e1c9;--dim:#a9a28b;--white:#f7f0dc;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
+.fzw-band,.fzw,.fzw-pick,.fzw-contrib,.fzw-obj,.fzk-ann,.fzw-fq{--A:${FACTIONS.A.main};--Al:${FACTIONS.A.light};--Ad:${FACTIONS.A.dark};--B:${FACTIONS.B.main};--Bl:${FACTIONS.B.light};--Bd:${FACTIONS.B.dark};--amber:#f0ae2e;--hair:rgba(236,226,198,.17);--hair2:rgba(236,226,198,.36);--sand:#e9e1c9;--dim:#a9a28b;--white:#f7f0dc;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
 .fzw-panel{border:1px solid var(--hair);background:linear-gradient(#f0ae2e,#f0ae2e) 0 0/22px 2px no-repeat border-box,linear-gradient(180deg,rgba(28,32,26,.94),rgba(13,15,12,.92));clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
 /* [front-classement] war room views and the band's « Classement » button */
 .fzw-vtabs{display:flex;gap:4px;margin-left:8px}
@@ -452,6 +513,45 @@ html.fzw-still .fzw-invite,html.fzw-still .fzw-invite::before,html.fzx-rm .fzw-i
 @keyframes fzwNote{0%{opacity:0;transform:translate(-50%,-8px)}8%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.fzw-live::after,.fzw-fl,.fzw-fln,.fzw-arrow,.fzw-pulse,.fzw-glowA,.fzw-cont,.fzw-sweep,.fzw-band::after,.fzw-divide::after,.fzw-flip{animation:none!important}.fzw-pulse{opacity:.5}}
 html.fzw-still .fzw-band::after,html.fzw-still .fzw-live::after,html.fzx-rm .fzw-live::after,html.fzx-rm .fzw-fl,html.fzx-rm .fzw-fln,html.fzx-rm .fzw-arrow,html.fzx-rm .fzw-pulse,html.fzx-rm .fzw-glowA,html.fzx-rm .fzw-cont,html.fzx-rm .fzw-sweep,html.fzx-rm .fzw-band::after,html.fzx-rm .fzw-divide::after,html.fzx-rm .fzw-flip{animation:none!important}
+/* [front-direct] the front line on the war-room map: playable cells ringed (the ring's dash runs on the overlay's 10 Hz clock), locked cells veiled
+   with a padlock; the bar under the map says what a click does; the « searching » card over the war room */
+.fzw-fx .fzw-plo{stroke-dasharray:14 10;stroke-dashoffset:calc(var(--fzA, 0) * -1px)}
+.fzw-t.is-lk{cursor:help}
+.fzw-t.is-sel .fzw-veil{fill-opacity:.42;stroke:#fff;stroke-opacity:.85;stroke-width:2.6}
+.fzw-maplegend .fzw-lgpl{width:16px;height:10px;border:2px dashed #ffd877;background:rgba(240,174,46,.18);vertical-align:-1px}
+.fzw-selbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:56px;padding:8px 14px;border-top:1px solid var(--hair);background:linear-gradient(90deg,rgba(240,174,46,.08),transparent 60%)}
+.fzw-selbar.is-lk{background:linear-gradient(90deg,rgba(236,226,198,.05),transparent 60%)}
+.fzw-selbar b{font-size:20px;font-weight:800;letter-spacing:.06em;color:var(--white);text-transform:uppercase}
+.fzw-selbar p{flex:1 1 260px;margin:0;font-size:16px;line-height:1.25;color:var(--sand)}
+.fzw-selbar .fzw-btn{margin-left:auto}
+.fzw-tagp{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px;font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#17140a;background:var(--amber);clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%);padding-right:16px}
+.fzw-tagp.is-lk{color:var(--sand);background:rgba(236,226,198,.12)}
+.fzw-lk{display:inline-block;flex:none;vertical-align:-3px}
+.fzw-det .fzw-lkr{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:16px;line-height:1.3;color:var(--sand)}
+.fzw-det .fzw-battle{margin:8px 0 0;font-size:14px;color:var(--dim);letter-spacing:.04em}
+.fzw-fq{position:fixed;inset:0;z-index:18;display:grid;place-items:center;padding:16px;background:rgba(5,6,5,.78);font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;color:var(--sand)}
+.fzw-fq[hidden]{display:none}
+.fzw-fq *{box-sizing:border-box}
+.fzw-fq :focus-visible{outline:2px solid var(--white);outline-offset:2px}
+.fzw-fqc{position:relative;display:grid;width:min(560px,100%);border:1px solid var(--hair2);background:linear-gradient(180deg,rgba(24,28,22,.98),rgba(10,12,9,.98));clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.fzw-fqc::before{content:"";position:absolute;left:0;top:0;width:34px;height:3px;background:var(--c,#f0ae2e);z-index:2}
+.fzw-fqpic{position:relative;height:clamp(120px,22vh,190px);overflow:hidden;background:#141611}
+.fzw-fqpic img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.85) contrast(1.05)}
+.fzw-fqpic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,12,9,0) 35%,rgba(10,12,9,.95)),linear-gradient(90deg,var(--tint,rgba(240,174,46,.25)),transparent 55%)}
+.fzw-fqpic .emb{position:absolute;right:14px;top:12px;z-index:1}
+.fzw-fqt{position:absolute;left:18px;bottom:10px;z-index:1;display:grid;gap:2px}
+.fzw-fqt small{font-size:15px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--c,#f0ae2e)}
+.fzw-fqt b{font-size:clamp(30px,4vw,44px);font-weight:800;letter-spacing:.06em;line-height:1;color:var(--white);text-transform:uppercase;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.fzw-fqb{display:grid;gap:10px;padding:14px 18px 18px}
+.fzw-fqs{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:700;letter-spacing:.04em;color:var(--white)}
+.fzw-fqs.is-err{color:#ec8068}
+.fzw-spin{flex:none;width:22px;height:22px;border:3px solid rgba(240,174,46,.25);border-top-color:#f0ae2e;border-radius:50%;animation:fzwSpin .8s linear infinite}
+@keyframes fzwSpin{to{transform:rotate(360deg)}}
+.fzw-fqd{margin:0;font-size:16px;color:var(--dim);letter-spacing:.03em;line-height:1.3}
+.fzw-fqa{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.fzw-spin{animation:none;border-top-color:rgba(240,174,46,.25);border-right-color:#f0ae2e}}
+html.fzx-rm .fzw-spin{animation:none}
+@media (max-width:760px){.fzw-selbar{padding:8px 10px}.fzw-selbar b{font-size:18px}.fzw-selbar p{font-size:15px;flex-basis:100%}.fzw-selbar .fzw-btn{margin-left:0;width:100%}.fzw-fqb{padding:12px 14px 14px}.fzw-fqa .fzw-btn{flex:1}}
 `;
 
 /* ---------- the theatre map (SVG string) ---------- */
@@ -462,6 +562,11 @@ const RULE_ICON = {
   ammo: '<path d="M7 20V9l2-4 2 4v11ZM13 20V9l2-4 2 4v11Z" fill="currentColor"/>',
 };
 const ruleSvg = (r, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${RULE_ICON[r] || ''}</svg>`;
+/* [front-direct] map marks: a padlock (locked), an amber badge with a double chevron (attack) or a shield (defend) ringed with the owner's colour */
+const LOCK_PATH = '<path d="M-4.6 -1.4V-4.6a4.6 4.6 0 0 1 9.2 0V-1.4" fill="none" stroke="#e9e1c9" stroke-width="2.3"/><rect x="-6.6" y="-1.6" width="13.2" height="9.8" rx="1.6" fill="#e9e1c9"/><rect x="-1" y="1.4" width="2" height="3.8" fill="#070807"/>';
+const LOCK_MARK = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="13.5" fill="#070807" fill-opacity=".85" stroke="#e9e1c9" stroke-opacity=".4" stroke-width="1.4"/>${LOCK_PATH}</g>`;
+const PLAY_MARK = (x, y, rel, c) => `<g transform="translate(${x} ${y})"><circle r="15" fill="#f0ae2e" stroke="${c}" stroke-width="3.5"/>${rel === 'defend' ? '<path d="M0 -8L7 -5V0.6C7 4.6 4 7.4 0 8.6C-4 7.4 -7 4.6 -7 0.6V-5Z" fill="#17140a"/>' : '<path d="M-7 -6.5L-1 0L-7 6.5M0 -6.5L6 0L0 6.5" fill="none" stroke="#17140a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'}</g>`;
+const lockSvg = (s = 18, c = 'currentColor') => `<svg class="fzw-lk" viewBox="-8 -11 16 20" width="${s}" height="${s}" aria-hidden="true">${LOCK_PATH.replace(/#e9e1c9/g, c)}</svg>`;
 function emblemAt(f, x, y, size) { return emblem(f, size).replace('<svg ', `<svg x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}" `); }
 /* terrain of the sheet: soft regions, contour lines around the hills, supply roads between neighbours (they show the adjacency) */
 const HILLS = [[220, 92, 70], [450, 70, 80], [640, 80, 60], [800, 70, 70], [760, 520, 60], [880, 470, 50], [300, 210, 40], [560, 380, 36]];
@@ -513,10 +618,13 @@ function theatreSvg(st, opts) {
     const t = T[id] || { own: null, v: 0 }, hold = t.own ? clamp((t.own === 'A' ? -t.v : t.v) / 100, 0, 1) : 0;
     const op = t.own ? (compact ? 0.3 + 0.3 * hold : 0.14 + 0.22 * hold) : 1;
     const fl = o.flips && o.flips.has(id);       // [front-classement] just changed hands: the cell flashes
-    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}${fl ? ' is-flip' : ''}" data-t="${id}" data-own="${t.own || ''}"${compact ? '' : ` tabindex="0" role="button" aria-label="${esc(o.names ? o.names(id) : id)}"`}>`
+    const ln = o.line ? o.line[id] || null : undefined;       // [front-direct] the viewer's front line: 'attack' | 'defend' | null (locked); undefined: no side, nothing shown
+    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}${fl ? ' is-flip' : ''}${ln === null ? ' is-lk' : ln ? ' is-pl' : ''}" data-t="${id}" data-own="${t.own || ''}"${ln !== undefined ? ` data-pl="${ln || ''}"` : ''}${compact ? '' : ` tabindex="0" role="button" aria-label="${esc((o.names ? o.names(id) : id) + (ln !== undefined ? ' — ' + o.label(ln ? 'fd_' + ln : 'fd_locked') : ''))}"`}>`
       + `<path class="fzw-cell" d="${GEO.path[id]}" fill="${t.own ? fill(t.own) : `url(#${uid}-hatch)`}" fill-opacity="${op.toFixed(2)}" style="--fo:${op.toFixed(2)}" stroke="#050605" stroke-opacity=".55" stroke-width="3"/>`
       + `<path d="${GEO.path[id]}" fill="none" stroke="#e9e1c9" stroke-opacity=".16" stroke-width="1" pointer-events="none"/>`;
     if (t.c && !t.cap) { const att = (t.att || []).filter(s => s !== t.own); const s = att.length === 1 ? att[0] : t.own ? (t.own === 'A' ? 'B' : 'A') : null; if (s) cells += `<path d="${GEO.path[id]}" fill="url(#${uid}-s${s})" fill-opacity=".3" pointer-events="none"/>`; }
+    if (ln === null) cells += `<path class="fzw-veil" d="${GEO.path[id]}" fill="#050605" fill-opacity=".6" pointer-events="none"/>`;       // [front-direct] locked: veiled
+    else if (ln) { defs = defs.replace('</defs>', `<clipPath id="${uid}-k-${id}"><path d="${GEO.path[id]}"/></clipPath></defs>`); cells += `<path d="${GEO.path[id]}" clip-path="url(#${uid}-k-${id})" fill="#f0ae2e" fill-opacity=".1" stroke="#ffd877" stroke-opacity=".75" stroke-width="12" pointer-events="none"/>`; }       // playable: lit, a glow inside its border
     cells += '</g>';
   }
   g += `<g clip-path="url(#${uid}-land)">${terrain(uid, compact)}${cells}`;
@@ -541,6 +649,7 @@ function theatreSvg(st, opts) {
     + `<g stroke-opacity=".35" stroke-width="${compact ? 2 : 2.6}">${fn}</g></g>`;
   let fx = `<g clip-path="url(#${uid}x-land)" fill="none" stroke-linecap="round"><g class="fzw-fl" stroke="#fff6dc" stroke-width="${compact ? 1.6 : 2}">${fl}</g>`
     + `<g class="fzw-fln" stroke-opacity=".8" stroke-width="${compact ? 2 : 2.6}">${fn}</g></g>`;
+  if (o.line) { let rg = ''; for (const id of IDS) if (o.line[id]) rg += `<path class="fzw-plo" d="${GEO.path[id]}"/>`; if (rg) fx += `<g clip-path="url(#${uid}x-land)" fill="none" stroke="#fff3c4" stroke-opacity=".9" stroke-width="2.6" stroke-linejoin="round">${rg}</g>`; }       // [front-direct] the playable cells' running ring
   g += '</g>';
   g += `<path d="${coastPath()}" fill="none" stroke="#9fc4d4" stroke-opacity=".45" stroke-width="2" pointer-events="none"/>`;
   // live offensive: arrows into each objective from each side that can attack it, pulsing target
@@ -572,8 +681,11 @@ function theatreSvg(st, opts) {
       sites += `<circle cx="${x}" cy="${y}" r="${compact ? 60 : 54}" fill="url(#${uid}-g${t.own})" opacity=".45"/>` + emblemAt(FACTIONS[t.own], x, y, compact ? 58 : 50);
     } else if (!compact) {
       const c = t.own ? fill(t.own) : '#c9c2ab';
-      sites += `<path d="M${x} ${y - 7}L${x + 7} ${y}L${x} ${y + 7}L${x - 7} ${y}Z" fill="${c}" stroke="#0b0e0b" stroke-width="2"/>`;
+      if (o.line && o.line[id]) sites += PLAY_MARK(x, y, o.line[id], c);       // [front-direct] playable: attack / defend badge; locked: a padlock
+      else if (o.line) sites += LOCK_MARK(x, y, 1);
+      else sites += `<path d="M${x} ${y - 7}L${x + 7} ${y}L${x} ${y + 7}L${x - 7} ${y}Z" fill="${c}" stroke="#0b0e0b" stroke-width="2"/>`;
     }
+    if (o.line && t.cap && t.own && !compact) sites += LOCK_MARK(x + 30, y - 24, 0.85);       // [front-direct] a capital: locked too
     if (o.flips && o.flips.has(id) && t.own) sites += `<circle class="fzw-flipp" cx="${x}" cy="${y}" r="46" fill="none" stroke="${fill(t.own)}" stroke-width="7"/><circle class="fzw-flipp d2" cx="${x}" cy="${y}" r="46" fill="none" stroke="#fff6dc" stroke-width="4"/>`;
     if (compact && o.live) {       // [front-classement] the hub's live map: marker, control bar, objective of the offensive
       if (!t.cap) {
@@ -593,8 +705,9 @@ function theatreSvg(st, opts) {
       + `<rect x="${(bx + w * 0.25).toFixed(1)}" y="${by - 1}" width="1.2" height="8" fill="#070807"/><rect x="${(bx + w * 0.75).toFixed(1)}" y="${by - 1}" width="1.2" height="8" fill="#070807"/>`;
     let tag = '';
     if (t.cap) tag = o.label('hq');
+    else if (o.line) tag = o.label(o.line[id] ? 'fd_' + o.line[id] : 'fd_locked');       // [front-direct] what a click does here
     else if (t.c) tag = o.label('contested');
-    if (tag) sites += `<text x="${x}" y="${by + 20}" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="2" fill="${t.cap ? '#a9a28b' : '#f0ae2e'}" stroke="#070807" stroke-width="3" paint-order="stroke">${esc(tag.toUpperCase())}</text>`;
+    if (tag) sites += `<text x="${x}" y="${by + 20}" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="2" fill="${t.cap || (o.line && !o.line[id]) ? '#a9a28b' : '#f0ae2e'}" stroke="#070807" stroke-width="3" paint-order="stroke">${esc(tag.toUpperCase())}</text>`;
     if (t.dmg) sites += `<g transform="translate(${x + 30} ${y - 26})" opacity=".9"><circle r="${4 + t.dmg}" cx="0" cy="0" fill="#5b5650"/><circle r="${3 + t.dmg}" cx="5" cy="-6" fill="#46423d"/><circle r="${2 + t.dmg}" cx="-2" cy="-12" fill="#3a3733"/>${t.dmg > 1 ? '<path d="M-3 7q3 -9 6 -2q1 -6 4 -1q2 6 -5 8q-6 -1 -5 -5Z" fill="#ff7a2a"/>' : ''}</g>`;
     const ob = (st.off || []).find(q => q.map === id);
     if (ob) sites += `<g transform="translate(${x - 34} ${y - 50})"><rect width="68" height="22" fill="#f0ae2e"/><text x="34" y="16" text-anchor="middle" font-size="15" font-weight="800" fill="#17140a" letter-spacing="1">×2</text><g transform="translate(4 2)" color="#17140a">${ruleSvg(ob.rule, 18)}</g></g>`;
@@ -641,7 +754,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   let RK = null, rkLoad = null;
   function rankMod() {
     if (RK) return Promise.resolve(RK);
-    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc9.9').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.0').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
     return rkLoad;
   }
 
@@ -665,6 +778,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
         if (r.status === 429 || r.status === 503) { clearTimeout(retryT); retryT = setTimeout(() => { fetchFront(true).then(refresh); }, 4000); return pub; }       // busy, not down
         if (!r.ok) throw new Error('http ' + r.status);
         const j = await r.json();
+        if (j && j.v === 1 && Array.isArray(j.terr) && pub && !pub.local && pub.season && j.season && (pub.season.id !== j.season.id || pub.season.start !== j.season.start) && mem.sig) setTimeout(() => { postMe({}); }, 50);       // [reset-lancement] a new season (or the launch reset): my points again
         if (j && j.v === 1 && Array.isArray(j.terr)) { noteFlips(pub, j); pub = j; pubAt = Date.now(); hasServer = true; serverOld = false; failN = 0; mem.cache = j; save(mem); if (Number.isFinite(j.t)) skew = j.t - Date.now(); }
         return pub;
       } catch { hasServer = false; failN++; clearTimeout(retryT); if (failN < 4) retryT = setTimeout(() => { fetchFront(true).then(refresh); }, [3000, 10000, 30000][failN - 1] || 30000); return pub; }
@@ -677,7 +791,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   const flips = new Map();       // territory -> { to, at (this device's time) }
   function noteFlips(prev, next) {
     const t = Date.now();
-    if (prev && !prev.local && Array.isArray(prev.terr) && pubAt && t - pubAt < 5 * 60e3 && !(prev.season && next.season && prev.season.id !== next.season.id)) {
+    if (prev && !prev.local && Array.isArray(prev.terr) && pubAt && t - pubAt < 5 * 60e3 && !(prev.season && next.season && (prev.season.id !== next.season.id || prev.season.start !== next.season.start))) {       // [reset-lancement] start: the launch reset keeps the id s1
       const before = new Map(prev.terr.map(x => [x.id, x.own]));
       for (const x of next.terr) { const b = before.get(x.id); if (b !== undefined && b !== x.own && (x.own === 'A' || x.own === 'B')) flips.set(x.id, { to: x.own, at: t }); }
     }
@@ -836,7 +950,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc9.9').then(m => {
+  import('./cosmetics.js?v=rc10.0').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -955,7 +1069,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       room.addEventListener('click', onRoomClick);
       room.addEventListener('pointerover', e => hoverAt(e.target));
       room.addEventListener('pointerleave', () => hoverAt(null));
-      room.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeRoom(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fzw-t')) { e.preventDefault(); select(e.target.closest('.fzw-t').dataset.t); }
+      room.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeRoom(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.fzw-t')) { e.preventDefault(); fdCell(e.target.closest('.fzw-t').dataset.t); }
         else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-act="reward"]')) { e.preventDefault(); sfx(); openReward(e.target.closest('[data-act="reward"]')); } });       // [podium-voir] a reward card, from the keyboard
     }
     if (focus) sel = focus;
@@ -1028,7 +1142,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     let info = null; try { info = RK.rewardInfo(place, n, items || null, L, (i18n && i18n.lang) || 'fr'); } catch (e) { console.warn('[front] reward', e); }
     if (!info) return;
     const again = `${el.closest('.fzk-ann') ? '.fzk-ann' : '#fz-front'} [data-act="reward"][data-place="${place}"]`;       // the 20 s refresh may have redrawn the card
-    import('./front-reward-view.js?v=rc9.9').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
+    import('./front-reward-view.js?v=rc10.0').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
       onClose: () => { const c = el.isConnected ? el : document.querySelector(again); if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } } }))
       .catch(e => console.warn('[front] reward viewer unavailable', e));
   }
@@ -1057,7 +1171,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       + (t.cap ? `<p class="fzw-note">${esc(L('hqNote'))}</p>` : '')
       + (ob ? `<p class="fzw-note" style="color:var(--amber)">${ruleSvg(ob.rule, 16)} ${esc(L('r_' + ob.rule))} · ${esc(L('x2'))} — ${esc(ruleDesc(ob.rule))}</p>` : '')
       + (t.dmg ? `<p class="fzw-note">${esc(L(t.dmg > 1 ? 'dmg2' : 'dmg1'))}</p>` : '')
-      + `<button type="button" class="fzw-btn" data-act="play" data-map="${esc(id)}" style="margin-top:10px">${esc(L('play'))}</button></section>`;
+      + fdPlayHtml(p, id, 'det') + '</section>';       // [front-direct] ATTAQUER / DÉFENDRE, or why it is locked
   }
   const keyLabel = () => { try { return settings && settings.keyLabel ? settings.keyLabel(settings.get('keys.flashlight')) : 'L'; } catch { return 'L'; } };
   const ruleDesc = r => L('d_' + r, { k: keyLabel() });
@@ -1131,7 +1245,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     const feed = (p.ev || []).slice().reverse().slice(0, 8).map(e => `<li>${evIcon(e)}<div>${esc(evText(e))}<small>${e.t ? esc(L('ago', { d: dur(nowS() - e.t) })) : ''}</small></div></li>`).join('');
     room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2>${tabs}<div class="fzw-season"><b>${esc(seasonLine(p))}</b>${p.season && p.season.twist && p.season.twist !== 'none' ? `<span>${esc(L('tw_' + p.season.twist))}</span>` : ''}${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>`
       + `<div class="fzw-body"><div class="fzw-col">${sideHtml(p)}${scoreHtml(p)}${rewardHtml()}</div>`
-      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${flipLine()}${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L, flips: pulsing() })}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span></div></div>`
+      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${flipLine()}${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L, flips: pulsing(), line: fdLine(p) })}${fdSelBar(p)}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span>${fdLegend()}</div></div>`
       + `<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('how'))}</h3><ul class="fzw-how"><li>${esc(L('how1'))}</li><li>${esc(L('how2'))}</li><li>${esc(L('how3'))}</li><li>${esc(L('how4'))}</li><li>${esc(L('how5'))}</li></ul></section></div>`
       + `<div class="fzw-col">${offBannerHtml(p)}${detailHtml(p)}<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('news'))}</h3><ul class="fzw-feed">${feed || `<li><span></span><div>${esc(L('waiting'))}</div></li>`}</ul></section></div></div>`;
     if (was !== 'rank') room.querySelectorAll(SC).forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
@@ -1155,10 +1269,12 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (a === 'reward') return openReward(act);       // [podium-voir]
       return;
     }
-    if (cell) select(cell.dataset.t);
+    if (cell) fdCell(cell.dataset.t);       // [front-direct] a playable territory: straight into its battle; a locked one: why
   }
-  /** Back to the menu, multiplayer tab, this map selected (the menu's own controls). */
-  function playMap(id) {
+  /** [front-direct] « Jouer » in the war room: the territory's front match (playFront below); a server without front matches: the old way. */
+  function playMap(id) { return playFront(id); }
+  /** Back to the menu, multiplayer tab, this map selected (the menu's own controls). Kept for a server without front matches. */
+  function legacyPlay(id) {
     closeRoom();
     try {
       menu.show('friends');       // multiplayer: the "Entre amis" screen (rc8 flow) or the Multijoueur tab (rc7 layout)
@@ -1278,7 +1394,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc9.9').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc10.0').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1337,10 +1453,167 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     }
   }, 100);
 
+  /* ---------- [front-direct] the front line on the war-room map; a click straight into the territory's front match ----------
+     The map shows the viewer's front line (frontLine: attack / defend; the rest veiled with a padlock and its reason). A click on a playable
+     territory connects if needed, waits for this socket's front identity (op 'me', fq = this server runs front matches), sends {t:'fq', map};
+     the server puts the player in that territory's front match and starts it ('room' + 'start': menu.js launches it like any online match) and
+     says op 'fx'. Meanwhile a « searching » card with Annuler covers the war room. After the match the room is left (a front match has no end vote)
+     and the end screen's main button leads back to the war room. A server without front matches: the old « Entre amis » way (legacyPlay). */
+  function fdLine(p) {
+    const s = side(); if (s !== 'A' && s !== 'B') return null;
+    if (p && p.line === 1 && Array.isArray(p.terr)) { const o = {}; for (const t of p.terr) o[t.id] = Array.isArray(t.pl) && t.pl.includes(s) ? (t.own === s ? 'defend' : 'attack') : null; for (const id of IDS) if (!(id in o)) o[id] = null; return o; }       // the server's own answer
+    return frontLine(p && p.terr, s);
+  }
+  function fdWhy(p, id) {
+    const s = side(), t = (p.terr || []).find(x => x.id === id) || {}, w = lockWhy(p.terr, s, id), keys = w.keys.map(mapName).join(L('fd_or'));
+    const head = w.k === 'hq' ? L('fd_lk_hq', { f: fname(s) }) : w.k === 'hqFoe' ? L('fd_lk_hqFoe', { f: fname(t.own) }) : w.k === 'rear' ? L('fd_lk_rear') : w.k === 'deep' ? L('fd_lk_deep', { f: fname(t.own) }) : L('fd_lk_far');
+    return keys ? head + ' ' + L('fd_first', { keys }) : head;
+  }
+  const fdBattle = p => { const c = (p && p.fx) || {}; return L('fd_battle', { n: c.side || 6, m: Math.round((c.ms || 600e3) / 60e3) }); };
+  function fdPlayHtml(p, id) {
+    const s = side();
+    if (s !== 'A' && s !== 'B') return `<p class="fzw-lkr">${esc(L('fd_noSide'))}</p><button type="button" class="fzw-btn" data-act="pick" style="margin-top:10px">${esc(L('pickNow'))}</button>`;
+    const rel = (fdLine(p) || {})[id];
+    if (rel) return `<button type="button" class="fzw-btn" data-act="play" data-map="${esc(id)}" data-fid="front:play" style="margin-top:10px">${esc(L(rel === 'defend' ? 'fd_goD' : 'fd_goA', { map: mapName(id) }))}</button><p class="fzw-battle">${esc(fdBattle(p))}</p>`;
+    return `<p class="fzw-lkr">${lockSvg(18)}<span>${esc(fdWhy(p, id))}</span></p>`;
+  }
+  function fdSelBar(p) {
+    const s = side(), id = sel && SITES[sel] ? sel : null;
+    if (s !== 'A' && s !== 'B') return `<div class="fzw-selbar" data-fid="front:selbar"><p>${esc(L('fd_noSide'))}</p><button type="button" class="fzw-btn" data-act="pick">${esc(L('pickNow'))}</button></div>`;
+    if (!id) return `<div class="fzw-selbar" data-fid="front:selbar"><span class="fzw-tagp">${esc(L('fd_line'))}</span><p>${esc(L('fd_hint'))}</p></div>`;
+    const rel = (fdLine(p) || {})[id];
+    if (rel) return `<div class="fzw-selbar" data-fid="front:selbar"><b>${esc(mapName(id))}</b><span class="fzw-tagp">${esc(L('fd_' + rel))}</span><p>${esc(fdBattle(p))}</p><button type="button" class="fzw-btn" data-act="play" data-map="${esc(id)}" data-fid="front:selplay">${esc(L(rel === 'defend' ? 'fd_goD' : 'fd_goA', { map: mapName(id) }))}</button></div>`;
+    return `<div class="fzw-selbar is-lk" data-fid="front:selbar"><b>${esc(mapName(id))}</b><span class="fzw-tagp is-lk">${lockSvg(14)}${esc(L('fd_locked'))}</span><p>${esc(fdWhy(p, id))}</p></div>`;
+  }
+  const fdLegend = () => (side() ? `<span><i class="fzw-lgpl"></i>${esc(L('fd_line'))} (${esc(L('fd_attack').toLowerCase())}, ${esc(L('fd_defend').toLowerCase())})</span><span>${lockSvg(14)} ${esc(L('fd_locked'))}</span>` : '');
+  /** A click (or Enter) on a territory of the war-room map: selected; on the player's front line, straight into its battle. */
+  function fdCell(id) {
+    if (!SITES[id]) return;
+    const rel = side() ? (fdLine(state()) || {})[id] : null;
+    select(id);
+    if (rel) playFront(id);
+  }
+  let fq = null, fm = null, wsMe = 0, fqSeq = 0, fqT = 0, fqBox = null, fmLeaveT = 0, fdCancelUntil = 0, fdCancelMap = null;       // fq: the search; fm: the front match being played
+  const waitFor = (f, ms) => new Promise(res => { if (f()) return res(true); const t0 = performance.now(), iv = setInterval(() => { if (f()) { clearInterval(iv); res(true); } else if (performance.now() - t0 > ms) { clearInterval(iv); res(false); } }, 100); });
+  async function playFront(id) {
+    const s = side();
+    if (s !== 'A' && s !== 'B') { openPick(); return; }
+    const rel = (fdLine(state()) || {})[id];
+    if (!rel) { if (room && !room.hidden) select(id); return; }
+    if (fq || (engine && (engine.running || engine.loading))) return;
+    if (!net || typeof net.connect !== 'function') return legacyPlay(id);
+    const my = fq = { map: id, rel, side: s, phase: 'connect', seq: ++fqSeq, code: null, err: null, h: null, how: null };
+    fm = null; fdMo.disconnect(); fqDraw();
+    try {
+      if (net.room) { try { menu.leaveRoom(); } catch { /* not in a room */ } await new Promise(r => setTimeout(r, 250)); }       // still in another room (a lobby): leave it first
+      await net.connect();
+    } catch { if (fq === my) fqFail(my, 'connect_failed'); return; }
+    if (fq !== my) return;
+    const ok = await waitFor(() => wsMe > 0 || fq !== my, 12000);       // this socket's front identity (hello -> 'fid' -> op 'me')
+    if (fq !== my) return;
+    if (!ok) return fqFail(my, 'front_side');
+    if (wsMe !== 2 || typeof net.frontPlay !== 'function') { fqClose(); return legacyPlay(id); }       // a server without front matches: the « Entre amis » screen, as before
+    my.phase = 'search'; fqDraw();
+    let name = '', cls = null; try { name = String(profile.data.name || '').trim(); cls = profile.data.cls || null; } catch { /* defaults */ }
+    net.frontPlay({ map: id, name, ...(cls ? { cls } : null) });
+    clearTimeout(fqT); fqT = setTimeout(() => { if (fq === my && my.phase === 'search') fqFail(my, 'timeout'); }, 15000);
+  }
+  const FQ_ERR = { front_locked: 'fd_e_front_locked', front_side: 'fd_e_front_side', front_identity: 'fd_e_front_side', connect_failed: 'fd_e_connect', not_connected: 'fd_e_connect', timeout: 'fd_e_connect', rate_limited: 'fd_e_busy', server_full: 'fd_e_busy', room_full: 'fd_e_busy', maintenance: 'fd_e_maint' };
+  function fqFail(my, code) {
+    if (!my || fq !== my || my.phase === 'error') return;
+    clearTimeout(fqT); my.phase = 'error'; my.err = code || 'error'; my.retry = code !== 'front_locked' && code !== 'banned';
+    if (code === 'front_locked') fetchFront(true).then(refresh);       // the front moved: the map shows the new line
+    fqDraw();
+  }
+  function fqClose() {
+    clearTimeout(fqT); fq = null;
+    if (fqBox && !fqBox.hidden) { fqBox.hidden = true; fqBox.textContent = ''; const c = room && !room.hidden && sel ? room.querySelector(`.fzw-t[data-t="${CSS_ESC(sel)}"]`) : null; if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } }
+  }
+  /** Annuler: the search stops; if the server already put the player in the match (or the map is loading), the room is left. */
+  function fqCancel() {
+    const my = fq; fqClose(); if (!my) return;
+    if (my.phase !== 'connect' || (net && net.room)) {
+      fdCancelUntil = performance.now() + 8000; fdCancelMap = my.map; fm = null;
+      try { if (engine && engine.loading && engine.stopLoad) engine.stopLoad(); } catch { /* not loading */ }
+      if (net && net.room) { try { menu.leaveRoom(); } catch { /* left */ } }
+    }
+  }
+  function fqDraw() {
+    if (!fq) { fqClose(); return; }
+    if (!fqBox) {
+      fqBox = document.createElement('div'); fqBox.className = 'fzw-fq'; fqBox.id = 'fz-front-fq'; fqBox.setAttribute('role', 'dialog'); fqBox.setAttribute('aria-modal', 'true'); fqBox.setAttribute('data-fid', 'front:fq'); fqBox.hidden = true;
+      document.body.append(fqBox);
+      fqBox.addEventListener('click', e => { const b = e.target.closest ? e.target.closest('[data-k]') : null; if (!b) return; sfx(); if (b.dataset.k === 'cancel') return fqCancel(); if (b.dataset.k === 'retry') { const id = fq && fq.map; fqClose(); if (id) playFront(id); return; } fqClose(); });
+      fqBox.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.stopPropagation(); if (fq && fq.phase === 'error') fqClose(); else fqCancel(); });
+    }
+    const f = FACTIONS[fq.side], c = f ? f.main : '#f0ae2e', p = state(), err = fq.phase === 'error';
+    const status = fq.phase === 'connect' ? L('fd_connect') : fq.phase === 'search' ? L('fd_search') : err ? L(FQ_ERR[fq.err] || 'fd_err') : L('fd_found');
+    const sub = err ? (FQ_ERR[fq.err] ? '' : `(${fq.err})`) : fq.how === 'join' && fq.h ? `${L('fd_joinRun')} · ${L('fd_humans', { a: fq.h.A | 0, fa: FACTIONS.A.name, b: fq.h.B | 0, fb: FACTIONS.B.name })}` : `${fdBattle(p)} · ${L('fd_tdm')}`;
+    const tint = fq.side === 'B' ? 'rgba(229,122,58,.3)' : 'rgba(60,201,166,.3)';
+    fqBox.setAttribute('aria-label', `${L('fd_' + fq.rel)} · ${mapName(fq.map)}`);
+    fqBox.innerHTML = `<div class="fzw-fqc" style="--c:${c};--tint:${tint}"><div class="fzw-fqpic"><img src="map-shots/${encodeURIComponent(fq.map)}.webp" alt="" decoding="async" onerror="this.remove()"><span class="emb">${f ? emblem(f, 54, true) : ''}</span><div class="fzw-fqt"><small>${esc(L('fd_' + fq.rel))} · ${esc(f ? f.name : '')}</small><b>${esc(mapName(fq.map))}</b></div></div>`
+      + `<div class="fzw-fqb"><div class="fzw-fqs${err ? ' is-err' : ''}" role="status" aria-live="polite" data-fid="front:fq:status" data-phase="${fq.phase}">${err ? lockSvg(20) : '<i class="fzw-spin" aria-hidden="true"></i>'}<span>${esc(status)}</span></div>${sub ? `<p class="fzw-fqd">${esc(sub)}</p>` : ''}`
+      + `<div class="fzw-fqa">${err ? `${fq.retry ? `<button type="button" class="fzw-btn" data-k="retry" data-fid="front:fq:retry">${esc(L('fd_retry'))}</button>` : ''}<button type="button" class="fzw-btn ghost noarrow" data-k="back" data-fid="front:fq:back">${esc(L('back'))}</button>` : `<button type="button" class="fzw-btn ghost noarrow" data-k="cancel" data-fid="front:fq:cancel">${esc(L('cancel'))}</button>`}</div></div></div>`;
+    fqBox.hidden = false;
+    const b = fqBox.querySelector('[data-k]'); if (b) try { b.focus({ preventScroll: true }); } catch { /* optional */ }
+  }
+  /* the end of a front match: the room is left once its front result is in (or after 2.5 s); the end screen's main button leads back to the war room */
+  function fdLeave() {
+    clearTimeout(fmLeaveT);
+    if (!fm || fm.left) return;
+    fm.left = true;
+    try { if (net && net.room && net.room.code === fm.code) menu.leaveRoom(); } catch (e) { console.warn('[front] leave', e); }
+    fdEndLabel();
+  }
+  function fdEndLabel() {
+    if (!fm || !fm.ended) return;
+    const b = menuRoot && menuRoot.querySelector('.fzm-end [data-fid="end:again"]');
+    if (b) { if (b.textContent !== L('fd_backFront')) b.textContent = L('fd_backFront'); }
+    else if (fm.left && Date.now() - fm.ended > 5000) { fm = null; fdMo.disconnect(); }       // the end screen is gone: an ordinary match's end screen keeps its button
+  }
+  const fdMo = new MutationObserver(() => fdEndLabel());
+  if (menuRoot) menuRoot.addEventListener('click', e => {
+    if (!fm || !fm.ended) return;
+    const b = e.target && e.target.closest ? e.target.closest('.fzm-end [data-fid="end:again"]') : null; if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    const map = fm.map; fdLeave(); fm = null; fdMo.disconnect(); sfx();
+    try { menu.show(); } catch { /* shown */ }
+    openRoom(map, 'map');
+  }, true);
+  if (net && net.on) {
+    net.on('front', m => {
+      if (!m) return;
+      if (m.op === 'me' && !m.code) wsMe = m.fq === 1 ? 2 : 1;
+      else if (m.op === 'fx' && fq && m.map === fq.map && m.code) { fq.code = m.code; fq.h = m.h || null; fq.how = m.how || null; if (fq.phase === 'search') { fq.phase = 'found'; fqDraw(); } }
+      else if (m.op === 'match' && fm && fm.ended && !fm.left) setTimeout(fdLeave, 400);
+    });
+    net.on('close', () => { wsMe = 0; if (fq && (fq.phase === 'search' || fq.phase === 'found')) fqFail(fq, 'connect_failed'); });       // 'connect': the socket of a lobby just left on purpose
+    net.on('error', e => { const c = e && e.code; if (fq && c && (fq.phase === 'search' || fq.phase === 'found' || (fq.phase === 'connect' && c === 'connect_failed'))) fqFail(fq, c); });
+    const stray = r => !fq && r && performance.now() < fdCancelUntil && r.map === fdCancelMap;       // the answer to a cancelled search
+    net.on('room', r => { if (stray(r)) setTimeout(() => { try { menu.leaveRoom(); } catch { /* left */ } }, 0); else if (fq && r && r.map === fq.map && fq.phase === 'search') { fq.phase = 'found'; fqDraw(); } });
+    net.on('start', r => {
+      if (stray(r)) { setTimeout(() => { try { if (engine && engine.loading && engine.stopLoad) engine.stopLoad(); } catch { /* not loading */ } try { menu.leaveRoom(); } catch { /* left */ } }, 0); return; }
+      if (fq && fq.phase !== 'error' && r && r.map === fq.map) { clearTimeout(fqT); fq.phase = 'deploy'; fm = { map: fq.map, side: fq.side, rel: fq.rel, code: r.code, ended: 0, left: false }; fqDraw(); }
+      else { fm = null; fdMo.disconnect(); }       // any other match: not the front's
+    });
+    net.on('end', () => { if (fm && !fm.ended && net.room && net.room.code === fm.code) { fm.ended = Date.now(); clearTimeout(fmLeaveT); fmLeaveT = setTimeout(fdLeave, 2500); if (menuRoot) fdMo.observe(menuRoot, { childList: true, subtree: true }); } });
+  }
+  if (engine && engine.on) {
+    engine.on('matchStart', () => { if (fq && fq.phase === 'deploy') fqClose(); });
+    engine.on('fatal', () => { if (fq) fqClose(); });
+    engine.on('quit', () => {       // QUITTER during a front match: out of its room, back to the war room
+      if (!fm || fm.ended || !net || !net.room || net.room.code !== fm.code) return;
+      const map = fm.map; fm = null;
+      try { menu.leaveRoom(); } catch { /* left */ }
+      setTimeout(() => openRoom(map, 'map'), 0);
+    });
+  }
+
   /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
-  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc9.9').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.0').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
 
   const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
+  api.fd = { play: playFront, line: () => fdLine(state()), get search() { return fq ? { ...fq } : null; }, get match() { return fm ? { ...fm } : null; } };       // [front-direct] tests and the dev console
   try { globalThis.FZFront = api; } catch { /* menu-flow.js only uses it for its first-visit hint */ }
   return api;
 }

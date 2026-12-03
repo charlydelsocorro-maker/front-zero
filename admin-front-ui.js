@@ -3,7 +3,7 @@
 // be granted now with each place's rewards, « Exclure du classement » / « Rétablir » (any admin, logged), the exclusions, the hall of fame,
 // and on a TEST SERVER only (the server says test: 1) « Clore la saison (test) ». Card: the title shown and the exclusive grants (season,
 // place, « à venir »); owners give or take an exclusive item (POST /api/admin/edit; the server refuses anyone else: owner_only).
-import './exclusive-data.js?v=rc9.9';
+import './exclusive-data.js?v=rc10.0';
 
 const EX = () => globalThis.FZExclusiveData || null;
 const TX = {
@@ -53,6 +53,9 @@ export function create(deps) {
   const L = (k, p) => { const row = TX[k]; let s = row ? row[li()] || row[0] : deps.L ? deps.L(k, p) : k; if (p) s = s.replace(/\{(\w+)\}/g, (m, x) => (x in p ? String(p[x]) : m)); return s; };
   const lang = () => (li() ? 'en' : 'fr');
   let data = null, armed = null, busy = false, reason = '', pick = {};       // pick: the item chosen in a card's « Donner » list, per account (kept across redraws)
+  /* [reset-lancement] « Remise à zéro pour le lancement » (admin-launch-ui.js, owners only): without it, no such block */
+  let launch = null;
+  import('./admin-launch-ui.js?v=rc10.0').then(m => { launch = m.create({ ...deps, reload: () => load() }); if (st.tab === 'front' && data) render(); }).catch(e => console.warn('[admin] launch reset unavailable', e));
   const arm = (key, label, fn, cls) => h('button', { type: 'button', class: (cls || 'fzadm-mini') + (armed === key ? ' is-arm' : ''), 'data-fid': 'admin:front:' + key, disabled: busy || null, text: armed === key ? deps.L('sure') : label,
     onclick: () => { if (armed !== key) { armed = key; render(); setTimeout(() => { if (armed === key) { armed = null; render(); } }, 4000); return; } armed = null; fn(); } });
   const left = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d} j ${hh} h` : `${hh} h ${m} min`; };
@@ -80,6 +83,7 @@ export function create(deps) {
     const s = data.season || {};
     col.append(h('p', { class: 'fzadm-note is-on', 'data-fid': 'admin:front:season' }, h('b', { text: L('fSeason', { n: s.n, d: fmt(s.end), left: left((s.end || 0) - (s.now || Date.now())) }) }), data.test ? h('i', { class: 'fzadm-tag tg-ban', style: 'margin-left:10px', text: L('fTest') }) : null));
     if (Array.isArray(data.open) && data.open.length) col.append(h('p', { class: 'fzadm-note', text: L('fOpen', { s: data.open.join(', ') }) }));
+    if (launch && 'launch' in data) { try { col.append(launch.block(data)); } catch (e) { console.warn('[admin] launch block', e); } }       // [reset-lancement] the owner's launch reset
     // podium preview
     const pod = h('div', { class: 'fzadm-fpod', 'data-fid': 'admin:front:podium' });
     for (const p of data.podium || []) pod.append(h('div', { class: 'fzadm-fp r' + p.r }, h('b', { text: `${p.r}. ${p.pseudo || '?'}` }), h('small', { text: L('fPts', { n: nf(p.pts) }) }), h('ul', null, (p.items || []).map(x => h('li', { text: itemText(x) })))));

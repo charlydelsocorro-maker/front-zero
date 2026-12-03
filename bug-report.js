@@ -8,7 +8,7 @@
 // Typed keys never reach the game: the window sees keys aimed at the form first and stops them there (the game also ignores keys aimed at a field).
 // « Mes signalements »: mineSection(host, {sync, i18n}) fills a section of the account panel with the status and the reply to each report.
 // Six languages, like the account panel: TX rows are [fr, en, es, de, pt, it].
-import { readAccount, httpBase } from './account-ui.js?v=rc9.9';
+import { readAccount, httpBase } from './account-ui.js?v=rc10.0';
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const CATS = ['display', 'map', 'game', 'net', 'shop', 'account', 'other'];

@@ -16,8 +16,8 @@
 // Rigid pieces over joints (pauldrons, couters, knee cops) are skinned with constant weights: they turn as one piece, their layers never shear.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, BIND, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, legAnat, armAnat, ARM_ROWS, armCx, legJoin, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet, outfitMaterial, Mesher, knuckleGuard, planeMap, headSurf, HEAD_SHAPES, noseRelief } from './outfit-kit.js?v=rc9.9';
-import { outHead, frameMap, ringPt, hash, pkey, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc9.9';
+import { BONE as B, SLOT as S, BIND, T, lerp, clamp, sstep, blend2, torsoSkin, legSkin, legAnat, armAnat, ARM_ROWS, armCx, legJoin, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet, outfitMaterial, Mesher, knuckleGuard, planeMap, headSurf, HEAD_SHAPES, noseRelief } from './outfit-kit.js?v=rc10.0';
+import { outHead, frameMap, ringPt, hash, pkey, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.0';
 
 const TAU = Math.PI * 2;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

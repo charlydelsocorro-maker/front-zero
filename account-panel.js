@@ -56,6 +56,7 @@ const TX = {
   'err.other': ['Une erreur est survenue. Réessaie.', 'Something went wrong. Try again.', 'Algo ha fallado. Inténtalo de nuevo.', 'Etwas ist schiefgelaufen. Versuche es erneut.', 'Algo correu mal. Tenta outra vez.', 'Qualcosa è andato storto. Riprova.'],
   privacy: ['Confidentialité', 'Privacy', 'Privacidad', 'Datenschutz', 'Privacidade', 'Privacy'],
   legal: ['Mentions légales', 'Legal notice', 'Aviso legal', 'Impressum', 'Aviso legal', 'Note legali'],
+  cgv: ['CGV', 'Terms of Sale', 'Condiciones de venta', 'AGB', 'Condições de venda', 'Condizioni di vendita'],       // [paiement-reel] cgv.html
   mine: ['Mon compte', 'My account', 'Mi cuenta', 'Mein Konto', 'A minha conta', 'Il mio account'],
   since: ['Membre depuis le {d}', 'Member since {d}', 'Miembro desde el {d}', 'Mitglied seit {d}', 'Membro desde {d}', 'Membro dal {d}'],
   change: ['Changer de photo', 'Change picture', 'Cambiar foto', 'Bild ändern', 'Mudar foto', 'Cambia immagine'],
@@ -67,6 +68,7 @@ const TX = {
   noBuys: ['Aucun achat pour l’instant.', 'No purchase yet.', 'Ninguna compra por ahora.', 'Noch kein Kauf.', 'Nenhuma compra por agora.', 'Nessun acquisto per ora.'],
   buysErr: ['Historique indisponible pour le moment.', 'History unavailable right now.', 'Historial no disponible ahora.', 'Verlauf gerade nicht verfügbar.', 'Histórico indisponível agora.', 'Cronologia non disponibile ora.'],
   testTag: ['test', 'test', 'prueba', 'Test', 'teste', 'test'],
+  passBuy: ['Brevet d’officier (saison {n})', 'Officer’s commission (season {n})', 'Despacho de oficial (temporada {n})', 'Offizierspatent (Saison {n})', 'Patente de oficial (temporada {n})', 'Brevetto da ufficiale (stagione {n})'],       // [passe-799] the commission paid in euros
   syncT: ['Ce qui est synchronisé', 'What is synced', 'Qué se sincroniza', 'Was synchronisiert wird', 'O que é sincronizado', 'Cosa viene sincronizzato'],
   onAcc: ['Sur ton compte, sur tous tes appareils', 'On your account, on all your devices', 'En tu cuenta, en todos tus dispositivos', 'Auf deinem Konto, auf allen Geräten', 'Na tua conta, em todos os teus aparelhos', 'Sul tuo account, su tutti i dispositivi'],
   onAccL: ['Niveau et XP · crédits · armes, tenues, finitions, équipements et accessoires · photo de profil · équipement choisi · records d’armes · achats d’Éclats', 'Level and XP · credits · weapons, outfits, finishes, gear and accessories · profile picture · loadout · weapon records · Éclats purchases', 'Nivel y XP · créditos · armas, trajes, acabados, equipo y accesorios · foto de perfil · equipamiento elegido · récords de armas · compras de Éclats', 'Level und XP · Credits · Waffen, Outfits, Oberflächen, Ausrüstung und Zubehör · Profilbild · Loadout · Waffenrekorde · Éclats-Käufe', 'Nível e XP · créditos · armas, fatos, acabamentos, equipamento e acessórios · foto de perfil · equipamento escolhido · recordes de armas · compras de Éclats', 'Livello e XP · crediti · armi, tenute, finiture, equipaggiamento e accessori · immagine del profilo · equipaggiamento scelto · record delle armi · acquisti di Éclats'],
@@ -216,7 +218,7 @@ export function open(ctx) {
     if (calm) wrap.remove(); else setTimeout(() => wrap.remove(), 190);
     try { if (opener && opener.isConnected) opener.focus(); } catch { /* focus is a nicety */ }
   }
-  const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); for (const [n, href] of [['Instagram', 'https://www.instagram.com/frontzerogame/'], ['X', 'https://x.com/frontzerogame'], ['YouTube', 'https://www.youtube.com/@frontzerogame'], ['TikTok', 'https://www.tiktok.com/@frontzerogame']]) d.append(mk('a', null, n, { href, target: '_blank', rel: 'noopener', 'data-fid': 'acct:' + n.toLowerCase() })); return d; };       // [social] the game's official accounts
+  const links = () => { const d = mk('div', 'fzacc-links'); const en = li() ? '#en' : ''; d.append(mk('a', null, L('privacy'), { href: 'confidentialite.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:privacy' }), mk('a', null, L('legal'), { href: 'mentions-legales.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:legal' }), mk('a', null, L('cgv'), { href: 'cgv.html' + en, target: '_blank', rel: 'noopener', 'data-fid': 'acct:cgv' }) /* [paiement-reel] */, mk('a', null, 'Discord', { href: 'https://discord.gg/Mq3qs22vUR', target: '_blank', rel: 'noopener', 'data-fid': 'acct:discord' })); for (const [n, href] of [['Instagram', 'https://www.instagram.com/frontzerogame/'], ['X', 'https://x.com/frontzerogame'], ['YouTube', 'https://www.youtube.com/@frontzerogame'], ['TikTok', 'https://www.tiktok.com/@frontzerogame']]) d.append(mk('a', null, n, { href, target: '_blank', rel: 'noopener', 'data-fid': 'acct:' + n.toLowerCase() })); return d; };       // [social] the game's official accounts
   const say = (text, bad) => { msg = text ? { text, bad: !!bad } : null; const m = box.querySelector('.fzacc-msg'); if (m) m.remove(); if (msg) { const e = mk('div', 'fzacc-msg' + (bad ? ' is-bad' : ''), msg.text, { role: bad ? 'alert' : 'status' }); const h = box.querySelector('h2'); if (h) h.after(e); else box.prepend(e); } };
   const errText = r => { const e = (r && r.err) || 'other'; if (e === 'network' || (r && r.status === 0)) return L('err.network'); if (e === 'rate_limited') return L('err.rate'); if (e === 'bad_token') return L('err.token'); if (e === 'ticket') return L('err.ticket'); if (e === 'too_many_accounts') return L('err.many'); if (e === 'accounts_off') return L('off'); if (e === 'auth') return L('err.auth'); if (e === 'pseudo' && r.why) return L('why.' + r.why); return L('err.other'); };
   function frame(title) { box.textContent = ''; box.classList.remove('is-wide'); box.append(closeBtn, mk('h2', null, title, { id: 'fzacc-h' })); if (msg) say(msg.text, msg.bad); }
@@ -302,7 +304,7 @@ export function open(ctx) {
     catch { return L('savedNow'); }
   }
   let avMod = null;
-  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc9.9').then(m => (avMod = m)));
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc10.0').then(m => (avMod = m)));
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
   const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };
@@ -343,10 +345,10 @@ export function open(ctx) {
       if (closed || view !== 'in') return; bl.textContent = '';
       if (r.status !== 200 || !r.j || !Array.isArray(r.j.bought)) { bl.append(mk('li', null, L('buysErr'))); return; }
       if (!r.j.bought.length) { bl.append(mk('li', null, L('noBuys'))); return; }
-      for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, `${nf(b.ec | 0)} Éclats`); if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
+      for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, b.item ? L('passBuy', { n: String(b.item).replace(/^pass:s/, '') }) : `${nf(b.ec | 0)} Éclats`); /* [passe-799] */ if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
     }, () => { if (!closed) { bl.textContent = ''; bl.append(mk('li', null, L('buysErr'))); } });
     box.append(buys);
-    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc9.9').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
+    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc10.0').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
     const syncSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:synced' }), grid = mk('div', 'fzacc-sync');
     const col = (t, l, cls) => { const d = mk('div', cls); d.append(mk('b', null, t), document.createTextNode(l)); return d; };
     grid.append(col(L('onAcc'), L('onAccL')), col(L('onDev'), L('onDevL'), 'is-dev')); syncSec.append(mk('h3', null, L('syncT')), grid); box.append(syncSec);

@@ -11,8 +11,8 @@
 //   best      = the pack with the highest standard É per euro (computed, never typed).
 //   FRONT+    = 4,99 € per month: 400 É at activation, then 20 É to claim on each local calendar day, for 30 days (one claim per day, missed days are lost).
 //               Owner decision 1/12/2026: up to 1 000 É a month (about 2× the 4,99 pack for a daily player); a player who stops at once gets 400, less than the pack.
-import { PACKS } from './eclats.js?v=rc9.9';
-import { dayNumber } from './pass-season.js?v=rc9.9';
+import { PACKS } from './eclats.js?v=rc10.0';
+import { dayNumber } from './pass-season.js?v=rc10.0';
 
 export const OFFERS = Object.freeze({
   BASE_RATE: 100,                     // É per euro, before any bonus

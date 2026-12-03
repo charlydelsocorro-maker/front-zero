@@ -6,12 +6,12 @@
 // state: « en attente » (the guest is not connected), « envoyé », « appliqué » (its device confirmed). Guests are never ranked (the game's rule).
 // BANNIS: every running total ban, accounts and guests, and what it blocks (Google identity, addresses, device mark, shared network), with
 // « Bloquer aussi la connexion partagée » for a ban that left an admin's network out, and the unban.
-import { WEAPONS, OUTFITS } from './data.js?v=rc9.9';
-import { FINISHES, finishName } from './cosmetics.js?v=rc9.9';
-import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc9.9';
-import './avatar-data.js?v=rc9.9';
-import './gear-data.js?v=rc9.9';
-import './exclusive-data.js?v=rc9.9';
+import { WEAPONS, OUTFITS } from './data.js?v=rc10.0';
+import { FINISHES, finishName } from './cosmetics.js?v=rc10.0';
+import { ATTACHMENTS, attPrice, attText } from './attachments.js?v=rc10.0';
+import './avatar-data.js?v=rc10.0';
+import './gear-data.js?v=rc10.0';
+import './exclusive-data.js?v=rc10.0';
 
 const TX = {
   info: ['Les invités jouent sans compte Google : leur progression vit sur leur appareil. Une modification leur arrive quand ils sont connectés au jeu, sinon elle reste « en attente » jusqu’à leur prochaine partie en ligne. Les invités ne sont jamais classés et ne reçoivent pas les objets exclusifs (règle du jeu).',

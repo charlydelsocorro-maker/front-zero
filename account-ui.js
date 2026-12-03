@@ -1,7 +1,7 @@
 // FRONT ZÉRO — player accounts, client entry point. Loaded by main.js after the menu (small; no network and no Google script for a guest).
 // Shows « Continuer avec Google » (guest) or the account pseudo (signed in) in three slots the menu leaves empty:
 //   .fzh-acct  hub title row (menu-flow.js hub())       .fzm-acct  top bar profile area, after the credits (menu.js renderTop())
-//   .fzh-legal hub footer: Confidentialité · Mentions légales
+//   .fzh-legal hub footer: Confidentialité · Mentions légales · CGV ([paiement-reel] cgv.html)
 // When a slot is missing (another menu layout) it is created at the same place, so the entry never disappears.
 // The panel (account-panel.js, which loads Google Identity Services) and the sync (account-sync.js) load on demand:
 // the sync right away only for a signed-in player, the panel on click. Google's client ID comes from <meta name="fz-google-client">;
@@ -23,6 +23,7 @@ const TX = {
   offline: ['Compte · hors ligne', 'Account · offline', 'Cuenta · sin conexión', 'Konto · offline', 'Conta · offline', 'Account · offline'],
   privacy: ['Confidentialité', 'Privacy', 'Privacidad', 'Datenschutz', 'Privacidade', 'Privacy'],
   legal: ['Mentions légales', 'Legal notice', 'Aviso legal', 'Impressum', 'Aviso legal', 'Note legali'],
+  cgv: ['CGV', 'Terms of Sale', 'Condiciones de venta', 'AGB', 'Condições de venda', 'Condizioni di vendita'],       // [paiement-reel] cgv.html
   bug: ['Signaler un bug', 'Report a bug', 'Informar de un error', 'Fehler melden', 'Comunicar um erro', 'Segnala un bug'],       // [bugs] bug-report.js, on demand
   nameLocked: ['Ton pseudo de compte (les autres joueurs voient celui-ci)', 'Your account nickname (this is what other players see)', 'Tu apodo de cuenta (es el que ven los demás)', 'Dein Kontoname (den sehen die anderen)', 'O nome da tua conta (é o que os outros veem)', 'Il nickname del tuo account (è quello che vedono gli altri)'],
   openLabel: ['Ouvrir le compte', 'Open the account', 'Abrir la cuenta', 'Konto öffnen', 'Abrir a conta', 'Apri l’account'],
@@ -93,11 +94,11 @@ export function install(deps = {}) {
   }
   const ctx = () => ({ net, engine, i18n, profile, menuRoot, base, readAccount, writeAccount, googleClientId, setCaps, changed, setStatus: s => { if (s !== status) { status = s; draw(); } }, api });
   function loadSync() {
-    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc9.9').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
+    if (!syncLoad) syncLoad = import('./account-sync.js?v=rc10.0').then(m => { sync = m.start(ctx()); return sync; }).catch(e => { syncLoad = null; console.warn('[account] sync unavailable', e); return null; });
     return syncLoad;
   }
   function open(focus) {
-    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc9.9').catch(e => { panelLoad = null; throw e; });
+    if (!panelLoad) panelLoad = import('./account-panel.js?v=rc10.0').catch(e => { panelLoad = null; throw e; });
     return Promise.all([panelLoad, loadSync()]).then(([m, s]) => m.open({ ...ctx(), sync: s, focus })).catch(e => console.warn('[account] panel unavailable', e));
   }
 
@@ -127,16 +128,16 @@ export function install(deps = {}) {
   }
   function legal() {
     const f = document.createDocumentFragment();
-    for (const [href, k] of [['confidentialite.html', 'privacy'], ['mentions-legales.html', 'legal']]) {
+    for (const [href, k] of [['confidentialite.html', 'privacy'], ['mentions-legales.html', 'legal'], ['cgv.html', 'cgv']]) {       // [paiement-reel] CGV after the legal notice
       const a = el('a', null, { href: href + (li() ? '#en' : ''), target: '_blank', rel: 'noopener', 'data-fid': 'legal:' + k }); a.textContent = L(k); f.append(a);
     }
     const dc = el('a', null, { href: DISCORD, target: '_blank', rel: 'noopener', 'data-fid': 'legal:discord' }); dc.textContent = 'Discord'; f.append(dc);       // the game's official server
     for (const [name, href] of SOCIALS) { const s = el('a', null, { href, target: '_blank', rel: 'noopener', 'data-fid': 'legal:' + name.toLowerCase() }); s.textContent = name; f.append(s); }       // [social]
-    const bg = el('a', null, { href: '#bug', role: 'button', 'data-fid': 'legal:bug' }); bg.textContent = L('bug'); bg.addEventListener('click', e => { e.preventDefault(); import('./bug-report.js?v=rc9.9').then(b => b.open()).catch(x => console.warn('[bug] form unavailable', x)); }); f.append(bg);       // [bugs] « Signaler un bug »
+    const bg = el('a', null, { href: '#bug', role: 'button', 'data-fid': 'legal:bug' }); bg.textContent = L('bug'); bg.addEventListener('click', e => { e.preventDefault(); import('./bug-report.js?v=rc10.0').then(b => b.open()).catch(x => console.warn('[bug] form unavailable', x)); }); f.append(bg);       // [bugs] « Signaler un bug »
     return f;
   }
   const keyOf = acc => [li(), acc.tok ? 1 : 0, acc.pseudo || '', status, googleClientId() ? 1 : 0, acc.tok && AVM && profile ? AVM.current(profile) : ''].join('|');
-  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc9.9').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
+  function loadAvatars() { if (avLoad || !readAccount().tok) return; avLoad = import('./avatars.js?v=rc10.0').then(m => { AVM = m; after(); }).catch(e => { avLoad = null; console.warn('[account] pictures unavailable', e); }); }
   function fill(slot, make, k) {
     if (!slot || slot.dataset.k === k) return;
     slot.dataset.k = k; slot.textContent = ''; const n = make(); if (n) slot.append(n);

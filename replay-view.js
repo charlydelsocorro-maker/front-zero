@@ -6,9 +6,9 @@
 // each kill. Reduced motion: no slow motion, no push-in, no orbit. Uses: the card preview (copied into the end-screen card), the
 // full-screen viewer, and the video export (replay-export.js). Everything stops the moment a match starts loading.
 import * as THREE from 'three';
-import { createSoldier } from './soldier.js?v=rc9.9';
-import { createFx } from './engine-fx.js?v=rc9.9';
-import { EV, FL, KF, SF, FWIDTH as FW, EWIDTH as EW, LANGS, weaponDef, momentTitle, tr } from './replay-rec.js?v=rc9.9';
+import { createSoldier } from './soldier.js?v=rc10.0';
+import { createFx } from './engine-fx.js?v=rc10.0';
+import { EV, FL, KF, SF, FWIDTH as FW, EWIDTH as EW, LANGS, weaponDef, momentTitle, tr } from './replay-rec.js?v=rc10.0';
 
 const VX = {
   aria: ['Meilleur moment', 'Best moment', 'Mejor momento', 'Bester Moment', 'Melhor momento', 'Momento migliore'],
@@ -49,8 +49,8 @@ export function createView(cx) {
   const li = () => Math.max(0, LANGS.indexOf(i18n.lang || 'fr'));
   const V = (k, p) => { let s = (VX[k] && (VX[k][li()] || VX[k][0])) || k; if (p) s = s.replace(/\{(\w+)\}/g, (m, x) => (x in p ? String(p[x]) : m)); return s; };
   const reduced = () => { try { return !!settings.get('gameplay.reducedMotion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-  let fitMod = null; const fitP = import('./outfits.js?v=rc9.9').then(m => { fitMod = m; return m; }).catch(() => null);
-  let skins = null; import('./weapon-skins.js?v=rc9.9').then(m => { skins = m; }).catch(() => {});
+  let fitMod = null; const fitP = import('./outfits.js?v=rc10.0').then(m => { fitMod = m; return m; }).catch(() => null);
+  let skins = null; import('./weapon-skins.js?v=rc10.0').then(m => { skins = m; }).catch(() => {});
 
   /* ---------- replay state ---------- */
   const R = {
@@ -670,7 +670,7 @@ html.fzr-open #menu,html.fzr-open #fz-flow,html.fzr-open #hud{visibility:hidden!
   /* ---------- export (replay-export.js) ---------- */
   async function doExport(format) {
     if (!R.m || (exporter && exporter.busy)) return;
-    try { if (!exportMod) exportMod = await import('./replay-export.js?v=rc9.9'); } catch (e) { console.warn('[replay] export unavailable', e); return; }
+    try { if (!exportMod) exportMod = await import('./replay-export.js?v=rc10.0'); } catch (e) { console.warn('[replay] export unavailable', e); return; }
     if (!exporter) exporter = exportMod.createExporter({ engine: E, audio, i18n, settings, menu, core });
     exporter.run(R.m, format, ui.x);
   }

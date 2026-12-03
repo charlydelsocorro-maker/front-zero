@@ -8,8 +8,8 @@
 // are the only things beyond that.
 // Animated light: the embers breathe (6.4 s, a low flicker): one colour per material and per lit slot per frame.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legAnat, armAnat, armFold, ARM_ROWS, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, faceTo, screw, stitchLine, panel, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc9.9';
-import { skullPt, outHead, ringPt, hash, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc9.9';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legAnat, armAnat, armFold, ARM_ROWS, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, faceTo, screw, stitchLine, panel, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc10.0';
+import { skullPt, outHead, ringPt, hash, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.0';
 
 const TAU = Math.PI * 2, FINGER_R = [.0102, .0105, .0099, .0089];
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

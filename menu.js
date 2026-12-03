@@ -1,16 +1,16 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc9.9';
-import { attText, rewardName, slotsOf } from './attachments.js?v=rc9.9';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc9.9';
-import { gearPanel } from './gear-ui.js?v=rc9.9';
-import { payoutBlock, againHint } from './payout-ui.js?v=rc9.9';       // [eco2] itemised end-of-match payout, next goals, streak
-import * as EC from './eclats.js?v=rc9.9';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc10.0';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc10.0';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc10.0';
+import { gearPanel } from './gear-ui.js?v=rc10.0';
+import { payoutBlock, againHint } from './payout-ui.js?v=rc10.0';       // [eco2] itemised end-of-match payout, next goals, streak
+import * as EC from './eclats.js?v=rc10.0';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js?v=rc9.9'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc10.0'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -1003,7 +1003,7 @@ export function createMenu(rootEl, deps = {}) {
     ok.focus();
   }
 
-  let melUi = null; import('./melee-ui.js?v=rc9.9').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
+  let melUi = null; import('./melee-ui.js?v=rc10.0').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
   /* ---------- rendu ---------- */
   function scheduleRender() {
     if (!visible || destroyed) return;
@@ -1087,7 +1087,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js?v=rc9.9'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc10.0'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1106,7 +1106,7 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js?v=rc9.9'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc10.0'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1692,7 +1692,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc9.9').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc10.0').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {

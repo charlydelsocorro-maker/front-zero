@@ -47,7 +47,10 @@
    [front-classement] Exclusive items (exclusive-data.js): PUT /api/me and a new account's guest profile lose every exclusive id the account was
    not granted (account-store.js excl): owned lists, worn outfit, worn finishes, picture; stripped, never refused (a device keeps its copy, the
    game server shows the default to others anyway: exclOk). GET /api/me adds excl (granted ids) and title. The season ranking, the front
-   identity link, the titles and the admin Front tab are front-rank.js routes (api.front: the living front of server.js). */
+   identity link, the titles and the admin Front tab are front-rank.js routes (api.front: the living front of server.js).
+   [paiement-reel] The Éclats wallet is the server's (wallet-server.js, built by pay-server.js): PUT /api/me and a new account's guest profile lose every
+   premium id (sold for Éclats) the wallet does not own, like the exclusive ids; exclOk also hides an unowned premium item online (TEST_UNLOCK_ALL off).
+   The export lists the wallet (purchases with their consent, premium items, history). api.payFetch: tests only (a fake Stripe). */
 
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { fromEnv } = require('./auth-google.js');
@@ -256,7 +259,7 @@ function createAccounts(api = {}) {
   if (store && Admin) { try { Guests = require('./guest-admin.js').createGuests({ env, store, now, bans: Bans, sockets: api.sockets, send: api.send, leave: api.leave, sendRoom: api.sendRoom, sendScore: api.sendScore, gate: Admin.gate, logAs: Admin.logAs, pseudoOf: Admin.pseudoOf, isAdmin: id => Admin.isAdmin(id), body, shape, allowAcct, writeAtomic }); } catch (e) { Guests = null; console.warn('[accounts] guests unavailable:', e.message); } }
   /* ---------- payments (pay-server.js; FZ_STRIPE_SECRET). Without the file or the key: no payment, nothing else changes. ---------- */
   let Pay = null;
-  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)) }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
+  if (store) { try { Pay = require('./pay-server.js').createPay({ env, store, now, shape, withSession, body, allowAcct, isAdmin: id => !!(Admin && Admin.isOwner && Admin.isOwner(id)), isStaff: id => !!(Admin && Admin.isAdmin(id)), fetch: api.payFetch }); } catch (e) { Pay = null; console.warn('[accounts] payments unavailable:', e.message); } }
   /* ---------- [front-classement] season ranking, top-3 rewards, titles (front-rank.js; api.front: the living front). Without it: no ranking. ---------- */
   let Rank = null;
   if (store && api.front) { try { Rank = require('./front-rank.js').createRank({ env, store, now, front: api.front, Admin, withSession, body, shape, allowAcct, writeAtomic }); } catch (e) { Rank = null; console.warn('[accounts] front ranking unavailable:', e.message); } }
@@ -296,7 +299,10 @@ function createAccounts(api = {}) {
     const existing = store.signIn(tk.sh);       // signed up meanwhile (another tab): just sign in
     if (existing) { tickets.delete(sha256(b.ticket)); await existing.saved; return ctx.end(200, { v: 1, tok: existing.session.tok, exp: existing.session.exp, pseudo: existing.rec.pseudo, rev: existing.rec.rev }); }
     const day = newPerIp.get(ctx.ip); if (day && day.n >= PER_IP_DAY && now() - day.at < 864e5) return ctx.end(429, { err: 'too_many_accounts' });
-    const r = store.create({ sh: tk.sh, pseudo: b.pseudo, profile });
+    const gw = Pay && Pay.wallet && (await Pay.wallet.isReady()) ? Pay.wallet.guestWallet(null, profile) : null;       // [paiement-reel] the guest's premium items within its cap, nothing else premium
+    if (gw) profile = gw.profile;
+    const r = store.create({ sh: tk.sh, pseudo: b.pseudo, profile, ...(gw ? { wallet: gw.wallet } : null) });
+    if (gw && r.rec) { try { gw.log(r.rec.id); } catch { /* a log line */ } }
     if (r.err) return ctx.end(r.err === 'taken' ? 409 : 400, { err: 'pseudo', why: r.err });
     tickets.delete(sha256(b.ticket));
     try { store.noteIp(r.rec.id, ctx.ip); } catch { /* a nicety */ }
@@ -368,7 +374,9 @@ function createAccounts(api = {}) {
       const bad = shape(b, ['base', 'profile']); if (bad) return ctx.end(400, { err: 'schema', path: bad });
       if (!Number.isInteger(b.base) || b.base < 0) return ctx.end(400, { err: 'schema', path: 'base' });
       const c = checkProfile(b.profile); if (c.path) return ctx.end(400, { err: 'schema', path: c.path });
-      const r = store.saveProfile(s.id, stripExcl(c.value, x => !!store.hasExcl && store.hasExcl(s.id, x)), b.base);       // [front-classement] exclusive ids not granted: stripped
+      let p = stripExcl(c.value, x => !!store.hasExcl && store.hasExcl(s.id, x));       // [front-classement] exclusive ids not granted: stripped
+      if (Pay && Pay.wallet) p = await Pay.wallet.stripFor(s.id, p);       // [paiement-reel] premium ids the server wallet does not own: stripped (never a refusal)
+      const r = store.saveProfile(s.id, p, b.base);
       if (!r) return ctx.end(401, { err: 'auth' });       // deleted meanwhile
       if (r.conflict) return ctx.end(409, { v: 1, err: 'conflict', rev: r.rev, profile: r.profile, adj: pubAdj(r.adj), pseudo: r.pseudo, ...extra });
       await r.saved;
@@ -389,7 +397,8 @@ function createAccounts(api = {}) {
         sessions: rec.sessions.map(x => ({ created: iso(x.c), last_used: iso(x.u), expires: iso(x.r ? Math.min(x.e, x.r) : x.e) })),
         profile: rec.profile,
         recent_addresses: { stored_as: 'salted HMAC-SHA256 of the address, never the address itself; the last 6, kept 30 days; used only to enforce a total ban', count: Array.isArray(rec.ips) ? rec.ips.length : 0 },
-        wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at) })) } : null,
+        wallet: rec.wallet ? { eclats: rec.wallet.ec || 0, purchases: (rec.wallet.bought || []).map(b => ({ pack: b.pack, eclats: b.ec, cents: b.cents, test: !!b.test, at: iso(b.at), ...(b.cgv ? { cgv_version: b.cgv, consent_at: iso(b.cons) } : null), ...(b.rev ? { taken_back: b.rev.why, taken_back_at: iso(b.rev.at) } : null), ...(b.item ? { item: b.item } : null) /* [passe-799] the commission paid in euros */ })),
+          ...(rec.wallet.v === 2 ? { premium_items: (rec.wallet.own || []).slice(), debt: rec.wallet.debt || 0, history: (rec.wallet.led || []).map(l => ({ at: iso(l.at), kind: l.k, change: l.d, balance: l.b, ...(l.i ? { item: l.i } : null) })), consents: (rec.wallet.cons || []).map(c => ({ at: iso(c.at), cgv_version: c.cgv, pack: c.pack })) } : null) } : null,       // [paiement-reel] the server wallet
         bug_reports: (() => { try { const B = api.bugs && api.bugs(); return B && B.exportFor ? B.exportFor(rec.id) : []; } catch { return []; } })(),       // [bugs] bugs-server.js: number, date, category, text, steps, status, reply, screenshot attached
         adjustments: Array.isArray(rec.adj) ? rec.adj.filter(isObj).map(a => ({ kind: a.kind, field: a.field, value: a.value, at: iso(a.at) })) : [],
         not_stored: ['email address', 'name', 'profile picture', 'raw Google account id', 'raw session tokens (only their SHA-256)'],
@@ -449,7 +458,7 @@ function createAccounts(api = {}) {
   /** May this player show this item to the others? Any item that is not exclusive: yes. An exclusive one: only an account (session checked on
       create / join / quick) that was granted it and is not suspended. Memory only (the game loop). */
   function exclOk(p, id) {
-    if (!EX || !EX.isExclusive(id)) return true;
+    if (!EX || !EX.isExclusive(id)) return !(Pay && Pay.wallet && !Pay.wallet.showOk(p, id));       // [paiement-reel] a premium item: only for an account whose server wallet owns it (wallet-server.js showOk; guests as before)
     return !!(store && p && typeof p.acct === 'string' && store.hasExcl(p.acct, id) && !store.banOf(p.acct));
   }
   /** Items taken back by an admin: a socket of that account wearing one goes back to the default for everyone in its room, now. -> how many */

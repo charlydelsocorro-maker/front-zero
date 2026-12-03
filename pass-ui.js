@@ -1,11 +1,16 @@
 // FRONT ZÉRO — the season pass screen: a vertical "front line" of 50 tiers (rank-and-file rewards on the left, officer rewards on the right),
 // the season clock, contracts, the officer's commission and the player's emblem and banner. Loaded on demand by pass.js; nothing here runs in a match.
 // Previews are 2D (the shop's finish photos or swatches, SVG emblems, CSS banners). 3D is the shop's own preview, opened on the item on request
-// (openShop focus): no new shader program, no second preview to maintain. No payment code, provider, link or real-money button.
-import { WEAPONS } from './data.js?v=rc9.9';
-import * as PS from './pass-season.js?v=rc9.9';
-import { finishById, rarityOf } from './cosmetics.js?v=rc9.9';
-import * as EC from './eclats.js?v=rc9.9';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
+// (openShop focus): no new shader program, no second preview to maintain.
+// [passe-799] Owner 2/12/2026: « le passe payant peut s'acheter avec 800 éclats ou 7.99€ ». Next to the Éclats price, a « 7,99 € » button opens the same
+// consent + Stripe Checkout path as the Éclats packs (eclats-pay.js startCheckout('pass'); the server decides the price and grants the commission once
+// Stripe confirms). Live only when the server sells it to this account (payInfo().pass and open); disabled with the reason when payment is not open yet;
+// a guest sees a one-line note instead (an account is needed); an older server without it: nothing. No card field here: the card is typed on Stripe's page.
+import { WEAPONS } from './data.js?v=rc10.0';
+import * as PS from './pass-season.js?v=rc10.0';
+import { finishById, rarityOf } from './cosmetics.js?v=rc10.0';
+import * as EC from './eclats.js?v=rc10.0';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
+import { payInfo, startCheckout, payText, cgvHref } from './eclats-pay.js?v=rc10.0';       // [passe-799] the commission in euros: the packs' own checkout path
 
 const CSS = `
 .fzp{--bg:#0d0e0b;--pan:#16171280;--pan2:#1d1f19;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a29e88;--white:#f4ecd8;--amber:#e8a628;--e:#e8692c;--e2:#f2a04a;--dusk:#5a3a6e;--red:#e8664a;--green:#8fc46a;
@@ -34,6 +39,22 @@ position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;min-width:0
 .fzp-com h3,.fzp-con h3{margin:0;font-size:19px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--white)}
 .fzp-price{display:flex;align-items:center;gap:8px;margin:6px 0 4px;font-size:26px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
 .fzp-mark{padding:0 5px;border:1px solid rgba(232,166,40,.55);background:rgba(10,12,8,.8);color:var(--amber);font-size:12px;font-weight:700;letter-spacing:.08em}
+/* [passe-799] « 800 Éclats ou 7,99 € »: the euro button next to the Éclats price, its dialog and the consent box (same rules as the packs' box) */
+.fzp-offer{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px}.fzp-offer .fzp-price{margin:0}
+.fzp-or{font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.fzp .fzp-eur{display:inline-flex;align-items:center;justify-content:center;min-height:46px;min-width:112px;padding:0 16px;background:rgba(232,166,40,.12);border:2px solid var(--amber);color:var(--white);font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap;cursor:pointer;transition:background .12s}
+.fzp .fzp-eur:hover:not([disabled]){background:rgba(232,166,40,.26)}.fzp .fzp-eur[disabled]{opacity:.5;cursor:not-allowed;border-style:dashed}
+.fzp-eurwhy{margin:2px 0 0;font-size:15px;color:var(--dim)}
+.fzp-dbox .fzp-paynote{margin:0 0 10px;padding:8px 12px;border:1px dashed rgba(232,166,40,.55);background:rgba(232,166,40,.08);color:var(--white);font-size:15.5px;line-height:1.3}.fzp-dbox .fzp-paynote.is-test{border-color:#8fb8d8;background:rgba(143,184,216,.1)}
+.fzp-consent{margin:0 0 12px;padding:11px 12px;border:1px solid rgba(232,166,40,.55);border-left:4px solid var(--amber);background:linear-gradient(100deg,rgba(232,166,40,.12),rgba(232,166,40,.03) 70%),#14150e}
+.fzp-consent label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-size:16.5px;font-weight:600;line-height:1.3;color:var(--white)}
+.fzp-consent input{flex:none;appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--amber);background:#0c0e0a;cursor:pointer;display:grid;place-content:center}
+.fzp-consent input::before{content:"";width:13px;height:7px;border-left:3px solid #17140a;border-bottom:3px solid #17140a;transform:translateY(-2px) rotate(-45deg);opacity:0}
+.fzp-consent input:checked{background:var(--amber)}.fzp-consent input:checked::before{opacity:1}.fzp-consent input:focus-visible{outline:2px solid var(--white);outline-offset:3px}
+.fzp-consent a{color:var(--amber);text-decoration:underline;text-underline-offset:2px}.fzp-consent a:hover,.fzp-consent a:focus-visible{color:#ffd27a}
+.fzp-consent.is-need{border-color:var(--red);border-left-color:var(--red);background:linear-gradient(100deg,rgba(232,102,74,.16),rgba(232,102,74,.03) 70%),#14150e}
+.fzp-consent-e{margin:8px 0 0 38px;font-size:15.5px;font-weight:700;color:#ff8a72}
+.fzp-eurdlg .fzp-dbox{width:min(480px,100%);max-height:calc(100vh - 32px);overflow-y:auto}
 .fzp-id{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:8px 12px;border:1px solid var(--line2);overflow:hidden;background:#1a1a18}
 .fzp-id svg{flex:none;width:58px;height:58px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}.fzp-id .fzp-noemb{flex:none;width:58px;height:58px;border:1px dashed var(--line2);border-radius:50%}
 .fzp-id b{display:block;font-size:23px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fzp-id span{font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f3e6cc;text-shadow:0 1px 2px #000}
@@ -143,10 +164,10 @@ export async function openPassScreen(deps) {
   const { pass, engine, profile, i18n, audio, onChange, onClose } = deps;
   const L = () => pass.lang(), T = (k, p) => pass.T(k, p), num = pass.num;
   const sfx = () => { try { if (audio && audio.ui) audio.ui(); } catch { /* optional */ } };
-  let skins = null; try { skins = await import('./weapon-skins.js?v=rc9.9'); } catch { /* 2D colour fallback */ }
+  let skins = null; try { skins = await import('./weapon-skins.js?v=rc10.0'); } catch { /* 2D colour fallback */ }
   const fitShots = await Promise.race([loadOutfitShots(), new Promise(r => setTimeout(() => r(new Set()), 1500))]);
   const wide = () => { try { return matchMedia('(min-width:1280px)').matches; } catch { return true; } };
-  const st = { sel: null, view: 'tiers', closed: false, dlg: null, sheet: null, toastT: 0, prev: null };
+  const st = { sel: null, view: 'tiers', closed: false, dlg: null, dlgFrom: null, sheet: null, toastT: 0, prev: null, pay: null };       // [passe-799] pay: payInfo() (the commission in euros)
   const root = el('div', { class: 'fzp v-tiers', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('title'), 'data-fid': 'pass:screen' });
   const S = () => pass.season, state = () => pass.state, TEST = pass.test;
 
@@ -216,10 +237,25 @@ export async function openPassScreen(deps) {
       el('div', { class: 'fzp-small', text: `${T('seasonXp')} : ${num(x.xp)} · ${T('local')}` }),
       n ? el('button', { type: 'button', class: 'fzp-btn pri wide', 'data-fid': 'pass:claim-all', onclick: claimAll }, T('claimAll', { n })) : null);
   }
+  /* [passe-799] the commission in euros: what the server says (payInfo().pass), the guest note, the disabled reason */
+  const signedIn = () => { try { const a = JSON.parse(localStorage.getItem('frontzero.account') || 'null'); return !!(a && a.tok); } catch { return false; } };
+  const eurCents = () => (st.pay && st.pay.pass ? st.pay.pass.cents : PS.centsOf(S().premium && S().premium.price));
+  const eurText = () => EC.fmtEuro(eurCents(), L());
+  function eurOffer() {
+    if (!(eurCents() > 0)) return null;
+    if (!signedIn()) return { why: el('p', { class: 'fzp-eurwhy', 'data-fid': 'pass:eur-guest', text: T('eurGuest', { price: eurText() }) }) };       // a guest: no account, no payment (like the packs)
+    const p = st.pay; if (!p || !p.pass || p.pass.owned) return null;       // not known yet, an older server (nothing), or already owned
+    const live = !!p.open && p.pass.live && PS.seasonPhase(S(), pass.now()) === 'live';
+    const btn = el('button', { type: 'button', class: 'fzp-eur', 'data-fid': 'pass:buy-eur', disabled: !live, 'aria-disabled': live ? null : 'true', 'aria-label': T('eurAria', { price: eurText() }), title: T('eurAria', { price: eurText() }), onclick: askEur }, eurText());
+    return { btn, why: !p.open ? el('p', { class: 'fzp-eurwhy', 'data-fid': 'pass:eur-why', text: T('eurSoon') }) : null };
+  }
   function commissionCard() {
     const c = pass.commission(), x = state();
     const kids = [el('h3', { text: T('commission') }), el('p', { class: 'fzp-note', text: T('commissionNote') })];
-    kids.push(el('div', { class: 'fzp-price', 'data-fid': 'pass:price' }, EC.amountEl(c.cur, c.amount, L()), TEST ? el('span', { class: 'fzp-mark', text: T('testMark') }) : null));
+    const eur = x.prem ? null : eurOffer();       // [passe-799] « 800 Éclats ou 7,99 € »
+    kids.push(el('div', { class: 'fzp-offer', 'data-fid': 'pass:offer' }, el('div', { class: 'fzp-price', 'data-fid': 'pass:price' }, EC.amountEl(c.cur, c.amount, L()), TEST ? el('span', { class: 'fzp-mark', text: T('testMark') }) : null),
+      eur && eur.btn ? [el('span', { class: 'fzp-or', text: T('or') }), eur.btn] : null));
+    if (eur && eur.why) kids.push(eur.why);
     if (x.prem) kids.push(el('button', { type: 'button', class: 'fzp-btn done wide', disabled: true, 'data-fid': 'pass:commission' }, T('commissionOwned')));
     else if (TEST) kids.push(el('p', { class: 'fzp-note', 'data-fid': 'pass:testopen', text: T('testOpen') }));
     else {
@@ -296,7 +332,7 @@ export async function openPassScreen(deps) {
     if (shopOpen || st.closed || (engine && (engine.running || engine.loading))) return;
     shopOpen = true;
     try {
-      const m = await import('./shop-ui.js?v=rc9.9');
+      const m = await import('./shop-ui.js?v=rc10.0');
       await m.openShop({ engine, profile, i18n, sfx: () => sfx(), focus: { tab, id }, onChange: () => { if (!st.closed) changed(); },
         onClose: () => { shopOpen = false; if (!st.closed) { changed(); root.querySelector('[data-fid="pass:3d-btn"]')?.focus({ preventScroll: true }); } } });
     } catch (e) { shopOpen = false; console.warn('[pass] shop preview', e); toast(T('failed'), true); }
@@ -352,6 +388,7 @@ export async function openPassScreen(deps) {
     const res = await pass.claim(r.tier, r.track);
     if (st.closed) return;
     if (res.ok) { try { if (audio && audio.buy) audio.buy(); else sfx(); } catch { /* optional */ } toast(T('got', { item: rewardName(r) })); }
+    else if (res.reason === 'offline') toast(EC.tx('rewardOffline', L()), true);       // [paiement-reel] the server wallet credits the Éclats: unreachable, the reward stays
     else if (res.reason !== 'claimed') toast(T('failed'), true);
     changed(true);
   }
@@ -360,7 +397,44 @@ export async function openPassScreen(deps) {
     if (got.length) { try { if (audio && audio.buy) audio.buy(); else sfx(); } catch { /* optional */ } toast(got.length === 1 ? T('got', { item: rewardName(got[0]) }) : T('gotMany', { n: got.length })); }
     changed(true);
   }
-  function closeDlg() { if (!st.dlg) return; const d = st.dlg; st.dlg = null; d.remove(); side.querySelector('[data-fid="pass:commission"]')?.focus({ preventScroll: true }); }
+  function closeDlg() { if (!st.dlg) return; const d = st.dlg, from = st.dlgFrom || 'pass:commission'; st.dlg = null; st.dlgFrom = null; d.remove(); (side.querySelector(`[data-fid="${from}"]`) || side.querySelector('[data-fid="pass:commission"]'))?.focus({ preventScroll: true }); }
+  /** [passe-799] « 7,99 € »: the consent box (unticked, required: CGV, immediate access, waiver of the right of withdrawal), then Stripe's page. */
+  function askEur() {
+    if (st.dlg) return;
+    const p = st.pay; if (!p || !p.open || !p.pass || p.pass.owned || state().prem) { drawSide(); return; }
+    sfx();
+    const lg = L(), price = EC.fmtEuro(p.pass.cents, lg), label = payText('pay', lg, { price });
+    let consented = false, busy = false;
+    const box = el('input', { type: 'checkbox', id: 'fzp-consent-c', 'data-fid': 'pass:consent-box', onchange: e => { consented = !!e.currentTarget.checked; if (consented) setNeed(false); } });
+    const parts = payText('consentPass', lg).split('{cgv}');
+    const msg = el('p', { class: 'fzp-consent-e', id: 'fzp-consent-e', role: 'alert', 'data-fid': 'pass:consent-need' }); msg.hidden = true;
+    const wrap = el('div', { class: 'fzp-consent', 'data-fid': 'pass:consent' },
+      el('label', { for: 'fzp-consent-c' }, box, el('span', { id: 'fzp-consent-t' }, parts[0] || '', el('a', { href: cgvHref(lg), target: '_blank', rel: 'noopener', 'data-fid': 'pass:cgv', text: payText('cgv', lg) }), parts[1] || '')), msg);
+    const setNeed = (on, text) => { wrap.classList.toggle('is-need', !!on); msg.hidden = !on; msg.textContent = on ? text || payText('consentNeed', lg) : ''; if (on) box.setAttribute('aria-describedby', 'fzp-consent-e'); else box.removeAttribute('aria-describedby'); };
+    const errLine = el('p', { class: 'fzp-why', role: 'alert', 'data-fid': 'pass:eur-err' }); errLine.hidden = true;
+    const fail = text => { errLine.textContent = text; errLine.hidden = false; };
+    const payBtn = el('button', { type: 'button', class: 'fzp-btn pri', 'data-fid': 'pass:eur-pay', 'aria-describedby': 'fzp-consent-t', onclick: async () => {
+      if (busy) return;
+      if (!consented) { setNeed(true); box.focus(); return; }       // never Stripe without the box (the server refuses it too)
+      busy = true; payBtn.disabled = true; payBtn.textContent = payText('opening', lg); errLine.hidden = true; sfx();
+      const r = await startCheckout('pass', true);
+      if (r.ok || st.closed) return;       // the page is going to Stripe
+      busy = false; payBtn.disabled = false; payBtn.textContent = label;
+      if (r.err === 'cgv') { consented = false; box.checked = false; setNeed(true, payText('cgvOld', lg)); box.focus(); }
+      else if (r.err === 'consent') { setNeed(true); box.focus(); }
+      else if (r.err === 'owned') { closeDlg(); try { if (globalThis.FZWallet && globalThis.FZWallet.refresh) await globalThis.FZWallet.refresh(); } catch { /* next refresh */ } st.pay = await payInfo(true).catch(() => st.pay); changed(true); toast(T('commissionOwned')); }
+      else if (r.err === 'season') fail(T('endedShort'));
+      else fail(payText('payErr', lg));
+    } }, label);
+    const note = el('p', { class: 'fzp-paynote' + (p.mode === 'test' ? ' is-test' : ''), 'data-fid': 'pass:paynote', text: payText(p.mode === 'test' ? 'test' : 'secure', lg) });
+    const n = el('div', { class: 'fzp-dlg fzp-eurdlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fzp-eur-h', 'data-fid': 'pass:eur-dialog', onclick: e => { if (e.target === n) closeDlg(); } },
+      el('div', { class: 'fzp-dbox' }, el('h3', { id: 'fzp-eur-h', text: T('commission') }),
+        el('p', { class: 'fzp-note', text: `${T('season', { n: S().num })} · ${PS.pick(S().name, lg)}. ${T('eurWhat')}` }),
+        el('div', { class: 'fzp-sum' }, el('span', { text: T('priceTtc') }), el('b', { class: 'tot', 'data-fid': 'pass:eur-price', text: price })),
+        note, wrap, errLine,
+        el('div', { class: 'fzp-acts' }, payBtn, el('button', { type: 'button', class: 'fzp-btn', 'data-fid': 'pass:eur-cancel', onclick: closeDlg }, T('cancel')))));
+    st.dlg = n; st.dlgFrom = 'pass:buy-eur'; root.append(n); box.focus({ preventScroll: true });
+  }
   function askCommission() {
     if (st.dlg || TEST) return;
     const c = pass.commission(); if (c.owned || c.missing > 0) { drawSide(); return; }
@@ -371,6 +445,8 @@ export async function openPassScreen(deps) {
       if (r.ok) { try { if (audio && audio.buy) audio.buy(); } catch { /* optional */ } toast(T('bought')); }
       else if (r.reason === 'credits') toast(T('missing', { n: num(r.missing) }), true);
       else if (r.reason === 'eclats') toast(EC.tx('missing', L(), { n: num(r.missing) }), true);
+      else if (r.reason === 'offline') toast(EC.tx('offline', L()), true);       // [paiement-reel] bought on the server: unreachable, nothing debited
+      else if (r.reason === 'price') toast(EC.tx('priceChanged', L(), { n: num(r.price | 0) }), true);
       else if (r.reason !== 'owned') toast(T('failed'), true);
       changed(true);
     } }, T('confirm'));
@@ -411,6 +487,7 @@ export async function openPassScreen(deps) {
   const s0 = S(), cur = PS.tierProgress(state().xp, s0).tier;
   st.sel = PS.rewardAt(s0, cur, 'premium') || PS.rewardAt(s0, 1, 'premium');
   draw(true);
+  if (signedIn()) payInfo(true).then(p => { if (st.closed || !p) return; st.pay = p; if (!st.dlg) drawSide(); }).catch(() => { /* no euro button: the Éclats one stays */ });       // [passe-799]
   { const c = root.querySelector('[data-fid="pass:close"]'); if (c && c.offsetParent !== null) c.focus({ preventScroll: true }); else root.focus?.({ preventScroll: true }); }       // [menus-0112] RETOUR is hidden under the menu's bar
   return { close, get state() { return st; }, redraw: () => draw(false), select: (tier, track) => { const r = PS.rewardAt(S(), tier, track); if (r) select(r); } };
 }

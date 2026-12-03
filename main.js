@@ -1,23 +1,23 @@
 // FRONT ZÉRO — boot (CONTRACT.md "Boot"). Survives a missing or broken menu.js / modes.js:
 // the engine falls back to a built-in FFA mode and this file to a bare start screen.
 // URL flags: ?dev=1 exposes window.__fz, ?fallback=1 forces the built-in menu and mode.
-import { createSettings } from './settings.js?v=rc9.9';
-import { createI18n } from './i18n.js?v=rc9.9';
-import { createProfile } from './profile.js?v=rc9.9';
-import { createAudio } from './audio.js?v=rc9.9';
-import { createNet } from './net.js?v=rc9.9';
-import { MAPS } from './maps.js?v=rc9.9';
-import { MODES } from './data.js?v=rc9.9';
-import { createEngine } from './game.js?v=rc9.9';
-import { makeT } from './engine-hud.js?v=rc9.9';
-import * as DEV from './device-profile.js?v=rc9.9';       // [appareil] hardware profile
+import { createSettings } from './settings.js?v=rc10.0';
+import { createI18n } from './i18n.js?v=rc10.0';
+import { createProfile } from './profile.js?v=rc10.0';
+import { createAudio } from './audio.js?v=rc10.0';
+import { createNet } from './net.js?v=rc10.0';
+import { MAPS } from './maps.js?v=rc10.0';
+import { MODES } from './data.js?v=rc10.0';
+import { createEngine } from './game.js?v=rc10.0';
+import { makeT } from './engine-hud.js?v=rc10.0';
+import * as DEV from './device-profile.js?v=rc10.0';       // [appareil] hardware profile
 
 const params = new URLSearchParams(location.search), dev = params.has('dev'), forceFallback = params.has('fallback');
 const settings = createSettings(), i18n = createI18n(settings), profile = createProfile(), audio = createAudio();
 let net = null; try { net = createNet(); } catch (e) { console.warn('[boot] net unavailable', e); }
 const canvas = document.getElementById('c'), hudRoot = document.getElementById('hud'), menuRoot = document.getElementById('menu');
 const engine = createEngine({ canvas, hudRoot, settings, i18n, profile, audio });
-globalThis.FZBugCtx = { net, i18n, settings, engine, profile }; import('./bug-collect.js?v=rc9.9').catch(() => {});       // [bugs] « Signaler un bug » (bug-report.js, on demand) reads this; bug-collect.js keeps the last console errors
+globalThis.FZBugCtx = { net, i18n, settings, engine, profile }; import('./bug-collect.js?v=rc10.0').catch(() => {});       // [bugs] « Signaler un bug » (bug-report.js, on demand) reads this; bug-collect.js keeps the last console errors
 // [appareil] first run (or after a graphics reset): settings that fit this machine; never over a choice the player made (device-profile.js)
 try { DEV.applyStart(settings, engine); DEV.hookReset(settings, engine); } catch (e) { console.warn('[boot] device profile', e); }
 
@@ -45,10 +45,10 @@ function fallbackMenu(root) {
   api.show(); return api;
 }
 
-try { const q = await import('./maps-relief.js?v=rc9.9'); q.install(await import('./maps.js?v=rc9.9')); } catch (e) { console.warn('[boot] maps-relief', e); } try { const q2 = await import('./maps-mine.js?v=rc9.9'); q2.install(await import('./maps.js?v=rc9.9')); } catch (e) { console.warn('[boot] maps-mine', e); } try { const qc = await import('./maps-cite.js?v=rc9.9'); qc.install(await import('./maps.js?v=rc9.9')); } catch (e) { console.warn('[boot] maps-cite', e); } try { const qm = await import('./maps-marais.js?v=rc9.9'); qm.install(await import('./maps.js?v=rc9.9')); } catch (e) { console.warn('[boot] maps-marais', e); } try { const qb = await import('./maps-barrage.js?v=rc9.9'); qb.install(await import('./maps.js?v=rc9.9')); } catch (e) { console.warn('[boot] maps-barrage', e); } let menu = null;
+try { const q = await import('./maps-relief.js?v=rc10.0'); q.install(await import('./maps.js?v=rc10.0')); } catch (e) { console.warn('[boot] maps-relief', e); } try { const q2 = await import('./maps-mine.js?v=rc10.0'); q2.install(await import('./maps.js?v=rc10.0')); } catch (e) { console.warn('[boot] maps-mine', e); } try { const qc = await import('./maps-cite.js?v=rc10.0'); qc.install(await import('./maps.js?v=rc10.0')); } catch (e) { console.warn('[boot] maps-cite', e); } try { const qm = await import('./maps-marais.js?v=rc10.0'); qm.install(await import('./maps.js?v=rc10.0')); } catch (e) { console.warn('[boot] maps-marais', e); } try { const qb = await import('./maps-barrage.js?v=rc10.0'); qb.install(await import('./maps.js?v=rc10.0')); } catch (e) { console.warn('[boot] maps-barrage', e); } let menu = null;
 if (!forceFallback) {
   try {
-    const m = await import('./menu.js?v=rc9.9');
+    const m = await import('./menu.js?v=rc10.0');
     menu = m.createMenu(menuRoot, { settings, i18n, profile, net, audio, engine, MAPS, MODES, onPlay });
   } catch (e) { console.warn('[boot] menu.js unavailable, using the built-in start screen:', e && e.message); menuRoot.textContent = ''; menu = null; }
 }
@@ -63,35 +63,35 @@ if (dev) window.__fz = { engine, menu, settings, profile, net, i18n, audio, MAPS
 if (dev) window.__fz.grantEclats = n => profile.awardEclats(n, 'dev');
 // [eclats] dev only (?dev=1): __fz.devFrontPlus() starts a FRONT+ month on the LOCAL profile (500 Éclats at once, then 40 per day to claim on the packs screen), since buying is disabled.
 // __fz.devBuyPack('p1100') simulates a pack purchase (credits the quoted total, records the history so the first-top-up doubling ends). Neither exists in a normal session.
-if (dev) import('./eclats-offers.js?v=rc9.9').then(o => { window.__fz.devFrontPlus = () => o.activatePlus(profile); window.__fz.devBuyPack = id => o.applyPurchase(profile, id); window.__fz.eclatsOffers = o; }).catch(e => console.warn('[eclats] offers', e));
+if (dev) import('./eclats-offers.js?v=rc10.0').then(o => { window.__fz.devFrontPlus = () => o.activatePlus(profile); window.__fz.devBuyPack = id => o.applyPurchase(profile, id); window.__fz.eclatsOffers = o; }).catch(e => console.warn('[eclats] offers', e));
 // motion layers (menus, HUD, world life): purely visual, loaded after the menu so they never delay it; a failure leaves the game as it was
 // ON by default since 24/11 (exclusive GPU: load +0.2 %, CPU x4 +1.4 %, no task over 250 ms from these layers; see the dev notes). ?motion=0 turns them off.
-if (params.get('motion') !== '0') for (const f of ['./ui-motion.js?v=rc9.9', './hud-motion.js?v=rc9.9', './engine-ambient.js?v=rc9.9']) import(f).then(m => m.install({ engine, settings, i18n, profile, menuRoot, hudRoot })).catch(e => console.warn('[motion]', f, e));
-import('./net-hud.js?v=rc9.9').then(m => m.install({ net, engine, settings, hudRoot })).catch(e => console.warn('[boot] network indicator unavailable', e));
-import('./bug-pos.js?v=rc9.9').then(m => m.install({ engine, settings, hudRoot })).catch(e => console.warn('[boot] bug position line unavailable', e));       // [bugpos] map, x y z and heading above the FPS counter (F9), for bug screenshots
+if (params.get('motion') !== '0') for (const f of ['./ui-motion.js?v=rc10.0', './hud-motion.js?v=rc10.0', './engine-ambient.js?v=rc10.0']) import(f).then(m => m.install({ engine, settings, i18n, profile, menuRoot, hudRoot })).catch(e => console.warn('[motion]', f, e));
+import('./net-hud.js?v=rc10.0').then(m => m.install({ net, engine, settings, hudRoot })).catch(e => console.warn('[boot] network indicator unavailable', e));
+import('./bug-pos.js?v=rc10.0').then(m => m.install({ engine, settings, hudRoot })).catch(e => console.warn('[boot] bug position line unavailable', e));       // [bugpos] map, x y z and heading above the FPS counter (F9), for bug screenshots
 // modern in-match HUD (compass, round minimap, restyle): wraps the HUD's own methods; ?hud=classic or a failure keeps the classic HUD (the dev notes)
-if (params.get('hud') !== 'classic') import('./hud-theme.js?v=rc9.9').then(m => m.install({ engine, settings, i18n, hudRoot })).catch(e => console.warn('[boot] hud theme unavailable', e));
+if (params.get('hud') !== 'classic') import('./hud-theme.js?v=rc10.0').then(m => m.install({ engine, settings, i18n, hudRoot })).catch(e => console.warn('[boot] hud theme unavailable', e));
 // menus v2 (the HUD v2 panel language on the menus, lobby, end screens, settings, shop and pass chrome): style only; ?ui=v1 skips it (the dev notes)
-if (params.get('ui') !== 'v1') import('./ui-theme.js?v=rc9.9').then(m => m.install({ engine, settings, i18n, profile, menuRoot })).catch(e => console.warn('[boot] menu theme unavailable', e));
+if (params.get('ui') !== 'v1') import('./ui-theme.js?v=rc10.0').then(m => m.install({ engine, settings, i18n, profile, menuRoot })).catch(e => console.warn('[boot] menu theme unavailable', e));
 // End-of-match flow (results, map vote, next match). If it fails to load, this client simply does not announce it and keeps the old end screen.
-import('./match-flow.js?v=rc9.9').then(f => { const flow = f.installMatchFlow({ net, engine, menu, i18n, profile, audio, MAPS }); if (dev && window.__fz) window.__fz.flow = flow; }).catch(e => console.warn('[boot] match-flow unavailable', e));
+import('./match-flow.js?v=rc10.0').then(f => { const flow = f.installMatchFlow({ net, engine, menu, i18n, profile, audio, MAPS }); if (dev && window.__fz) window.__fz.flow = flow; }).catch(e => console.warn('[boot] match-flow unavailable', e));
 // Public rooms, quick play, server wake-up and online bots (online-ui.js, bots-sim.js). If it fails to load, the menu keeps private rooms by code.
-import('./online-ui.js?v=rc9.9').then(o => { const ol = o.install({ net, engine, menu, i18n }); if (dev && window.__fz) window.__fz.online = ol; }).catch(e => console.warn('[boot] public rooms unavailable', e));
+import('./online-ui.js?v=rc10.0').then(o => { const ol = o.install({ net, engine, menu, i18n }); if (dev && window.__fz) window.__fz.online = ol; }).catch(e => console.warn('[boot] public rooms unavailable', e));
 // Zone Duo / Trio / Quatuor (zone-squads.js): tells the server this client knows squads. Without it, squad rooms refuse this client; plain Zone is unchanged.
-import('./zone-squads.js?v=rc9.9').then(q => q.install({ net })).catch(e => console.warn('[boot] zone squads unavailable', e));
+import('./zone-squads.js?v=rc10.0').then(q => q.install({ net })).catch(e => console.warn('[boot] zone squads unavailable', e));
 // Season pass (pass.js): engine events only, nothing per frame. If it fails to load, the menu tab does nothing and matches are unchanged.
-import('./pass.js?v=rc9.9').then(p => { const pass = p.install({ engine, profile, i18n, net, audio, menu }); if (dev && window.__fz) window.__fz.pass = pass; }).catch(e => console.warn('[boot] season pass unavailable', e));
+import('./pass.js?v=rc10.0').then(p => { const pass = p.install({ engine, profile, i18n, net, audio, menu }); if (dev && window.__fz) window.__fz.pass = pass; }).catch(e => console.warn('[boot] season pass unavailable', e));
 // Living front (front-ui.js): home band, war room, side choice, contribution after online matches. If it fails to load, nothing else changes.
-import('./front-ui.js?v=rc9.9').then(f => { const front = f.install({ net, engine, menu, i18n, profile, settings, menuRoot, MAPS }); if (dev && window.__fz) window.__fz.front = front; }).catch(e => console.warn('[boot] living front unavailable', e));
+import('./front-ui.js?v=rc10.0').then(f => { const front = f.install({ net, engine, menu, i18n, profile, settings, menuRoot, MAPS }); if (dev && window.__fz) window.__fz.front = front; }).catch(e => console.warn('[boot] living front unavailable', e));
 // Player accounts (account-ui.js: « Continuer avec Google », profile sync, legal links). Guest: no network, no Google script. If it fails to load, guest play is unchanged.
-import('./account-ui.js?v=rc9.9').then(a => { const acc = a.install({ net, engine, menu, i18n, profile, menuRoot }); if (dev && window.__fz) window.__fz.account = acc;
+import('./account-ui.js?v=rc10.0').then(a => { const acc = a.install({ net, engine, menu, i18n, profile, menuRoot }); if (dev && window.__fz) window.__fz.account = acc;
   // Account status (account-status.js): suspended-account notice, and the ADMIN entry (admin-ui.js) only when the server's /api/me says admin. If it fails to load, nothing else changes.
-  import('./account-status.js?v=rc9.9').then(s => { const st = s.install({ acc, net, i18n, menuRoot, profile }); if (dev && window.__fz) window.__fz.accountStatus = st; }).catch(e => console.warn('[boot] account status unavailable', e));
+  import('./account-status.js?v=rc10.0').then(s => { const st = s.install({ acc, net, i18n, menuRoot, profile }); if (dev && window.__fz) window.__fz.accountStatus = st; }).catch(e => console.warn('[boot] account status unavailable', e));
 }).catch(e => console.warn('[boot] accounts unavailable', e));
 // Best moment (replay-rec.js): 20 Hz record of the match, the best moment's card on the end screens, replay and video on demand. If it fails to load, matches and end screens are unchanged.
-import('./replay-rec.js?v=rc9.9').then(r => { const rp = r.install({ engine, settings, i18n, profile, audio, menu, net, MAPS }); if (dev && window.__fz) window.__fz.replay = rp; }).catch(e => console.warn('[boot] best moment unavailable', e));
+import('./replay-rec.js?v=rc10.0').then(r => { const rp = r.install({ engine, settings, i18n, profile, audio, menu, net, MAPS }); if (dev && window.__fz) window.__fz.replay = rp; }).catch(e => console.warn('[boot] best moment unavailable', e));
 // Phones, tablets and gamepads (input-hub.js: touch controls, controller, phone menus, Mobile preset). If it fails to load, mouse and keyboard are unchanged.
-import('./input-hub.js?v=rc9.9').then(m => { const inp = m.install({ engine, settings, i18n, profile, menu, menuRoot, hudRoot }); if (dev && window.__fz) window.__fz.input = inp; }).catch(e => console.warn('[boot] touch and gamepad input unavailable', e));
+import('./input-hub.js?v=rc10.0').then(m => { const inp = m.install({ engine, settings, i18n, profile, menu, menuRoot, hudRoot }); if (dev && window.__fz) window.__fz.input = inp; }).catch(e => console.warn('[boot] touch and gamepad input unavailable', e));
 
 /* ---------- failure surface: a broken match, a lost WebGL context or a dead screen always ends on a visible panel ---------- */
 const FT = {       // fr, en, es, de, pt, it

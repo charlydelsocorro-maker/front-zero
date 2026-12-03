@@ -5,7 +5,7 @@
 // - Online: the server draws the pool and deals one to each bot (room view `bf`, net.fitOf reads it); this page only asks for those sets at load,
 //   with the outfits the players in the room wear, so nothing is built mid-match.
 // The player's own outfit is not touched. Zombies (and Zombies mode) keep their own look. Any failure here leaves the standard uniform.
-import './bot-outfits-rules.js?v=rc9.9';
+import './bot-outfits-rules.js?v=rc10.0';
 
 const R = globalThis.FZBotOutfits;
 const S = { pool: [], solo: false };

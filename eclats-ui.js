@@ -4,10 +4,13 @@
 // a Stripe key is set, and in test mode only for admin accounts). It then opens Stripe's own checkout page; otherwise it stays DISABLED (« Bientôt disponible »).
 // FRONT+ (subscription) is not sold yet: its button stays disabled. Every number comes from eclats-offers.js (computed); the pictures from eclats-art.js.
 // The other live buttons are the FRONT+ daily claim (reachable once FRONT+ was started with the dev hook __fz.devFrontPlus) and Back.
-import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc9.9';
-import { SPRITE, art } from './eclats-art.js?v=rc9.9';
-import * as O from './eclats-offers.js?v=rc9.9';
-import { payInfo, startCheckout, payText } from './eclats-pay.js?v=rc9.9';
+// [paiement-reel] Before Stripe: an unticked, required box « J’accepte les CGV et je demande l’accès immédiat aux Éclats ; je renonce ainsi à mon droit
+// de rétractation » (link to cgv.html); a Pay button pressed without it shows why and focuses the box; the server refuses checkout without it too.
+// The CGV link also sits next to « Prix TTC ». Signed in, the balance shown is the server wallet's (eclats-wallet.js mirrors it into the save).
+import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc10.0';
+import { SPRITE, art } from './eclats-art.js?v=rc10.0';
+import * as O from './eclats-offers.js?v=rc10.0';
+import { payInfo, startCheckout, payText, cgvHref } from './eclats-pay.js?v=rc10.0';
 
 const CSS = `
 .fz-ecs{--bg:#0c0e0a;--pan:#151812;--pan2:#1c2018;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a8a48d;--white:#f4ecd8;--amber:#f0ae2e;--green:#9fd26a;
@@ -83,6 +86,18 @@ html.fzm-bar .fz-ecs-top .fz-ecs-bal{display:none}
 .fz-ecs-fixed{margin:16px 0 0;font-size:15.5px;font-weight:600;color:var(--sand)}
 .fz-ecs-note{margin:10px 0 0;padding:12px 16px;border-left:3px solid var(--amber);background:rgba(240,174,46,.08);font-size:17px;font-weight:600;color:var(--white)}
 .fz-ecs-vat{margin:8px 2px 0;font-size:14px;color:var(--dim)}
+.fz-ecs-vat a{color:var(--sand);text-decoration:underline;text-underline-offset:2px}.fz-ecs-vat a:hover,.fz-ecs-vat a:focus-visible{color:var(--white)}
+/* [paiement-reel] the consent box before Stripe */
+.fz-ecs-consent{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(240,174,46,.55);border-left:4px solid var(--amber);background:linear-gradient(100deg,rgba(240,174,46,.12),rgba(240,174,46,.03) 70%),#14150e}
+.fz-ecs-consent label{display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-size:17px;font-weight:600;line-height:1.3;color:var(--white)}
+.fz-ecs-consent input{flex:none;appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--amber);background:#0c0e0a;cursor:pointer;display:grid;place-content:center}
+.fz-ecs-consent input::before{content:"";width:13px;height:7px;border-left:3px solid #17140a;border-bottom:3px solid #17140a;transform:translateY(-2px) rotate(-45deg);opacity:0}
+.fz-ecs-consent input:checked{background:var(--amber)}.fz-ecs-consent input:checked::before{opacity:1}
+.fz-ecs-consent input:focus-visible{outline:2px solid var(--white);outline-offset:3px}
+.fz-ecs-consent a{color:var(--amber);text-decoration:underline;text-underline-offset:2px}.fz-ecs-consent a:hover,.fz-ecs-consent a:focus-visible{color:#ffd27a}
+.fz-ecs-consent.is-need{border-color:#e0492f;border-left-color:#e0492f;background:linear-gradient(100deg,rgba(224,73,47,.16),rgba(224,73,47,.03) 70%),#14150e}
+.fz-ecs-consent-e{margin:8px 0 0 38px;font-size:16px;font-weight:700;color:#ff8a72}
+@media (max-width:560px){.fz-ecs-consent{padding:10px 12px}.fz-ecs-consent label{font-size:15.5px;gap:10px}.fz-ecs-consent-e{margin-left:36px;font-size:15px}}
 @media (max-width:980px){.fz-ecs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fz-ecs-plus{grid-template-columns:minmax(0,1fr)}.fz-ecs-plus>.fz-ecs-art{min-height:0;aspect-ratio:240/110}}
 @media (max-width:760px){.fz-ecs-offers{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.fz-ecs-top{padding:8px 14px;gap:6px 10px}.fz-ecs-top h2{font-size:22px;letter-spacing:.06em}.fz-ecs-bal b{font-size:21px}.fz-ecs-main{padding:12px 14px 26px}.fz-ecs-lead{font-size:16px;margin-bottom:10px}
@@ -128,6 +143,7 @@ export async function openPacks(deps) {
   let closed = false, timerEl = null, sig = '', tick = 0;
   let pay = { open: false };       // server answer (eclats-pay.js payInfo): may this account pay, test or live, first purchase
   let payMsg = '';
+  let consented = false, needConsent = false;       // [paiement-reel] the CGV box: unticked each time the screen opens
   const root = el('div', { class: 'fz-ecs', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('title', lang()), 'data-fid': 'eclats:screen' });
   const balEl = el('div', { class: 'fz-ecs-bal', 'data-fid': 'eclats:balance' });
   const drawBal = () => balEl.replaceChildren(el('small', { text: tx('balance', lang()) }), el('b', null, amountEl('eclats', balanceOf(profile), lang())));
@@ -160,12 +176,23 @@ export async function openPacks(deps) {
   function buyBtn(p, lg) {
     if (!pay.open) return el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': `eclats:buy:${p.id}`, text: tx('soon', lg) });
     const label = payText('pay', lg, { price: fmtEuro(p.cents, lg) });
-    return el('button', { type: 'button', class: 'fz-ecs-buy is-live', 'data-fid': `eclats:buy:${p.id}`, text: label, onclick: async e => {
+    return el('button', { type: 'button', class: 'fz-ecs-buy is-live', 'data-fid': `eclats:buy:${p.id}`, 'aria-describedby': 'fz-ecs-consent-t', text: label, onclick: async e => {
       const b = e.currentTarget; if (b.disabled) return;
+      if (!consented) { needConsent = true; render(); dyn.querySelector('[data-fid="eclats:consent-box"]')?.focus(); return; }       // [paiement-reel] the box first: never Stripe without it
       b.disabled = true; b.textContent = payText('opening', lg); sfx('ui');
-      const r = await startCheckout(p.id);
-      if (!r.ok && !closed) { b.disabled = false; b.textContent = label; payMsg = payText('payErr', lang()); render(); }
+      const r = await startCheckout(p.id, true);
+      if (!r.ok && !closed) { b.disabled = false; b.textContent = label; if (r.err === 'cgv') { consented = false; payMsg = payText('cgvOld', lang()); } else payMsg = payText('payErr', lang()); render(); }
     } });
+  }
+  /** [paiement-reel] The consent box (unticked, required) above the packs: CGV accepted, immediate access asked, withdrawal right waived (art. L221-28 13°). */
+  function consentBox() {
+    const lg = lang(), parts = payText('consent', lg).split('{cgv}');
+    const box = el('input', { type: 'checkbox', id: 'fz-ecs-consent-c', 'data-fid': 'eclats:consent-box', 'aria-describedby': needConsent ? 'fz-ecs-consent-e' : null, onchange: e => { consented = !!e.currentTarget.checked; if (consented) needConsent = false; const w = e.currentTarget.closest('.fz-ecs-consent'); if (w) { w.classList.toggle('is-need', needConsent); const er = w.querySelector('.fz-ecs-consent-e'); if (er && !needConsent) er.remove(); } } });
+    box.checked = consented;
+    const link = el('a', { href: cgvHref(lg), target: '_blank', rel: 'noopener', 'data-fid': 'eclats:cgv', text: payText('cgv', lg) });
+    return el('div', { class: `fz-ecs-consent${needConsent ? ' is-need' : ''}`, 'data-fid': 'eclats:consent' },
+      el('label', { for: 'fz-ecs-consent-c' }, box, el('span', { id: 'fz-ecs-consent-t' }, parts[0] || '', link, parts[1] || '')),
+      needConsent ? el('p', { class: 'fz-ecs-consent-e', id: 'fz-ecs-consent-e', role: 'alert', 'data-fid': 'eclats:consent-need', text: payText('consentNeed', lg) }) : null);
   }
 
   function banners(c) {
@@ -205,13 +232,17 @@ export async function openPacks(deps) {
           el('button', { type: 'button', class: 'fz-ecs-buy', disabled: true, 'aria-disabled': 'true', 'data-fid': 'eclats:buy:plus', text: tx('soon', lg) })),
         el('div', { class: 'fz-ecs-renew', 'data-fid': 'eclats:plus-renew', text: tx('plusRenew', lg) })));
   }
-  function claimPlus() { const r = O.claimPlus(profile, now()); if (r.ok) sfx('buy'); }
+  function claimPlus() {
+    const W = globalThis.FZWallet;
+    if (W && W.mode === 'server') { W.earn('plus').then(r => { if (r.ok) sfx('buy'); }).catch(() => {}); return; }       // [paiement-reel] signed in: only a FRONT+ month the SERVER knows pays (none is sold yet)
+    const r = O.claimPlus(profile, now()); if (r.ok) sfx('buy');
+  }
 
   const dyn = el('div', { class: 'fz-ecs-dyn' });
   function render() {
     const c = ctx(); sig = signature();
     const note = pay.open ? el('p', { class: 'fz-ecs-paynote' + (pay.mode === 'test' ? ' is-test' : ''), 'data-fid': 'eclats:paynote', text: payMsg || payText(pay.mode === 'test' ? 'test' : 'secure', lang()) }) : null;
-    dyn.replaceChildren(...(note ? [note] : []), banners(c), el('p', { class: 'fz-ecs-rate', 'data-fid': 'eclats:rate', text: tx('rate', lang()) }),
+    dyn.replaceChildren(...(note ? [note] : []), banners(c), el('p', { class: 'fz-ecs-rate', 'data-fid': 'eclats:rate', text: tx('rate', lang()) }), ...(pay.open ? [consentBox()] : []),
       el('div', { class: 'fz-ecs-grid', role: 'list' }, PACKS.map((p, k) => { const a = pack(p, k, c); a.setAttribute('role', 'listitem'); return a; })), plus());
   }
   const close = () => {
@@ -231,7 +262,7 @@ export async function openPacks(deps) {
       dyn,
       el('p', { class: 'fz-ecs-fixed', 'data-fid': 'eclats:fixed', text: tx('fixed', lang()) }),
       el('p', { class: 'fz-ecs-note', 'data-fid': 'eclats:note', text: tx('note', lang()) }),
-      el('p', { class: 'fz-ecs-vat', text: tx('vat', lang()) })));
+      el('p', { class: 'fz-ecs-vat' }, tx('vat', lang()), ' · ', el('a', { href: cgvHref(lang()), target: '_blank', rel: 'noopener', 'data-fid': 'eclats:cgv-foot', text: payText('cgvLong', lang()) }))));       // [paiement-reel] the CGV, always reachable here
   applyMotion(); drawBal(); render(); document.body.append(root);
   payInfo().then(s => { if (closed || !s || !s.open) return; pay = s; render(); }).catch(() => { /* stays « Bientôt disponible » */ });
   // The countdown is read from the real clock every second (never a looping number); a change of state (window opens or closes, a new day for the claim) redraws the cards.

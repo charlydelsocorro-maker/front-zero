@@ -20,7 +20,7 @@
 //   shown = day number the login card was last opened by itself (once a day)
 //   paid  = keys of the contracts already paid in credits (a clock moved back never pays one twice)
 // A clock moved BACK never grants twice: a claim needs today > last (and today > fw). The latest date ever recorded wins.
-import { dayNumber } from './pass-season.js?v=rc9.9';
+import { dayNumber } from './pass-season.js?v=rc10.0';
 
 export const ECO = Object.freeze({
   KILL_K: 0.3,                      // was ×3 in modes.js (players asked for faster unlocks); now a third of the base amounts
@@ -72,8 +72,12 @@ export function loginStatus(profile, now = Date.now()) {
 export function claimLogin(profile, now = Date.now()) {
   const s = loginStatus(profile, now); if (s.claimed) return { ok: false, reason: 'claimed' };
   const e = state(profile); e.last = s.today; e.day = s.day; e.shown = Math.max(e.shown, s.today);
-  profile.award(ECO.LOGIN[s.day - 1], 0, ECO.LOGIN_EC[s.day - 1]);       // award() saves the profile, eco included; the claim is once a day (e.last), so the Éclats are too
-  return { ok: true, day: s.day, credits: ECO.LOGIN[s.day - 1], eclats: ECO.LOGIN_EC[s.day - 1] };
+  // [paiement-reel] signed in: the day-7 Éclats go to the server wallet (eclats-wallet.js queue: sent now or at the next connection; the server pays
+  // at most one per 7 days). A guest: the local balance, as before.
+  const ec = ECO.LOGIN_EC[s.day - 1] | 0; let signed = false; try { const a = JSON.parse(localStorage.getItem('frontzero.account') || 'null'); signed = !!(a && a.tok); } catch { signed = false; }
+  profile.award(ECO.LOGIN[s.day - 1], 0, signed ? 0 : ec);       // award() saves the profile, eco included; the claim is once a day (e.last), so the Éclats are too
+  if (signed && ec > 0) { try { if (globalThis.FZWallet && globalThis.FZWallet.queue) globalThis.FZWallet.queue('streak', { day: s.today }); else { const q0 = JSON.parse(localStorage.getItem('frontzero.walletq') || '[]'), q = Array.isArray(q0) ? q0 : []; q.push({ src: 'streak', data: { day: s.today }, rq: 'w' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), at: Date.now() }); localStorage.setItem('frontzero.walletq', JSON.stringify(q)); } } catch (e) { console.warn('[eco] streak Éclats', e); } }
+  return { ok: true, day: s.day, credits: ECO.LOGIN[s.day - 1], eclats: ec };
 }
 /** The card opened by itself today: do not do it again. */
 export function markShown(profile, now = Date.now()) { const e = state(profile), t = dayNumber(now); if (e.shown < t) { e.shown = t; profile.save(); } }

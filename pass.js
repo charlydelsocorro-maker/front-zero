@@ -2,10 +2,12 @@
 // claims rewards and buys the officer's commission with credits. The screen is pass-ui.js (loaded on demand); the end-of-match block lives here.
 // Installed by main.js after the menu. Every hook is guarded: a failure here never touches a match. Nothing runs per frame.
 // LOCAL SAVE, CHEATABLE until server accounts exist (see the dev notes). No payment code, provider, link or real-money button: credits only.
-import { TEST_UNLOCK_ALL, WEAPONS } from './data.js?v=rc9.9';
-import * as COS from './cosmetics.js?v=rc9.9';
-import * as PS from './pass-season.js?v=rc9.9';
-import * as ECOM from './economy.js?v=rc9.9';       // [eco] contracts pay credits
+// [paiement-reel] Signed in: the Éclats rewards are credited and the commission bought by the server wallet (eclats-wallet.js, wallet-server.js);
+// the tiers themselves (season XP) are still counted on this device.
+import { TEST_UNLOCK_ALL, WEAPONS } from './data.js?v=rc10.0';
+import * as COS from './cosmetics.js?v=rc10.0';
+import * as PS from './pass-season.js?v=rc10.0';
+import * as ECOM from './economy.js?v=rc10.0';       // [eco] contracts pay credits
 
 const KEY = 'frontzero.pass', PASS_LOCK = 'frontzero-pass', SHOP_LOCK = 'frontzero-shop';
 const lockOf = name => fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(name, fn) : Promise.resolve().then(fn));
@@ -121,14 +123,31 @@ export function install(deps) {
   }
 
   /* ---------- claims and the commission ---------- */
+  /** [paiement-reel] The server wallet of a signed-in page (eclats-wallet.js), null (guest, older server), or 'offline' (no answer yet). */
+  async function serverWallet() {
+    let tok = null; try { const a = JSON.parse(localStorage.getItem('frontzero.account') || 'null'); tok = a && a.tok; } catch { tok = null; }
+    if (!tok) return null;
+    for (let i = 0; i < 25 && !globalThis.FZWallet; i++) await new Promise(r => setTimeout(r, 200));
+    const W = globalThis.FZWallet; if (!W) return 'offline';
+    const mode = W.mode === 'unknown' && W.whenKnown ? await W.whenKnown(6000) : W.mode;
+    return mode === 'server' ? W : mode === 'legacy' ? null : 'offline';
+  }
   async function claim(tier, track, quiet) {
     try {
+      // [paiement-reel] Éclats of a signed-in account: the server wallet credits them first (once per reward, whatever the device); only then is the
+      // tier marked here, so a failure (offline) never loses the reward. Guests and an older server: as before.
+      const c0 = PS.claimCheck(read(), season(), tier, track, TEST), W = c0.ok && !c0.testOnly && c0.reward.kind === 'ec' ? await serverWallet() : null;
+      if (W === 'offline') return { ok: false, reason: 'offline' };
+      if (W) {
+        const e = await W.earn('pass', { season: season().id, tier, track });
+        if (!e.ok) { if (!quiet) emit(); return { ok: false, reason: e.reason === 'offline' ? 'offline' : 'server' }; }
+      }
       const res = await inPass(async () => {
         const st = read(), s = season(), r = PS.markClaimed(st, s, tier, track, TEST);
         if (!r.ok) { state = st; return r; }
         write(st); state = st;                                              // recorded first: a failure after this never loses the reward (reconcile)
         if (r.grant && r.grant.kind === 'cr') await inShop(() => profile.award(r.grant.cr, 0));
-        else if (r.grant && r.grant.kind === 'ec') await inShop(() => profile.award(0, 0, r.grant.ec));       // [eclats] free and officer track Éclats, once (markClaimed above)
+        else if (r.grant && r.grant.kind === 'ec' && !W) await inShop(() => profile.award(0, 0, r.grant.ec));       // [eclats] free and officer track Éclats, once (markClaimed above); [paiement-reel] the server wallet paid them already
         else if (r.grant) r.granted = await grantItem(r.grant);
         return r;
       });
@@ -146,6 +165,17 @@ export function install(deps) {
   /** Buys the officer's commission with Éclats ([eclats]; credits before), once (token: unique per confirmation, a replay never pays twice). Refused in test mode. */
   async function buyCommission(token) {
     if (TEST) return { ok: false, reason: 'test' };
+    // [paiement-reel] a signed-in account buys it on the server (owned there as 'pass:<season>'; eclats-wallet.js mirrors it into the pass save)
+    const s0 = season(), cost0 = PS.eclatsOf(s0.premium.price), W = cost0 > 0 ? await serverWallet() : null;
+    if (W === 'offline') return { ok: false, reason: 'offline' };
+    if (W) {
+      if (read().prem) return { ok: false, reason: 'owned' };
+      if (PS.seasonPhase(s0, now()) !== 'live') return { ok: false, reason: 'season' };
+      if ((profile.data.ec | 0) < cost0) return { ok: false, reason: 'eclats', missing: cost0 - (profile.data.ec | 0), cur: 'eclats' };
+      const r = await W.buy({ kind: 'pass', id: s0.id, cost: cost0, rq: token });
+      state = read(); emit();
+      return r.ok ? { ok: true, cost: cost0, cur: 'eclats' } : r;
+    }
     try {
       const res = await inPass(() => inShop(() => {
         if (typeof profile.sync === 'function') profile.sync();
@@ -220,7 +250,7 @@ export function install(deps) {
     if (screen || opening) return screen;
     opening = true;
     try {
-      const m = await import('./pass-ui.js?v=rc9.9');
+      const m = await import('./pass-ui.js?v=rc10.0');
       screen = await m.openPassScreen({ pass: api, engine, profile, i18n, audio, ...(opts || {}), onClose: () => { screen = null; try { opts && opts.onClose && opts.onClose(); } catch { /* menu */ } } });
       return screen;
     } catch (e) { console.error('[pass] screen', e); screen = null; try { opts && opts.onClose && opts.onClose(); } catch { /* menu */ } return null; }
@@ -231,7 +261,7 @@ export function install(deps) {
   let fitIds = [];
   const regFits = async () => {
     try {
-      const m = await import('./outfits.js?v=rc9.9');
+      const m = await import('./outfits.js?v=rc10.0');
       if (typeof m.registerColorways !== 'function') return;
       fitIds = m.registerColorways(PS.PASS_COLORWAYS.map(o => ({ ...o, colorway: PS.pick(o.colorway, lang()) })));       // the shop prints "<SET> <colorway>": a plain string in the player's language
       if (globalThis.FZOutfitSets !== m.OUTFIT_SETS && Array.isArray(m.OUTFIT_SETS)) globalThis.FZOutfitSets = m.OUTFIT_SETS;

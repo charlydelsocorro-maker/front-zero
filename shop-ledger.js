@@ -4,12 +4,23 @@
 // [no-p2w] NO PAY-TO-WIN: the shop never sells a weapon or equipment (every weapon is free; equipment and accessories are free at their level or bought
 // earlier with CREDITS in ARSENAL, profile.gxBuy / attBuy). Only cosmetics are sold here. quote() says notSold / free for a weapon or a piece of equipment
 // and purchase() refuses them first.
-import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc9.9';
-import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId } from './cosmetics.js?v=rc9.9';
-import { isMelee, meleeById } from './melee-skins.js?v=rc9.9';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
+import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc10.0';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId } from './cosmetics.js?v=rc10.0';
+import { isMelee, meleeById } from './melee-skins.js?v=rc10.0';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));
+/** [paiement-reel] Who decides an Éclats purchase: the server wallet (eclats-wallet.js, signed in), null (a guest, credits, an older server: this
+    ledger), or 'offline' (signed in but the server has not answered yet). Waits a few seconds for the wallet module of a signed-in page. */
+async function walletFor(cur) {
+  if (cur !== 'eclats') return null;
+  let tok = null; try { const a = JSON.parse(localStorage.getItem('frontzero.account') || 'null'); tok = a && a.tok; } catch { tok = null; }
+  if (!tok) return null;
+  for (let i = 0; i < 25 && !globalThis.FZWallet; i++) await new Promise(r => setTimeout(r, 200));
+  const W = globalThis.FZWallet; if (!W) return 'offline';
+  const mode = W.mode === 'unknown' && W.whenKnown ? await W.whenKnown(6000) : W.mode;
+  return mode === 'server' ? W : mode === 'legacy' ? null : 'offline';
+}
 
 /** ctx: { key, data, real, save, level(), test? , gear() (the equipment table or null), extraOutfits() } */
 export function attachLedger(p, ctx) {
@@ -126,11 +137,29 @@ export function attachLedger(p, ctx) {
       return false;
     },
     newToken: () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-    /** One purchase. token: unique for this confirmation, so replaying it never pays twice. Resolves { ok, reason, cost, missing, cr }. */
+    /** One purchase. token: unique for this confirmation, so replaying it never pays twice. Resolves { ok, reason, cost, missing, cr }.
+        [paiement-reel] An Éclats item for a signed-in account is bought on the SERVER (eclats-wallet.js -> POST /api/pay/buy, token = its request id):
+        the server checks the price, the balance and ownership, debits once; the save then mirrors it. reason 'offline' when the server cannot be
+        reached, 'price' when the server's price differs from the one shown. Guests, and an older server without a wallet: the local purchase below. */
     async purchase({ kind, id, set, token }) {
       if (kind === 'weapon' || kind === 'gear') return { ok: false, reason: 'free' };       // [no-p2w] nothing that changes a fight is ever sold
       if (busy) return { ok: false, reason: 'busy' };
       if (TEST) return { ok: false, reason: 'test' };
+      const W = await walletFor(quote(kind, id, set).cur);
+      if (W === 'offline') return { ok: false, reason: 'offline' };
+      if (W) {
+        busy = true;
+        try {
+          sync(); const q = quote(kind, id, set);
+          if (!q.known) return { ok: false, reason: 'unknown' };
+          if (q.notSold) return { ok: false, reason: 'notSold' };
+          if (q.owned) return { ok: false, reason: 'owned' };
+          if (!q.levelOk) return { ok: false, reason: 'level', level: q.level };
+          if (q.missing > 0) return { ok: false, reason: 'eclats', missing: q.missing, cur: 'eclats' };
+          const r = await W.buy({ kind, id: kind === 'set' ? set.id : id, cost: q.cost, rq: token || p.newToken() });
+          return r.ok ? { ok: true, cost: r.cost, cur: 'eclats', cr: d.cr, ec: d.ec, repeated: r.repeated } : r;
+        } finally { busy = false; }
+      }
       busy = true;
       try {
         return await inLock(() => {

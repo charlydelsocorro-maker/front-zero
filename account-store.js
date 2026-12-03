@@ -22,6 +22,8 @@
      in the game yet; front-rank.js gives it when it ships): not owned until then. A record without the field (older than this) owns the
      exclusive pictures its profile already holds (avOwned, given by an admin before), nothing else. title: the title shown next to the pseudo
      (one of the granted titles, or absent). Both live only here: PUT /api/me strips what is not granted, the game server checks meta.ex.
+   [paiement-reel] wallet: the Éclats wallet. v: 2 = the server wallet (wallet-server.js: balance, ledger, premium items owned, consents), the only
+     authority for a signed-in account; without v (older record): { ec, bought } (Éclats credited by payments and admins), migrated at its first touch.
    Never stored: email, name, picture, the raw Google id, raw session tokens (only their SHA-256).
    Sessions: 32 random bytes (base64url) given to the client once; 90 days; a session used more than 7 days after it was made is
    replaced by a new one (the old one keeps working 60 s for requests already on their way); at most 8 per account.
@@ -141,6 +143,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     const m = { sub: rec.sub, pk: pseudoKey(rec.pseudo), pseudo: rec.pseudo, created: rec.created, seen: rec.seen || rec.updated || rec.created, ban: banShape(rec.ban), ses: rec.sessions.map(s => ({ h: s.h, e: s.r ? Math.min(s.e, s.r) : s.e })),
       av: isObj(rec.profile) && typeof rec.profile.av === 'string' ? rec.profile.av.slice(0, 48) : null };       // the profile picture, for lists and the lobby (no disk read)
     m.ex = exclIds(rec); m.ti = typeof rec.title === 'string' && m.ex.has(rec.title) ? rec.title : null;       // [front-classement] exclusive items owned and the title shown (the game loop reads these, never the disk)
+    m.wo = isObj(rec.wallet) && rec.wallet.v === 2 && Array.isArray(rec.wallet.own) ? new Set(rec.wallet.own) : null;       // [paiement-reel] premium items the server wallet owns (null: not migrated yet)
     const old = meta.get(rec.id); if (old) for (const s of old.ses) if (bySession.get(s.h) === rec.id) bySession.delete(s.h);
     meta.set(rec.id, m); bySub.set(m.sub, rec.id); byPseudo.set(m.pk, rec.id); for (const s of m.ses) bySession.set(s.h, rec.id);
   };
@@ -231,7 +234,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
 
   /* ---------- accounts ---------- */
   /** sh: subHash(sub) (the raw Google id is never passed around longer than needed). */
-  function create({ sh, pseudo, profile }) {
+  function create({ sh, pseudo, profile, wallet }) {
     const t = now();
     if (typeof sh !== 'string' || !HEX64.test(sh)) return { err: 'sub' };
     if (bySub.has(sh)) return { err: 'exists' };
@@ -239,7 +242,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     if (byPseudo.has(pseudoKey(pseudo))) return { err: 'taken' };
     let id; do id = crypto.randomBytes(16).toString('hex'); while (meta.has(id) || gone.has(id));
     ensure();
-    const rec = { v: 1, id, sub: sh, pseudo, created: t, updated: t, seen: t, rev: profile ? 1 : 0, profile: profile || null, sessions: [] };
+    const rec = { v: 1, id, sub: sh, pseudo, created: t, updated: t, seen: t, rev: profile ? 1 : 0, profile: profile || null, sessions: [], ...(isObj(wallet) ? { wallet } : null) };       // [paiement-reel] wallet: a new account's server wallet (wallet-server.js guestWallet)
     const session = addSession(rec, t);
     return { rec, session, saved: persist(rec) };
   }
@@ -290,6 +293,8 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
       merges (and gets the adjustments) at its next sync. -> { rec, saved } | { err: 'format' | 'reserved' | 'blocked' | 'taken' } | null (no account). */
   function serverUpdate(id, u = {}) {
     const rec = get(id); if (!rec) return null;
+    if (walletHooks) { try { walletHooks.ensure(rec); } catch (e) { console.error('[accounts] wallet', e.message); } }       // [paiement-reel] the server wallet exists before an admin change lands on it
+    const before = rec.profile;
     if (!Array.isArray(rec.excl)) rec.excl = exclEntries(rec);       // [front-classement] an older record's grants are fixed before its profile changes
     if (u.pseudo !== undefined && u.pseudo !== rec.pseudo) {
       const why = checkPseudo(u.pseudo); if (why) return { err: why };
@@ -298,7 +303,8 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
       rec.pseudo = u.pseudo;
     }
     if (u.profile !== undefined) rec.profile = u.profile;
-    if (u.walletEc !== undefined) {
+    if (u.walletEc !== undefined && walletHooks && walletHooks.adminEc(rec, u.walletEc)) { /* [paiement-reel] the server wallet's ledger */ }
+    else if (u.walletEc !== undefined) {
       if (!isObj(rec.wallet)) rec.wallet = { ec: 0, bought: [] };
       if (!Array.isArray(rec.wallet.bought)) rec.wallet.bought = [];
       rec.wallet.ec = Math.max(0, Math.min(1e9, Math.floor(Number(u.walletEc) || 0)));
@@ -307,8 +313,17 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     if (Array.isArray(u.adj) && u.adj.length) rec.adj = trimAdj([...(Array.isArray(rec.adj) ? rec.adj.filter(isObj) : []), ...u.adj.map(a => ({ ...a, rev: rec.rev, at: t }))], t);
     if (isObj(u.excl)) applyExcl(rec, u.excl, t);       // [front-classement] in the same write as the items and Éclats they come with
     if (u.title !== undefined) setTitleOn(rec, u.title);
+    if (walletHooks) { try { walletHooks.afterUpdate(rec, before, u); } catch (e) { console.error('[accounts] wallet', e.message); } }       // [paiement-reel] premium items given or taken by an admin follow into the wallet
     return { rec, saved: persist(rec) };
   }
+  /* ---------- [paiement-reel] the server wallet (wallet-server.js) ---------- */
+  let walletHooks = null;
+  /** wallet-server.js: { ensure(rec, opts) -> changed, adminEc(rec, value) -> handled, afterUpdate(rec, before, u) }. */
+  function setWalletHooks(h) { walletHooks = h || null; }
+  /** One synchronous change of a record: fn(rec) -> { dirty, ... }; dirty saves it (the answer's saved). -> that object, or null (no account). */
+  function walletTx(id, fn) { const rec = get(id); if (!rec) return null; const r = fn(rec) || {}; if (r.dirty) r.saved = persist(rec); return r; }
+  /** Does the server wallet of this account own this premium item? Memory only (the game loop). null: no account, or not migrated yet. */
+  function ownsPremium(id, item) { const m = typeof id === 'string' ? meta.get(id) : null; return m && m.wo ? m.wo.has(item) : null; }
   /* ---------- [front-classement] exclusive grants and the title ---------- */
   /** x: { add: [{ id, kind?, season?, rank?, pending?, by? }], del: [ids] }. An added id already granted is left as it is (a pending one becomes
       owned when added again without pending). A removed title that was shown is taken off. */
@@ -361,7 +376,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     return out;
   }
   /** The account's payment wallet ({ ec, bought }) or null. */
-  function walletOf(id) { const rec = get(id); if (!rec) return null; const w = rec.wallet; return w && typeof w === 'object' && !Array.isArray(w) ? { ec: Math.max(0, Math.floor(+w.ec || 0)), bought: Array.isArray(w.bought) ? w.bought : [] } : { ec: 0, bought: [] }; }
+  function walletOf(id) { const rec = get(id); if (!rec) return null; if (walletHooks) { try { if (walletHooks.ensure(rec)) persist(rec); } catch (e) { console.error('[accounts] wallet', e.message); } } /* [paiement-reel] migrated first (admin edits read the balance here) */ const w = rec.wallet; return w && typeof w === 'object' && !Array.isArray(w) ? { ec: Math.max(0, Math.floor(+w.ec || 0)), bought: Array.isArray(w.bought) ? w.bought : [] } : { ec: 0, bought: [] }; }
   /** The account's ban while it runs: { until (ms | null = permanent), reason } or null. Memory only (safe on the game loop). */
   function banOf(id) { const m = typeof id === 'string' ? meta.get(id) : null; return m && banLive(m.ban, now()) ? { until: m.ban.until, reason: m.ban.reason, ...(m.ban.total ? { total: true, key: m.ban.key } : null) } : null; }
   /** An address as a salted HMAC (the address itself is never stored). */
@@ -397,6 +412,7 @@ function createAccountStore({ dir = dataDir(), now = Date.now, timing = null } =
     findBySub: sh => bySub.get(sh) || null,
     pseudoTaken: p => typeof p === 'string' && byPseudo.has(pseudoKey(p)),
     get, create, signIn, saveProfile, remove, purge, peekSession, useSession, revokeSession, flushSync, close, setBan, banOf, scan, payCredit, walletOf, serverUpdate, avatarsOf, ackAdj, ipHash, noteIp, recentIps,
+    setWalletHooks, walletTx, ownsPremium,       // [paiement-reel]
     exclOf, hasExcl, titleOf, titlesOf, exclList, setTitle, metaOf: id => { const m = typeof id === 'string' ? meta.get(id) : null; return m && !gone.has(id) ? { pseudo: m.pseudo, av: m.av, ban: banLive(m.ban, now()), ti: titleOf(id) } : null; },       // [front-classement]
     get pendingWrites() { return pending.size + writing.size; },
   };

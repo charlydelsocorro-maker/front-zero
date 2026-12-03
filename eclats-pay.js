@@ -2,11 +2,16 @@
 // asks for a Stripe Checkout page, sends the player there, and on the way back asks the server to confirm. No payment SDK, no card field in the game:
 // the card, Apple Pay or Google Pay is typed on Stripe's own page (checkout.stripe.com).
 // install({ acc, profile, i18n }) is called by account-status.js for a signed-in player. eclats-ui.js reads payInfo() and calls startCheckout().
-// Return: the page comes back with ?pay=ok&sid=cs_… (or ?pay=cancel). The query is removed at once, the server confirms, and the Éclats are added to
-// this device's balance (profile.data.ec) ONCE per session id (localStorage 'frontzero.pay'). The server keeps its own wallet in the account record;
-// the device balance is still the one spent in the shop until the wallet is fully server side.
-import { tx as ecTx, fmtNum } from './eclats.js?v=rc9.9';
-import * as O from './eclats-offers.js?v=rc9.9';
+// Return: the page comes back with ?pay=ok&sid=cs_… (or ?pay=cancel). The query is removed at once, the server confirms, and the page shows the
+// server wallet's new balance ([paiement-reel] eclats-wallet.js: the server is the only authority; with an older server without that wallet, the
+// Éclats are added to this device's balance once per session id, localStorage 'frontzero.pay', as before).
+// [paiement-reel] Checkout needs the buyer's consent (the CGV box of eclats-ui.js): startCheckout(pack, true) sends consent and the CGV version.
+// [passe-799] The same path sells the season pass officer's commission in euros: startCheckout('pass', true) from pass-ui.js (its own consent box,
+// text consentPass); payInfo().pass says whether this server sells it ({ item, cents, live, owned } or null). On the way back the server wallet owns
+// 'pass:<season>': the page refreshes it (the officer track unlocks through eclats-wallet.js mirrorPass) and says so.
+import { tx as ecTx, fmtNum } from './eclats.js?v=rc10.0';
+import * as O from './eclats-offers.js?v=rc10.0';
+import * as WALLET from './eclats-wallet.js?v=rc10.0';       // [paiement-reel] the server wallet: balance and premium items mirrored from the server
 
 const DONE_KEY = 'frontzero.pay';
 const ACC_KEY = 'frontzero.account';
@@ -24,7 +29,19 @@ const TX = {
   err: ['Le paiement n’a pas pu être vérifié. Si tu as été débité, les Éclats arriveront : contacte-nous.', 'The payment could not be checked. If you were charged, the Éclats will come: contact us.', 'No se pudo comprobar el pago. Si se te cobró, los Éclats llegarán: contáctanos.', 'Die Zahlung konnte nicht geprüft werden. Falls abgebucht wurde, kommen die Éclats: kontaktiere uns.', 'Não foi possível verificar o pagamento. Se foste cobrado, os Éclats vão chegar: contacta-nos.', 'Impossibile verificare il pagamento. Se ti è stato addebitato, gli Éclats arriveranno: contattaci.'],
   errAuth: ['Reconnecte-toi avec Google pour recevoir tes Éclats.', 'Sign in with Google again to receive your Éclats.', 'Vuelve a iniciar sesión con Google para recibir tus Éclats.', 'Melde dich erneut mit Google an, um deine Éclats zu erhalten.', 'Volta a entrar com a Google para receber os teus Éclats.', 'Accedi di nuovo con Google per ricevere i tuoi Éclats.'],
   payErr: ['Paiement indisponible pour le moment. Réessaie dans un instant.', 'Payment unavailable right now. Try again in a moment.', 'Pago no disponible ahora. Inténtalo de nuevo en un momento.', 'Zahlung gerade nicht verfügbar. Versuch es gleich noch einmal.', 'Pagamento indisponível agora. Tenta daqui a pouco.', 'Pagamento non disponibile ora. Riprova tra poco.'],
+  /* [paiement-reel] the consent box before Stripe ({cgv}: the link to cgv.html) */
+  consent: ['J’accepte les {cgv} et je demande l’accès immédiat aux Éclats ; je renonce ainsi à mon droit de rétractation', 'I accept the {cgv} and ask for immediate access to the Éclats; I thereby waive my right of withdrawal', 'Acepto las {cgv} y solicito el acceso inmediato a los Éclats; renuncio así a mi derecho de desistimiento', 'Ich akzeptiere die {cgv} und verlange den sofortigen Zugang zu den Éclats; damit verzichte ich auf mein Widerrufsrecht', 'Aceito as {cgv} e peço o acesso imediato aos Éclats; renuncio assim ao meu direito de livre resolução', 'Accetto le {cgv} e chiedo l’accesso immediato agli Éclats; rinuncio così al mio diritto di recesso'],
+  cgv: ['CGV', 'Terms of Sale', 'Condiciones Generales de Venta', 'AGB', 'Condições Gerais de Venda', 'Condizioni Generali di Vendita'],
+  cgvLong: ['Conditions générales de vente', 'Terms of Sale', 'Condiciones generales de venta', 'Allgemeine Geschäftsbedingungen', 'Condições gerais de venda', 'Condizioni generali di vendita'],
+  consentNeed: ['Coche la case pour accepter les CGV avant de payer.', 'Tick the box to accept the Terms of Sale before paying.', 'Marca la casilla para aceptar las condiciones antes de pagar.', 'Setze das Häkchen, um die AGB vor dem Bezahlen zu akzeptieren.', 'Marca a caixa para aceitar as condições antes de pagar.', 'Spunta la casella per accettare le condizioni prima di pagare.'],
+  cgvOld: ['Les CGV ont été mises à jour : relis-les, coche à nouveau la case et réessaie.', 'The Terms of Sale were updated: read them, tick the box again and retry.', 'Las condiciones se han actualizado: léelas, marca de nuevo la casilla y vuelve a intentarlo.', 'Die AGB wurden aktualisiert: Lies sie, setze das Häkchen erneut und versuch es noch einmal.', 'As condições foram atualizadas: lê-as, marca de novo a caixa e tenta outra vez.', 'Le condizioni sono state aggiornate: leggile, spunta di nuovo la casella e riprova.'],
+  /* [passe-799] the officer's commission paid in euros (pass-ui.js): its consent box and the return */
+  consentPass: ['J’accepte les {cgv} et je demande l’accès immédiat au brevet d’officier ; je renonce ainsi à mon droit de rétractation', 'I accept the {cgv} and ask for immediate access to the officer’s commission; I thereby waive my right of withdrawal', 'Acepto las {cgv} y solicito el acceso inmediato al despacho de oficial; renuncio así a mi derecho de desistimiento', 'Ich akzeptiere die {cgv} und verlange den sofortigen Zugang zum Offizierspatent; damit verzichte ich auf mein Widerrufsrecht', 'Aceito as {cgv} e peço o acesso imediato à patente de oficial; renuncio assim ao meu direito de livre resolução', 'Accetto le {cgv} e chiedo l’accesso immediato al brevetto da ufficiale; rinuncio così al mio diritto di recesso'],
+  okPass: ['Paiement reçu : brevet d’officier obtenu, la piste Officier est ouverte', 'Payment received: officer’s commission obtained, the Officer track is open', 'Pago recibido: despacho de oficial obtenido, la pista Oficial está abierta', 'Zahlung erhalten: Offizierspatent erhalten, die Offiziersspur ist offen', 'Pagamento recebido: patente de oficial obtida, a pista Oficial está aberta', 'Pagamento ricevuto: brevetto da ufficiale ottenuto, la pista Ufficiale è aperta'],
+  errPass: ['Le paiement n’a pas pu être vérifié. Si tu as été débité, le brevet arrivera : contacte-nous.', 'The payment could not be checked. If you were charged, the commission will come: contact us.', 'No se pudo comprobar el pago. Si se te cobró, el despacho llegará: contáctanos.', 'Die Zahlung konnte nicht geprüft werden. Falls abgebucht wurde, kommt das Patent: kontaktiere uns.', 'Não foi possível verificar o pagamento. Se foste cobrado, a patente vai chegar: contacta-nos.', 'Impossibile verificare il pagamento. Se ti è stato addebitato, il brevetto arriverà: contattaci.'],
 };
+/** [paiement-reel] The CGV page, in the player's language (French, else the English section). */
+export const cgvHref = lg => 'cgv.html' + ((lg || lang()) === 'fr' ? '' : '#en');
 const CSS = `
 #fzpay-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 32px));padding:14px 20px;border:1px solid rgba(201,185,143,.3);border-left:4px solid #f0ae2e;background:linear-gradient(180deg,#191c14,#12140e);color:#f4ecd8;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:.03em;line-height:1.25;box-shadow:0 10px 30px rgba(0,0,0,.5);clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 #fzpay-toast.is-ok{border-left-color:#9fd26a}#fzpay-toast.is-err{border-left-color:#e0492f}#fzpay-toast.is-wait{border-left-color:#8fb8d8}
@@ -67,18 +84,24 @@ export async function payInfo(force) {
   if (info && !force && Date.now() - infoAt < 60e3) return info;
   const s = await syncReady(8000); if (!s) return { open: false, mode: 'off' };
   const r = await s.call('GET', '/api/pay/wallet');
-  info = r.status === 200 && isObj(r.j) ? { mode: r.j.mode, open: !!r.j.open, first: !!r.j.first, ec: r.j.ec | 0 } : { open: false, mode: 'off', status: r.status };
+  const po = r.status === 200 && isObj(r.j) && isObj(r.j.pass) && typeof r.j.pass.item === 'string' && Number.isInteger(r.j.pass.cents) && r.j.pass.cents > 0 ? r.j.pass : null;       // [passe-799] the commission in euros (null: an older server, or not sold in euros)
+  info = r.status === 200 && isObj(r.j) ? { mode: r.j.mode, open: !!r.j.open, first: !!r.j.first, ec: r.j.ec | 0, cgv: typeof r.j.cgv === 'string' ? r.j.cgv : null,
+    pass: po ? { season: String(po.season || ''), item: po.item, cents: po.cents, ec: po.ec | 0, live: !!po.live, owned: !!po.owned } : null } : { open: false, mode: 'off', status: r.status };
   infoAt = Date.now(); return info;
 }
 
-/** Asks the server for a Stripe page for this pack and goes there. -> { ok } or { err } (the page stays). */
-export async function startCheckout(packId) {
+/** Asks the server for a Stripe page for this pack and goes there. -> { ok } or { err } (the page stays).
+    [paiement-reel] consent: the buyer ticked the CGV box (required: the server refuses without it) for the CGV version the server announced. */
+export async function startCheckout(packId, consent) {
   const s = await syncReady(5000); if (!s) return { err: 'auth' };
-  const u = new URL(location.href); u.hash = ''; u.searchParams.delete('pay'); u.searchParams.delete('sid');
-  const r = await s.call('POST', '/api/pay/checkout', { pack: packId, back: u.href });
+  if (consent !== true) return { err: 'consent' };
+  const cgv = info && info.cgv;
+  const u = new URL(location.href); u.hash = ''; u.searchParams.delete('pay'); u.searchParams.delete('sid'); u.searchParams.delete('pk');
+  const r = await s.call('POST', '/api/pay/checkout', { pack: packId, back: u.href, consent: true, ...(cgv ? { cgv } : null) });
   const url = r.status === 200 && r.j && typeof r.j.url === 'string' ? r.j.url : '';
   if (/^https:\/\/checkout\.stripe\.com\//.test(url)) { location.assign(url); return { ok: true }; }
-  info = null;
+  if (r.j && r.j.err === 'cgv' && info) info.cgv = typeof r.j.cgv === 'string' ? r.j.cgv : null;       // newer CGV: ticked again for those
+  else info = null;
   return { err: (r.j && r.j.err) || 'network', status: r.status };
 }
 
@@ -96,8 +119,8 @@ function creditLocal(sid, pack, ec) {
 async function handleReturn() {
   let u; try { u = new URL(location.href); } catch { return; }
   const pay = u.searchParams.get('pay'); if (!pay) return;
-  const sid = u.searchParams.get('sid') || '';
-  u.searchParams.delete('pay'); u.searchParams.delete('sid');
+  const sid = u.searchParams.get('sid') || '', isPass = u.searchParams.get('pk') === 'pass';       // [passe-799] pk=pass: the commission's return
+  u.searchParams.delete('pay'); u.searchParams.delete('sid'); u.searchParams.delete('pk');
   try { history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch { /* old browser: the query stays, harmless */ }
   if (pay === 'cancel') { toast(payText('cancel'), 'info'); return; }
   if (pay !== 'ok' || !SID_RE.test(sid)) return;
@@ -106,11 +129,19 @@ async function handleReturn() {
   let r = null;
   for (let i = 0; i < 5; i++) {
     r = await s.call('POST', '/api/pay/confirm', { sid });
-    if ((r.status === 409 && r.j && r.j.err === 'unpaid') || r.status === 0 || r.status === 502) { await sleep(2500); continue; }
+    if ((r.status === 409 && r.j && r.j.err === 'unpaid') || r.status === 0 || r.status === 502 || r.status === 503) { await sleep(2500); continue; }       // [passe-799] 503: the server wallet is still loading its tables
     break;
   }
-  if (!r || r.status !== 200 || !isObj(r.j)) { toast(r && r.status === 401 ? payText('errAuth') : payText('err'), 'err'); return; }
-  creditLocal(r.j.sid, r.j.pack, r.j.ec | 0);
+  if (!r || r.status !== 200 || !isObj(r.j)) { toast(r && r.status === 401 ? payText('errAuth') : payText(isPass ? 'errPass' : 'err'), 'err'); return; }
+  const W = globalThis.FZWallet, mode = W && W.whenKnown ? await W.whenKnown(6000) : 'legacy';
+  if (typeof r.j.item === 'string' && /^pass:/.test(r.j.item)) {       // [passe-799] the officer's commission: the server wallet owns it now; the pass save mirrors it (eclats-wallet.js)
+    info = null;
+    toast(payText('okPass') + (r.j.test ? payText('okTest') : ''), 'ok');       // the server confirmed it: granted there
+    for (let i = 0; i < 4 && W && W.refresh; i++) { try { await W.refresh(); if (!W.owns || W.owns(r.j.item)) break; } catch { /* the next try */ } await sleep(900); }       // a refresh started before the confirmation may not have it yet
+    return;
+  }
+  if (mode === 'server') { try { await W.refresh(); } catch { /* the next refresh */ } }       // [paiement-reel] the server wallet holds the Éclats: the page only shows its balance
+  else creditLocal(r.j.sid, r.j.pack, r.j.ec | 0);       // an older server: this device's balance, as before
   info = null;
   toast(payText('ok', null, { n: fmtNum(r.j.ec | 0, lang()) }) + (r.j.test ? payText('okTest') : ''), 'ok');
 }
@@ -119,6 +150,7 @@ async function handleReturn() {
 export function install(deps = {}) {
   acc = deps.acc || acc; profile = deps.profile || profile; i18n = deps.i18n || i18n;
   injectCss();
+  try { WALLET.install({ acc, profile }); } catch (e) { console.warn('[pay] wallet', e); }       // [paiement-reel] the server wallet mirror (eclats-wallet.js)
   handleReturn().catch(e => console.warn('[pay] return', e));
   return { payInfo, startCheckout };
 }

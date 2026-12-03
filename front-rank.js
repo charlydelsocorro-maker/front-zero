@@ -26,7 +26,8 @@
      GET  /api/admin/front                admin   ranking with every account (banned and excluded marked), podium preview, exclusions, fame
      POST /api/admin/front/exclude { id, reason } | /restore { id }     admin, logged front_exclude / front_restore
      POST /api/admin/front/close           admin, TEST SERVERS ONLY (FZ_FRONT_TEST_CLOSE=1 and not on Render): closes the season now
-     POST /api/admin/front/test-push { side, map, pts }   same test servers only: a side's points on a map (flips a territory for a test) */
+     POST /api/admin/front/test-push { side, map, pts }   same test servers only: a side's points on a map (flips a territory for a test)
+     GET | POST /api/admin/front/launch                     [reset-lancement] the owner's « Remise à zéro pour le lancement » (front-launch.js) */
 
 const fs = require('fs'), path = require('path');
 let EX = null; try { EX = require('./exclusive-data.js'); } catch (e) { console.warn('[front-rank] exclusive-data.js unavailable:', e.message); }
@@ -198,20 +199,22 @@ function createRank(api) {
   }
   /** Pending rewards (« récompense à venir ») of the podiums whose item has shipped since: given now. */
   async function convertPending() {
-    if (!EX || !Admin || !Admin.adjust) return 0;
+    if (!EX || !Admin || !Admin.adjust || hold) return 0;
     let n = 0;
     for (const fm of fameList()) for (const x of fm.pod || []) {
       if (!x.acct || !store.get(x.acct)) continue;
       const due = store.exclList(x.acct).filter(e => e.pending && EX.shipped(e.id));
       if (!due.length) continue;
+      if (hold) return n;       // [reset-lancement] the launch reset started meanwhile
       const ops = due.map(e => ({ kind: 'add', field: e.kind === 'outfit' ? 'cos.out' : 'cos.fin', value: [e.id] }));
       const r = await Admin.adjust(x.acct, ops, 'front', { excl: due.map(e => ({ id: e.id, season: e.season, rank: e.rank, by: 'front' })) });
       if (r.ok) { n++; await log('front_reward_shipped', { id: x.acct, pseudo: x.pseudo }, { season: fm.id, items: due.map(e => e.id) }); }
     }
     return n;
   }
-  let closing = null;
+  let closing = null, hold = false;       // hold [reset-lancement]: no season close and no pending grant while the launch reset runs (front-launch.js)
   function closeTick() {
+    if (hold) return Promise.resolve(0);
     if (!closing) closing = closeSeasons().catch(e => { console.error('[front-rank] close', e); return 0; }).finally(() => { closing = null; });
     return closing;
   }
@@ -228,7 +231,7 @@ function createRank(api) {
     const podium = elig.slice(0, 3).map(e => { const m = store.metaOf(e.acct) || {}; return { r: e.r, acct: e.acct, pseudo: m.pseudo, pts: e.pts, side: e.side, items: EX ? EX.rewards(st.sn, e.r) : [] }; });
     const rx = Object.keys(st.rx || {}).map(a => ({ acct: a, pseudo: store.metaOf(a) ? store.metaOf(a).pseudo : null, at: st.rx[a].at, by: st.rx[a].by, byPseudo: Admin && Admin.pseudoOf ? Admin.pseudoOf(st.rx[a].by) : null, reason: st.rx[a].reason || '' }));
     const open = st.hist.filter(h => isObj(h) && Array.isArray(h.rank) && !h.done).map(h => h.id);
-    return ctx.end(200, { v: 1, season: { ...seasonOf(f), now: f.now() }, test: TEST_CLOSE ? 1 : 0, total: elig.length, linked: Object.keys(st.acct || {}).length, rows, podium, rx, open, items: itemsOf(st.sn), fame: fameList(), ...extra });
+    return ctx.end(200, { v: 1, season: { ...seasonOf(f), now: f.now() }, test: TEST_CLOSE ? 1 : 0, total: elig.length, linked: Object.keys(st.acct || {}).length, rows, podium, rx, open, items: itemsOf(st.sn), fame: fameList(), ...(Launch ? { launch: Launch.brief() } : null), ...extra });       // launch [reset-lancement]
   }
   async function adminAct(ctx, s, keys) {
     if (allowAcct && !allowAcct(s.id)) { ctx.req.resume(); ctx.end(429, { v: 1, err: 'rate_limited' }, { 'Retry-After': '3' }); return null; }
@@ -277,10 +280,21 @@ function createRank(api) {
     return ctx.end(200, { v: 1, ok: 1, ...r, ...extra });
   }
   const gate = Admin && Admin.gate ? Admin.gate : null;
+  /* [reset-lancement] the owner's « Remise à zéro pour le lancement » (front-launch.js: backup, fresh season 1, ranking and hall of fame emptied).
+     Without that file: no such action, everything else as before. */
+  let Launch = null;
+  if (gate) {
+    try {
+      Launch = require('./front-launch.js').createLaunch({ store, Admin, F, body, shape, allowAcct, gate, fameFile: FAME_FILE, fameList, ranking,
+        busy: () => !!closing, hold: on => { hold = !!on; }, clear: () => { cache.at = 0; pubCache.at = 0; },
+        resetFame: list => { fameFile = Array.isArray(list) ? list.filter(isObj) : []; const text = JSON.stringify({ v: 1, list: fameFile }); const p = fameChain.then(() => (writeAtomic ? writeAtomic(FAME_FILE, text) : undefined)); fameChain = p.catch(e => console.error('[front-rank] front-fame.json write failed:', e && e.message)); return p; } });
+    } catch (e) { Launch = null; console.warn('[front-rank] launch reset unavailable:', e.message); }
+  }
   const routes = {
     'GET /api/front/rank': ['read', pubRank], 'GET /api/front/rank/me': ['read', meRank], 'POST /api/front/link': ['write', linkRoute],
     'GET /api/me/titles': ['read', myTitles], 'POST /api/me/titles': ['write', setTitle], 'GET /api/titles': ['read', pubTitles],
     ...(gate ? { 'GET /api/admin/front': ['read', gate(adminView)], 'POST /api/admin/front/exclude': ['write', gate(exclude)], 'POST /api/admin/front/restore': ['write', gate(restore)], 'POST /api/admin/front/close': ['write', gate(closeNow)], 'POST /api/admin/front/test-push': ['write', gate(testPush)] } : null),
+    ...(Launch ? Launch.routes : null),       // [reset-lancement] GET | POST /api/admin/front/launch
   };
   return { routes, ranking, closeTick, convertPending, fame: fameList, testClose: TEST_CLOSE, close: () => clearInterval(timer) };
 }

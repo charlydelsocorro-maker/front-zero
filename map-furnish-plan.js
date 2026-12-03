@@ -3,8 +3,8 @@
 // garde des meubles qui tiennent dans ses murs. Mêmes tirages sur tous les postes (seeded) : les collisions sont les mêmes partout.
 // Règles : dos au mur (2 cm), posé sur le sol, jamais devant une porte, un escalier, une trémie, une brèche, un point d'apparition ;
 // sous une fenêtre seulement un meuble bas ; un passage de 0,9 m reste libre entre toutes les entrées d'une pièce.
-import { createGrid } from './engine-grid.js?v=rc9.9';
-import { drawnBoxes, seeded } from './map-props.js?v=rc9.9';
+import { createGrid } from './engine-grid.js?v=rc10.0';
+import { drawnBoxes, seeded } from './map-props.js?v=rc10.0';
 
 const CS = 0.5, HEAD = 1.9, BODY = 0.45;
 const ROOM = 0, PORTAL = 1, WALL = 2, WIN = 3, LOW = 4, DROP = 5, OTHER = 6;

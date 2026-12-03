@@ -997,7 +997,7 @@ function addToRoom(p, room, name) {
   room.players.set(p.id, p);
   normalizeTeams(room);
   if (room.match) {
-    if (TEAM_MODES.has(room.mode)) p.team = smaller(room);
+    if (TEAM_MODES.has(room.mode)) p.team = room.fx && (p.fxSide === 'A' || p.fxSide === 'B') ? p.fxSide : smaller(room);       // [front-direct] a front match: the player's side is its team (front-war.js joinErr)
     resetLife(p);
     if (room.mode === 'bomb' || room.mode === 'zone' || (room.mode === 'zombie' && room.match.phase === 'live')) { p.status = 'dead'; p.hp = 0; }
     sendRoom(room);
@@ -1044,6 +1044,7 @@ function onJoin(p, m) {
   if (typeof m.code !== 'string' || !/^[A-Za-z]{6}$/.test(m.code)) return strike(p, 'bad_code');
   const room = rooms.get(m.code.toUpperCase());
   if (!room) return reject(p, 'room_not_found');
+  if (room.fx) { let fe = 'room_not_found'; try { fe = Front ? Front.joinErr(room, p) : fe; } catch (e) { console.error('front join', e); } if (fe) return reject(p, fe); }       // [front-direct] a front match: only a side whose front line it is, with a free seat
   if (Online && !Online.beforeJoin(room, p, m)) return;       // a bot gives up its seat in a full room (room-list.js)
   p.zv = m.zv === 1; p.mf = m.mf === 1; p.sqv = m.sqv === 1; p.z50 = m.z50 === 1;
   if (bigZone(room) && !p.z50) return reject(p, 'room_full');       // [cinquante] an older page could not run 50 soldiers; 'room_full' is the closest message it knows (rc8.3 ignores client_outdated in the menu)
@@ -1105,6 +1106,7 @@ function onStart(p) {
   const room = needHost(p);
   if (!room) return;
   if (room.state !== 'lobby') return reject(p, 'already_started');
+  if (room.fx) return reject(p, 'not_host');       // [front-direct] a front match starts by itself and is played once (front-war.js)
   if (maintStops(room)) return reject(p, 'maintenance');
   if (room.mode !== 'zombie' && room.mode !== 'zone' && room.players.size < 2) return reject(p, 'not_enough_players');
   if (room.mode === 'zone') for (const q of room.players.values()) if (!q.zv || (room.sq > 1 && !q.bot && !q.sqv) || (bigZone(room) && !q.bot && !q.z50)) return reject(p, 'client_outdated');
@@ -1516,7 +1518,8 @@ try {
 } catch (e) { Online = null; console.warn('public rooms and online bots unavailable:', e.message); }
 /* ---------- living front (front-war.js and front-store.js at the root): sides, territories, weekly offensive, seasons. Without them: no front. ---------- */
 let Front = null;
-try { Front = require('../front-war.js')({ rooms, T, ORIGINS, TRUST_PROXY, LIMITS, send }); Object.assign(HANDLERS, Front.handlers); }
+try { Front = require('../front-war.js')({ rooms, T, ORIGINS, TRUST_PROXY, LIMITS, send,
+  reject, onCreate, onJoin, startMatch: room => { if (!maintStops(room)) startMatch(room); }, sendScore, CLASSES, MAX_PLAYERS, online: () => Online }); Object.assign(HANDLERS, Front.handlers); }       // [front-direct] the front's own matches (fq)
 catch (e) { Front = null; console.warn('living front unavailable:', e.message); }
 /* ---------- player accounts (account-server.js, auth-google.js, account-store.js at the root): Google sign-in, profile sync. Without them: guests only. ---------- */
 let Accounts = null;
@@ -1631,7 +1634,7 @@ function onConnection(ws, ip) {
       return;
     }
     if (!isObj(m) || typeof m.t !== 'string' || !Object.hasOwn(HANDLERS, m.t)) return strike(p, 'bad_message');
-    if (Accounts && (m.t === 'create' || m.t === 'join' || m.t === 'quick')) { let go = true; try { go = Accounts.onJoinMsg(p, m) !== false; } catch (e) { console.error('accounts join', e); } if (!go) return; }       // account pseudo as the name (m.acct); false: suspended account, already answered 'banned'
+    if (Accounts && (m.t === 'create' || m.t === 'join' || m.t === 'quick' || m.t === 'fq')) { let go = true; try { go = Accounts.onJoinMsg(p, m) !== false; } catch (e) { console.error('accounts join', e); } if (!go) return; }       // account pseudo as the name (m.acct); false: suspended account, already answered 'banned'
     if (Live && p.room && Live.drop(p, m)) return;       // [admin-live] paused room, frozen or muted player: dropped, never a strike
     const [bucket, fn] = HANDLERS[m.t];
     if (!take(p, bucket)) return m.t === 'state' ? undefined : strike(p, 'rate_limited');       // a burst of old positions after a Wi-Fi stall is not abuse

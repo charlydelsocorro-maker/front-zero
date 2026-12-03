@@ -9,8 +9,8 @@
 // earphones cover the ears; every head piece sits on the shared head (outfit-kit.js headSurf, broad face) at 4 mm or more over the skin.
 // Animated light: the luminous dials and the oxygen blinker breathe with the wearer (one colour per material per frame, as CONNÉTABLE).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, legJoin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, carabiner, coilCable, makeClothDef, clothSkin, defineOutfitSet, planeMap, REFIT } from './outfit-kit.js?v=rc9.9';
-import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc9.9';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, legJoin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, carabiner, coilCable, makeClothDef, clothSkin, defineOutfitSet, planeMap, REFIT } from './outfit-kit.js?v=rc10.0';
+import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.0';
 
 const TAU = Math.PI * 2;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

@@ -22,7 +22,7 @@ export const SEASONS = [{
   tagline: ['Du port au crépuscule jusqu’aux cendres du val, le front s’embrase.', 'From the harbour at dusk to the ashes of the valley, the front catches fire.', 'Del puerto al anochecer a las cenizas del valle, el frente arde.', 'Vom Hafen in der Dämmerung bis zur Asche im Tal: Die Front steht in Flammen.', 'Do porto ao entardecer às cinzas do vale, a frente incendeia-se.', 'Dal porto al tramonto fino alle ceneri della valle, il fronte prende fuoco.'],
   maps: ['port', 'noirval', 'val-cendre'],
   /** The officer's commission (premium track). Credits only for now; a real-money key may be added later, never shown without a server. */
-  premium: { price: { credits: 0, eclats: 1000 } },       // [eclats] was 32 000 credits: the commission is now bought with 1 000 Éclats (the premium currency), and gives about 1 300 back over its tiers
+  premium: { price: { credits: 0, eclats: 800, real: { eur: 7.99 } } },       // [passe-799] owner 2/12/2026: « 800 éclats ou 7.99€ » (was 1 000 É). real.eur: sold directly too, by Stripe Checkout (pay-server.js reads it here); its officer track gives back 500 É, its free track 200 É: a full season gives at most 700 É, less than the next commission
 }];
 export const seasonById = id => SEASONS.find(s => s.id === id) || null;
 /** The season of this moment: the running one, else the last one that ended, else the first one to come. */
@@ -40,6 +40,8 @@ export const nextWeekAt = (s, t) => dayStart(s.startDay + (seasonWeek(s, t) + 1)
 export const creditsOf = price => (price && Number.isFinite(price.credits) ? Math.max(0, Math.floor(price.credits)) : 0);
 /** [eclats] The Éclats of a price structure. */
 export const eclatsOf = price => (price && Number.isFinite(price.eclats) ? Math.max(0, Math.floor(price.eclats)) : 0);
+/** [passe-799] The euro price of a price structure, in cents (7.99 -> 799), 0 when it has none. Only the server sells it (pay-server.js). */
+export const centsOf = price => (price && price.real && Number.isFinite(price.real.eur) && price.real.eur > 0 && price.real.eur < 1000 ? Math.round(price.real.eur * 100) : 0);
 
 /* ---------- tiers ----------
    Reaching tier n (2..50) costs TIER_BASE + TIER_STEP * (n - 2) season XP: 1 250 for tier 2, 2 210 for tier 50, 84 770 in all.
@@ -177,6 +179,11 @@ export const EMBLEMS = [
   EMB('s1-em-docker', 'epic', 'tab', 'hook', ['#1f2a30', '#e9a24a', '#f4dc94'], ['Docker', 'Docker', 'Estibador', 'Hafenarbeiter', 'Estivador', 'Portuale']),
   EMB('s1-em-soleil-noir', 'epic', 'roundel', 'sun', ['#0e0c0a', '#5a3a1a', '#ff7a1a'], ['Soleil noir', 'Black Sun', 'Sol negro', 'Schwarze Sonne', 'Sol negro', 'Sole nero']),
   EMB('s1-em-galons-or', 'legendary', 'shield', 'bars', ['#1a1610', '#e0b65a', '#fff0c0'], ['Galons d’or', 'Gold Braid', 'Galones de oro', 'Goldene Tressen', 'Galões de ouro', 'Galloni d’oro']),
+  /* [passe-799] officer track: these replace 4 of its 8 removed Éclats tiers (owner 2/12: a full season gives less than the next commission) */
+  EMB('s1-em-amarre', 'rare', 'tab', 'anchor', ['#1c2630', '#7f98a6', '#e9a24a'], ['Amarre', 'Mooring Line', 'Amarra', 'Festmacher', 'Amarra', 'Ormeggio']),
+  EMB('s1-em-oleoduc', 'rare', 'hex', 'bars', ['#181c1e', '#8a939a', '#3fb8a8'], ['Oléoduc', 'Pipeline', 'Oleoducto', 'Ölleitung', 'Oleoduto', 'Oleodotto']),
+  EMB('s1-em-escarbille', 'epic', 'roundel', 'ember', ['#1a1716', '#6e6a64', '#e8692c'], ['Escarbille', 'Cinder', 'Pavesa', 'Glutfunke', 'Fagulha', 'Favilla']),
+  EMB('s1-em-phare', 'epic', 'tab', 'stack', ['#141a22', '#c9a24a', '#ffd27a'], ['Phare du Couchant', 'Sundown Light', 'Faro del Ocaso', 'Abendrot-Leuchtfeuer', 'Farol do Poente', 'Faro del Tramonto']),
 ];
 const BAN = (id, rarity, bg, n) => ({ id, kind: 'ban', rarity, bg, n });
 export const BANNERS = [
@@ -197,22 +204,32 @@ export const BANNERS = [
   BAN('s1-bn-torchere', 'epic', 'radial-gradient(30% 70% at 50% 100%,rgba(255,180,80,.85),transparent 70%),linear-gradient(180deg,#0e0c0c,#2a1610)', ['Flamme de torchère', 'Stack Flame', 'Llama de antorcha', 'Fackelflamme', 'Chama da tocha', 'Fiamma della torcia']),
   BAN('s1-bn-aube', 'epic', 'linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,220,160,.25) 50%,rgba(255,255,255,0) 70%),linear-gradient(180deg,#2a1a44,#c0582e 70%,#f6c26a)', ['Aube de Braise', 'Ember Dawn', 'Alba de Brasa', 'Glutmorgen', 'Aurora de Brasa', 'Alba di Brace']),
   BAN('s1-bn-officier', 'legendary', 'linear-gradient(90deg,transparent 0 8%,#e0b65a 8% 9%,transparent 9% 91%,#e0b65a 91% 92%,transparent 92%),linear-gradient(180deg,#120e0a,#3a2a14)', ['Ligne d’officier', 'Officer’s Line', 'Línea de oficial', 'Offizierslinie', 'Linha de oficial', 'Linea d’ufficiale']),
+  /* [passe-799] officer track: the other 4 of its 8 removed Éclats tiers */
+  BAN('s1-bn-grues', 'rare', 'linear-gradient(180deg,transparent 70%,rgba(12,14,18,.9) 70%),repeating-linear-gradient(90deg,transparent 0 16%,rgba(12,14,18,.8) 16% 17.5%,transparent 17.5% 24%),linear-gradient(180deg,#24324a,#7a4a5a 58%,#d8763a)', ['Grues du port', 'Harbour Cranes', 'Grúas del puerto', 'Hafenkräne', 'Gruas do porto', 'Gru del porto']),
+  BAN('s1-bn-fumees', 'rare', 'radial-gradient(40% 70% at 24% 40%,rgba(130,124,116,.55),transparent 70%),radial-gradient(45% 80% at 68% 30%,rgba(96,90,84,.55),transparent 70%),linear-gradient(180deg,#201e26,#5a3a2e)', ['Fumées', 'Smoke Plumes', 'Humaredas', 'Rauchfahnen', 'Fumaradas', 'Fumate']),
+  BAN('s1-bn-tuyaux', 'epic', 'repeating-linear-gradient(0deg,transparent 0 11px,rgba(168,176,184,.38) 11px 14px),linear-gradient(90deg,transparent 0 30%,rgba(10,12,14,.7) 30% 32%,transparent 32% 68%,rgba(10,12,14,.7) 68% 70%,transparent 70%),linear-gradient(180deg,#121416,#2c3236 72%,#3fb8a8)', ['Tuyauteries', 'Pipework', 'Tuberías', 'Rohrleitungen', 'Tubagens', 'Tubature']),
+  BAN('s1-bn-cendres', 'epic', 'repeating-radial-gradient(circle at 30% 20%,rgba(255,255,255,.07) 0 1px,transparent 1px 7px),linear-gradient(180deg,#2a2622,#6a5c50 70%,#e8692c)', ['Pluie de cendres', 'Ashfall', 'Lluvia de ceniza', 'Ascheregen', 'Chuva de cinza', 'Pioggia di cenere']),
 ];
 
 /* ---------- reward tracks ----------
-   kind: cr (credits), ec (Éclats, the premium currency: [eclats] 4 x 100 on the free track, 13 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
+   kind: cr (credits), ec (Éclats, the premium currency: [passe-799] 2 x 100 on the free track, 5 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
    [no-p2w] 01/12: the officer track (bought with Éclats) gives NO credits: its 13 credit tiers (9 200 ₡) became 7 emblems and 6 banners, so real money never
    turns into credits. The free track keeps its credits (earned by playing).
-   Free track: 25 rewards + 4 Éclats. Officer track: one per tier. */
-const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'ec', 100], [40, 'ec', 100], [1, 'emb', 's1-em-recrue'], [3, 'cr', 180], [5, 'fin', 's1_brulis'], [7, 'cr', 240], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 240], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],       // [eco2] credit tiers of the free track x0.6 (the pass is paid in credits too: retention); other rewards unchanged
+   [passe-799] owner 2/12/2026 « fais en sorte qu'on soit gagnant »: a player who completes BOTH tracks gets at most 700 É a season (200 + 500), less than
+   the 800 É commission, so every season needs at least a small purchase. Officer track: Éclats kept at tiers 9, 18, 27, 39, 47; its tiers 3, 6, 13, 22, 31, 35,
+   43, 45 became 4 emblems and 4 banners (never credits). Free track: Éclats kept at tiers 10 and 20 (the hook); tiers 30 and 40 became credits (420, 480 ₡).
+   Tiers keep their numbers: a save's claimed tiers stay valid (cleanState gives the emblem or banner of a claimed tier that changed). The server wallet's
+   earn route (wallet-server.js) reads REWARDS: an old Éclats tier is now refused there (404, not Éclats).
+   Free track: 25 rewards + 2 credits + 2 Éclats. Officer track: one per tier. */
+const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'cr', 420], [40, 'cr', 480], [1, 'emb', 's1-em-recrue'], [3, 'cr', 180], [5, 'fin', 's1_brulis'], [7, 'cr', 240], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 240], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],       // [eco2] credit tiers of the free track x0.6 (the pass is paid in credits too: retention); other rewards unchanged. [passe-799] 30 and 40: credits (were 100 É)
   [17, 'cr', 300], [19, 'cr', 300], [21, 'emb', 's1-em-cuves'], [23, 'cr', 360], [25, 'ban', 's1-bn-couchant'], [27, 'cr', 360], [29, 'fin', 's1_tole'], [31, 'cr', 420], [33, 'emb', 's1-em-val'],
   [35, 'cr', 420], [37, 'cr', 480], [39, 'ban', 's1-bn-noirval'], [41, 'cr', 480], [43, 'emb', 's1-em-veteran'], [45, 'cr', 540], [47, 'cr', 600], [50, 'ban', 's1-bn-ligne']];
-const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'ec', 100], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'ec', 100], [7, 'emb', 's1-em-grue'],
-  [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'emb', 's1-em-vigie'], [12, 'emb', 's1-em-torche'], [13, 'ec', 100], [14, 'fit', 's1-colosse-cendre'], [15, 'ban', 's1-bn-vigie'],
-  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'emb', 's1-em-convoi'], [21, 'emb', 's1-em-crepuscule'], [22, 'ec', 100], [23, 'fit', 's1-fantome-couchant'],
-  [24, 'ban', 's1-bn-convoi'], [25, 'fin', 's1_noirval'], [26, 'emb', 's1-em-ecluse'], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'ban', 's1-bn-ecluse'], [30, 'fit', 's1-as-noirval'], [31, 'ec', 100], [32, 'emb', 's1-em-raffineur'],
-  [33, 'ban', 's1-bn-torchere'], [34, 'emb', 's1-em-fusees'], [35, 'ec', 100], [36, 'emb', 's1-em-docker'], [37, 'ban', 's1-bn-marees'], [38, 'ban', 's1-bn-aube'], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'emb', 's1-em-soleil-noir'],
-  [42, 'emb', 's1-em-galons-or'], [43, 'ec', 100], [44, 'fit', 's1-colosse-braise'], [45, 'ec', 100], [46, 'ban', 's1-bn-officier'], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
+const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'emb', 's1-em-amarre'], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'ban', 's1-bn-grues'], [7, 'emb', 's1-em-grue'],       // [passe-799] 3, 6, 13, 22, 31, 35, 43, 45: were 100 É
+  [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'emb', 's1-em-vigie'], [12, 'emb', 's1-em-torche'], [13, 'ban', 's1-bn-fumees'], [14, 'fit', 's1-colosse-cendre'], [15, 'ban', 's1-bn-vigie'],
+  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'emb', 's1-em-convoi'], [21, 'emb', 's1-em-crepuscule'], [22, 'emb', 's1-em-oleoduc'], [23, 'fit', 's1-fantome-couchant'],
+  [24, 'ban', 's1-bn-convoi'], [25, 'fin', 's1_noirval'], [26, 'emb', 's1-em-ecluse'], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'ban', 's1-bn-ecluse'], [30, 'fit', 's1-as-noirval'], [31, 'emb', 's1-em-escarbille'], [32, 'emb', 's1-em-raffineur'],
+  [33, 'ban', 's1-bn-torchere'], [34, 'emb', 's1-em-fusees'], [35, 'ban', 's1-bn-tuyaux'], [36, 'emb', 's1-em-docker'], [37, 'ban', 's1-bn-marees'], [38, 'ban', 's1-bn-aube'], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'emb', 's1-em-soleil-noir'],
+  [42, 'emb', 's1-em-galons-or'], [43, 'ban', 's1-bn-cendres'], [44, 'fit', 's1-colosse-braise'], [45, 'emb', 's1-em-phare'], [46, 'ban', 's1-bn-officier'], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
 const toReward = track => ([tier, kind, v]) => (kind === 'cr' ? { tier, track, kind, cr: v, id: null } : kind === 'ec' ? { tier, track, kind, ec: v, cr: 0, id: null } : { tier, track, kind, id: v, cr: 0 });
 export const REWARDS = { s1: { free: FREE.map(toReward('free')).sort((a, b) => a.tier - b.tier), premium: PREM.map(toReward('premium')) } };
 export const TRACKS = ['free', 'premium'];
@@ -264,8 +281,10 @@ export function cleanState(raw, s, t) {
   }
   const max = s.tiers, cl = isObj(o.claimed) ? o.claimed : {}, te = isObj(o.test) ? o.test : {}, st = isObj(o.stats) ? o.stats : {};
   const last = isObj(o.last) && Number.isFinite(o.last.at) ? o.last : null;
+  const claimed = { free: tiersList(cl.free, max), premium: tiersList(cl.premium, max) };
+  for (const tr of TRACKS) for (const n of claimed[tr]) { const r = rewardAt(s, n, tr); if (r && (r.kind === 'emb' || r.kind === 'ban') && !own.includes(r.id) && own.length < 400) own.push(r.id); }       // [passe-799] a tier claimed when it gave Éclats now gives an emblem or banner: owned (claimed means owned)
   return { ...base, xp: int(o.xp, 1e7), prem: o.prem === true, premAt: Number.isFinite(o.premAt) ? o.premAt : 0,
-    claimed: { free: tiersList(cl.free, max), premium: tiersList(cl.premium, max) }, test: { premium: tiersList(te.premium, max) },
+    claimed, test: { premium: tiersList(te.premium, max) },
     day: progress(o.day, seasonDay(s, t)), week: progress(o.week, seasonWeek(s, t)),
     stats: { matches: int(st.matches), min: int(st.min, 1e6), kills: int(st.kills, 1e7), wins: int(st.wins) }, last };
 }
@@ -341,6 +360,13 @@ export const W = {
   commissionNote: ['Ouvre la piste Officier : coloris de tenues, revêtements, emblèmes et bannières. Uniquement de l’apparence, aucun avantage en partie.', 'Opens the Officer track: outfit colourways, finishes, emblems and banners. Looks only, no advantage in a match.', 'Abre la pista Oficial: colores de uniforme, acabados, emblemas y estandartes. Solo apariencia, ninguna ventaja en partida.', 'Öffnet die Offiziersspur: Uniformfarben, Lackierungen, Embleme und Banner. Nur Aussehen, kein Vorteil im Match.', 'Abre a pista Oficial: cores de uniforme, acabamentos, emblemas e estandartes. Só aparência, nenhuma vantagem em partida.', 'Apre la pista Ufficiale: colori delle divise, finiture, emblemi e stendardi. Solo aspetto, nessun vantaggio in partita.'],
   getCommission: ['Obtenir le brevet', 'Get the commission', 'Obtener el despacho', 'Patent erhalten', 'Obter a patente', 'Ottieni il brevetto'],
   commissionOwned: ['Brevet obtenu', 'Commission held', 'Despacho obtenido', 'Patent erhalten', 'Patente obtida', 'Brevetto ottenuto'],
+  /* [passe-799] the commission in euros (pass-ui.js) */
+  or: ['ou', 'or', 'o', 'oder', 'ou', 'o'],
+  eurAria: ['Payer {price} par carte, sans Éclats', 'Pay {price} by card, without Éclats', 'Pagar {price} con tarjeta, sin Éclats', '{price} per Karte zahlen, ohne Éclats', 'Pagar {price} com cartão, sem Éclats', 'Paga {price} con carta, senza Éclats'],
+  eurSoon: ['Paiement en euros bientôt disponible.', 'Paying in euros: coming soon.', 'Pago en euros: muy pronto.', 'Zahlung in Euro: bald verfügbar.', 'Pagamento em euros: em breve.', 'Pagamento in euro: in arrivo.'],
+  eurGuest: ['Aussi {price} par carte, avec un compte : connecte-toi avec Google.', 'Also {price} by card, with an account: sign in with Google.', 'También {price} con tarjeta, con una cuenta: inicia sesión con Google.', 'Auch {price} per Karte, mit einem Konto: Melde dich mit Google an.', 'Também {price} com cartão, com uma conta: entra com a Google.', 'Anche {price} con carta, con un account: accedi con Google.'],
+  eurWhat: ['Paiement direct, sans Éclats : la piste Officier s’ouvre dès que le paiement est confirmé.', 'Direct payment, no Éclats: the Officer track opens as soon as the payment is confirmed.', 'Pago directo, sin Éclats: la pista Oficial se abre en cuanto se confirma el pago.', 'Direkte Zahlung, ohne Éclats: Die Offiziersspur öffnet sich, sobald die Zahlung bestätigt ist.', 'Pagamento direto, sem Éclats: a pista Oficial abre assim que o pagamento é confirmado.', 'Pagamento diretto, senza Éclats: la pista Ufficiale si apre appena il pagamento è confermato.'],
+  priceTtc: ['Prix TTC', 'Price incl. tax', 'Precio con IVA', 'Preis inkl. MwSt.', 'Preço com IVA', 'Prezzo IVA inclusa'],
   testOpen: ['TEST : piste Officier ouverte sans débit. Ses crédits ne sont pas versés.', 'TEST: Officer track open without any debit. Its credits are not paid.', 'TEST: pista Oficial abierta sin cobro. Sus créditos no se abonan.', 'TEST: Offiziersspur ohne Abbuchung offen. Ihre Credits werden nicht ausgezahlt.', 'TESTE: pista Oficial aberta sem débito. Os seus créditos não são pagos.', 'TEST: pista Ufficiale aperta senza addebito. I suoi crediti non vengono versati.'],
   testMark: ['TEST', 'TEST', 'TEST', 'TEST', 'TESTE', 'TEST'],
   testBar: ['Mode test : prix réels affichés, rien n’est débité. La progression compte pour de vrai.', 'Test mode: real prices shown, nothing is debited. Progress counts for real.', 'Modo prueba: precios reales, no se cobra nada. El progreso cuenta de verdad.', 'Testmodus: echte Preise, nichts wird abgebucht. Der Fortschritt zählt wirklich.', 'Modo de teste: preços reais, nada é debitado. O progresso conta a sério.', 'Modalità test: prezzi reali, nulla viene addebitato. Il progresso conta davvero.'],

@@ -2,6 +2,8 @@
 // STEP 1 (this file): the currency exists inside the game and can be spent. REAL PAYMENT IS NOT CONNECTED: the packs are shown, the buy button is disabled
 // ("Bientôt disponible"), there is no payment SDK, no external call, no checkout. The balance is a LOCAL number (profile.data.ec) kept next to the credits,
 // NOT part of the account sync (account-sync.js pick() ignores it) and NOT to be trusted: the real wallet will be server-authoritative (see the ECLATS notes).
+// [paiement-reel] Since then: real payment (eclats-pay.js, pay-server.js) and, for a signed-in account, a SERVER wallet (wallet-server.js): profile.data.ec
+// is then only a mirror of the server's balance (eclats-wallet.js), every Éclats purchase and reward goes through the server. Guests keep the local number.
 // Rules agreed with the owner: Éclats buy cosmetics only (epic and legendary finishes, outfits, sets, the season pass commission); weapons, attachments and
 // combat gear stay earnable with credits; no random boxes, direct purchase only, prices always shown. Name, icon and prices are original to FRONT ZÉRO.
 
@@ -78,10 +80,18 @@ const TX = {
   plusDaily1: ['FRONT+ : +{n} Éclats du jour', 'FRONT+: today’s +{n} Éclats', 'FRONT+: +{n} Éclats de hoy', 'FRONT+: heute +{n} Éclats', 'FRONT+: +{n} Éclats de hoje', 'FRONT+: +{n} Éclats di oggi'],
   fixed: ['Montants fixes et garantis, aucun tirage au sort.', 'Fixed, guaranteed amounts. No random draw.', 'Cantidades fijas y garantizadas, sin sorteos.', 'Feste, garantierte Mengen. Keine Zufallsziehung.', 'Quantidades fixas e garantidas, sem sorteios.', 'Quantità fisse e garantite, nessuna estrazione a sorte.'],
   devNote: ['Solde de test (?dev=1)', 'Test balance (?dev=1)', 'Saldo de prueba (?dev=1)', 'Testguthaben (?dev=1)', 'Saldo de teste (?dev=1)', 'Saldo di prova (?dev=1)'],
+  /* [paiement-reel] the server wallet (eclats-wallet.js): what a purchase or a reward says when the server could not do it */
+  offline: ['Serveur injoignable : rien n’a été débité. Vérifie ta connexion et réessaie.', 'Server unreachable: nothing was charged. Check your connection and try again.', 'Servidor inaccesible: no se ha cobrado nada. Revisa tu conexión y vuelve a intentarlo.', 'Server nicht erreichbar: Es wurde nichts abgebucht. Prüfe deine Verbindung und versuch es erneut.', 'Servidor inacessível: nada foi cobrado. Verifica a tua ligação e tenta outra vez.', 'Server non raggiungibile: nessun addebito. Controlla la connessione e riprova.'],
+  priceChanged: ['Le prix a changé ({n} É) : rien n’a été débité. Vérifie et réessaie.', 'The price changed ({n} É): nothing was charged. Check and try again.', 'El precio ha cambiado ({n} É): no se ha cobrado nada. Revísalo y vuelve a intentarlo.', 'Der Preis hat sich geändert ({n} É): Es wurde nichts abgebucht. Prüfe und versuch es erneut.', 'O preço mudou ({n} É): nada foi cobrado. Verifica e tenta outra vez.', 'Il prezzo è cambiato ({n} É): nessun addebito. Controlla e riprova.'],
+  srvErr: ['Achat refusé par le serveur : rien n’a été débité.', 'Purchase refused by the server: nothing was charged.', 'Compra rechazada por el servidor: no se ha cobrado nada.', 'Kauf vom Server abgelehnt: Es wurde nichts abgebucht.', 'Compra recusada pelo servidor: nada foi cobrado.', 'Acquisto rifiutato dal server: nessun addebito.'],
+  cgvShop: ['Achat en Éclats : voir les conditions générales de vente', 'Purchase with Éclats: see the Terms of Sale', 'Compra con Éclats: consulta las condiciones generales de venta', 'Kauf mit Éclats: siehe die Allgemeinen Geschäftsbedingungen', 'Compra com Éclats: consulta as condições gerais de venda', 'Acquisto in Éclats: vedi le condizioni generali di vendita'],
+  rewardOffline: ['Serveur injoignable : la récompense reste à récupérer.', 'Server unreachable: the reward stays ready to claim.', 'Servidor inaccesible: la recompensa sigue disponible.', 'Server nicht erreichbar: Die Belohnung bleibt abholbereit.', 'Servidor inacessível: a recompensa continua por receber.', 'Server non raggiungibile: la ricompensa resta da ritirare.'],
 };
 const fill = (s, p) => (p ? String(s).replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)) : String(s));
 /** Text of a key in a language, {n}-style parameters filled. */
 export const tx = (key, lang, p) => fill((TX[key] || [key])[ix(lang)] ?? (TX[key] || [key])[0], p);
+/** [paiement-reel] The CGV page in the player's language (French, else its English section). */
+export const cgvHref = lang => 'cgv.html' + (lang === 'fr' ? '' : '#en');
 /** 1 100 (a plain space, whatever the language: the nbsp of toLocaleString never breaks a layout). */
 export const fmtNum = (n, lang) => { try { return Number(n).toLocaleString(lang || 'fr').replace(/[  ]/g, ' '); } catch { return String(n); } };
 /** 4,99 € / €4.99: always euros, TTC. */
@@ -112,5 +122,5 @@ export const amountText = (cur, n, lang) => `${fmtNum(n, lang)} ${cur === 'eclat
 export const balanceOf = profile => Math.max(0, Math.floor(+(profile && profile.data && profile.data.ec) || 0));
 /** Opens the « Obtenir des Éclats » screen (eclats-ui.js, loaded on demand). deps: { profile, i18n, engine?, sfx?, onClose? }. Resolves the screen or null. */
 export async function openPacks(deps) {
-  try { const m = await import('./eclats-ui.js?v=rc9.9'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
+  try { const m = await import('./eclats-ui.js?v=rc10.0'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
 }

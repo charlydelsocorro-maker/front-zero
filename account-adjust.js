@@ -11,10 +11,10 @@
 // first time only marks the adjustments as seen: the server profile it merges already holds their synced part, and device-only grants (Éclats...)
 // are not handed out again to every new device (they reached the devices that were signed in when they were made).
 // report(raw): what this device knows of its local-only progress, sent in the profile as `rep` so admins can see it (never trusted by the server).
-import * as PS from './pass-season.js?v=rc9.9';
-import { attPrice } from './attachments.js?v=rc9.9';
-import './avatar-data.js?v=rc9.9';
-import './gear-data.js?v=rc9.9';
+import * as PS from './pass-season.js?v=rc10.0';
+import { attPrice } from './attachments.js?v=rc10.0';
+import './avatar-data.js?v=rc10.0';
+import './gear-data.js?v=rc10.0';
 
 const SEEN_KEY = 'frontzero.adj', PASS_KEY = 'frontzero.pass', PAY_KEY = 'frontzero.pay', SEEN_MAX = 300;
 const SLOT_DEF = { primary: 'ar', secondary: 'p9', gear: 'frag' };       // profile.js SLOT_DEF
@@ -78,6 +78,7 @@ function onProfile(profile, a, done) {
     return true;
   }
   if (field === 'ec') {
+    if (globalThis.FZWallet && globalThis.FZWallet.mode === 'server') { try { globalThis.FZWallet.refresh(); } catch { /* next refresh */ } return true; }       // [paiement-reel] the server wallet holds the balance: the page pulls it (eclats-wallet.js), never adds
     if (typeof a.ref === 'string' && done.has(a.ref)) return false;       // Éclats of a payment this device already credited (eclats-pay.js 'frontzero.pay')
     d.ec = clamp(kind === 'set' ? value : (d.ec | 0) + value, 0, 1e9);
     if (typeof a.ref === 'string') done.add(a.ref);

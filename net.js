@@ -25,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc9.9').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc10.0').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -342,6 +342,8 @@ export function createNet(url) {
     // Living front (only when this server announced it in 'welcome'): the signed front identity of this player (front-ui.js).
     frontOk: false,
     sendFront(o) { if (n.frontOk && isOpen() && n.id) raw({ t: 'fid', ...o }); },
+    /** [front-direct] The front match of a territory (front-war.js joins or creates it): {map, name, cls}. Only after the server's front 'me' said fq. */
+    frontPlay(o) { if (n.frontOk && isOpen() && n.id) raw({ zv: 1, ...n.joinCaps, ...o, t: 'fq' }); else emit('error', { code: 'not_connected' }); },
     /** [admin-live] A guest page confirms the admin edits it applied (guest-link.js): {ids}. */
     sendGuest(o) { if (isOpen() && n.id) raw({ t: 'gack', ...o }); },
     /** The drops currently on the map, with their remaining lifetime. */
