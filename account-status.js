@@ -210,15 +210,15 @@ export function install(deps = {}) {
 
   /* ---------- reading the account answers as they pass ---------- */
   let meSeen = false, adminMod = null, adminLoad = null, notice = null, noticeAdmin = false;
-  import('./server-notice.js?v=rc10.0').then(m => { notice = m.install({ net, i18n, base: () => acc && acc.base }); if (noticeAdmin) notice.setAdmin(true); }).catch(e => console.warn('[notice] unavailable', e));
+  import('./server-notice.js?v=rc10.1').then(m => { notice = m.install({ net, i18n, base: () => acc && acc.base }); if (noticeAdmin) notice.setAdmin(true); }).catch(e => console.warn('[notice] unavailable', e));
   let guest = null;       // [admin-live] guest-link.js: the guest id of this device, admin edits and forced pseudo for a guest
-  import('./guest-link.js?v=rc10.0').then(m => { guest = m.install({ net, i18n, profile: deps.profile, signedIn }); }).catch(e => console.warn('[guest] unavailable', e));
+  import('./guest-link.js?v=rc10.1').then(m => { guest = m.install({ net, i18n, profile: deps.profile, signedIn }); }).catch(e => console.warn('[guest] unavailable', e));
   let stats = null;       // [stats] match-stats.js: end-of-match statistics and shop purchases for ADMIN › STATS (no address, no device detail)
-  import('./match-stats.js?v=rc10.0').then(m => { stats = m.install({ profile: deps.profile, base: () => (acc && acc.base) || location.origin, engine: deps.engine }); }).catch(e => console.warn('[stats] unavailable', e));
+  import('./match-stats.js?v=rc10.1').then(m => { stats = m.install({ profile: deps.profile, base: () => (acc && acc.base) || location.origin, engine: deps.engine }); }).catch(e => console.warn('[stats] unavailable', e));
   function setAdmin(on) {
     noticeAdmin = !!on; if (notice) notice.setAdmin(!!on);
     if (on) {
-      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc10.0').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
+      if (!adminLoad) adminLoad = import('./admin-ui.js?v=rc10.1').then(m => { adminMod = m.install({ acc, net, i18n, menuRoot: deps.menuRoot }); return adminMod; }).catch(e => { adminLoad = null; console.warn('[admin] panel unavailable', e); return null; });
     } else if (adminLoad) {
       const p = adminLoad; adminLoad = null;
       p.then(m => { try { if (m) m.destroy(); } catch { /* gone */ } }); adminMod = null;
@@ -278,7 +278,7 @@ export function install(deps = {}) {
   window.addEventListener('fz:account-adjusted', e => updated(e && e.detail && e.detail.fields));
 
   /* ---------- lobby pictures (avatars.js): the small picture before each name, for guests too ---------- */
-  setTimeout(() => { import('./avatars.js?v=rc10.0').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
+  setTimeout(() => { import('./avatars.js?v=rc10.1').then(m => m.install({ profile: deps.profile, menuRoot: deps.menuRoot, base: acc && acc.base, signedIn })).catch(e => console.warn('[avatar] lobby pictures unavailable', e)); }, 2500);
 
   /* ---------- sign-in, sign-out ---------- */
   let wasIn = signedIn();
@@ -287,7 +287,7 @@ export function install(deps = {}) {
   setTimeout(() => { if (meSeen || !signedIn() || !acc) return; const s = acc.sync; if (s && typeof s.call === 'function') s.call('GET', '/api/me').catch(() => {}); }, 6000);
 
   // Éclats payment (eclats-pay.js): signed-in players only. It confirms a return from Stripe (?pay=ok&sid=…) and lets the Éclats screen ask the server.
-  if (signedIn() && acc) import('./eclats-pay.js?v=rc10.0').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
+  if (signedIn() && acc) import('./eclats-pay.js?v=rc10.1').then(m => m.install({ acc, profile: deps.profile, i18n })).catch(e => console.warn('[pay] unavailable', e));
 
   return { showBan, showKick, banText, hide, updated, totalBan, liftBlock: lift, get blocked() { return !!block; }, get guest() { return guest; }, get admin() { return adminMod; }, get banned() { return lastBan; }, get notice() { return notice; } };
 }

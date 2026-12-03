@@ -1,6 +1,6 @@
 /* FRONT ZÉRO - paramètres persistés et écran de configuration. */
-import { createI18n, LANGS } from './i18n.js?v=rc10.0';
-import { WEAPONS } from './data.js?v=rc10.0';
+import { createI18n, LANGS } from './i18n.js?v=rc10.1';
+import { WEAPONS } from './data.js?v=rc10.1';
 
 const STORAGE_KEY = 'frontzero.settings';
 
@@ -1002,7 +1002,7 @@ function mountScreen(s, container, i18n, layoutListeners) {
     statusEl = h('div', { class: 'fzs-status', role: 'status', 'aria-live': 'polite' });
     root.textContent = '';
     root.append(
-      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') }), track('settings:bug', h('button', { type: 'button', class: 'fzs-bug', text: t('pause.bug'), onclick: () => { import('./bug-report.js?v=rc10.0').then(m => m.open()).catch(e => console.warn('[settings] bug form unavailable', e)); } }))),       // [bugs]
+      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') }), track('settings:bug', h('button', { type: 'button', class: 'fzs-bug', text: t('pause.bug'), onclick: () => { import('./bug-report.js?v=rc10.1').then(m => m.open()).catch(e => console.warn('[settings] bug form unavailable', e)); } }))),       // [bugs]
       h('div', { class: 'fzs-body' }, tabs, panel),
       statusEl);
     if (wanted && focusable.has(wanted)) focusable.get(wanted).focus?.();

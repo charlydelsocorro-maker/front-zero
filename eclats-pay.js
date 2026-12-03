@@ -9,9 +9,9 @@
 // [passe-799] The same path sells the season pass officer's commission in euros: startCheckout('pass', true) from pass-ui.js (its own consent box,
 // text consentPass); payInfo().pass says whether this server sells it ({ item, cents, live, owned } or null). On the way back the server wallet owns
 // 'pass:<season>': the page refreshes it (the officer track unlocks through eclats-wallet.js mirrorPass) and says so.
-import { tx as ecTx, fmtNum } from './eclats.js?v=rc10.0';
-import * as O from './eclats-offers.js?v=rc10.0';
-import * as WALLET from './eclats-wallet.js?v=rc10.0';       // [paiement-reel] the server wallet: balance and premium items mirrored from the server
+import { tx as ecTx, fmtNum } from './eclats.js?v=rc10.1';
+import * as O from './eclats-offers.js?v=rc10.1';
+import * as WALLET from './eclats-wallet.js?v=rc10.1';       // [paiement-reel] the server wallet: balance and premium items mirrored from the server
 
 const DONE_KEY = 'frontzero.pay';
 const ACC_KEY = 'frontzero.account';
