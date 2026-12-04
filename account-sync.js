@@ -18,10 +18,10 @@
 // Live: while signed in, one request waits on GET /api/me/live (a long poll, any screen, no game socket needed). An admin change answers it at
 // once: this page pulls and applies it (the menu redraws from the profile events) and the window gets a 'fz:account-adjusted' event (account-status.js
 // shows a short notice); a ban answers it 403 banned (account-status.js shows the suspension).
-import { sanitize, attPrice } from './attachments.js?v=rc10.5';
-import { CLASSES, WEAPONS } from './data.js?v=rc10.5';
-import * as ADJ from './account-adjust.js?v=rc10.5';
-import './avatar-data.js?v=rc10.5';
+import { sanitize, attPrice } from './attachments.js?v=rc10.7';
+import { CLASSES, WEAPONS } from './data.js?v=rc10.7';
+import * as ADJ from './account-adjust.js?v=rc10.7';
+import './avatar-data.js?v=rc10.7';
 
 const SAVE = 'frontzero', START_CR = 500, PERIOD = 60e3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));

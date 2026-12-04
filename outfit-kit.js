@@ -346,7 +346,7 @@ function refitTables() {
  *  headgear's height above the head beyond 1 cm is kept, face = the soldier's own face shows through the openings (drawn by soldier.js). */
 export const REFIT = {
   eclipse: { ref: 'std', k: .32 }, colosse: { ref: 'std', k: .3 }, fantome: { ref: 'std', k: .42 }, as: { ref: 'std', k: .3 }, demineur: { ref: 'std', k: .32 },
-  abysse: { ref: 'std', k: .32 }, blizzard: { ref: 'std', k: .45, face: true }, ronin: { ref: 'std', k: .32 }, sentinelle: { ref: 'std', k: .32 },
+  abysse: { ref: 'std', k: .32 }, blizzard: { ref: 'std', k: .45 },       // [blizzard-visage] 3/12: no face under the hood (the gaiter covers it again: the owner found the bare face ugly) ronin: { ref: 'std', k: .32 }, sentinelle: { ref: 'std', k: .32 },
   lamaneur: { ref: 'maps', k: .7, face: true }, caravanier: { ref: 'maps', k: .7, face: true }, faubourg: { ref: 'maps', k: .7, face: true }, sourcier: { ref: 'maps', k: .7, face: true },
   cordee: { ref: 'maps', k: .7, face: true }, ecluse: { ref: 'maps', k: .7 }, baliseur: { ref: 'maps', k: .7, face: true }, torchere: { ref: 'maps', k: .7 },
   brulis: { ref: 'maps', k: .7, face: true }, 'serre-frein': { ref: 'maps', k: .7, face: true }, descendeur: { ref: 'maps', k: .7 }, roselier: { ref: 'maps', k: .7, face: true }, ecarteur: { ref: 'maps', k: .7 },
@@ -695,12 +695,15 @@ float ftPat(vec3 p, float ty, float sc){
       .replace('#include <color_fragment>', `#include <color_fragment>
  int fitS = int(vFit.x + .5); vec3 fitC = uFitCol[fitS]; vec4 fitB = uFitPbr[fitS]; float fitAo = vFit.y / 255.0, fitEdge = vFit.z / 255.0, fitR = fitB.x;
  float fitPw = fwidth(vFitP.y) + fwidth(vFitP.x), fitWv = 1.0 - smoothstep(.0006, .0018, fitPw);
- vec3 fitAn = abs(vFitN); vec2 fitUv = fitAn.y > .72 ? vFitP.xz : (fitAn.x > fitAn.z ? vFitP.zy : vFitP.xy);
+ vec3 fitAn = abs(vFitN);
 #ifdef FIT_SIMPLE
  vec4 fitD = vec4(.5), fitE = vec4(.5);
 #else
  vec3 fitW = pow(fitAn, vec3(4.0)); fitW /= fitW.x + fitW.y + fitW.z;
- vec4 fitD = texture2D(uFitTex, vFitP.zy * 8.0) * fitW.x + texture2D(uFitTex, vFitP.xz * 8.0) * fitW.y + texture2D(uFitTex, vFitP.xy * 8.0) * fitW.z, fitE = texture2D(uFitTex, fitUv * 1.45 + .37);
+ vec4 fitD = texture2D(uFitTex, vFitP.zy * 8.0) * fitW.x + texture2D(uFitTex, vFitP.xz * 8.0) * fitW.y + texture2D(uFitTex, vFitP.xy * 8.0) * fitW.z;
+ // [tissu-couture] blended like fitD: picking one projection by the normal's largest axis made fitE jump where |nx| = |nz| (and |ny| = .72), and
+ // the folds (phase from fitE.a) drew a thin dotted seam down the side of every hood, sleeve and parka
+ vec4 fitE = texture2D(uFitTex, vFitP.zy * 1.45 + .37) * fitW.x + texture2D(uFitTex, vFitP.xz * 1.45 + .37) * fitW.y + texture2D(uFitTex, vFitP.xy * 1.45 + .37) * fitW.z;
 #endif
  if (uFitPat.x > .5 && (fitS <= 1 || (uFitPat.w > .5 && (fitS == 2 || fitS == 3)))) {
    float pk = ftPat(vFitP, uFitPat.x, uFitPat.y); vec3 tint = fitS == 1 || fitS == 3 ? uFitPatB : uFitPatA;

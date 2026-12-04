@@ -4,8 +4,8 @@
 // (also Escape, the pad's B and the phone's back gesture) back to the same scroll position. Sort (Rareté / Prix / Nom / Nouveautés) and search.
 // The grouping is shop-groups.js (pure data). Loaded by shop-ui.js, which keeps its flat list if this module fails. Prices, the ledger, the weekly
 // selection, the pass and exclusive sections are shop-ui.js's, unchanged.
-import { notSold, isExclusive } from './cosmetics.js?v=rc10.5';
-import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.5';
+import { notSold, isExclusive } from './cosmetics.js?v=rc10.7';
+import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.7';
 
 const CSS = `
 .fzg-tools .fzs-chips{gap:8px 10px}

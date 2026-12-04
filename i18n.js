@@ -1,5 +1,5 @@
 /* FRONT ZÉRO - traductions. Chaque ligne : clé: [fr, en, es, de, pt, it]. */
-import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.5';
+import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.7';
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const FALLBACK_LANG = 'fr';
 
@@ -299,7 +299,7 @@ const TABLE = {
   'map.col-blanc': ['Col Blanc', 'White Pass', 'Paso Blanco', 'Weißer Pass', 'Passo Branco', 'Passo Bianco'],
   'map.sept-vents': ['Piste Sept-Vents', 'Seven Winds Airfield', 'Pista Siete Vientos', 'Flugfeld Sieben Winde', 'Pista Sete Ventos', 'Pista Sette Venti'],
   'map.noirval': ['Raffinerie Noirval', 'Noirval Refinery', 'Refinería Noirval', 'Raffinerie Noirval', 'Refinaria Noirval', 'Raffineria Noirval'],
-  'map.roqueseche': ['Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche'], 'map.valferrade': ['Valferrade', 'Valferrade', 'Valferrade', 'Valferrade', 'Valferrade', 'Valferrade'], 'map.barrage': ['Barrage d’Aiguenoire', 'Aiguenoire Dam', 'Presa de Aiguenoire', 'Aiguenoire-Staudamm', 'Barragem de Aiguenoire', 'Diga di Aiguenoire'], 'map.marais': ['Marais de Saulnes', 'Saulnes Marsh', 'Marisma de Saulnes', 'Saulnes-Marsch', 'Pântano de Saulnes', 'Palude di Saulnes'],'map.cite': ['Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière'],'map.val-cendre': ['Val de Cendre', 'Ash Valley', 'Valle de Ceniza', 'Aschental', 'Vale de Cinza', 'Val di Cenere'],
+  'map.roqueseche': ['Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche', 'Roquesèche'], 'map.valferrade': ['Valferrade', 'Valferrade', 'Valferrade', 'Valferrade', 'Valferrade', 'Valferrade'], 'map.barrage': ['Barrage d’Aiguenoire', 'Aiguenoire Dam', 'Presa de Aiguenoire', 'Aiguenoire-Staudamm', 'Barragem de Aiguenoire', 'Diga di Aiguenoire'], 'map.pierrevive': ['Pierrevive', 'Pierrevive', 'Pierrevive', 'Pierrevive', 'Pierrevive', 'Pierrevive'], /* [pierrevive] */ 'map.marais': ['Marais de Saulnes', 'Saulnes Marsh', 'Marisma de Saulnes', 'Saulnes-Marsch', 'Pântano de Saulnes', 'Palude di Saulnes'],'map.cite': ['Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière', 'Cité Verrière'],'map.val-cendre': ['Val de Cendre', 'Ash Valley', 'Valle de Ceniza', 'Aschental', 'Vale de Cinza', 'Val di Cenere'],
 
   /* Paramètres : structure */
   'settings.title': ['PARAMÈTRES', 'SETTINGS', 'AJUSTES', 'EINSTELLUNGEN', 'DEFINIÇÕES', 'IMPOSTAZIONI'],

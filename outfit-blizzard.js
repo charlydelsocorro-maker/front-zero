@@ -2,7 +2,7 @@
 // drawcord waist, a hood up with a fur ruff round the face, wide ski goggles over a knitted face gaiter, insulated trousers with knee patches and snow gaiters
 // over the boots, padded over-gloves, a rucksack with a rolled sleeping mat and a pair of snowshoes strapped on. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.7';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.88, 0, 0, .8], cloth2: [.93, 0, 0, 1], plate: [.9, 0, 0, .7], accent: [.97, 0, 0, .7], plate2: [.6, .05, 0, 0], visor: [.06, .6, .03, 0] };
@@ -62,20 +62,36 @@ const hoodP = (lon, lat, off = 0) => {
 const faceP = (lon, lat, off = 0) => { const nose = .014 * Math.exp(-((lon / .2) ** 2) - (((lat + .05) / .2) ** 2)), R = .098 * (1 - .1 * (lon / .9) ** 2) + nose + off, c = Math.cos(lat); return [HC[0] + R * Math.sin(lon) * c, HC[1] + .1 * Math.sin(lat), HC[2] - R * 1.06 * Math.cos(lon) * c]; };
 const outH = (x, y, z) => [x - HC[0], y - HC[1] + .02, z - HC[2]];
 const hoodSkin = (x, y) => y > 1.585 ? [B.HEA, 1] : blend2(B.NEC, B.HEA, y, 1.57, .02);
+// [blizzard-visage] 4/12 (owner: « fais mieux la transition »): below the face opening the hood no longer ends in a hem over a collar: it flows on in
+// one piece, down and out onto the parka's shoulders (a hood sewn to the collar), its last row just under the parka's surface, above the rucksack
+// straps. lat < YOKE is that yoke: t 0 -> 1 from the hood's line at lat YOKE to the parka at y 1.482 (radius eased in t², so it leaves the hood
+// straight down and meets the shoulder along its slope). Its weights go from the neck to the parka's own (suitTorsoSkin) so they move together.
+const YOKE = -.85;
+const hoodE = (lon, lat) => {
+  if (lat >= YOKE) return hoodP(lon, lat);
+  // ends lying ON the shoulder slope (3 mm above it, above the parka's quilting, which starts under 1.46): at t = 1 its slope matches the parka's,
+  // so the light runs on, and it never cuts through the cloth (cutting through the quilted ridges made a ragged line)
+  const t = Math.min(1, YOKE - lat), H = hoodP(lon, YOKE), Q = pkP(lon, 1.462, .003), e = t * t;
+  return [lerp(H[0], Q[0], e), lerp(H[1], Q[1], t), lerp(H[2], Q[2], e)];
+};
+const mixSkin = (A, C, k) => { const w = new Map(); for (let i = 0; i < A.length; i += 2) w.set(A[i], (w.get(A[i]) || 0) + A[i + 1] * (1 - k)); for (let i = 0; i < C.length; i += 2) w.set(C[i], (w.get(C[i]) || 0) + C[i + 1] * k); const o = []; for (const [b, v] of w) if (v > .001) o.push(b, v); return o; };
+const yokeSkin = (x, y) => (y >= 1.545 ? hoodSkin(x, y) : mixSkin(suitTorsoSkin(x, y), [B.NEC, 1], sstep(1.49, 1.545, y)));
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function hood(m) {
-  m.grid(m.seg(34, 14), m.seg(13, 6), (u, v) => hoodP(u * TAU - Math.PI, lerp(-1.15, 1.5707, v ** .9)), { wrapU: true, capB: true, slot: S.CLOTH, skin: hoodSkin, crease: 180, out: outH, ao: (x, y, z) => (z < HC[2] - .05 && Math.abs(x) < .1 ? .55 : 1) * (.72 + .28 * sstep(1.56, 1.7, y)) });
-  // knitted gaiter pulled down under the mouth (the face shows: [humains]), its rolled top edge; goggles above
-  m.grid(m.seg(16, 8), m.seg(5, 3), (u, v) => faceP(lerp(-.92, .92, u), lerp(-.98, -.64, v), .004), { slot: S.CLOTH2, skin: B.HEA, crease: 180, out: outH, ao: .8 });
-  m.tube(Array.from({ length: 13 }, (_, i) => faceP(lerp(-.92, .92, i / 12), -.64, .004)), .0055, { slot: S.CLOTH2, skin: B.HEA, sides: m.keep(1) ? 5 : 3, n: m.seg(16, 8), cap: true });
-  m.grid(m.seg(16, 8), m.seg(3, 2), (u, v) => faceP(lerp(-.86, .86, u), lerp(.0, .4, v), .012 + .006 * Math.cos(lerp(-.86, .86, u) * 1.6)), { slot: S.VISOR, skin: B.HEA, crease: 180, out: outH });
-  m.tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * TAU; return faceP(.88 * Math.sin(t), .2 + .21 * Math.cos(t), .016); }), .007, { slot: S.PLATE2, skin: B.HEA, sides: m.keep(1) ? 5 : 3, n: m.seg(28, 10), cap: false, up: [0, 0, -1] });
-  m.revolve([[.136, .009], [.139, .005], [.139, -.005], [.136, -.009]], { sides: m.keep(1) ? 18 : 9, slot: S.CLOTH2, skin: B.HEA, m: T(0, 1.69, .0, .08, 0, 0, 1, 1, 1.08), crease: 50 });
+  m.grid(m.seg(34, 14), m.seg(17, 7), (u, v) => hoodE(u * TAU - Math.PI, lerp(YOKE - 1, 1.5707, v ** .9)), { wrapU: true, capB: true, slot: S.CLOTH, skin: yokeSkin, crease: 180, out: outH,
+    ao: (x, y, z) => lerp(1, z < HC[2] - .05 && Math.abs(x) < .1 ? .55 : 1, sstep(1.55, 1.6, y)) * (y >= 1.56 ? .72 + .28 * sstep(1.56, 1.7, y) : lerp(1, .72, sstep(1.49, 1.56, y))) });
+  // knitted gaiter over nose and mouth, goggles above ([blizzard-visage] 3/12: back up as designed; the [humains] pass had pulled it down and the bare face looked like a mannequin)
+  m.grid(m.seg(16, 8), m.seg(8, 4), (u, v) => faceP(lerp(-.92, .92, u), lerp(-.86, .02, v)), { slot: S.CLOTH2, skin: B.HEA, crease: 180, out: outH, ao: .8 });
+  // [blizzard-visage] wider, taller ski goggles standing proud of the gaiter (the lens was a slit under the hood's edge)
+  m.grid(m.seg(16, 8), m.seg(3, 2), (u, v) => faceP(lerp(-.9, .9, u), lerp(-.1, .38, v), .02 + .007 * Math.cos(lerp(-.9, .9, u) * 1.6)), { slot: S.VISOR, skin: B.HEA, crease: 180, out: outH });
+  m.tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * TAU; return faceP(.92 * Math.sin(t), .14 + .26 * Math.cos(t), .024); }), .009, { slot: S.PLATE2, skin: B.HEA, sides: m.keep(1) ? 5 : 3, n: m.seg(28, 10), cap: false, up: [0, 0, -1] });
+  // [blizzard-visage] 4/12 (owner): no goggle strap round the hood any more (« la barre tout autour de la tête, enlève-la »); the neck is covered by
+  // the hood's own yoke (hoodE), no separate collar
 }
 function ruff(m) {
   // fur ruff: short tufts all round the face opening, lying outward (its own build step)
-  if (m.lod < 2) { seed = 3; const N = m.lod === 0 ? 160 : 44;
-    for (let i = 0; i < N; i++) { const t = (i + rnd()) / N * TAU, lon = .8 * Math.sin(t) * 1.04, lat = -.12 + .64 * Math.cos(t) * 1.04, [p, d] = mapAt(hoodP, lon, lat, .004), L = .02 + .012 * rnd(), w = m.lod === 0 ? .008 : .013;
+  if (m.lod < 2) { seed = 3; const N = m.lod === 0 ? 300 : 72;       // [blizzard-visage] denser ruff (was 160 / 44 sparse strands)
+    for (let i = 0; i < N; i++) { const t = (i + rnd()) / N * TAU, lon = .8 * Math.sin(t) * 1.04, lat = -.12 + .64 * Math.cos(t) * 1.04, [p, d] = mapAt(hoodP, lon, lat, .004), L = .022 + .014 * rnd(), w = m.lod === 0 ? .0095 : .014;
       const dl = Math.hypot(d[0], d[1], d[2]) || 1, nx = d[0] / dl, ny = d[1] / dl, nz = d[2] / dl, j = (rnd() - .5) * .01, o = [p[0] + nx * .012 + j, p[1] + ny * .012 - .004, p[2] + nz * .012], e = [p[0] + nx * (.01 + L * .45) + j * 2, p[1] + ny * (.01 + L * .45) - L * .6, p[2] + nz * (.01 + L * .45)];
       m.tube([p, o, e], k => w * (1 - .7 * k), { slot: S.ACCENT, skin: hoodSkin, sides: 3, n: m.lod === 0 ? 3 : 2, flat: .5, cap: false, crease: 80, ao: (x, y, z) => .6 + .4 * Math.min(1, Math.hypot(x - p[0], y - p[1], z - p[2]) / .04) }); } }
 }
@@ -113,7 +129,8 @@ function rucksack(m) {
     panel(m, (u, v, h) => [s * .045 + u, 1.24 + v, .292 + s * .006 + h], -.045, .045, u => -.12 + .5 * u * u, u => .12 - .5 * u * u, { t: .003, nu: 4, nv: 6, slot: S.RUBBER, skin: C, out: () => [0, 0, 1], edge: .05, round: .9 });
   }
   for (const y of [1.17, 1.33]) m.box([0, y, .3], [.25, .018, .01], .003, { slot: S.CLOTH2, skin: C });
-  for (const s of [-1, 1]) m.tube([[s * .08, 1.12, .17], [s * .11, 1.38, .17], [s * .12, 1.475, .1], [s * .118, 1.47, -.07], [s * .1, 1.36, -.19]], .012, { slot: S.CLOTH2, skin: (x, y, z) => z > .05 ? [C, 1] : suitTorsoSkin(x, y), sides: 5, flat: .35, n: m.seg(12, 5), up: [1, 0, 0] });
+  // [blizzard-visage] 4/12: over the shoulder the straps run lower, under the hood's yoke (at 1.475 they cut through it when he aimed down)
+  for (const s of [-1, 1]) m.tube([[s * .08, 1.12, .17], [s * .11, 1.38, .17], [s * .12, 1.44, .1], [s * .118, 1.435, -.07], [s * .1, 1.36, -.19]], .012, { slot: S.CLOTH2, skin: (x, y, z) => z > .05 ? [C, 1] : suitTorsoSkin(x, y), sides: 5, flat: .35, n: m.seg(12, 5), up: [1, 0, 0] });
 }
 
 // ---------------------------------------------------------------- close-range detail

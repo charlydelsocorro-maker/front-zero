@@ -34,7 +34,7 @@ const crypto = require('crypto');
 const { createStore, memoryStore } = require('./front-store.js');
 
 /* ---------- the theatre: 13 territories, 180° rotational symmetry around Cité Verrière ---------- */
-const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'roqueseche', 'noirval'];
+const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'pierrevive', 'noirval'];
 const ADJ = {
   port: ['valferrade', 'vieille-ville', 'marais'],
   valferrade: ['port', 'vieille-ville', 'col-blanc'],
@@ -44,14 +44,14 @@ const ADJ = {
   'col-blanc': ['valferrade', 'vieille-ville', 'cite', 'barrage'],
   cite: ['vieille-ville', 'col-blanc', 'barrage', 'bunker', 'sept-vents', 'depot'],
   'sept-vents': ['val-cendre', 'bunker', 'cite', 'depot'],
-  barrage: ['roqueseche', 'bunker', 'cite', 'col-blanc'],
-  bunker: ['noirval', 'val-cendre', 'roqueseche', 'sept-vents', 'cite', 'barrage'],
+  barrage: ['pierrevive', 'bunker', 'cite', 'col-blanc'],
+  bunker: ['noirval', 'val-cendre', 'pierrevive', 'sept-vents', 'cite', 'barrage'],
   'val-cendre': ['noirval', 'bunker', 'sept-vents'],
-  roqueseche: ['noirval', 'bunker', 'barrage'],
-  noirval: ['val-cendre', 'bunker', 'roqueseche'],
+  pierrevive: ['noirval', 'bunker', 'barrage'],
+  noirval: ['val-cendre', 'bunker', 'pierrevive'],
 };
 const CAPITAL = { A: 'port', B: 'noirval' };
-const START = { A: ['port', 'valferrade', 'marais', 'vieille-ville', 'depot'], B: ['noirval', 'val-cendre', 'roqueseche', 'bunker', 'barrage'] };       // col-blanc, cite, sept-vents start neutral
+const START = { A: ['port', 'valferrade', 'marais', 'vieille-ville', 'depot'], B: ['noirval', 'val-cendre', 'pierrevive', 'bunker', 'barrage'] };       // col-blanc, cite, sept-vents start neutral
 
 /* ---------- the numbers ---------- */
 const H = 3600e3, DAY = 24 * H, WEEK = 7 * DAY;
@@ -380,8 +380,13 @@ function createFrontWar(api) {
   let st = freshState(now(), cfg, null), ready = false, dirty = false, saveTimer = 0, saving = false, failAt = 0;
   const waiting = [];
   store.load().then(o => {
+    let renamed = false;
+    // [pierrevive] the Roquesèche territory became Pierrevive (same place on the front): a front saved before keeps its owner, control,
+    // war damage, points and history under the new id, instead of being read as unknown and started again
+    if (o && o.terr && o.terr.roqueseche && !o.terr.pierrevive) { o = JSON.parse(JSON.stringify(o).replace(/"roqueseche"/g, '"pierrevive"')); console.log('[front] territory roqueseche renamed pierrevive'); renamed = true; }
     if (o && o.v === 1 && o.terr && o.players && IDS.every(id => o.terr[id])) {
       st = o; st.ev = st.ev || []; st.hist = st.hist || [];
+      if (renamed) { dirty = true; if (!saveTimer) saveTimer = setTimeout(flush, 3000); }       // [pierrevive] saved under the new id
       if (migrateCal(st, cfg)) { console.log(`[front] calendar: season ${st.sn} now ends ${new Date(st.sEnd).toISOString()} (${st.sDays} days, ${st.nOff} offensives); points, territories and history kept`); dirty = true; if (!saveTimer) saveTimer = setTimeout(flush, 3000); }
     }
     else if (o) console.warn('[front] saved state not understood, starting a new front');

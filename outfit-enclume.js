@@ -8,8 +8,8 @@
 // Head: a closed helm on the shared head (outfit-kit.js headSurf, broad face), 1.5 to 2.2 cm off the skull: no bigger than the standard helmet.
 // Animated light: the molten seams breathe slowly and the copper rims glow after them (one colour per material and slot per frame).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, beltRing, makeClothDef, clothSkin, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc10.5';
-import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, offHips, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, beltRing, makeClothDef, clothSkin, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc10.7';
+import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, offHips, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.7';
 
 const TAU = Math.PI * 2;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

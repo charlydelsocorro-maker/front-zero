@@ -4,7 +4,7 @@
 // over the shoulders, a pair of fins clipped on the flanks of the bottles, a harness carrying a knife and a pressure gauge, a weight belt, a dive console
 // on the left forearm, a knife on the right calf, taped knee pads. Inside the soldier's hitbox. No insignia.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch, ARM_ROWS, armCx, armAnat, armFold, legAnat } from './outfit-kit.js?v=rc10.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, strapAlong, planeMap, defineOutfitSet, buildPouch, ARM_ROWS, armCx, armAnat, armFold, legAnat } from './outfit-kit.js?v=rc10.7';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.5, 0, 0, .18], cloth2: [.6, 0, 0, .3], plate: [.42, .1, 0, 0], plate2: [.5, .08, 0, 0], rubber: [.55, 0, 0, .1], visor: [.05, .55, .02, 0] };

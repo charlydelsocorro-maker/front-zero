@@ -3,18 +3,20 @@
 // procedural locomotion with distance-driven gait + 2-bone IK, Verlet ragdoll deaths.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc10.5';
-import { standardBody } from './soldier-body.js?v=rc10.5';
-import { fitView } from './outfit-kit.js?v=rc10.5';
-import { gripSockets, pouchFrame, foregripFrame } from './soldier-grip.js?v=rc10.5';
-import { thirdPersonGun, gunReady, prepareGun, idleJob } from './gun-third.js?v=rc10.5';
-import { measureGun, attachmentGeometry } from './attachments.js?v=rc10.5';       // [armes-3p] the weapons others see, from the first-person models       // [prise] where the hands hold each weapon
+import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc10.7';
+import { standardBody } from './soldier-body.js?v=rc10.7';
+import { fitView } from './outfit-kit.js?v=rc10.7';
+import { gripSockets, pouchFrame, foregripFrame } from './soldier-grip.js?v=rc10.7';
+import { thirdPersonGun, gunReady, prepareGun, idleJob } from './gun-third.js?v=rc10.7';
+import { measureGun, attachmentGeometry } from './attachments.js?v=rc10.7';       // [armes-3p] the weapons others see, from the first-person models       // [prise] where the hands hold each weapon
 const OPTIC_IDS = new Set(['dot', 'mrd', 'holo', 'x2', 'x3', 'x4', 'x6']);       // [armes-3p] accessories that replace a gun's built-in sight
 
 // ---------------------------------------------------------------- constants
 const PEL = 0, SPI = 1, CHE = 2, NEC = 3, HEA = 4, UAL = 5, FAL = 6, HAL = 7, UAR = 8, FAR = 9, HAR = 10,
   THL = 11, SHL = 12, FOL = 13, THR = 14, SHR = 15, FOR = 16, GUN = 17, NB = 18;
 const PARENT = [-1, PEL, SPI, CHE, NEC, CHE, UAL, FAL, CHE, UAR, FAR, PEL, THL, SHL, PEL, THR, SHR, CHE];
+/** [crosse] how far a long gun's butt sits out of the old shoulder pocket, along the stock (m) (exported for the stance checks) */
+export const STANCE = { stockOut: .08 };
 const NAMES = ['pelvis', 'spine', 'chest', 'neck', 'head', 'upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR',
   'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'gun'];
 const BIND0 = [[0, .96, 0], [0, 1.09, 0], [0, 1.27, 0], [0, 1.49, 0], [0, 1.585, -.005], [-.2, 1.445, 0], [-.2, 1.155, 0], [-.2, .885, 0],
@@ -1137,6 +1139,9 @@ export function createSoldier(scene, opts = {}) {
       else _v5.set(.1 - sprint * .02, .185 + aimS * .04 - sprint * .08 - rl * .05, -.07 + rl * .05);
       _v5.y -= drawK * .13; _v5.z -= drawK * .05;       // [prise] low ready while drawing
       _v5.applyQuaternion(Q[CHE]).add(P[CHE]);    // shoulder pocket in model space
+      // [crosse] a long gun's butt plate sat some 13 cm inside the shoulder: the stock vanished into every outfit (a thick parka showed it most).
+      // Out along the stock, so the butt rests on the front of the shoulder; the aim line is unchanged
+      if (!W.pistol && !hold) { _v6.set(0, 0, -STANCE.stockOut).applyQuaternion(gq); _v5.add(_v6); }
       _v5.y += bounce;
       gunPos.set(0, W.buttY, W.butt + recP * .045).applyQuaternion(gq); gunPos.negate().add(_v5);
       // hands on the weapon ([prise] on its grip sockets, measured on the model: soldier-grip.js; the old fixed holds if they are missing)

@@ -8,7 +8,7 @@
 // Animated light: the eye slit and the jewels breathe (one colour per material per frame: no new program, no allocation).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
 import * as THREE from 'three';
-import { BONE as B, BIND, HEAD_C, HEAD_R, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, beltRing, strapAlong, makeClothDef, clothSkin, defineOutfitSet, outfitMaterial } from './outfit-kit.js?v=rc10.5';
+import { BONE as B, BIND, HEAD_C, HEAD_R, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, beltRing, strapAlong, makeClothDef, clothSkin, defineOutfitSet, outfitMaterial } from './outfit-kit.js?v=rc10.7';
 
 const TAU = Math.PI * 2;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

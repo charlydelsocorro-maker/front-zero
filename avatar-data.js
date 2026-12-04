@@ -1,6 +1,6 @@
 // FRONT ZÉRO — profile pictures (avatars): the list, shared by the browser and the server. No import/export on purpose (like gear-data.js):
 // the server loads it with require() and refuses any avatar id that is not here (account-server.js SCHEMA); the browser does
-// `import './avatar-data.js?v=rc10.5'` then reads globalThis.FZAvatarData. The pictures themselves are drawn by avatar-art.js (client only).
+// `import './avatar-data.js?v=rc10.7'` then reads globalThis.FZAvatarData. The pictures themselves are drawn by avatar-art.js (client only).
 // A player can only pick from this list: never an upload, never an address. Every picture is original to FRONT ZÉRO.
 // Lock rules (lock):
 //   none            free for everyone

@@ -1,5 +1,5 @@
 // FRONT ZÉRO — spawn protection: the rules, shared by the server (online referee) and the browser (solo referee, picture, HUD).
-// No import/export on purpose (see zone-rules.js): the server loads it with require(), the browser with `import './spawn-guard.js?v=rc10.5'` (globalThis.FZSpawnGuard).
+// No import/export on purpose (see zone-rules.js): the server loads it with require(), the browser with `import './spawn-guard.js?v=rc10.7'` (globalThis.FZSpawnGuard).
 // State lives on the soldier itself: `o.sgUntil` = end of the protection on the caller's clock (ms), 0 = none.
 (function (root) {
   'use strict';

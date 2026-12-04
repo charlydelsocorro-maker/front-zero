@@ -5,8 +5,8 @@
 // Picture: a thin glowing shell over the protected soldier (one shared skinned program, compiled behind the loading screen),
 // no light, nothing allocated per frame. HUD: a small countdown for the protected player. A failure here never breaks a match.
 import * as THREE from 'three';
-import './spawn-guard.js?v=rc10.5';
-import { createSoldier } from './soldier.js?v=rc10.5';
+import './spawn-guard.js?v=rc10.7';
+import { createSoldier } from './soldier.js?v=rc10.7';
 
 const G = globalThis.FZSpawnGuard;
 const COLOR = 0x62bfff, PUSH = 0.022, KEY = 'fz-spawn-guard-v1', FADE_IN = 0.14, FADE_OUT = 0.22, BLINK = 0.6;

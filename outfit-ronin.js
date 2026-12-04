@@ -3,7 +3,7 @@
 // cuirass laced in pairs of cords; a wide cloth sash knotted at the side; four lamellar tassets; splinted forearm guards and greaves; a scarf tail down
 // the back on a small cloth rig. Inside the soldier's hitbox. No crest, emblem or text.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet } from './outfit-kit.js?v=rc10.5';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, panel, strapAlong, makeClothDef, clothSkin, defineOutfitSet } from './outfit-kit.js?v=rc10.7';
 
 const TAU = Math.PI * 2;
 const pbr = { plate: [.34, .12, 0, 0], plate2: [.4, .1, 0, 0], accent: [.85, 0, .04, .6], cloth2: [.9, 0, 0, .85] };
