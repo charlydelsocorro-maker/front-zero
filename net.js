@@ -25,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc10.8').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc10.9').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -150,7 +150,7 @@ export function createNet(url) {
     switch (m.t) {
       case 'nc': if (wire) wire.onAck(m); return;
       case 'nd': if (wire) wire.onDict(m); return;
-      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sqOk = m.sq === 1; n.zoneMax = m.z50 > 12 ? m.z50 : 0; n.zoneHumans = m.zh > 0 ? m.zh : 12; n.attOk = m.att === 1; n.att2Ok = m.att2 === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; n.liveOk = m.al === 1; n.rel = typeof m.rel === 'string' ? m.rel : null; if (m.mt && typeof m.mt === 'object') { n.maint = m.mt; emit('maint', m.mt); } if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
+      case 'welcome': if (m.nc >= 1) startWire(ev.target); n.lootOk = m.loot === 1; n.propsOk = m.props === 1; n.zoneOk = m.zone === 1; n.sabOk = m.sab === 1; /* [sabotage] */ n.sqOk = m.sq === 1; n.zoneMax = m.z50 > 12 ? m.z50 : 0; n.zoneHumans = m.zh > 0 ? m.zh : 12; n.attOk = m.att === 1; n.att2Ok = m.att2 === 1; n.finOk = m.fin === 1; n.fitOk = m.fit === 1; n.xwOk = m.xw === 1; n.gxOk = m.gx === 1; n.bkOk = m.bk === 1; n.flowOk = m.mf === 1; n.sgOk = m.sg === 1; n.pubOk = m.pub === 1; n.btOk = m.bt === 1; n.frontOk = m.front === 1; n.liveOk = m.al === 1; n.rel = typeof m.rel === 'string' ? m.rel : null; if (m.mt && typeof m.mt === 'object') { n.maint = m.mt; emit('maint', m.mt); } if (n.frontOk) emit('front', { op: 'hello' }); return;       // living front (front-ui.js answers with its identity)
       case 'att': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') attMap.set(m.id, m.w); break;
       case 'fin': if (typeof m.id === 'string' && m.w && typeof m.w === 'object') finMap.set(m.id, m.w); break;
       case 'fit': if (typeof m.id === 'string') { if (typeof m.o === 'string') fitMap.set(m.id, m.o); else fitMap.delete(m.id); } return;

@@ -1,28 +1,28 @@
 // FRONT ZÉRO — game engine (CONTRACT.md "Engine API"). Owns rendering, world, input, player physics,
 // shooting, actors, bot AI + navigation, HUD and audio hookup. Modes own rules; menus own everything else.
 import * as THREE from 'three';
-import './engine-lightcull.js?v=rc10.8';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
-import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.8';
-import { EXTRA_IDS } from './weapons-extra.js?v=rc10.8';
-import { createFire } from './engine-fire.js?v=rc10.8';
-import { createWorld } from './maps.js?v=rc10.8';
-import { createViewModel } from './guns.js?v=rc10.8';
-import { createSoldier, outfitHook, setGunBuild } from './soldier.js?v=rc10.8';
-import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc10.8';
-import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc10.8';       // [mouvement] speed curves, exact jump arc, camera effects
-import { createNav } from './engine-nav.js?v=rc10.8';
-import { createFx, createPost } from './engine-fx.js?v=rc10.8';
-import { createHud, makeT } from './engine-hud.js?v=rc10.8';
-import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc10.8';
-import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc10.8';
-import { createLoot } from './engine-loot.js?v=rc10.8';
-import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc10.8';
-import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.8';
-import { createProps } from './engine-props.js?v=rc10.8';
-import { createGear } from './engine-gear.js?v=rc10.8';
-import { matchPay } from './economy.js?v=rc10.8';       // [eco] pay scale of the performance points
-import { beginMatch, leaveMatch, settleMatch } from './payout.js?v=rc10.8';       // [eco2] end-of-match payout (no credit during a match)
-import * as DEV from './device-profile.js?v=rc10.8';       // [appareil] hardware profile (tier, starting quality)
+import './engine-lightcull.js?v=rc10.9';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
+import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.9';
+import { EXTRA_IDS } from './weapons-extra.js?v=rc10.9';
+import { createFire } from './engine-fire.js?v=rc10.9';
+import { createWorld } from './maps.js?v=rc10.9';
+import { createViewModel } from './guns.js?v=rc10.9';
+import { createSoldier, outfitHook, setGunBuild } from './soldier.js?v=rc10.9';
+import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc10.9';
+import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc10.9';       // [mouvement] speed curves, exact jump arc, camera effects
+import { createNav } from './engine-nav.js?v=rc10.9';
+import { createFx, createPost } from './engine-fx.js?v=rc10.9';
+import { createHud, makeT } from './engine-hud.js?v=rc10.9';
+import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc10.9';
+import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc10.9';
+import { createLoot } from './engine-loot.js?v=rc10.9';
+import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc10.9';
+import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.9';
+import { createProps } from './engine-props.js?v=rc10.9';
+import { createGear } from './engine-gear.js?v=rc10.9';
+import { matchPay } from './economy.js?v=rc10.9';       // [eco] pay scale of the performance points
+import { beginMatch, leaveMatch, settleMatch } from './payout.js?v=rc10.9';       // [eco2] end-of-match payout (no credit during a match)
+import * as DEV from './device-profile.js?v=rc10.9';       // [appareil] hardware profile (tier, starting quality)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -41,7 +41,7 @@ const WA = id => byId(ALL_WEAPONS, id) || GX_BLAST[id] || W(id);     // network 
 const newSlot = d => ({ def: d, ammo: d.mag, res: d.reserve === undefined ? -1 : d.reserve });      // res -1 = unlimited spare rounds
 
 let modesPromise = null;
-const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc10.8').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
+const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc10.9').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
 
 export function createEngine(opts) {
   const { canvas, hudRoot, settings, i18n, profile, audio } = opts;
@@ -108,7 +108,7 @@ export function createEngine(opts) {
 
   /* ---------- world / map ---------- */
   /* [meubles] meubles des pièces vides (map-furnish.js) : collisions ajoutées après portes, vitres et barils, avant la grille et la navigation */
-  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc10.8').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
+  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc10.9').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
   const furnish = id => { if (!furnMod) return; try { furnMod.furnish({ world, scene, id }); } catch (e) { console.warn('[meubles]', e); } };
   const furnishSliced = async (id, slice) => { if (!furnMod) return; try { await furnMod.furnishAsync({ world, scene, id }, slice); } catch (e) { if (e === LOAD_ABORT) throw e; console.warn('[meubles]', e); } };   // [meubles] loading screen: room scan in 6 ms slices
   function loadMap(id) {
@@ -139,13 +139,13 @@ export function createEngine(opts) {
   const actorById = id => { if (id === myId || id === 'player') return player; for (let i = 0; i < actors.length; i++) if (actors[i].id === id) return actors[i]; return null; };
   /* premium outfits (outfits.js: ÉCLIPSE, COLOSSE, FANTÔME, AS...): loaded on demand, purely visual; if the module fails the standard uniform stays on */
   let fitMod = null, fitLoading = null, fitSent;
-  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc10.8').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
+  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc10.9').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
   const wornFit = () => { try { const o = profile.specialOutfit && profile.specialOutfit(); return o && fitMod && fitMod.outfitById(o.id) ? o.id : null; } catch { return null; } };
   const wornOutfit = base => { try { const id = wornFit(), fp = id ? fitMod.fpArms(id) : null; return fp ? { ...base, fp, fitId: id } : base; } catch { return base; } };
   function syncFit() { if (!online || !net || !net.sendFit || !net.fitOk) return; const id = wornFit(); if (id === fitSent) return; fitSent = id; try { net.sendFit(id); } catch (e) { console.warn('[outfit] send', e); } }
   /* bot outfits (bot-outfits.js): each match deals a few outfits of the catalogue to its bots, built behind the loading screen; without the module the bots keep the standard uniform */
   let botFit = null;
-  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc10.8'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
+  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc10.9'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
   const botFitFor = a => { try { return botFit ? botFit.forBot(a, actors, online ? net : null) : null; } catch (e) { console.warn('[bot-outfit]', e); return null; } };
   const remoteFit = id => { try { return net && net.fitOf ? net.fitOf(id) : null; } catch { return null; } };
   function buildSoldier(a) {
@@ -159,7 +159,7 @@ export function createEngine(opts) {
     a.sol.root.position.copy(a.pos); a.shadow = true; attSoldier(a); finSoldier(a); melSoldier(a);
   }
   /* [armes-1p] the melee cosmetic a remote player wears on the base knife (melee-third.js, loaded on its own): a look only, the weapon stays 'knife' */
-  let melTP = null; import('./melee-third.js?v=rc10.8').then(m => { melTP = m; try { for (const a of actors) melSoldier(a); } catch { /* none yet */ } }).catch(e => { console.warn('[melee] third person unavailable', e && e.message); });
+  let melTP = null; import('./melee-third.js?v=rc10.9').then(m => { melTP = m; try { for (const a of actors) melSoldier(a); } catch { /* none yet */ } }).catch(e => { console.warn('[melee] third person unavailable', e && e.message); });
   const melWorn = () => { try { return profile.meleeOf ? profile.meleeOf() : null; } catch { return null; } };
   function melSoldier(a) { try { if (!melTP || !a || !a.sol || a.kind !== 'soldier' || !a.isRemote || !net || !net.finOf) return; melTP.applyMelee(a.sol, a.weaponId === 'knife' ? net.finOf(a.id, 'mel') : null); } catch (e) { console.warn('[melee] third person', e); } }
   /* weapon finishes on third-person soldiers (weapon-skins.js): a material swap on the gun bone. A failure here never touches the match. */
@@ -236,10 +236,10 @@ export function createEngine(opts) {
     if (delay > 0) { a.respawnT = delay; a.respawnAt = (o && o.at) || null; return; }
     if (a.isPlayer) { playerLoadout(); invDirty = true; }       // looted gear ends with the life: back to the player's own loadout
     place(a, (o && o.at) || safeSpawn({ team: a.team }));
-    a.kx = a.kz = 0; a.hp = a.maxHp; a.armor = a.maxArmor; a.alive = true; a.respawnT = -1; a.respawnAt = null; a.crouch = a.crouchT = 0; a.regenT = 0;
+    a.kx = a.kz = 0; a.hp = a.maxHp; a.armor = a.isPlayer && E.kit ? Math.min(a.maxArmor, Math.max(0, E.kit.a | 0)) : a.maxArmor; a.alive = true; a.respawnT = -1; a.respawnAt = null; a.crouch = a.crouchT = 0; a.regenT = 0;       // [sabotage] armour only if bought
     if (a.ai) { const ai = a.ai; ai.path = null; ai.target = null; ai.visible = false; ai.repath = 0; ai.stuck = 0; ai.arrived = false; if (!ai.zombie) { ai.ammo = a.wdef.mag; ai.reloadT = 0; ai.coverOn = false; ai.lostT = 9; ai.huntT = 0; ai.refill = true; } else { ai.wind = 0; } }
     if (a.sol) { a.sol.root.position.copy(a.pos); solSt.vx = solSt.vz = 0; solSt.yaw = a.yaw; solSt.aimPitch = 0; solSt.grounded = true; solSt.crouch = 0; a.sol.setVisible(true); showGun(a.sol, true); a.sol.update(0, solSt); a.sol.respawn(); }
-    if (a.isPlayer) { P.v.set(0, 0, 0); P.slide = 0; P.slideHop = false; P.reload = 0; P.ads = 0; P.rc = 0; P.kick = 0; P.sprint = false; P.eye = 1.62; a.body.h = H_STAND; P.hintS = -1; hud.hint(null); hud.spectate(null); specTarget = null; specS.on = false; vm.cancelReload(); for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) { P.gear.n = P.gear.def.mag + (P.gear.def.reserve || 0); P.gear.next = 0; } P.burstN = 0; P.spin = 0; P.shake = 0; P.next = Math.min(P.next, E.time + 0.2); P.yawPrev = a.yaw; P.pitchPrev = 0; }      // P.next: E.time restarts at 0 with each match, a stale value would block the trigger
+    if (a.isPlayer) { P.v.set(0, 0, 0); P.slide = 0; P.slideHop = false; P.reload = 0; P.ads = 0; P.rc = 0; P.kick = 0; P.sprint = false; P.eye = 1.62; a.body.h = H_STAND; P.hintS = -1; hud.hint(null); hud.spectate(null); specTarget = null; specS.on = false; vm.cancelReload(); for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) { P.gear.n = E.kit ? Math.max(0, E.kit.g | 0) : P.gear.def.mag + (P.gear.def.reserve || 0); P.gear.next = 0; } P.burstN = 0; P.spin = 0; P.shake = 0; P.next = Math.min(P.next, E.time + 0.2); P.yawPrev = a.yaw; P.pitchPrev = 0; }      // [sabotage] E.kit: the F-1 bought. P.next: E.time restarts at 0 with each match, a stale value would block the trigger
     emit('spawn', { actor: a });
   }
   function heal(a, amount) { if (a && a.alive && amount > 0) a.hp = Math.min(a.maxHp, a.hp + amount); }
@@ -546,6 +546,7 @@ export function createEngine(opts) {
   }
   function playerLoadout(dry) {
     const d = profile.data; P.cls = byId(CLASSES, d.cls) || CLASSES[0]; P.outfit = wornOutfit(byId(OUTFITS, d.outfit) || OUTFITS[0]);
+    if (E.kit) { kitLoadout(E.kit, dry); return; }       // [sabotage] a mode that sells the weapons decides what the player carries
     player.maxHp = P.cls.hp; player.maxArmor = P.cls.armor; player.name = d.name || t('hud.you');
     const sec = byId(WEAPONS, d.secondary), secId = rules.playerLoadout && sec && sec.slot === 1 ? sec.id : 'p9', gdef = rules.playerLoadout && (!d.gx || d.gx.L === 'frag' || (online && !(cfg && cfg.net && cfg.net.gxOk))) ? byId(WEAPONS, 'frag') : null;       // the lethal slot (profile.data.gx): the frag keeps its own path, the other items live in engine-gear.js
     const oldSrv = online && !(cfg && cfg.net && cfg.net.xwOk), known = (id, alt) => (oldSrv && EXTRA_IDS.has(id) ? alt : id);       // a server that predates the second wave would strike these ids
@@ -556,6 +557,34 @@ export function createEngine(opts) {
     if (dry) { player.weaponId = wNow().def.id; player.wdef = wNow().def; return; }      // the loader equips the viewmodels itself, one per slice
     for (let i = P.ws.length - 1; i >= 0; i--) if (i !== P.cur) vm.equip(P.ws[i].def, P.outfit);
     vm.equip(wNow().def, P.outfit); player.weaponId = wNow().def.id; player.wdef = wNow().def;
+  }
+
+  /** [sabotage] E.kit = { p: main weapon id or null, s: sidearm id, g: F-1 grenades, a: armour, hp, label }: what the server says this player owns.
+      Base soldier (no class perk: same health, no armour but what was bought, normal speed), the knife always, weapons without accessories. */
+  const KIT_CLS = Object.freeze({ ...CLASSES[0], hp: 100, armor: 0, spd: 1 });
+  function kitLoadout(kit, dry) {
+    P.cls = KIT_CLS; player.maxHp = kit.hp > 0 ? kit.hp : 100; player.maxArmor = kit.maxArmor > 0 ? kit.maxArmor : 50; player.name = profile.data.name || t('hud.you');
+    const ids = [kit.p, kit.s || 'p9', 'knife'].filter(id => id && byId(WEAPONS, id) && W(id).slot <= 1), old = P.ws;
+    if (old.length !== ids.length || old.some((w, i) => w.def.id !== ids[i])) { P.ws = ids.map(id => old.find(w => w.def.id === id) || newSlot(W(id))); P.cur = 0; }
+    const fdef = byId(WEAPONS, 'frag');
+    if (kit.g > 0 && fdef) { if (!P.gear || P.gear.def !== fdef) P.gear = { def: fdef, n: kit.g | 0, next: 0, label: fdef.name.toUpperCase() }; } else P.gear = null;
+    if (dry) { player.weaponId = wNow().def.id; player.wdef = wNow().def; return; }
+    for (let i = P.ws.length - 1; i >= 0; i--) if (i !== P.cur) vm.equip(P.ws[i].def, P.outfit);
+    vm.equip(wNow().def, P.outfit); player.weaponId = wNow().def.id; player.wdef = wNow().def;
+  }
+  /** [sabotage] A new kit from the server (a purchase, a weapon picked up, a new round): the hands follow at once while alive. */
+  function setKit(kit) {
+    const prev = E.kit; E.kit = kit || null;
+    if (!kit || !running || !player.alive) return;
+    const cur = P.ws[P.cur] ? P.ws[P.cur].def.id : null, before = P.ws.map(w => w.def.id).join();
+    kitLoadout(kit, true);
+    if (P.gear && prev && prev.g >= 0) P.gear.n = Math.max(0, Math.min(kit.g | 0, P.gear.n + ((kit.g | 0) - (prev.g | 0))));       // one more F-1 bought: one more in hand, the thrown ones stay thrown
+    if (kit.a > ((prev && prev.a) | 0)) player.armor = Math.min(player.maxArmor || kit.a, kit.a);       // armour just bought (a later kit never undoes the damage taken)
+    if (P.ws.map(w => w.def.id).join() !== before) {       // a new weapon: in hand at once (a new main weapon first), drawn like a pickup
+      const i = kit.p && kit.p !== cur && before.indexOf(kit.p) < 0 ? 0 : Math.max(0, P.ws.findIndex(w => w.def.id === cur));
+      P.cur = i; P.reload = 0; P.burstN = 0; P.spin = 0; vm.cancelReload(); P.next = Math.max(P.next, E.time + 0.32); vm.equip(wNow().def, P.outfit); player.weaponId = wNow().def.id; player.wdef = wNow().def;
+    }
+    invDirty = true;
   }
 
   /* ---------- player ---------- */
@@ -570,7 +599,7 @@ export function createEngine(opts) {
     const turn = dt * 2.4 * (1 - P.ads * 0.45);
     if (keyTurn.l) a.yaw += turn; if (keyTurn.r) a.yaw -= turn; if (keyTurn.u) a.pitch = clamp(a.pitch + turn * 0.7, -1.5, 1.5); if (keyTurn.d) a.pitch = clamp(a.pitch - turn * 0.7, -1.5, 1.5);
     // [insp-mouse] no edge turn in the inspector: a free cursor there is for its buttons (owner, 2/12: « ça fait que tourner à droite »)
-    if (!locked && mouseIn && !(inspecting && !noLock)) { const ex = (mx0 / vw - 0.5) * 2, ey = (my0 / vh - 0.5) * 2; if (Math.abs(ex) > 0.82) a.yaw -= Math.sign(ex) * (Math.abs(ex) - 0.82) / 0.18 * dt * 2.6; if (Math.abs(ey) > 0.82) a.pitch = clamp(a.pitch - Math.sign(ey) * (Math.abs(ey) - 0.82) / 0.18 * dt * 1.5, -1.5, 1.5); }
+    if (!locked && mouseIn && !uiHold && !(inspecting && !noLock)) { const ex = (mx0 / vw - 0.5) * 2, ey = (my0 / vh - 0.5) * 2; if (Math.abs(ex) > 0.82) a.yaw -= Math.sign(ex) * (Math.abs(ex) - 0.82) / 0.18 * dt * 2.6; if (Math.abs(ey) > 0.82) a.pitch = clamp(a.pitch - Math.sign(ey) * (Math.abs(ey) - 0.82) / 0.18 * dt * 1.5, -1.5, 1.5); }       // [sabotage] uiHold: no edge turn under the buy screen
     const frozen = rules.frozen || admFrozen, D = wNow().def;
     const kf = (held.forward ? 1 : 0) - (held.back ? 1 : 0), ks = (held.right ? 1 : 0) - (held.left ? 1 : 0), stick = !kf && !ks && (inAxis.f !== 0 || inAxis.s !== 0);
     const fw = frozen ? 0 : stick ? inAxis.f : kf, st = frozen ? 0 : stick ? inAxis.s : ks, sn = Math.sin(a.yaw), cs = Math.cos(a.yaw);
@@ -822,7 +851,7 @@ export function createEngine(opts) {
   const bkCall = (f, ...a) => { if (!breach) return undefined; try { return breach[f](...a); } catch (e) { console.warn('[breach] ' + f, e); return undefined; } };
   async function bkLoad() {
     if (breach || bkTried) return; bkTried = true;
-    try { const m = await import('./engine-breach.js?v=rc10.8'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
+    try { const m = await import('./engine-breach.js?v=rc10.9'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
   }
   const gxPress = s => { try { return gear.press(s); } catch (e) { console.warn('[gear] press', e); return false; } }, gxCancel = () => { try { return gear.cancelUse(); } catch { return false; } };
   let gxWarned = false;
@@ -979,7 +1008,8 @@ export function createEngine(opts) {
   }
 
   /* ---------- input ---------- */
-  const blocked = () => !running || paused || menuOpen || loading || (!!admPause && !watching);
+  let uiHold = false;       // [sabotage] a mode's own screen holds the cursor (the SABOTAGE buy screen): no play input, no pause on losing the pointer
+  const blocked = () => !running || paused || menuOpen || loading || (!!admPause && !watching) || uiHold;
   function lock(force) {
     if (!running && force !== true) return;
     if (admPause && !watching) return;       // [admin-live] paused by an admin: the cursor stays free for the pause menu
@@ -1018,8 +1048,8 @@ export function createEngine(opts) {
       case 'jump': P.jumpBuf = 0.12; break;
       case 'reload': startReload(); break;
       case 'weapon1': switchW(0); break;
-      case 'weapon2': switchW(1); break;
-      case 'nextWeapon': switchW(P.cur ? 0 : 1); break;
+      case 'weapon2': switchW(P.cur === 1 && P.ws.length > 2 ? 2 : 1); break;       // [sabotage] a third weapon (the knife on top of the sidearm): the same key again
+      case 'nextWeapon': switchW((P.cur + 1) % Math.max(1, P.ws.length)); break;       // [sabotage] cycles (two weapons: as before)
       case 'grenade': if (!gxPress('L')) throwGear(); break;
       case 'tactical': gxPress('T'); break;
       case 'medical': gxPress('M'); break;
@@ -1071,7 +1101,7 @@ export function createEngine(opts) {
   canvas.addEventListener('mousedown', e => { if (blocked()) return; if (document.pointerLockElement !== canvas) lock(); act('Mouse' + e.button, true); e.preventDefault(); });
   addEventListener('mouseup', e => { act('Mouse' + e.button, false); });
   addEventListener('contextmenu', e => { if (running && !isPaused()) e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === canvas; if (locked && !l && running && !isPaused() && !loading && !watching && !admPause && !inspecting) setPause(true); locked = l; });       // [admin-live] the admin pause card stands alone
+  document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === canvas; if (locked && !l && running && !isPaused() && !loading && !watching && !admPause && !inspecting && !uiHold) setPause(true); locked = l; });       // [sabotage] uiHold       // [admin-live] the admin pause card stands alone
   addEventListener('wheel', e => { if (blocked()) return; const code = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; if (act(code, true)) act(code, false); }, { passive: true });
   addEventListener('resize', resize);
 
@@ -1292,6 +1322,7 @@ export function createEngine(opts) {
       inspecting = !!cfg.inspect && !cfg.online; inspFrozen = false;       // [admin-live] map inspector
       watching = !!(cfg.online && cfg.net && (cfg.watch || (cfg.room && cfg.room.watch === 1))); freeCam.on = false; admFrozen = false; admPause = null; hud.adminPause(null, false); hud.adminFrozen(false); hud.watchMode(watching);       // [admin-live]
       online = !!(cfg.online && cfg.net); earned = 0; idSeq = 0; botSeq = 0; E.time = 0; paused = false; menuOpen = false; stats.unstuck = 0;
+      E.kit = null; uiHold = false;       // [sabotage] a mode sets its kit in start()
       player.team = null; player.kills = player.deaths = 0; player.data = {}; player.alive = false; player.respawnT = -1; P.ws = []; playerLoadout(true);
       try { vm.setFinishes(profile.finishMap ? profile.finishMap() : null); if (vm.setMelee) vm.setMelee(melWorn()); } catch (e) { console.warn('[engine] finish', e); }       // [armes-1p] the knife's cosmetic, read before the viewmodels are built
       for (let i = P.ws.length - 1; i >= 0; i--) { await brk(); vm.equip(P.ws[i].def, P.outfit); }        // one viewmodel per slice, the current weapon last
@@ -1413,6 +1444,7 @@ export function createEngine(opts) {
     if (admPause) setAdmPause(null); admFrozen = false; hud.adminFrozen(false); freeCam.on = false;       // [admin-live]
     if (watching) { watching = false; hud.watchMode(false); try { if (net && net.unwatch) net.unwatch(); else if (cfg && cfg.net && cfg.net.unwatch) cfg.net.unwatch(); } catch { /* closed */ } }
     try { mode && mode.stop && mode.stop(); } catch (e) { console.error('[engine] mode.stop', e); } mode = null;
+    E.kit = null; uiHold = false;       // [sabotage]
     if (online || netOff.length) netStop();
     for (const k in held) held[k] = false; P.aim = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -1438,7 +1470,7 @@ export function createEngine(opts) {
   function slowHud() {
     const a = player, w = wNow();
     if (P.clsLang !== i18n.lang + P.cls.id) { P.clsLang = i18n.lang + P.cls.id; P.clsLabel = t('class.' + P.cls.id + '.name').toUpperCase(); }
-    hud.vitals(a.hp, a.maxHp, a.armor, a.maxArmor, P.clsLabel, a.alive || (!rules.autoRespawn && a.respawnT < 0));
+    hud.vitals(a.hp, a.maxHp, a.armor, a.maxArmor, E.kit && E.kit.label ? E.kit.label : P.clsLabel, a.alive || (!rules.autoRespawn && a.respawnT < 0));       // [sabotage] the side instead of the class
     if (w) hud.weapon(w.def.kind === 'melee' ? '—' : w.ammo, w.def.mag, w.label || (w.label = w.def.name.toUpperCase()), P.reload > 0, w.res);
     if (hud.gear) { if (gear.enabled) hud.gear(-1); else if (P.gear) hud.gear(P.gear.n, P.gear.label, settings.keyLabel ? settings.keyLabel(settings.get('keys.grenade')) : ''); else hud.gear(-1); }
     if (hud.torch) hud.torch(P.torch && a.alive, settings.keyLabel ? settings.keyLabel(settings.get('keys.flashlight')) : '');
@@ -1449,7 +1481,7 @@ export function createEngine(opts) {
     }
     hud.drawMap(a, actors, classify);
     hud.board(!!held.scoreboard, defaultBoard);
-    const lockMsg = isPaused() || locked ? null : noLock ? (performance.now() < tipUntil ? t('noLock') : null) : t('hud.lockTip'); hud.lockTip(lockMsg);
+    const lockMsg = isPaused() || locked || uiHold ? null : noLock ? (performance.now() < tipUntil ? t('noLock') : null) : t('hud.lockTip'); hud.lockTip(lockMsg);       // [sabotage] uiHold: no lock tip under the buy screen
     if (watching) specLine();
     else if (!a.alive && !rules.autoRespawn && a.respawnT < 0 && !specTarget) hud.spectate(t('waiting'));
     setPlayClass(!isPaused());
@@ -1512,6 +1544,17 @@ export function createEngine(opts) {
     /** Extra (not in the contract): give up a stuck load or a broken match; emits 'fatal' ({kind, message}). */
     abort(reason) { if (loading || running) fail('abort', reason); },
     startMatch, endMatch,
+    /** [sabotage] kit: what a mode says the player owns (see kitLoadout), null = the profile's loadout. setKit(kit) applies a new one at once. */
+    kit: null, setKit,
+    /** [sabotage] holdInput(true): a mode's own screen takes the cursor (pointer released, no play input, no pause menu); false gives it back
+        (keepFree: without grabbing the pointer again, e.g. when the match is over). */
+    holdInput(v, keepFree) {
+      v = !!v; if (v === uiHold) return; uiHold = v;
+      for (const k in held) held[k] = false; P.aim = false; keyTurn.l = keyTurn.r = keyTurn.u = keyTurn.d = false;
+      if (v) { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
+      else if (!keepFree && running && !isPaused()) lock();
+    },
+    get inputHeld() { return uiHold; },
     /** End-of-match flow: drop a load that belongs to a match already over, so the next 'start' is not swallowed by it. */
     stopLoad() { if (loading) stopMatch(); },
     quit() { if (!running) return; try { leaveMatch(profile); emit('payout', { total: 0, parts: [], mode: cfg && cfg.mode || null, online, won: null, boost: 0, streak: 0, left: true }); } catch { /* the streak just stays */ } stopMatch(); emit('quit', null); },       // [eco2] leaving = 0 credits and the session streak is gone
@@ -1566,7 +1609,7 @@ export function createEngine(opts) {
     projectiles: proj,
     /** Extra (not in the contract): full magazines for an actor. */
     refill(a) {
-      if (a === player) { for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) P.gear.n = P.gear.def.mag + (P.gear.def.reserve || 0); P.reload = 0; vm.cancelReload(); }
+      if (a === player) { for (const w of P.ws) { w.ammo = w.def.mag; w.res = w.def.reserve === undefined ? -1 : w.def.reserve; } if (P.gear) P.gear.n = E.kit ? Math.max(0, E.kit.g | 0) : P.gear.def.mag + (P.gear.def.reserve || 0); P.reload = 0; vm.cancelReload(); }       // [sabotage] the F-1 bought, no more
       else if (a && a.ai && !a.ai.zombie) { a.ai.ammo = a.wdef.mag; a.ai.reloadT = 0; a.ai.refill = true; }
     },
     spawns(team) { return spawnsFor(team); },
@@ -1590,7 +1633,7 @@ export function createEngine(opts) {
   E.on('damage', e => { try { gear.onDamage(e.victim); } catch { /* optional */ } });
   E.on('shot', e => { gear.onShot(e); });
   // spawn protection after a respawn (engine-guard.js, rules in spawn-guard.js shared with the server); without it nothing changes
-  import('./engine-guard.js?v=rc10.8').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
+  import('./engine-guard.js?v=rc10.9').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
   { // per-weapon record: kills and headshots of the match, saved once at its end
     let tally = {};
     E.on('matchStart', () => { tally = {}; });

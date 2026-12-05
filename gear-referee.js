@@ -22,6 +22,8 @@
       const c = D.cleanLoadout(m.s), s = {};
       const empty = !!(h.emptyStart && h.emptyStart());       // Zone: everything is found in crates and on the dead
       for (const k of ['L', 'T', 'M']) s[k] = { id: c[k], n: empty || ITEMS[c[k]].kind === 'weapon' ? 0 : D.carryOf(c[k], p.cls) };       // the frag keeps its own count
+      const fixed = h.loadout ? h.loadout(p) : null;       // [sabotage] a mode that sells the equipment decides the slots (what was bought), never the client
+      if (fixed) for (const k of ['L', 'T', 'M']) if (fixed[k] && ITEMS[fixed[k].id] && ITEMS[fixed[k].id].slot === k) s[k] = { id: fixed[k].id, n: Math.max(0, fixed[k].n | 0) };
       p.gx = { life: p.life, s, use: null, hot: null, next: {}, fx: {}, hpAt: 0 };
       h.send(p, { t: 'gx', op: 'inv', s: counts(p.gx) });
     }

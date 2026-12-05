@@ -2,9 +2,9 @@
 // Offline this module is the referee; online the server owns every drop and pickup (see "loot" in server/server.js) and this module
 // only shows them and asks. Meshes are pooled and share one material, built during the match load: a death allocates no GPU resource.
 import * as THREE from 'three';
-import { createSoldier, wantGun } from './soldier.js?v=rc10.8';
-import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.8';
-import { dropFinishMaterials } from './weapon-skins.js?v=rc10.8';
+import { createSoldier, wantGun } from './soldier.js?v=rc10.9';
+import { applyAttachments, measureGun, measuredGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.9';
+import { dropFinishMaterials } from './weapon-skins.js?v=rc10.9';
 
 export const LOOT_TTL = 30, LOOT_CAP = 24;
 const POOL = LOOT_CAP + 2, FLY = 0.5, SETTLE = 0.22, NEAR = 1.7, LOOK = 3.4, LOOK_DOT = 0.955, AUTO = 1.4, RETRY = 0.5, BLINK = 4;
@@ -99,6 +99,7 @@ export function createLoot(ctx) {
     const ids = k === 'w' ? sanitize(wid, att) : [], def = ids.length ? applyAttachments(base, ids) : base;
     while (live.length >= LOOT_CAP) remove(live[0]);
     const d = free.pop(); if (!d) return null;
+    d.tm = -1;       // [sabotage] set by onNet for a weapon only one team may take
     d.id = id; d.k = k; d.w = wid; d.def = def; d.att = ids.length ? ids : null; d.a = a; d.r = r; d.ox = x; d.oy = y; d.oz = z; d.t = 0; d.left = ttl; d.landed = false; d.wait = 0;
     const mg = wid === 'knife' && typeof fin === 'string' && fin.startsWith('mel_') && ctx.melDrop ? ctx.melDrop(fin) : null;       // [armes-1p] a knife dropped with its melee cosmetic: that model, the same material
     d.fm = k === 'w' && !mg ? finMats(fin) : null; d.mesh.geometry = mg || geos.get(wid); d.mesh.material = d.fm ? d.fm.mat : mat; d.mesh.visible = true;
@@ -139,7 +140,7 @@ export function createLoot(ctx) {
   function pickFocus() {
     let best = null, bs = 1e9; const p = player.pos, cp = camera.position; camera.getWorldDirection(fw);
     for (let i = 0; i < live.length; i++) {
-      const d = live[i]; if (d.k !== 'w' || !d.landed || owned(d.w)) continue;
+      const d = live[i]; if (d.k !== 'w' || !d.landed || owned(d.w) || (d.tm >= 0 && d.tm !== player.team)) continue;       // [sabotage] a weapon left for the other team is not offered
       const dx = d.x - p.x, dz = d.z - p.z, h2 = dx * dx + dz * dz; if (h2 > LOOK * LOOK || Math.abs(d.y - p.y) > 1.8) continue;
       const vx = d.x - cp.x, vy = d.y + 0.05 - cp.y, vz = d.z - cp.z, l = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1, dot = (vx * fw.x + vy * fw.y + vz * fw.z) / l;
       let s; if (h2 <= NEAR * NEAR) s = h2 - dot; else if (dot >= LOOK_DOT) s = 4 + (1 - dot) * 20 + h2 * 0.1; else continue;
@@ -153,7 +154,7 @@ export function createLoot(ctx) {
   const clink = () => { try { audio.reload('magIn', player.weaponId); } catch { /* optional */ } };
   /** Puts the weapon in the matching slot, in hand, with the normal draw animation. Returns the weapon it replaced. */
   function equipLoot(def, a, r) {
-    let i = -1; for (let k = 0; k < P.ws.length; k++) if (P.ws[k].def.slot === def.slot) i = k;
+    let i = -1; for (let k = 0; k < P.ws.length; k++) if (P.ws[k].def.slot === def.slot && (i < 0 || P.ws[i].def.kind === 'melee')) i = k;       // [sabotage] a sidearm and a knife (both slot 1): the sidearm is the one replaced
     const slot = { def, ammo: a, res: r }, out = i >= 0 ? P.ws[i] : null;
     if (i >= 0) P.ws[i] = slot; else if (def.slot === 0) { P.ws.unshift(slot); i = 0; } else { P.ws.push(slot); i = P.ws.length - 1; }
     P.cur = i; P.reload = 0; P.burstN = 0; P.spin = 0; vm.cancelReload(); P.next = Math.max(P.next, ctx.now() + 0.32); P.kick = 0.3;
@@ -256,7 +257,7 @@ export function createLoot(ctx) {
       if (!enabled) return;
       switch (m.op) {
         case 'sync': clear(); // falls through
-        case 'add': for (const q of m.items || []) add(q.id, q.k, q.w, q.a, q.r, q.x, q.y, q.z, (q.ttl || 0) / 1000, q.att, q.fin); break;
+        case 'add': for (const q of m.items || []) { const d = add(q.id, q.k, q.w, q.a, q.r, q.x, q.y, q.z, (q.ttl || 0) / 1000, q.att, q.fin); if (d && (q.tm === 'A' || q.tm === 'B')) d.tm = q.tm === 'A' ? 0 : 1; } break;       // [sabotage] tm
         case 'del': for (const id of m.ids || []) { const d = find(id); if (d) remove(d); } break;
         case 'upd': { const d = find(m.id); if (d) { d.a = m.a; d.r = m.r; } break; }
         case 'clear': clear(); break;

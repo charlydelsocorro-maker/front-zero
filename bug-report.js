@@ -8,11 +8,11 @@
 // Typed keys never reach the game: the window sees keys aimed at the form first and stops them there (the game also ignores keys aimed at a field).
 // « Mes signalements »: mineSection(host, {sync, i18n}) fills a section of the account panel with the status and the reply to each report.
 // Six languages, like the account panel: TX rows are [fr, en, es, de, pt, it].
-import { readAccount, httpBase } from './account-ui.js?v=rc10.8';
+import { readAccount, httpBase } from './account-ui.js?v=rc10.9';
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const CATS = ['display', 'map', 'game', 'net', 'shop', 'account', 'other'];
-const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
+const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', sabotage: 'mode.sabotage' /* [sabotage] */, zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
 const PAGE_REL = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch { return ''; } })();
 const TX = {
   title: ['Signaler un bug', 'Report a bug', 'Informar de un error', 'Fehler melden', 'Comunicar um erro', 'Segnala un bug'],

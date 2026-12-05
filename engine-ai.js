@@ -476,7 +476,7 @@ export function createAI(ctx) {
     if (!ai.prim) initLoadout(a);
     if (ai.refill) {       // new life or resupply: back to the primary with full reserves
       ai.refill = false; ai.laneO = null; const pd = defOf(ai.prim), sd = ai.sec ? defOf(ai.sec) : null, g = ctx.gear;
-      if (pd) { ai.ammo1 = pd.mag; if (ai.sec) ai.res = pd.reserve === undefined ? -1 : pd.reserve; } if (sd) ai.ammo2 = sd.mag; if (ai.sec && g && g.proj) ai.gearN = g.mag + (g.reserve || 0);
+      if (pd) { ai.ammo1 = pd.mag; if (ai.sec) ai.res = pd.reserve === undefined ? -1 : pd.reserve; } if (sd) ai.ammo2 = sd.mag; if (ai.gearMax >= 0) ai.gearN = ai.gearMax; else if (ai.sec && g && g.proj) ai.gearN = g.mag + (g.reserve || 0);       // [sabotage] gearMax: the grenades a mode gave this bot
       if (a.weaponId !== ai.prim && pd) { ctx.setWeapon(a, ai.prim); } ai.ammo = a.wdef.mag; ai.reloadT = 0; ai.swapT = 0; ai.spin = 0; ai.fleeT = 0;
       ai.low = false; ai.peekT = 0; ai.flank = null; ai.flankD = false; ai.tac = ''; ai.fightT = 0; ai.dmgR = 0; ai.hpL = -1; ai.halfT = 0; ai.rec = 0;       // [bots]
     }

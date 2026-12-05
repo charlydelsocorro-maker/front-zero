@@ -64,7 +64,7 @@ module.exports = function createLive(api) {
     send(p, { t: 'start', ...v, you: p.id, hp: 0, armor: 0, late: true, life: 0, watch: 1 });
     const g = room.match, t = now();
     if (g.drops && g.drops.size) send(p, { t: 'loot', op: 'sync', items: [...g.drops.values()].map(d => lootView(d, t)) });
-    if (room.mode === 'bomb' || room.mode === 'zombie') send(p, { t: 'round', mode: g.mode, phase: g.phase, timeLeft: Math.max(0, Math.round(g.phaseEnds - t)), ...(g.mode === 'bomb' ? { round: g.round, attackers: g.attackers, wins: { ...g.teamScore }, bomb: g.bomb ? { site: g.bomb.site, x: g.bomb.x, y: g.bomb.y, z: g.bomb.z } : null } : { wave: g.wave, remaining: g.remaining }) });
+    if (room.mode === 'bomb' || room.mode === 'sabotage' || room.mode === 'zombie') send(p, { t: 'round', mode: g.mode, phase: g.phase, timeLeft: Math.max(0, Math.round(g.phaseEnds - t)), ...(g.mode === 'bomb' || g.mode === 'sabotage' ? { round: g.round, attackers: g.attackers, wins: { ...g.teamScore }, bomb: g.bomb ? { site: g.bomb.site, x: g.bomb.x, y: g.bomb.y, z: g.bomb.z } : null } : { wave: g.wave, remaining: g.remaining }) });       // [sabotage]
     if (api.scoreView) send(p, { t: 'score', ...api.scoreView(room) });
     if (room.paused) send(p, pauseMsg(room));
     logAs(acct, 'live_watch', room, { mode: room.mode, map: room.map });
@@ -139,7 +139,7 @@ module.exports = function createLive(api) {
     all(room, { t: 'adm', op: 'pause', on: 0, ms: d });
     if (!room.match) return null;
     sendScore(room);
-    if (room.mode === 'bomb' || room.mode === 'zombie') sendRound(room);
+    if (room.mode === 'bomb' || room.mode === 'sabotage' || room.mode === 'zombie') sendRound(room);       // [sabotage]
     const Z = zone(), z = room.match.zone;
     if (Z && z && z.plan) { for (const q of room.players.values()) if (z.hello.has(q.id)) Z.onAction(q, room, 'zone_setup', null); const w = watchers(room); if (w) for (const q of w.values()) Z.onAction(q, room, 'zone_setup', null); }       // the ring timeline again, from the shifted start
     return null;
@@ -229,7 +229,7 @@ module.exports = function createLive(api) {
         if (q.status === 'alive') { q.status = 'dead'; q.hp = 0; q.respawnAt = 0; all(room, { t: 'death', id: q.id, by: null, weapon: null, head: false, assists: [] }); }
         note(q, 'spec');
         sendScore(room);
-        if (room.mode === 'bomb' && api.checkBomb) api.checkBomb(room);
+        if ((room.mode === 'bomb' || room.mode === 'sabotage') && api.checkBomb) api.checkBomb(room);       // [sabotage]
         return { ok: 1 };
       }
       case 'team': {
@@ -240,7 +240,7 @@ module.exports = function createLive(api) {
         if (g && q.status === 'alive') respawn(room, q);
         note(q, 'team', { team: want });
         sendRoom(room); if (g) sendScore(room);
-        if (g && room.mode === 'bomb' && api.checkBomb) api.checkBomb(room);
+        if (g && (room.mode === 'bomb' || room.mode === 'sabotage') && api.checkBomb) api.checkBomb(room);       // [sabotage]
         return { ok: 1, team: want };
       }
     }
@@ -306,14 +306,14 @@ module.exports = function createLive(api) {
     if (room.players.size >= capOf(room) && !bots) return { ok: false, why: 'full' };
     if (humans >= capOf(room)) return { ok: false, why: 'full' };
     if (room.flow) return { ok: true, note: 'vote' };
-    if (room.match && room.mode === 'bomb') return { ok: true, note: 'next_round' };
+    if (room.match && (room.mode === 'bomb' || room.mode === 'sabotage')) return { ok: true, note: 'next_round' };       // [sabotage]
     if (room.match && room.mode === 'zombie' && room.match.phase === 'live') return { ok: true, note: 'next_wave' };
     return { ok: true, note: room.match ? 'in_progress' : 'lobby' };
   }
   function info(room) {
     const A = accounts(), g = room.match, t = now();
     const pl = [...room.players.values()].map(q => ({ id: q.id, name: q.name, ...(q.acct ? { acct: q.acct } : null), ...(!q.acct && q.gh ? { gh: q.gh } : null), ...(q.bot ? { bot: 1 } : null), team: q.team || null, status: q.status, kills: q.kills | 0, deaths: q.deaths | 0, ...(q.frozen ? { frozen: 1 } : null), ...(q.muted ? { muted: 1 } : null), ...(q.spec ? { spec: 1 } : null), ...(q.acct && A && A.isOwner && A.isOwner(q.acct) ? { owner: 1 } : null), ...(q.id === room.hostId ? { host: 1 } : null) }));
-    const left = g ? Math.max(0, Math.round(((room.mode === 'bomb' || room.mode === 'zombie') ? g.phaseEnds : g.endsAt) - (room.paused ? room.paused.at : t))) : 0;
+    const left = g ? Math.max(0, Math.round(((room.mode === 'bomb' || room.mode === 'sabotage' || room.mode === 'zombie') ? g.phaseEnds : g.endsAt) - (room.paused ? room.paused.at : t))) : 0;       // [sabotage]
     return { pl, max: capOf(room), watchers: room.watchers ? room.watchers.size : 0, paused: room.paused ? { reason: room.paused.reason, at: room.paused.at } : null, join: joinable(room), teams: g && g.teamScore ? { ...g.teamScore } : null, left: Number.isFinite(left) ? left : 0, flow: room.flow ? room.flow.phase : null, big: bigZone(room) ? 1 : 0 };
   }
   return { watch, unwatch, fromWatcher, mirror, mirrorStates, mirrorZombies, onEnd, paused, drop, dropBinary, command, info, isWatcher: p => !!p.watch, get watching() { return watcherOf.size; } };

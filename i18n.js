@@ -1,5 +1,5 @@
 /* FRONT ZÉRO - traductions. Chaque ligne : clé: [fr, en, es, de, pt, it]. */
-import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.8';
+import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.9';
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const FALLBACK_LANG = 'fr';
 
@@ -223,6 +223,7 @@ const TABLE = {
   'mode.teams': ['Équipes', 'Teams', 'Equipos', 'Teams', 'Equipas', 'Squadre'],
   'mode.domination': ['Domination', 'Domination', 'Dominación', 'Herrschaft', 'Dominação', 'Dominio'],
   'mode.bomb': ['Bombe', 'Bomb', 'Bomba', 'Bombe', 'Bomba', 'Bomba'],
+  'mode.sabotage': ['Sabotage', 'Sabotage', 'Sabotaje', 'Sabotage', 'Sabotagem', 'Sabotaggio'],       // [sabotage]
   'mode.zombies': ['Zombies', 'Zombies', 'Zombis', 'Zombies', 'Zombies', 'Zombie'],
   'mode.zone': ['Zone', 'Zone', 'Zona', 'Zone', 'Zona', 'Zona'],
   'mode.zone2': ['Zone Duo', 'Zone Duos', 'Zona Dúos', 'Zone Duo', 'Zona Duplas', 'Zona Coppie'],       /* Zone en équipes (zone-squads.js) */

@@ -88,6 +88,9 @@ const MODE_RULES = {
   ffa: { limit: 60, time: 960000 }, tdm: { limit: 150, time: 1200000 }, dom: { limit: 400, time: 1200000 },       // [bots] matches about twice as long (player, 29/11); modes.js ONLINE_LIMIT shows the same numbers
 };
 const BOMB = { freeze: 5000, round: 100000, fuse: 40000, plant: 3000, defuse: 5000, gap: 5000, win: 9, half: 8, defuseR: 3.5 };       // [bots] first to 9, sides swap after 8 (was 5 / 4)
+// [sabotage] SABOTAGE plays Bombe's rounds with its own numbers (sabotage-referee.js RULES) plus a solde, purchases and kits
+const BOMBISH = new Set(['bomb', 'sabotage']);
+const RB = m => (m && m.mode === 'sabotage' && Sab ? Sab.RULES : BOMB);
 const ZOMBIE = { waves: 10, gap: 12000, first: 5000, bleed: 30000, revive: 3000, reviveR: 3, maxHit: 50 };
 const DOM = { capture: 8000, radius: 6 };
 const RESPAWN_MS = 3000, MAX_SPEED = 25, MAX_RAY = 185, CREDIT_TTL = 1500, ASSIST_MS = 10000;
@@ -295,7 +298,7 @@ function sendRoom(room) {
   if (room.watchers && room.watchers.size) for (const w of room.watchers.values()) send(w, { t: 'room', ...view, you: w.id, watch: 1 });
 }
 function timeLeft(m) {
-  if (m.mode === 'bomb' || m.mode === 'zombie') return Math.max(0, Math.round(m.phaseEnds - Date.now()));
+  if (BOMBISH.has(m.mode) || m.mode === 'zombie') return Math.max(0, Math.round(m.phaseEnds - Date.now()));       // [sabotage]
   return Math.max(0, Math.round(m.endsAt - Date.now()));
 }
 function scoreView(room) {
@@ -311,8 +314,9 @@ const sendScore = room => all(room, { t: 'score', ...scoreView(room) });
 function roundView(room, extra) {
   const m = room.match;
   const v = { mode: m.mode, phase: m.phase, timeLeft: timeLeft(m) };
-  if (m.mode === 'bomb') {
+  if (BOMBISH.has(m.mode)) {       // [sabotage]
     Object.assign(v, { round: m.round, attackers: m.attackers, defenders: other(m.attackers), wins: { ...m.teamScore }, bomb: m.bomb ? { site: m.bomb.site, x: m.bomb.x, y: m.bomb.y, z: m.bomb.z } : null });
+    if (m.mode === 'sabotage' && Sab) Object.assign(v, Sab.roundExtra(room));       // [sabotage] buy window left, rounds to win, half
   } else if (m.mode === 'zombie') {
     Object.assign(v, { wave: m.wave, totalWaves: ZOMBIE.waves, remaining: m.remaining });
   }
@@ -353,6 +357,7 @@ function resetLife(p) {
   p.inv = null; p.life = (p.life | 0) + 1;      // what this life carries (reported by loot-aware clients, then kept by the server); null = older client
   p.gx = null; p.maxArmor = c.armor;            // equipment of this life (gear-referee.js); the client announces its loadout after each spawn
   p.sgUntil = 0;                                // spawn protection (spawn-guard.js): only a respawn starts it, never a match start or a revive
+  if (Sab && p.room && p.room.mode === 'sabotage') Sab.life(p);       // [sabotage] same base health for all, armour only from buying (no class perk)
 }
 function respawn(room, p, extra) {
   resetLife(p);
@@ -390,7 +395,8 @@ function killPlayer(room, victim, killer, weapon, head) {
   all(room, { t: 'death', id: victim.id, by: self ? null : killer.id, weapon, head: !!head, assists });
   dropLoot(room, victim); gearDeath(room, victim);
   if (m.mode === 'zone') { victim.respawnAt = 0; sendScore(room); if (Zone) Zone.onKilled(room, victim); return; }      // no respawn: the referee keeps the placement
-  if (m.mode === 'bomb') { clearActs(m, victim); sendScore(room); checkBombElimination(room); return; }
+  if (m.mode === 'sabotage' && Sab) Sab.killed(room, victim, killer, self);       // [sabotage] +250 to the killer, the dead soldier's kit is lost
+  if (BOMBISH.has(m.mode)) { clearActs(m, victim); sendScore(room); checkBombElimination(room); return; }       // [sabotage]
   victim.respawnAt = now + T(Front ? Front.respawnMs(room, RESPAWN_MS) : RESPAWN_MS);       // faster reinforcements on a front objective with that rule (front-war.js)
   if (m.mode === 'tdm' && !self) m.teamScore[killer.team]++;
   sendScore(room);
@@ -405,7 +411,8 @@ function killPlayer(room, victim, killer, weapon, head) {
 const LOOT = { ttl: 30000, cap: 24, takeR: 4.5, takeY: 3.2 };
 const SIDEARMS = new Set(['p9', 'hp', 'rev', 'mp', 'knife']);
 const slotOf = id => (WEAPONS[id].kind === 'thrown' ? 2 : SIDEARMS.has(id) ? 1 : 0);
-const lootView = (d, now) => ({ id: d.id, k: d.k, w: d.w, a: d.a, r: d.r, x: d.x, y: d.y, z: d.z, ttl: Math.max(0, d.exp - now), ...(d.att && d.att.length ? { att: d.att } : null), ...(d.fin ? { fin: d.fin } : null) });
+const slotIn = (sab, id) => (sab && id === 'knife' ? 3 : slotOf(id));       // [sabotage] the knife is carried on top of the sidearm
+const lootView = (d, now) => ({ id: d.id, k: d.k, w: d.w, a: d.a, r: d.r, x: d.x, y: d.y, z: d.z, ttl: Math.max(0, d.exp - now), ...(d.att && d.att.length ? { att: d.att } : null), ...(d.fin ? { fin: d.fin } : null), ...(d.tm ? { tm: d.tm } : null) });       // [sabotage] tm: only that team may take it
 const lootLeft = e => e.a + Math.max(e.r, 0);
 function carried(p, id) {
   if (!p.inv) return null;
@@ -418,6 +425,7 @@ function addDrops(room, list, x, y, z) {
   const now = Date.now(), items = [], gone = [];
   for (const o of list) {
     const d = { id: ++m.lootId, k: o.k, w: o.w, a: o.a, r: o.r, x: r2(x), y: r2(y), z: r2(z), exp: now + T(LOOT.ttl), att: o.att || null, fin: finOk(o.fin) || (o.w === 'knife' && melOk(o.fin)) ? o.fin : null };       // [armes-1p] a knife keeps its melee cosmetic on the ground
+    if (o.tm === 'A' || o.tm === 'B') d.tm = o.tm;       // [sabotage] a weapon left for a teammate
     m.drops.set(d.id, d); items.push(lootView(d, now));
   }
   while (m.drops.size > LOOT.cap) { const id = m.drops.keys().next().value; m.drops.delete(id); gone.push(id); }      // oldest first
@@ -425,6 +433,7 @@ function addDrops(room, list, x, y, z) {
   all(room, { t: 'loot', op: 'add', items: items.filter(i => m.drops.has(i.id)) });
 }
 function dropLoot(room, v) {
+  if (Sab && room.mode === 'sabotage' && room.match) return Sab.dropDeath(room, v);       // [sabotage] only the main weapon falls, for the dead soldier's team
   const inv = v.inv;
   v.inv = null;
   if (!inv || !v.hasPos || !room.match || room.mode === 'zombie') return;
@@ -454,8 +463,9 @@ function tickLoot(room, now) {
 function onInv(p, m) {
   const room = p.room;
   if (!room || !room.match || room.mode === 'zombie' || p.status !== 'alive' || m.l !== p.life) return;      // a report from a previous life is stale, not abuse
-  if (!Array.isArray(m.w) || m.w.length < 1 || m.w.length > 2) return strike(p, 'bad_inv');
-  const list = [];
+  const sab = !!Sab && room.mode === 'sabotage';       // [sabotage] main weapon, sidearm and knife; only what the kit owns is kept
+  if (!Array.isArray(m.w) || m.w.length < 1 || m.w.length > (sab ? 3 : 2)) return strike(p, 'bad_inv');
+  let list = [];
   for (const e of m.w) {
     const w = isObj(e) && typeof e.id === 'string' && Object.hasOwn(WEAPONS, e.id) ? WEAPONS[e.id] : null;
     if (!w || w.kind === 'thrown' || !Number.isInteger(e.a) || !Number.isInteger(e.r) || e.a < 0) return strike(p, 'bad_inv');
@@ -463,7 +473,7 @@ function onInv(p, m) {
     const held = p.inv && p.inv.w.find(q => q.id === e.id), att = held ? held.att || [] : attClean(e.id, e.att);
     if (!att || e.a > attMag(w, att)) return strike(p, 'bad_inv');
     if (w.reserve === undefined ? e.r !== -1 : e.r < 0 || e.r > w.reserve) return strike(p, 'bad_inv');
-    if (list.some(q => slotOf(q.id) === slotOf(e.id))) return strike(p, 'bad_inv');
+    if (list.some(q => slotIn(sab, q.id) === slotIn(sab, e.id))) return strike(p, 'bad_inv');       // [sabotage] slotIn
     list.push({ id: e.id, a: e.a, r: e.r, att });
   }
   let g = null;
@@ -472,6 +482,7 @@ function onInv(p, m) {
     if (!w || w.kind !== 'thrown' || !Number.isInteger(m.g.n) || m.g.n < 0 || m.g.n > w.life) return strike(p, 'bad_inv');
     g = { id: m.g.id, a: m.g.n, r: 0 };
   }
+  if (sab) { list = Sab.filterInv(p, list); g = Sab.filterFrag(p, g); }       // [sabotage] a weapon not owned is refused, never added
   if (!p.inv) { p.inv = { w: list, g }; return; }
   // After the first report of a life the server owns the contents: a report moves rounds between magazine and reserve, it never adds any.
   for (const e of list) {
@@ -492,6 +503,8 @@ function onTake(p, m) {
   const d = g.drops.get(m.id);
   if (!d || p.status !== 'alive' || !p.inv || !p.hasPos || !canFight(room)) return fail();
   if (Math.hypot(p.x - d.x, p.z - d.z) > LOOT.takeR || Math.abs(p.y - d.y) > LOOT.takeY) return fail();
+  const sab = !!Sab && room.mode === 'sabotage';       // [sabotage] a dropped weapon is for its team only, and becomes part of the kit
+  if (sab && !Sab.canTake(p, d)) return fail();
   const w = WEAPONS[d.w], gone = () => { g.drops.delete(d.id); all(room, { t: 'loot', op: 'del', ids: [d.id] }); };
   const left = () => { if (lootLeft(d) > 0) all(room, { t: 'loot', op: 'upd', id: d.id, a: d.a, r: d.r }); else gone(); };
   if (d.k === 'x') {       // equipment item (gear-referee.js keeps the counts)
@@ -517,12 +530,13 @@ function onTake(p, m) {
     return send(p, { t: 'loot', op: 'got', id: d.id, k: 'a', w: d.w, n });
   }
   if (mine) return fail();
-  const slot = slotOf(d.w), i = p.inv.w.findIndex(e => slotOf(e.id) === slot), out = i >= 0 ? p.inv.w[i] : null, item = { id: d.w, a: d.a, r: d.r, att: d.att || [] };
+  const slot = slotIn(sab, d.w), i = p.inv.w.findIndex(e => slotIn(sab, e.id) === slot), out = i >= 0 ? p.inv.w[i] : null, item = { id: d.w, a: d.a, r: d.r, att: d.att || [] };       // [sabotage] slotIn
   if (i >= 0) p.inv.w[i] = item; else p.inv.w.push(item);
   gone();
-  if (out && (WEAPONS[out.id].life === Infinity || lootLeft(out) > 0)) addDrops(room, [{ k: 'w', w: out.id, a: out.a, r: out.r, att: out.att, fin: p.fin && (out.id === 'knife' && p.fin.mel ? p.fin.mel : p.fin[out.id]) }], p.x, p.y, p.z);
+  if (out && (WEAPONS[out.id].life === Infinity || lootLeft(out) > 0)) addDrops(room, [{ k: 'w', w: out.id, a: out.a, r: out.r, att: out.att, fin: p.fin && (out.id === 'knife' && p.fin.mel ? p.fin.mel : p.fin[out.id]), ...(sab ? { tm: p.team } : null) }], p.x, p.y, p.z);
   send(p, { t: 'loot', op: 'got', id: d.id, k: 'w', w: d.w, a: d.a, r: d.r, ...(d.att && d.att.length ? { att: d.att } : null) });
   publishAtt(p, room);
+  if (sab) Sab.took(room, p, d.w);       // [sabotage]
 }
 /* Weapon finishes: purely visual. Unknown ids are ignored (never a strike), so a newer client's catalogue cannot get anyone kicked. Ownership lives in the player's save.
    Only clients that sent 'fin' once receive it; the public rc4 client never does. Must stay in sync with FINISHES in cosmetics.js (a test compares them). */
@@ -741,12 +755,13 @@ function startMatch(room) {
   room.state = 'playing';
   if (MODE_RULES[m.mode]) m.endsAt = now + T(MODE_RULES[m.mode].time);
   if (m.mode === 'dom') m.points = room.domPoints ? buildPoints(room.domPoints) : null;
-  if (m.mode === 'bomb') { m.round = 0; m.attackers = 'A'; m.bomb = null; m.plantAct = null; m.defuseAct = null; }
+  if (BOMBISH.has(m.mode)) { m.round = 0; m.attackers = 'A'; m.bomb = null; m.plantAct = null; m.defuseAct = null; }       // [sabotage] BOMBISH
+  if (m.mode === 'sabotage' && Sab) Sab.matchStart(room);       // [sabotage] solde 800 for everyone, free kits
   if (m.mode === 'zombie') { m.wave = 0; m.remaining = 0; m.seen = new Set(); m.phase = 'intermission'; m.phaseEnds = now + T(ZOMBIE.first); }
   if (m.mode === 'zone' && Zone) Zone.start(room);
   const view = roomView(room);
   for (const q of room.players.values()) send(q, { t: 'start', ...view, you: q.id, hp: q.hp, armor: q.armor, life: q.life });
-  if (m.mode === 'bomb') beginBombRound(room);
+  if (BOMBISH.has(m.mode)) beginBombRound(room);       // [sabotage] BOMBISH
   else if (m.mode === 'zombie') sendRound(room);
   sendScore(room);
   if (Front) Front.onStart(room);       // living front: this map's special rule and war damage, to the clients that know the front (front-war.js)
@@ -816,11 +831,15 @@ function clearActs(m, p) {
   if (m.defuseAct && (!p || m.defuseAct.by === p.id)) m.defuseAct = null;
 }
 function beginBombRound(room) {
-  const m = room.match;
+  const m = room.match, B = RB(m);       // [sabotage] RB: SABOTAGE's own numbers
   m.round++;
-  if (m.round === BOMB.half + 1) { m.attackers = other(m.attackers); notify(room, 'side_swap', { attackers: m.attackers }); }
-  m.phase = 'freeze'; m.phaseEnds = Date.now() + T(BOMB.freeze); m.bomb = null; clearActs(m); clearLoot(room); resetProps(room); if (m.gx) m.gx.clear(); if (m.bk) m.bk.reset();
+  const swapped = m.round === B.half + 1;
+  if (swapped) { m.attackers = other(m.attackers); notify(room, 'side_swap', { attackers: m.attackers }); }
+  m.phase = 'freeze'; m.phaseEnds = Date.now() + T(B.freeze); m.bomb = null; clearActs(m); clearLoot(room); resetProps(room); if (m.gx) m.gx.clear(); if (m.bk) m.bk.reset();
+  const sab = m.mode === 'sabotage' && !!Sab;
+  if (sab) Sab.roundStart(room, swapped);       // [sabotage] kits kept by survivors, lost by the dead, everything reset at the swap; told before the respawns
   for (const q of room.players.values()) if (q.team && !q.spec) respawn(room, q, { round: m.round });       // q.spec: moved to the spectators by an admin
+  if (sab) Sab.roundReady(room);       // [sabotage] the bots buy, every client learns what they carry
   sendRound(room);
 }
 function endBombRound(room, winner, reason) {
@@ -828,15 +847,16 @@ function endBombRound(room, winner, reason) {
   if (!m || m.phase === 'intermission') return;
   clearActs(m);
   m.teamScore[winner]++;
-  m.phase = 'intermission'; m.phaseEnds = Date.now() + T(BOMB.gap);
+  m.phase = 'intermission'; m.phaseEnds = Date.now() + T(RB(m).gap);       // [sabotage] RB
+  if (m.mode === 'sabotage' && Sab) Sab.roundEnd(room, winner, reason);       // [sabotage] round pay, loss streaks, survivors' kits, end-of-round line
   sendRound(room, { winner, reason });
   sendScore(room);
-  if (m.teamScore[winner] >= BOMB.win) endMatch(room, winner, 'rounds');
+  if (m.teamScore[winner] >= RB(m).win) endMatch(room, winner, 'rounds');
 }
 function aliveOn(room, t) { let n = 0; for (const q of room.players.values()) if (q.team === t && q.status === 'alive') n++; return n; }
 function checkBombElimination(room) {
   const m = room.match;
-  if (!m || m.mode !== 'bomb' || m.phase === 'intermission') return;
+  if (!m || !BOMBISH.has(m.mode) || m.phase === 'intermission') return;       // [sabotage]
   const d = other(m.attackers);
   if (aliveOn(room, d) === 0) return endBombRound(room, m.attackers, 'elimination');
   if (!m.bomb && aliveOn(room, m.attackers) === 0) endBombRound(room, d, 'elimination');
@@ -849,24 +869,26 @@ function tickBomb(room) {
       m.plantAct = null; notify(room, 'plant_cancel', { by: q ? q.id : null });
     } else if (now >= m.plantAct.ends) {
       m.bomb = { site: m.plantAct.site, x: r2(q.x), y: r2(q.y), z: r2(q.z), by: q.id };
-      m.plantAct = null; m.phase = 'planted'; m.phaseEnds = now + T(BOMB.fuse);
+      m.plantAct = null; m.phase = 'planted'; m.phaseEnds = now + T(RB(m).fuse);       // [sabotage] RB
       q.score += 150;
-      notify(room, 'bomb_planted', { by: q.id, site: m.bomb.site, x: m.bomb.x, y: m.bomb.y, z: m.bomb.z, fuse: T(BOMB.fuse) });
+      if (m.mode === 'sabotage' && Sab) Sab.planted(room, q);       // [sabotage] +300 to the planter
+      notify(room, 'bomb_planted', { by: q.id, site: m.bomb.site, x: m.bomb.x, y: m.bomb.y, z: m.bomb.z, fuse: T(RB(m).fuse) });
       sendRound(room); sendScore(room);
     }
   }
   if (m.defuseAct) {
     const q = room.players.get(m.defuseAct.by);
-    if (!q || q.status !== 'alive' || !m.bomb || dist2d(q, m.bomb) > BOMB.defuseR) {
+    if (!q || q.status !== 'alive' || !m.bomb || dist2d(q, m.bomb) > RB(m).defuseR) {
       m.defuseAct = null; notify(room, 'defuse_cancel', { by: q ? q.id : null });
     } else if (now >= m.defuseAct.ends) {
       q.score += 150; m.defuseAct = null;
+      if (m.mode === 'sabotage' && Sab) Sab.defused(room, q);       // [sabotage] +300 to the defuser
       notify(room, 'bomb_defused', { by: q.id });
       return endBombRound(room, other(m.attackers), 'defused');
     }
   }
   if (now < m.phaseEnds) return;
-  if (m.phase === 'freeze') { m.phase = 'live'; m.phaseEnds = now + T(BOMB.round); sendRound(room); }
+  if (m.phase === 'freeze') { m.phase = 'live'; m.phaseEnds = now + T(RB(m).round); if (m.mode === 'sabotage' && Sab) Sab.live(room); sendRound(room); }       // [sabotage] RB; where each soldier starts (buying in the spawn area)
   else if (m.phase === 'live') endBombRound(room, other(m.attackers), 'time');
   else if (m.phase === 'planted') { notify(room, 'bomb_exploded', { site: m.bomb.site }); endBombRound(room, m.attackers, 'detonated'); }
   else if (m.phase === 'intermission') beginBombRound(room);
@@ -929,6 +951,12 @@ try {
   Zone = require('../zone-referee.js')({ all, send, WEAPONS, CLASSES, T, applyDamage, killPlayer, addDrops, endMatch, strike, r2, num, isObj, canFight, sendScore, scale: SCALE, pseudoTaken });
   MODES.add('zone');
 } catch (e) { console.warn('zone mode unavailable:', e.message); }
+/* [sabotage] SABOTAGE (sabotage-referee.js + sabotage-rules.js at the root): Bombe's rounds with a solde, purchases and kits. Without them: no such mode. */
+let Sab = null;
+try {
+  Sab = require('../sabotage-referee.js')({ send, all, WEAPONS, addDrops, T });
+  MODES.add('sabotage'); TEAM_MODES.add('sabotage');
+} catch (e) { Sab = null; console.warn('sabotage mode unavailable:', e.message); }
 /** Zone Duo / Trio / Quatuor arrive as 'zone2'..'zone4' (data.js MODES): the room plays 'zone' with room.sq = 2..4 (squad-referee.js, loaded by zone-referee.js). */
 const sqMode = v => { const x = typeof v === 'string' && Zone && Zone.squads ? /^zone([234])$/.exec(v) : null; return x ? { sq: +x[1] } : null; };
 const isNpc = (room, id) => (room.mode === 'zombie' && /^z\d{1,9}$/.test(id)) || (room.mode === 'zone' && !!Zone && Zone.isBotId(id));
@@ -951,7 +979,7 @@ function tickRoom(room, now, dt) {
     }
   }
   if (m.mode === 'dom') tickDom(room, dt);
-  else if (m.mode === 'bomb') tickBomb(room);
+  else if (BOMBISH.has(m.mode)) tickBomb(room);       // [sabotage]
   else if (m.mode === 'zombie') tickZombie(room);
   else if (m.mode === 'zone' && Zone) Zone.tick(room, now);
   if (!room.match) return;
@@ -1002,12 +1030,13 @@ function addToRoom(p, room, name) {
   normalizeTeams(room);
   if (room.match) {
     if (TEAM_MODES.has(room.mode)) p.team = room.fx && (p.fxSide === 'A' || p.fxSide === 'B') ? p.fxSide : smaller(room);       // [front-direct] a front match: the player's side is its team (front-war.js joinErr)
+    if (room.mode === 'sabotage' && Sab) Sab.joined(room, p);       // [sabotage] a late joiner: starting solde, free kit, plays from the next round
     resetLife(p);
-    if (room.mode === 'bomb' || room.mode === 'zone' || (room.mode === 'zombie' && room.match.phase === 'live')) { p.status = 'dead'; p.hp = 0; }
+    if (BOMBISH.has(room.mode) || room.mode === 'zone' || (room.mode === 'zombie' && room.match.phase === 'live')) { p.status = 'dead'; p.hp = 0; }       // [sabotage] BOMBISH
     sendRoom(room);
     send(p, { t: 'start', ...roomView(room), you: p.id, hp: p.hp, armor: p.armor, late: true, life: p.life });
     if (room.match.drops && room.match.drops.size) { const now = Date.now(); send(p, { t: 'loot', op: 'sync', items: [...room.match.drops.values()].map(d => lootView(d, now)) }); }
-    if (room.mode === 'bomb' || room.mode === 'zombie') send(p, { t: 'round', ...roundView(room) });
+    if (BOMBISH.has(room.mode) || room.mode === 'zombie') send(p, { t: 'round', ...roundView(room) });       // [sabotage]
     sendScore(room);
     if (room.paused) send(p, { t: 'adm', op: 'pause', on: 1, reason: room.paused.reason || '', at: room.paused.at });       // [admin-live] a late joiner of a paused match
   } else sendRoom(room);
@@ -1137,7 +1166,7 @@ function onState(p, m) {
 function canFight(room) {
   const m = room.match;
   if (!m) return false;
-  if (m.mode === 'bomb') return m.phase === 'live' || m.phase === 'planted';
+  if (BOMBISH.has(m.mode)) return m.phase === 'live' || m.phase === 'planted';       // [sabotage]
   return m.phase === 'live';
 }
 function onShot(p, m) {
@@ -1148,6 +1177,7 @@ function onShot(p, m) {
   if (p.down && Zone && Zone.downed && Zone.downed(p)) return reject(p, 'downed');       // Zone in squads: a downed soldier cannot shoot
   const w = WEAPONS[m.weapon];
   if (!w || w.gx) return strike(p, 'bad_weapon');       // equipment charges never go through 'shot': the referee opens their blast itself
+  if (room.mode === 'sabotage' && Sab && !Sab.mayFire(p, m.weapon)) return reject(p, 'not_owned');       // [sabotage] only what was bought (or picked up from a teammate)
   for (const k of ['ox', 'oy', 'oz']) if (!num(m[k], -6000, 6000)) return strike(p, 'bad_shot');
   for (const k of ['dx', 'dy', 'dz']) if (!num(m[k], -1.5, 1.5)) return strike(p, 'bad_shot');
   const len = Math.hypot(m.dx, m.dy, m.dz);
@@ -1281,7 +1311,8 @@ function onHit(p, m) {
   const perPellet = w.kind === 'melee' ? w.dmg * w.maxMul : w.dmg * falloff * (m.head ? w.hs : 1);      // a knife doubles from behind
   const pellets = Math.min(credit.n, Math.max(1, Math.ceil(m.damage / perPellet - 1e-6)));
   credit.n -= pellets;
-  const amount = Math.min(m.damage, perPellet * pellets);
+  let amount = Math.min(m.damage, perPellet * pellets);
+  if (target && room.mode === 'sabotage' && Sab) amount = Sab.helmet(target, amount, w, m.head);       // [sabotage] a helmet halves the headshot bonus
   if (zombie) {
     if (room.mode === 'zone') { Zone.botHit(room, m.target, p, amount, m.head, m.weapon); return; }
     const host = room.players.get(room.hostId);
@@ -1357,34 +1388,39 @@ function onAction(p, msg) {
       if (!isObj(d)) return strike(p, 'bad_sites');
       const A = cleanPoint(d.A, 5), B = cleanPoint(d.B, 5);
       if (!A || !B) return strike(p, 'bad_sites');
-      if (m && m.mode === 'bomb' && room.sites) return reject(p, 'sites_locked');
+      if (m && BOMBISH.has(m.mode) && room.sites) return reject(p, 'sites_locked');       // [sabotage]
       room.sites = { A, B };
       return sendRoom(room);
     }
     case 'plant_start': {
-      if (!m || m.mode !== 'bomb') return reject(p, 'wrong_mode');
+      if (!m || !BOMBISH.has(m.mode)) return reject(p, 'wrong_mode');       // [sabotage]
       if (!isObj(d) || (d.site !== 'A' && d.site !== 'B')) return strike(p, 'bad_site');
       if (!room.sites) return reject(p, 'sites_missing');
       if (m.phase !== 'live' || p.status !== 'alive' || p.team !== m.attackers) return reject(p, 'cannot_plant');
       if (m.plantAct) return reject(p, 'plant_in_progress');
       if (!p.hasPos || dist2d(p, room.sites[d.site]) > room.sites[d.site].r) return reject(p, 'not_at_site');
-      m.plantAct = { by: p.id, site: d.site, ends: Date.now() + T(BOMB.plant) }; if (p.sgUntil) guardEnd(room, p, 'plant');
-      return notify(room, 'plant_start', { by: p.id, site: d.site, duration: T(BOMB.plant) });
+      m.plantAct = { by: p.id, site: d.site, ends: Date.now() + T(RB(m).plant) }; if (p.sgUntil) guardEnd(room, p, 'plant');       // [sabotage] RB
+      return notify(room, 'plant_start', { by: p.id, site: d.site, duration: T(RB(m).plant) });
     }
     case 'plant_cancel':
       if (m && m.plantAct && m.plantAct.by === p.id) { m.plantAct = null; notify(room, 'plant_cancel', { by: p.id }); }
       return;
     case 'defuse_start': {
-      if (!m || m.mode !== 'bomb') return reject(p, 'wrong_mode');
+      if (!m || !BOMBISH.has(m.mode)) return reject(p, 'wrong_mode');       // [sabotage] BOMBISH, RB
       if (m.phase !== 'planted' || p.status !== 'alive' || p.team === m.attackers) return reject(p, 'cannot_defuse');
       if (m.defuseAct) return reject(p, 'defuse_in_progress');
-      if (!p.hasPos || dist2d(p, m.bomb) > BOMB.defuseR) return reject(p, 'not_at_bomb');
-      m.defuseAct = { by: p.id, ends: Date.now() + T(BOMB.defuse) }; if (p.sgUntil) guardEnd(room, p, 'defuse');
-      return notify(room, 'defuse_start', { by: p.id, duration: T(BOMB.defuse) });
+      if (!p.hasPos || dist2d(p, m.bomb) > RB(m).defuseR) return reject(p, 'not_at_bomb');
+      m.defuseAct = { by: p.id, ends: Date.now() + T(RB(m).defuse) }; if (p.sgUntil) guardEnd(room, p, 'defuse');
+      return notify(room, 'defuse_start', { by: p.id, duration: T(RB(m).defuse) });
     }
     case 'defuse_cancel':
       if (m && m.defuseAct && m.defuseAct.by === p.id) { m.defuseAct = null; notify(room, 'defuse_cancel', { by: p.id }); }
       return;
+    case 'sab_buy': case 'sab_req': {       // [sabotage] a purchase, or the solde and kit after the map load
+      if (!m || m.mode !== 'sabotage' || !Sab) return reject(p, 'wrong_mode');
+      if (Sab.onAction(room, p, type, d) === 'bad') return strike(p, 'bad_buy');
+      return;
+    }
     case 'z_sync': {
       if (!hostOnly()) return;
       if (!m || m.mode !== 'zombie') return reject(p, 'wrong_mode');
@@ -1465,6 +1501,7 @@ function makeGear(room) {
     refill(p) { if (p.inv) for (const e of p.inv.w) { const w = WEAPONS[e.id]; if (w.reserve !== undefined) e.r = w.reserve; } },
     placeCheck(p, m, it, now) { const b = room.match && room.match.bk; return b ? b.placeCheck(p, m, it, now) : 'off'; },       // breaching charge (breach-referee.js)
     detonated(o, now) { const b = room.match && room.match.bk; if (b) b.detonated(o, now); },
+    loadout(p) { return Sab && room.mode === 'sabotage' ? Sab.gearLoad(p) : null; },       // [sabotage] the slots of a life come from the kit
   });
 }
 /* ---------- breachable walls (breach-referee.js + map-breach-data.js at the root, like the gear referee). Without them: no breach, as before.
@@ -1484,7 +1521,7 @@ function onGear(p, m) { const g = p.room && p.room.match && p.room.match.gx; if 
 function gearDeath(room, v) {
   const g = room.match && room.match.gx; if (!g) return;
   const left = g.onDeath(v);
-  if (left && left.length && v.hasPos && room.mode !== 'zombie') addDrops(room, left.map(e => ({ k: 'x', w: e.id, a: e.n, r: 0 })), v.x, v.y, v.z);
+  if (left && left.length && v.hasPos && room.mode !== 'zombie' && room.mode !== 'sabotage') addDrops(room, left.map(e => ({ k: 'x', w: e.id, a: e.n, r: 0 })), v.x, v.y, v.z);       // [sabotage] there only the main weapon falls
 }
 
 /* ---------- spawn protection (spawn-guard.js at the root, like the gear referee). Without the file the server runs as before. ----------
@@ -1570,7 +1607,7 @@ function leaveRoom(p) {
   if (room.players.size === 0) { if (Live) Live.onEnd(room, 'closed'); room.match = null; rooms.delete(room.code); return; }
   const m = room.match;
   if (m && m.gx) m.gx.onLeave(p);
-  if (m && m.mode === 'bomb') {
+  if (m && BOMBISH.has(m.mode)) {       // [sabotage]
     if (m.plantAct && m.plantAct.by === p.id) { m.plantAct = null; notify(room, 'plant_cancel', { by: p.id }); }
     if (m.defuseAct && m.defuseAct.by === p.id) { m.defuseAct = null; notify(room, 'defuse_cancel', { by: p.id }); }
   }
@@ -1584,7 +1621,7 @@ function leaveRoom(p) {
   if (m) {
     if (m.mode === 'ffa' && room.players.size < 2) endMatch(room, room.players.keys().next().value, 'forfeit');
     else if (TEAM_MODES.has(m.mode) && (teamCount(room, 'A') === 0 || teamCount(room, 'B') === 0)) endMatch(room, teamCount(room, 'A') ? 'A' : 'B', 'forfeit');
-    else if (m.mode === 'bomb') checkBombElimination(room);
+    else if (BOMBISH.has(m.mode)) checkBombElimination(room);       // [sabotage]
     else if (m.mode === 'zombie') checkWipe(room);
     else if (m.mode === 'zone' && Zone) Zone.onLeave(room, p);
   }
@@ -1649,7 +1686,7 @@ function onConnection(ws, ip) {
     if (Relay && p.dq && Relay.hold(p, m)) return;
     try { fn(p, m); } catch (e) { console.error('handler error', m.t, e); reject(p, 'server_error'); }
   });
-  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null), att2: 1, ...(Live ? { al: 1 } : null), ...(Maint ? Maint.welcome() : null) });       // att2: second wave of accessories; al: live admin control; mt / rel: maintenance state and release tag
+  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sab: Sab ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null), att2: 1, ...(Live ? { al: 1 } : null), ...(Maint ? Maint.welcome() : null) });       // att2: second wave of accessories; al: live admin control; mt / rel: maintenance state and release tag
 }
 
 setInterval(() => {

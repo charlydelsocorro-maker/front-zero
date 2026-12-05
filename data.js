@@ -1,7 +1,7 @@
 // FRONT ZÉRO — static game data shared by every module. Display names are French defaults; prefer i18n keys when they exist.
 // Every weapon is an original fictional design (archetypes only, no real brand or model name).
-import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.8';
-import './gear-data.js?v=rc10.8';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
+import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.9';
+import './gear-data.js?v=rc10.9';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
 //
 // Weapon fields
 //  slot   0 primary, 1 secondary, 2 gear (thrown, own key)
@@ -91,6 +91,8 @@ export const MODES=[
  {id:'tdm',teams:true,solo:true,online:true,name:'Équipes',desc:'Deux équipes. La première à 80 éliminations gagne.'},
  {id:'dom',teams:true,solo:true,online:true,name:'Domination',desc:'Capture et tiens trois zones pour marquer des points.'},
  {id:'bomb',teams:true,solo:true,online:true,name:'Bombe',desc:'Les attaquants posent la bombe, les défenseurs la désamorcent. Pas de réapparition pendant la manche.'},
+ // [sabotage] SABOTAGE: Bombe's rounds with a solde and a buy screen (sabotage-mode.js); online only (the server owns the solde)
+ {id:'sabotage',teams:true,solo:false,online:true,name:'Sabotage',desc:'Cinq contre cinq, en manches. Les Saboteurs posent une charge, la Garde l’empêche ou la désamorce. Une vie par manche, une solde pour acheter tes armes. Les bonus de classe ne comptent pas.'},
  {id:'zombie',teams:false,coop:true,solo:true,online:true,name:'Zombies',desc:'Survis à des vagues de plus en plus dures.'},
  {id:'zone',teams:false,solo:true,online:true,name:'Zone',desc:'Une arme de poing, des caisses à fouiller, une zone qui se referme. Le dernier en vie gagne.'},
  // Zone in squads (zone-squads.js): the engine and the server play them as 'zone' with a squad size; the id only names the choice

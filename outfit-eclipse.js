@@ -1,9 +1,9 @@
 // outfit-eclipse.js — FRONT ZÉRO: ÉCLIPSE, the first premium outfit set. Original design: crescent-visor helmet, canted octagonal filters, wrapped mantle, eclipse-disc insignia.
 // One geometry per LOD shared by the eight colourways; a colourway is a palette (one material, same shader program).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { REFIT, refitMesher, buildPart, finishFist, fistAsset, palmTrim, knuckleGuard, faceTo, mapAt, screw, stitchLine, webbingRow, buckleAt, carabiner, coilCable, railMount, buildGloveDetail, buildBootDetail, detailTexture, Mesher, BONE as B, SLOT as S, T, lerp, clamp, sstep, chaikin, wrapMap, domeMap, planeMap, ngon, crescent, torsoSkin, blend2, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, makeClothDef, clothSkin, outfitMaterial, attachInstance, fpArmsFor, beltRing } from './outfit-kit.js?v=rc10.8';
+import { REFIT, refitMesher, buildPart, finishFist, fistAsset, palmTrim, knuckleGuard, faceTo, mapAt, screw, stitchLine, webbingRow, buckleAt, carabiner, coilCable, railMount, buildGloveDetail, buildBootDetail, detailTexture, Mesher, BONE as B, SLOT as S, T, lerp, clamp, sstep, chaikin, wrapMap, domeMap, planeMap, ngon, crescent, torsoSkin, blend2, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, makeClothDef, clothSkin, outfitMaterial, attachInstance, fpArmsFor, beltRing } from './outfit-kit.js?v=rc10.9';
 
-export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc10.8';
+export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc10.9';
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- colourways

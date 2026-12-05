@@ -5,7 +5,7 @@
 // [en-ligne] 5/12: every match is online. JOUER (menu-flow.js) waits for the server as long as it takes (retries by itself), then quick play puts
 // the player straight into a match. The bots look like players: no « BOT » tag, no bot count, no « bots run by »; their lobby picture comes
 // from bot-names.js (lookOf), like a registered player's or a guest's.
-import './bot-names.js?v=rc10.8';
+import './bot-names.js?v=rc10.9';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {
   pubTitle: ['Salons publics', 'Public rooms', 'Salas públicas', 'Öffentliche Räume', 'Salas públicas', 'Stanze pubbliche'],
@@ -72,7 +72,7 @@ Object.assign(TX, {
   badLink: ['Ce lien d’invitation n’est pas valide (le code doit faire 6 lettres). Choisis un salon public ou entre un code.', 'This invite link is not valid (the code must be 6 letters). Pick a public room or enter a code.', 'Este enlace de invitación no es válido (el código debe tener 6 letras). Elige una sala pública o introduce un código.', 'Dieser Einladungslink ist ungültig (der Code hat 6 Buchstaben). Wähle einen öffentlichen Raum oder gib einen Code ein.', 'Esta ligação de convite não é válida (o código tem 6 letras). Escolhe uma sala pública ou introduz um código.', 'Questo link d’invito non è valido (il codice è di 6 lettere). Scegli una stanza pubblica o inserisci un codice.'],
   inviteGone: ['Le salon {code} n’existe plus : la partie est finie ou l’hôte est parti. Rejoins un salon public ou crée le tien.', 'Room {code} no longer exists: the match is over or the host left. Join a public room or create your own.', 'La sala {code} ya no existe: la partida terminó o el anfitrión se fue. Únete a una sala pública o crea la tuya.', 'Raum {code} gibt es nicht mehr: Das Spiel ist vorbei oder der Host ist gegangen. Tritt einem öffentlichen Raum bei oder erstelle deinen eigenen.', 'A sala {code} já não existe: a partida acabou ou o anfitrião saiu. Entra numa sala pública ou cria a tua.', 'La stanza {code} non esiste più: la partita è finita o l’host è uscito. Entra in una stanza pubblica o creane una tua.'],
 });
-const BOT_SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8 }, BOT_MODES = Object.keys(BOT_SIZE);       // default target size per mode (same table in net-bots.js)
+const BOT_SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8, sabotage: 10 /* [sabotage] 5 v 5 */ }, BOT_MODES = Object.keys(BOT_SIZE);       // default target size per mode (same table in net-bots.js)
 const sizeKey = mode => 'frontzero.botSize.' + mode;
 /** [cinquante] Zone size, the same preference as the solo menu (menu.js) and the quick play (net.js). */
 const ZONE_KEY = 'frontzero.zoneN';
@@ -642,6 +642,6 @@ export function install({ net, menu, i18n, engine }) {
   K.render();
   ping();       // the menu just loaded: wake the free host now, not when the player clicks
   { const code = readInvite(); if (code !== null) startInvite(code); }       // opened from an invite link
-  simLoad = import('./bots-sim.js?v=rc10.8').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
+  simLoad = import('./bots-sim.js?v=rc10.9').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
   return { ping, wake: W, list: LST, browser, create, invite: INV, inviteUrl };
 }

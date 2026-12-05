@@ -10,7 +10,7 @@
 let BotNames = null;       // [en-ligne] the shared list of pseudos (bot-names.js at the root); without it, a short built-in list
 try { BotNames = require('./bot-names.js'); } catch (e) { BotNames = null; console.warn('bot names unavailable:', e.message); }
 const NAMES = ['Kevin_13', 'xNoctis', 'Mathou', 'Raptor06', 'Nono44', 'Ptit_Lu', 'Shadow77', 'Yanis_fr', 'Dr4ko', 'Lucas_31', 'Clem38', 'Jojo_75'];
-const SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8 };       // modes with bots, and the default size of the match they fill to (Zombies and Zone have their own NPCs); same table in online-ui.js
+const SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8, sabotage: 10 };       // modes with bots, and the default size of the match they fill to (Zombies and Zone have their own NPCs); same table in online-ui.js; [sabotage] 5 v 5
 const CLS = 'eclaireur';                                  // 90 hp, 15 armour: the closest class to a solo bot (100 hp, no armour)
 const STUB = Object.freeze({ readyState: 3, bufferedAmount: 0, send() {}, close() {}, terminate() {}, ping() {} });
 // Simulator choice: score = smoothed frame time + 0.2 x ping. Migration when the simulator leaves, goes quiet, or stays clearly worse than the best candidate.
@@ -48,7 +48,7 @@ module.exports = function createBots(api) {
     room.players.set(id, b);
     if (room.match) {       // joins a running match like a late human: dead until the next round in Bomb, protected when it first appears elsewhere
       resetLife(b);
-      if (room.mode === 'bomb') { b.status = 'dead'; b.hp = 0; } else b.lateSg = true;
+      if (room.mode === 'bomb' || room.mode === 'sabotage') { b.status = 'dead'; b.hp = 0; } else b.lateSg = true;       // [sabotage]
     }
     return b;
   }
@@ -115,7 +115,7 @@ module.exports = function createBots(api) {
     reorder(room);
     const simP = room.players.get(room.botSim) || null;
     for (const q of room.players.values()) if (isBot(q)) q.simP = simP;
-    if (changed && room.match) { if (room.mode === 'bomb') checkBombElimination(room); if (room.match) sendScore(room); }
+    if (changed && room.match) { if (room.mode === 'bomb' || room.mode === 'sabotage') checkBombElimination(room); if (room.match) sendScore(room); }       // [sabotage]
     return changed;
   }
   /** A room at capacity frees one seat for a human: one bot leaves (a dead one first). */

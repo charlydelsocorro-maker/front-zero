@@ -11,7 +11,7 @@
 
 const LIST = { cap: 40, cacheMs: 1000, rate: 2, burst: 10 };
 const CREATE = { rate: 0.1, burst: 6, publicPerIp: Math.max(1, Number(process.env.FZ_PUBLIC_PER_IP) || 3) };       // the variable is for tests from one address
-const LATE = { ffa: true, tdm: true, dom: true, bomb: true, zombie: true, zone: false };
+const LATE = { ffa: true, tdm: true, dom: true, bomb: true, sabotage: true, zombie: true, zone: false };       // [sabotage] like Bombe: plays from the next round
 const LATE_GUARD = new Set(['ffa', 'tdm', 'dom']);       // their first appearance in a running match is protected like a respawn (Bomb waits for the round, Zone has none)
 const QUICK_START_MS = 3000;
 
@@ -48,7 +48,7 @@ module.exports = function createRoomList(api) {
       bo: room.botsOn ? 1 : 0, bz: Bots ? Bots.sizeOf(room) : 0, j: joinable(room) ? 1 : 0, h: h && !isBot(h) ? h.name : '' };
     if (room.mode === 'zone' && room.zs) o.zs = room.zs;
     if (!z50 && bigZone(room)) { o.j = 0; o.max = n; }       // [cinquante] a page without z50 (no ?z=1) sees a 50-soldier room full
-    if (m && room.mode === 'bomb' && m.round) o.r = m.round;
+    if (m && (room.mode === 'bomb' || room.mode === 'sabotage') && m.round) o.r = m.round;       // [sabotage]
     return o;
   }
   let cache = { at: 0, body: '', bodyZ: '' };       // cache.at = 0 invalidates both lists

@@ -1,9 +1,9 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc10.8';
-import { DICTS, LANGS } from './i18n.js?v=rc10.8';
-import { matchPay } from './economy.js?v=rc10.8';       // [eco] one place for the pay of every mode (economy.js)
-import './bot-names.js?v=rc10.8';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
+import { WEAPONS } from './data.js?v=rc10.9';
+import { DICTS, LANGS } from './i18n.js?v=rc10.9';
+import { matchPay } from './economy.js?v=rc10.9';       // [eco] one place for the pay of every mode (economy.js)
+import './bot-names.js?v=rc10.9';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -1094,8 +1094,8 @@ function domOnline(c) {
   };
 }
 
-function bombOnline(c) {
-  const { E, t } = c, P = E.player, B = onlineBase(c);
+function bombOnline(c, opts) {
+  const { E, t } = c, P = E.player, B = onlineBase(c), MP = (opts && opts.matchPoint) || 8;       // [sabotage] opts.matchPoint: SABOTAGE plays to 7; Bombe is first to 9 (server BOMB.win) so its match point is 8 (was 4, left from the old first-to-5)
   const S = { phase: 'idle', round: 0, att: 0, wins: { A: 0, B: 0 }, bomb: null, sites: null, act: null, plants: 0, defuses: 0 };
   const T = { resend: 0, pulseT: 0 };
   let sent = false, holding = null, lit = false, fuse = 40, mkHi = null, mkLo = null, sHi = '', sLo = '', spot = null;
@@ -1140,7 +1140,7 @@ function bombOnline(c) {
       spot = list.length ? list[slot % list.length] : null;
       if (spot && P.alive) { if (d2(P.pos.x, P.pos.z, spot[0], spot[1]) > 4) E.respawn(P, { at: [spot[0], spot[1]], delay: 0 }); spot = [P.pos.x, P.pos.z]; }
       c.msg(t('round.number', { n: r.round }) + ' · ' + t(mine === S.att ? 'bomb.attackers' : 'bomb.defenders'), 'info');
-      if (S.wins.A === 4 || S.wins.B === 4) c.msg(t('l.matchPoint'), 'info');
+      if (S.wins.A === MP || S.wins.B === MP) c.msg(t('l.matchPoint'), 'info');       // [sabotage] MP
     } else {
       E.rules.frozen = false;
       if (r.phase === 'planted' && r.bomb && (!S.bomb || prev !== 'planted')) placeBomb(r.bomb);
@@ -1420,13 +1420,19 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc10.8'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc10.9'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));
 
-const OFFLINE = { ffa: ffaOffline, tdm: tdmOffline, dom: domOffline, bomb: bombOffline, zombie: zombieOffline, zone: zoneOffline };
-const ONLINE = { ffa: scoreOnline, tdm: scoreOnline, dom: domOnline, bomb: bombOnline, zombie: zombieOnline, zone: zoneOnline };
+// [sabotage] SABOTAGE lives in sabotage-mode.js (Bombe's rounds plus the solde, the buy screen and the kits). Without it, a Bombe match.
+let SabMod = null;
+try { SabMod = await import('./sabotage-mode.js?v=rc10.9'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
+const sabotageOffline = c => (SabMod ? SabMod.sabotageOffline(c, { bombOffline }) : bombOffline(c));
+const sabotageOnline = c => (SabMod ? SabMod.sabotageOnline(c, { bombOnline }) : bombOnline(c));
+
+const OFFLINE = { ffa: ffaOffline, tdm: tdmOffline, dom: domOffline, bomb: bombOffline, zombie: zombieOffline, zone: zoneOffline, sabotage: sabotageOffline };       // [sabotage]
+const ONLINE = { ffa: scoreOnline, tdm: scoreOnline, dom: domOnline, bomb: bombOnline, zombie: zombieOnline, zone: zoneOnline, sabotage: sabotageOnline };       // [sabotage]
 
 export function createMode(id, E, cfg) {
   cfg = cfg || E.cfg || {};

@@ -1,5 +1,5 @@
 // FRONT ZÉRO — bot outfits: the rules, shared by the server (online rooms, room-list.js) and the browser (solo matches, bot-outfits.js).
-// No import/export on purpose (see spawn-guard.js): the server loads it with require(), the browser with `import './bot-outfits-rules.js?v=rc10.8'` (globalThis.FZBotOutfits).
+// No import/export on purpose (see spawn-guard.js): the server loads it with require(), the browser with `import './bot-outfits-rules.js?v=rc10.9'` (globalThis.FZBotOutfits).
 // Each match draws a few outfits from the catalogue (base outfits, map outfits, their colourways), one per set while there are sets enough;
 // the bots of that match share them, the least worn first, so each bot wears a different one when the pool allows it.
 (function (root) {
@@ -7,7 +7,7 @@
   /** Distinct outfits per match. Every one is built and warmed at load and stays in memory: this bounds the cost on a weak machine. */
   const PER_MATCH = 6;
   /** Modes whose bots wear outfits. Zombies keeps its own look (its allied bots stay in the standard uniform). */
-  const MODES = ['ffa', 'tdm', 'dom', 'bomb', 'zone'];
+  const MODES = ['ffa', 'tdm', 'dom', 'bomb', 'sabotage', 'zone'];       // [sabotage] its bots dress like players too
   /** Colourways left out of the pool: more than 20 % less contrasted than the standard soldier (readability rule of the outfits).
    *  Source: the contrast tables of the outfit notes: base outfits (40 base colourways, worst FANTÔME Cendre -16 %), map outfits (40, means -12 % at worst)
    *  and new-map outfits (12, means -8 % at worst): none fails today. A colourway that fails a later measure goes here. */

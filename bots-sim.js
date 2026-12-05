@@ -4,7 +4,7 @@
 // second, their positions, shots, blasts, hits and objective actions ({t:'bt'}). The server referees each report as it would a player's
 // own message and owns the bots' health: on the simulator they carry `netRef`, so the engine reports damage to them instead of applying it.
 // Every client also reports its smoothed frame time and ping every 2 s ({t:'bp'}) so the server can move the bots to the best machine.
-import { newBotAI } from './engine-ai.js?v=rc10.8';
+import { newBotAI } from './engine-ai.js?v=rc10.9';
 
 const GUNS = [['ar', 5], ['smg', 3], ['sg', 2], ['lmg', 2], ['car', 1], ['akr', 1], ['hsmg', 1], ['dmr', 1], ['pdw', 1], ['sr', 1]];
 const SEND = 0.05, PERF = 2, ORDERS = 1, ACT = 0.2, ACT_RESEND = 0.6;
@@ -12,6 +12,7 @@ const DOM_R = 6, SITE_R = 5, DEFUSE_R = 3.2;
 const r2 = v => Math.round(v * 100) / 100;
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 const hash = s => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; };
+const ROUNDS = m => m === 'bomb' || m === 'sabotage';       // [sabotage] SABOTAGE plays Bombe's rounds: same sides, orders and plant / defuse
 function gunFor(id) {
   let total = 0; for (const g of GUNS) total += g[1];
   let r = hash(id) % total; for (const g of GUNS) { r -= g[1]; if (r < 0) return g[0]; }
@@ -23,7 +24,15 @@ export function install({ net, engine }) {
   if (!net || !E || typeof E.on !== 'function') return null;
   const S = { room: null, simId: null, bots: new Set(), mine: new Map(), sim: false, seq: 0, gunQ: [], gunT: 0,
     sendT: 0, perfT: 0, orderT: 0, actT: 0, ft: 16.7, ftN: 0, applying: false, boomBy: null, boomW: null,
-    att: 'A', phase: '', plant: null, defuse: null, planter: null, target: 'A', acting: new Map(), lastSent: 0, stats: { sent: 0, shots: 0, hits: 0, booms: 0, acts: 0 } };
+    att: 'A', phase: '', plant: null, defuse: null, planter: null, target: 'A', acting: new Map(), lastSent: 0, stats: { sent: 0, shots: 0, hits: 0, booms: 0, acts: 0 },
+    kits: new Map() };       // [sabotage] what each bot bought: id -> [id, main or null, sidearm, F-1 count, armour, helmet] (server 'sab_bots')
+  /** [sabotage] The weapon a bot holds: what it bought in SABOTAGE, otherwise its usual one. */
+  const gunOf = id => { const k = S.kits.get(id); return k ? k[1] || k[2] || 'p9' : gunFor(id); };
+  /** [sabotage] The AI takes the bought kit: main weapon (or the sidearm alone), sidearm, grenades; applied at its next frame (refill). */
+  function kitAI(a) {
+    const k = S.kits.get(a.id), ai = a.ai; if (!k || !ai) return;
+    ai.prim = k[1] || k[2] || 'p9'; ai.sec = k[1] ? k[2] || 'p9' : null; ai.gearMax = Math.max(0, k[3] | 0); ai.refill = true;
+  }
   const out = { s: [], f: [], b: [], h: [], a: [] };
   net.joinCaps = Object.assign({}, net.joinCaps, { bc: 1 });       // tells the server this client can simulate bots
   // the server relays my bots' shots and blasts to every client, me included: already drawn here
@@ -67,7 +76,7 @@ export function install({ net, engine }) {
     if (!a.data) a.data = {};
     S.mine.set(a.id, a);
     if (a.alive) { if (fresh) E.respawn(a, { at: null, delay: 0 }); else if (a.body) { a.body.vy = 0; a.vx = a.vz = 0; } }
-    const g = gunFor(a.id); if (g !== a.weaponId) S.gunQ.push(a);
+    const g = gunOf(a.id); if (g !== a.weaponId) S.gunQ.push(a); else kitAI(a);       // [sabotage] gunOf
   }
   function toRemote(a) { a.isRemote = true; a.netRef = false; a.ai = null; S.mine.delete(a.id); }
   function apply() {
@@ -87,6 +96,7 @@ export function install({ net, engine }) {
   net.on('start', r => { readRoom(r); reset(); S.att = 'A'; S.phase = ''; });
   E.on('matchStart', () => { if (net.room) readRoom(net.room); apply(); });
   E.on('matchEnd', reset); E.on('quit', reset);
+  E.on('matchEnd', () => S.kits.clear()); E.on('quit', () => S.kits.clear());       // [sabotage]
 
   /* ---------- what the server tells the simulator ---------- */
   net.on('action', m => {
@@ -100,6 +110,12 @@ export function install({ net, engine }) {
         return;
       }
       case 'side_swap': if (d.attackers === 'A' || d.attackers === 'B') S.att = d.attackers; return;
+      case 'sab_bots': {       // [sabotage] the bots' purchases of this round (sent after the freeze respawns): my bots take them
+        if (!Array.isArray(d.l)) return;
+        for (const k of d.l) if (Array.isArray(k) && typeof k[0] === 'string') S.kits.set(k[0], k);
+        queueMicrotask(() => { for (const a of S.mine.values()) { if (!a.ai) continue; const g = gunOf(a.id); if (g !== a.weaponId) E.addRemote({ id: a.id, weaponId: g }); a.speed = 4.7 * ((a.wdef && a.wdef.mob) || 1); kitAI(a); } });
+        return;
+      }
       case 'plant_start': S.plant = d.by || null; return;
       case 'plant_cancel': if (S.plant === d.by || d.by == null) S.plant = null; S.acting.delete(d.by); return;
       case 'bomb_planted': S.plant = null; S.acting.clear(); return;
@@ -117,7 +133,7 @@ export function install({ net, engine }) {
   });
   /** Bomb: each side starts on its own spawns (side 0 attacks), the bots after the humans of their team (same slots as modes.js). */
   function placeSides() {
-    if (!S.sim || !E.cfg || E.cfg.mode !== 'bomb') return;
+    if (!S.sim || !E.cfg || !ROUNDS(E.cfg.mode)) return;       // [sabotage] ROUNDS
     const att = S.att === 'A' ? 0 : 1, list = [...S.mine.values()].filter(a => a.alive && (a.team === 0 || a.team === 1)).sort((x, y) => (x.id < y.id ? -1 : 1)), k = [0, 0];
     for (const a of list) {
       const sp = E.spawns(a.team === att ? 0 : 1) || []; if (!sp.length) continue;
@@ -255,11 +271,11 @@ export function install({ net, engine }) {
     if (!S.sim || !S.mine.size) return;
     if (S.gunQ.length && (S.gunT -= dt) <= 0) {       // one weapon model per few frames: no burst of soldier rebuilds at the start
       S.gunT = 0.08; const a = S.gunQ.shift();
-      if (a && S.mine.get(a.id) === a) { E.addRemote({ id: a.id, weaponId: gunFor(a.id) }); a.speed = 4.7 * ((a.wdef && a.wdef.mob) || 1); a.ai = newBotAI('normal', ++S.seq); }
+      if (a && S.mine.get(a.id) === a) { E.addRemote({ id: a.id, weaponId: gunOf(a.id) }); a.speed = 4.7 * ((a.wdef && a.wdef.mob) || 1); a.ai = newBotAI('normal', ++S.seq); kitAI(a); }       // [sabotage] gunOf, kitAI
     }
     const mode = E.cfg.mode;
-    if ((S.orderT -= dt) <= 0) { S.orderT = ORDERS; if (mode === 'dom') domOrders(); else if (mode === 'bomb') bombOrders(); }
-    if (mode === 'bomb' && (S.actT -= dt) <= 0) { const step = ACT - S.actT; S.actT = ACT; bombActs(step); }
+    if ((S.orderT -= dt) <= 0) { S.orderT = ORDERS; if (mode === 'dom') domOrders(); else if (ROUNDS(mode)) bombOrders(); }       // [sabotage] ROUNDS
+    if (ROUNDS(mode) && (S.actT -= dt) <= 0) { const step = ACT - S.actT; S.actT = ACT; bombActs(step); }
     if ((S.sendT -= dt) <= 0) { S.sendT = Math.max(0, S.sendT + SEND); if (S.sendT > SEND) S.sendT = SEND; flush(); }
   });
   return { state: S, apply, get sim() { return S.sim; }, get mine() { return [...S.mine.keys()]; } };

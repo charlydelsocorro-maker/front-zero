@@ -1,16 +1,16 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc10.8';
-import { attText, rewardName, slotsOf } from './attachments.js?v=rc10.8';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc10.8';
-import { gearPanel } from './gear-ui.js?v=rc10.8';
-import { payoutBlock, againHint } from './payout-ui.js?v=rc10.8';       // [eco2] itemised end-of-match payout, next goals, streak
-import * as EC from './eclats.js?v=rc10.8';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc10.9';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc10.9';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc10.9';
+import { gearPanel } from './gear-ui.js?v=rc10.9';
+import { payoutBlock, againHint } from './payout-ui.js?v=rc10.9';       // [eco2] itemised end-of-match payout, next goals, streak
+import * as EC from './eclats.js?v=rc10.9';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js?v=rc10.8'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc10.9'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -18,7 +18,7 @@ const PREFS_KEY = 'frontzero.menu';
 const ZONE_KEY = 'frontzero.zoneN', ZONE_MIN = 4, ZONE_MAX = 50;
 const zonePref = () => { try { const v = Number(localStorage.getItem(ZONE_KEY)); if (Number.isInteger(v) && v >= ZONE_MIN && v <= ZONE_MAX) return v; } catch { /* stockage indisponible */ } return ZONE_MAX; };
 const XP_PER_LEVEL = 1000;
-const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };
+const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', sabotage: 'mode.sabotage', zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };       // [sabotage]
 const RARITY_KEY = { 'Standard': 'standard', 'Spécial': 'special', 'Élite': 'elite', 'Légende': 'legend' };
 const DIFFICULTIES = ['easy', 'normal', 'hard'];
 const FALLBACK_MAPS = [
@@ -49,6 +49,7 @@ const LOCAL = {
   'm.modeDesc.tdm': ['Deux équipes. La première à 80 éliminations gagne.', 'Two teams. First team to 80 eliminations wins.', 'Dos equipos. Gana el primero en lograr 80 eliminaciones.', 'Zwei Teams. Das erste Team mit 80 Eliminierungen gewinnt.', 'Duas equipas. Vence a primeira a chegar às 80 eliminações.', 'Due squadre. Vince la prima che arriva a 80 eliminazioni.'],
   'm.modeDesc.dom': ['Capture et tiens trois zones pour marquer des points.', 'Capture and hold three zones to score points.', 'Captura y mantén tres zonas para sumar puntos.', 'Erobert und haltet drei Zonen, um Punkte zu sammeln.', 'Captura e mantém três zonas para marcar pontos.', 'Conquista e mantieni tre zone per segnare punti.'],
   'm.modeDesc.bomb': ['Les attaquants posent la bombe, les défenseurs la désamorcent. Pas de réapparition pendant la manche.', 'Attackers plant the bomb, defenders defuse it. No respawns during a round.', 'Los atacantes colocan la bomba y los defensores la desactivan. Sin reapariciones durante la ronda.', 'Angreifer legen die Bombe, Verteidiger entschärfen sie. Kein Wiedereinstieg während der Runde.', 'Os atacantes plantam a bomba, os defensores desarmam-na. Sem reaparecimento durante a ronda.', 'Gli attaccanti piazzano la bomba, i difensori la disinnescano. Nessun rientro durante il round.'],
+  'm.modeDesc.sabotage': ['Cinq contre cinq, en manches. Les Saboteurs posent une charge, la Garde l’empêche ou la désamorce. Une vie par manche, une solde pour acheter tes armes. Les bonus de classe ne comptent pas.', 'Five against five, in rounds. The Saboteurs plant a charge, the Guard stops them or defuses it. One life per round, a pay to buy your weapons. Class perks do not apply.', 'Cinco contra cinco, por rondas. Los Saboteadores colocan una carga, la Guardia lo impide o la desactiva. Una vida por ronda, una paga para comprar tus armas. Las ventajas de clase no cuentan.', 'Fünf gegen fünf, in Runden. Die Saboteure legen eine Ladung, die Wache verhindert es oder entschärft sie. Ein Leben pro Runde, ein Sold für deine Waffen. Klassenvorteile gelten nicht.', 'Cinco contra cinco, por rondas. Os Sabotadores colocam uma carga, a Guarda impede-os ou desarma-a. Uma vida por ronda, um soldo para comprar as tuas armas. As vantagens de classe não contam.', 'Cinque contro cinque, a round. I Sabotatori piazzano una carica, la Guardia li ferma o la disinnesca. Una vita per round, una paga per comprare le armi. I bonus di classe non valgono.'],       // [sabotage]
   'm.modeDesc.zombie': ['Survis à des vagues de plus en plus dures.', 'Survive increasingly tough waves.', 'Sobrevive a oleadas cada vez más duras.', 'Überlebe immer härtere Wellen.', 'Sobrevive a vagas cada vez mais duras.', 'Sopravvivi a ondate sempre più dure.'],
   'm.modeDesc.zone': ['Une arme de poing, des caisses à fouiller, une zone qui se referme. Le dernier en vie gagne.', 'One sidearm, crates to search, a closing zone. Last one standing wins.', 'Una pistola, cajas que registrar, una zona que se cierra. Gana el último en pie.', 'Eine Pistole, Kisten zum Durchsuchen, eine schrumpfende Zone. Der Letzte gewinnt.', 'Uma pistola, caixas para revistar, uma zona a fechar. Vence o último de pé.', 'Una pistola, casse da frugare, una zona che si chiude. Vince l’ultimo in vita.'],
   /* Zone en équipes (zone-squads.js) */
@@ -999,7 +1000,7 @@ export function createMenu(rootEl, deps = {}) {
     ok.focus();
   }
 
-  let melUi = null; import('./melee-ui.js?v=rc10.8').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
+  let melUi = null; import('./melee-ui.js?v=rc10.9').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
   /* ---------- rendu ---------- */
   function scheduleRender() {
     if (!visible || destroyed) return;
@@ -1083,7 +1084,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js?v=rc10.8'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc10.9'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1102,7 +1103,7 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js?v=rc10.8'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc10.9'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1197,7 +1198,7 @@ export function createMenu(rootEl, deps = {}) {
   }
 
   /* ---------- accueil / jouer ---------- */
-  const modesFor = multi => { const list = MODES.filter(m => (multi ? m.online !== false && !(m.id === 'zone' && net && net.connected && net.zoneOk === false) && !(m.squad && net && net.connected && !net.sqOk) : m.solo !== false)); return list.length ? list : MODES; };       // squads: only on a server that has them       // an older server does not know the Zone mode
+  const modesFor = multi => { const list = MODES.filter(m => (multi ? m.online !== false && !(m.id === 'zone' && net && net.connected && net.zoneOk === false) && !(m.squad && net && net.connected && !net.sqOk) && !(m.id === 'sabotage' && net && net.connected && !net.sabOk) : m.solo !== false)); return list.length ? list : MODES; };       // squads: only on a server that has them       // an older server does not know the Zone mode       // [sabotage] sabOk: a server that plays SABOTAGE
   const randomMap = () => MAPS[Math.floor(Math.random() * MAPS.length)].id;
 
   function loadoutLine() {
@@ -1649,7 +1650,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc10.8').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc10.9').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {

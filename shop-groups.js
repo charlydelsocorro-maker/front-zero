@@ -7,7 +7,7 @@
 //   melee    : [no-p2w] slot for the melee COSMETICS to come (knives, axes with the base knife's stats): m.model || m.family || m.id. Nothing uses it yet;
 //              the shop shows a « Mêlée » tab once shop-ui.js gets a catalogue for it (ctx.melee() in shop-groups-ui.js, see the no-p2w notes).
 // Used by shop-groups-ui.js (the shop) and wardrobe-ui.js (TENUES).
-import { rarityOf, pickLang, LANG_ORDER } from './cosmetics.js?v=rc10.8';
+import { rarityOf, pickLang, LANG_ORDER } from './cosmetics.js?v=rc10.9';
 
 /* strings of the models (fr, en, es, de, pt, it), kept here like wardrobe-ui.js keeps its own */
 export const TX = {
