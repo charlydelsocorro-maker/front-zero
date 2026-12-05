@@ -1,7 +1,7 @@
 // FRONT ZÉRO — SABOTAGE, the screens: the field armoury (buy screen), the solde chip above the vitals, the end-of-round line. [sabotage]
 // Built with the DOM once per match (sabotage-mode.js mounts and removes it). Nothing here runs per frame: the open screen refreshes on the
 // server's answers and on a 4 Hz countdown that only exists while it is open.
-import './sabotage-rules.js?v=rc10.10';
+import './sabotage-rules.js?v=rc10.11';
 
 const R = globalThis.FZSabotage;
 const CSS = `
@@ -79,6 +79,10 @@ html.fzt-rm .sab-it.is-flash{animation:none}
 .sab-chip button{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;margin-left:5px;padding:3px 10px;border:1px solid rgba(240,174,46,.55);background:rgba(8,10,9,.62);color:#ffd58a;
  font:800 15px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 .sab-chip button[hidden]{display:none}
+.sab-carry{display:flex;align-items:center;gap:7px;margin-left:5px;padding:2px 11px 2px 7px;background:linear-gradient(90deg,rgba(74,34,6,.86),rgba(8,10,9,.5));border-left:3px solid #ff7a2a;color:#ffd58a;font:800 16px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;animation:sabCarry .5s ease-out 2}
+.sab-carry[hidden]{display:none}
+.sab-carry svg{width:24px;height:24px;flex:none}
+@keyframes sabCarry{0%{transform:scale(1.12);filter:brightness(1.6)}100%{transform:none;filter:none}}
 .sab-chip button kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.4em;height:1.4em;border:1px solid rgba(240,174,46,.6);font:800 12px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif}
 html.fzin-touch .sab-chip button kbd{display:none}
 .sab-earn{position:fixed;left:50%;top:clamp(118px,19vh,170px);z-index:8;transform:translateX(-50%);max-width:min(92vw,760px);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px;
@@ -113,7 +117,7 @@ export function createSabUI(o) {
   function unmount() {
     close(true);
     for (const e of [root, earnEl, chipEl, style]) if (e && e.parentNode) e.parentNode.removeChild(e);
-    root = earnEl = chipEl = style = null; clearTimeout(earnT); clearTimeout(sayT); removeEventListener('resize', place);
+    root = earnEl = chipEl = style = null; chipK = null; carryText = ''; clearTimeout(earnT); clearTimeout(sayT); removeEventListener('resize', place);
   }
 
   /* ---------- the field armoury ---------- */
@@ -211,7 +215,15 @@ export function createSabUI(o) {
   }
 
   /* ---------- the solde chip, above the vitals ---------- */
-  let chipN = null, chipS = null, chipB = null;
+  let chipN = null, chipS = null, chipB = null, chipK = null, carryText = '';       // [sabotage] chipK: « TU PORTES LA CHARGE » (CORRECTIF 2)
+  const PACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5V4.2h6v2.3" fill="none" stroke="#f0ae2e" stroke-width="1.7"/><rect x="4" y="6.5" width="16" height="14.5" rx="2.4" fill="#2b2d27" stroke="#f0ae2e" stroke-width="1.7"/><rect x="4.9" y="10.2" width="14.2" height="2.5" fill="#e8901a"/><rect x="4.9" y="15.4" width="14.2" height="2.5" fill="#e8901a"/><circle cx="16.3" cy="8.5" r="1.8" fill="#ff3b26"/></svg>';
+  function paintCarry() {
+    if (!chipK) return;
+    chipK.hidden = !carryText; if (!carryText) return;
+    if (chipK.dataset.t !== carryText) { chipK.dataset.t = carryText; chipK.innerHTML = PACK_SVG; chipK.append(document.createTextNode(carryText)); }
+  }
+  /** The badge of the soldier who carries the charge (text), or none (null). */
+  function carry(text) { text = text || ''; if (text === carryText) return; carryText = text; paintCarry(); if (chipEl) place(); }       // asked twice a second while a teammate carries it: nothing to do then
   /** Just above the vitals panel, measured from its box (on each update and on resize: never per frame). */
   function place() {
     const vit = document.querySelector('#hud [data-h="vit"]'), hud = document.getElementById('hud');
@@ -227,13 +239,15 @@ export function createSabUI(o) {
       if (chipEl && chipEl.parentNode) chipEl.parentNode.removeChild(chipEl);
       chipEl = h('div', 'sab-chip'); const ct = h('div', 'sab-ct'); chipS = h('small'); chipN = h('b'); ct.append(chipS, chipN);
       chipB = h('button'); chipB.type = 'button'; chipB.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); o.onOpenAsk(); });
-      chipEl.append(ct, chipB); host.appendChild(chipEl);
+      chipK = h('div', 'sab-carry'); chipK.hidden = true; chipK.setAttribute('role', 'status');
+      chipEl.append(ct, chipB, chipK); host.appendChild(chipEl);
       addEventListener('resize', place);
     }
     chipS.textContent = L('solde');       // the side is on the vitals panel itself
     chipN.textContent = money(state.cash);
     chipB.textContent = ''; chipB.append(h('kbd', null, o.keyLabel), document.createTextNode(L('buy')));
     chipB.hidden = !state.canAsk;
+    paintCarry();
     place();
   }
 
@@ -256,5 +270,5 @@ export function createSabUI(o) {
   }
   function hideEarn() { clearTimeout(earnT); if (earnEl) earnEl.classList.remove('is-on'); }
 
-  return { mount, unmount, open, close, isOpen, refresh, tick, key, flash, say, chip, earnLine, hideEarn, get el() { return root; } };
+  return { mount, unmount, open, close, isOpen, refresh, tick, key, flash, say, chip, carry, earnLine, hideEarn, get el() { return root; } };
 }

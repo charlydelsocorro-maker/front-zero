@@ -1,6 +1,6 @@
 // FRONT ZÉRO — FRONT+ monthly camouflage [front-plus]: one weapon finish per calendar month (Paris time), given at once to every FRONT+ account
 // for each month it PAID (plus-server.js), shared by the browser and the server. No import/export on purpose (like exclusive-data.js): the server
-// loads it with require(); the browser does `import './plus-camo.js?v=rc10.10'` then reads globalThis.FZPlusCamo.
+// loads it with require(); the browser does `import './plus-camo.js?v=rc10.11'` then reads globalThis.FZPlusCamo.
 // Ids: s0_plus_<yyyy><mm> (e.g. s0_plus_202612). The « s<n>_ » shape is the one cosmetics.js (PASS_ID, registerFinishes, cleanCos) and the game
 // server (FIN_PASS) already accept for finishes added by a module: no change there. Ownership: the server wallet (wallet-server.js w.own), so the
 // camo is really owned (and shown to the others) even when data.js TEST_UNLOCK_ALL is false; the page mirrors it (eclats-wallet.js).

@@ -1,7 +1,7 @@
 // FRONT ZÉRO — engine helper: in-match HUD. Markup is injected into the hud root; styles live in next.html.
 // Every DOM write is cached: nothing is touched when the value did not change.
 import * as THREE from 'three';
-import { scopeReticle } from './attachments-optics.js?v=rc10.10';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
+import { scopeReticle } from './attachments-optics.js?v=rc10.11';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
 
 /* Strings missing from i18n.js (fr, en, es, de, pt, it). */
 const L = {
@@ -117,6 +117,8 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
   const hpBar = el.hp.firstElementChild, armBar = el.arm.firstElementChild, progBar = el.prog.querySelector('u'), progLab = el.prog.querySelector('span');
   const sLl = el.sL.querySelector('small'), sLv = el.sL.querySelector('b'), sRl = el.sR.querySelector('small'), sRv = el.sR.querySelector('b');
   const mc = el.map.getContext('2d'); let mapBg = null, mapK = 1, mapS = 0;
+  /** [sabotage] The SABOTAGE charge on this minimap (CORRECTIF 2): a small dark bag, gold rim, orange band, red light. */
+  const packAt = (x, y) => { mc.fillStyle = '#2b2d27'; mc.fillRect(x - 5, y - 4, 10, 9); mc.strokeStyle = '#f0ae2e'; mc.lineWidth = 1.5; mc.strokeRect(x - 5, y - 4, 10, 9); mc.fillStyle = '#e8901a'; mc.fillRect(x - 5, y + 1, 10, 2); mc.fillStyle = '#ff3b26'; mc.fillRect(x + 1, y - 3, 3, 3); };
   const markers = new Map(), v3 = new THREE.Vector3();
   const nums = []; for (let i = 0; i < 8; i++) { const d = document.createElement('div'); el.nums.appendChild(d); nums.push({ d, t: 0, x: 0, y: 0 }); } let numI = 0;
   const feedItems = [];
@@ -150,7 +152,7 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
   const closeSettings = () => { if (unmount) { try { unmount(); } catch { /* ignore */ } unmount = null; } el.psetbody.textContent = ''; vis(el.pset, false); vis(el.pmain, true); };
   el.resume.addEventListener('click', () => onResume && onResume());
   el.quit.addEventListener('click', () => onQuit && onQuit());
-  el.bug.addEventListener('click', () => { import('./bug-report.js?v=rc10.10').then(m => m.open()).catch(e => console.warn('[hud] bug form unavailable', e)); });       // [bugs] a small link under PARAMÈTRES
+  el.bug.addEventListener('click', () => { import('./bug-report.js?v=rc10.11').then(m => m.open()).catch(e => console.warn('[hud] bug form unavailable', e)); });       // [bugs] a small link under PARAMÈTRES
   el.psetbody.classList.add('fzh-settings');
   el.opts.addEventListener('click', () => { vis(el.pmain, false); vis(el.pset, true); try { unmount = settings.mount(el.psetbody); } catch (e) { console.error('[hud] settings.mount', e); } });
   el.psetback.addEventListener('click', closeSettings);
@@ -300,10 +302,11 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
     drawMap(player, actors, classify) {
       const on = settings.get('gameplay.minimap') !== false; vis(el.map, on); if (!on || !mapBg) return;
       const s = 170, X = v => (v + mapS + 1.2) * mapK; mc.clearRect(0, 0, s, s); mc.drawImage(mapBg, 0, 0);
-      for (const k of markers.values()) { const m = k.m; if (m.small) continue; mc.strokeStyle = mc.fillStyle = m.color || '#e8a628'; mc.lineWidth = 2; mc.beginPath(); mc.arc(X(m.x), X(m.z), 6, 0, 7); mc.stroke(); if (m.label) { mc.font = '700 10px sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(String(m.label).slice(0, 2), X(m.x), X(m.z) + 0.5); } }
-      for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a === player || !a.alive) continue; const c = classify(a); if (!c) continue; mc.fillStyle = c; mc.beginPath(); mc.arc(X(a.pos.x), X(a.pos.z), 3, 0, 7); mc.fill(); }
+      for (const k of markers.values()) { const m = k.m; if (m.small) continue; if (m.icon === 'charge') { packAt(X(m.x), X(m.z)); continue; } mc.strokeStyle = mc.fillStyle = m.color || '#e8a628'; mc.lineWidth = 2; mc.beginPath(); mc.arc(X(m.x), X(m.z), 6, 0, 7); mc.stroke(); if (m.label) { mc.font = '700 10px sans-serif'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(String(m.label).slice(0, 2), X(m.x), X(m.z) + 0.5); } }
+      for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a === player || !a.alive) continue; const c = classify(a); if (!c) continue; mc.fillStyle = c; mc.beginPath(); mc.arc(X(a.pos.x), X(a.pos.z), 3, 0, 7); mc.fill(); if (a.mmIcon === 'charge') packAt(X(a.pos.x) + 6, X(a.pos.z) - 6); }
       if (api.mapOverlay) api.mapOverlay(mc, X, mapK);       // the mode's own layer (safe zone circles)
       mc.save(); mc.translate(X(player.pos.x), X(player.pos.z)); mc.rotate(-player.yaw); mc.fillStyle = '#e8a628'; mc.beginPath(); mc.moveTo(0, -7); mc.lineTo(5, 5); mc.lineTo(-5, 5); mc.fill(); mc.restore();
+      if (player.mmIcon === 'charge') packAt(X(player.pos.x) + 8, X(player.pos.z) - 8);
     },
   };
 }

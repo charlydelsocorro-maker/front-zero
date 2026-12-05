@@ -1,9 +1,9 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc10.10';
-import { DICTS, LANGS } from './i18n.js?v=rc10.10';
-import { matchPay } from './economy.js?v=rc10.10';       // [eco] one place for the pay of every mode (economy.js)
-import './bot-names.js?v=rc10.10';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
+import { WEAPONS } from './data.js?v=rc10.11';
+import { DICTS, LANGS } from './i18n.js?v=rc10.11';
+import { matchPay } from './economy.js?v=rc10.11';       // [eco] one place for the pay of every mode (economy.js)
+import './bot-names.js?v=rc10.11';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -1427,14 +1427,14 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc10.10'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc10.11'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));
 
 // [sabotage] SABOTAGE lives in sabotage-mode.js (Bombe's rounds plus the solde, the buy screen and the kits). Without it, a Bombe match.
 let SabMod = null;
-try { SabMod = await import('./sabotage-mode.js?v=rc10.10'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
+try { SabMod = await import('./sabotage-mode.js?v=rc10.11'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
 const sabotageOffline = c => (SabMod ? SabMod.sabotageOffline(c, { bombOffline }) : bombOffline(c));
 const sabotageOnline = c => (SabMod ? SabMod.sabotageOnline(c, { bombOnline }) : bombOnline(c));
 

@@ -9,7 +9,7 @@
 // Built with the kit, drawn with the shared outfit material (no new shader program), scaled to the brute's proportions.
 // Public: MUTANT_TYPE, prepareZombies(yieldFn), zombieSkin(soldier, zombieType, {lod}).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, legJoin, buildGlove, buildBoot, buildPouch, panel, faceTo, defineOutfitSet, attachInstance, outfitMaterial } from './outfit-kit.js?v=rc10.10';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, legJoin, buildGlove, buildBoot, buildPouch, panel, faceTo, defineOutfitSet, attachInstance, outfitMaterial } from './outfit-kit.js?v=rc10.11';
 
 const TAU = Math.PI * 2;
 export const MUTANT_TYPE = 'brute';

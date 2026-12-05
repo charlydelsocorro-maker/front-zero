@@ -1,5 +1,5 @@
 // FRONT ZÉRO — SABOTAGE: the rules, shared by the server (sabotage-referee.js) and the browser (sabotage-mode.js, sabotage-ui.js). [sabotage]
-// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.10'` then reads
+// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.11'` then reads
 // globalThis.FZSabotage. Rounds built on Bombe: Saboteurs plant a charge on one of two sites, la Garde stops them or defuses it.
 // The « solde » exists only inside a match: no link at all with credits, Éclats or real money.
 (function (root) {
@@ -124,6 +124,10 @@
     gotMe: ['Tu as la charge', 'You have the charge', 'Tienes la carga', 'Du hast die Ladung', 'Tens a carga', 'Hai la carica'],
     gotAlly: ['{name} a la charge', '{name} has the charge', '{name} tiene la carga', '{name} hat die Ladung', '{name} tem a carga', '{name} ha la carica'],
     dropped: ['La charge est tombée', 'The charge was dropped', 'La carga ha caído', 'Die Ladung ist gefallen', 'A carga caiu', 'La carica è caduta'],
+    // [sabotage] CORRECTIF 2: picked up from the ground (feed), and the badge of the one who carries it
+    pickMe: ['Tu as ramassé la charge', 'You picked up the charge', 'Has recogido la carga', 'Du hast die Ladung aufgehoben', 'Apanhaste a carga', 'Hai raccolto la carica'],
+    pickAlly: ['{name} a ramassé la charge', '{name} picked up the charge', '{name} ha recogido la carga', '{name} hat die Ladung aufgehoben', '{name} apanhou a carga', '{name} ha raccolto la carica'],
+    carryBadge: ['TU PORTES LA CHARGE', 'YOU CARRY THE CHARGE', 'LLEVAS LA CARGA', 'DU TRÄGST DIE LADUNG', 'LEVAS A CARGA', 'PORTI LA CARICA'],
     swap: ['CHANGEMENT DE CAMP', 'SIDES SWAPPED', 'CAMBIO DE BANDO', 'SEITENWECHSEL', 'TROCA DE LADO', 'CAMBIO DI CAMPO'],
     lastRound: ['DERNIÈRE MANCHE AVANT LE CHANGEMENT DE CAMP', 'LAST ROUND BEFORE THE SWAP', 'ÚLTIMA RONDA ANTES DEL CAMBIO', 'LETZTE RUNDE VOR DEM SEITENWECHSEL', 'ÚLTIMA RONDA ANTES DA TROCA', 'ULTIMO ROUND PRIMA DEL CAMBIO'],
   };

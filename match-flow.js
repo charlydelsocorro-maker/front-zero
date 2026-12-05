@@ -1,8 +1,8 @@
 /* FRONT ZÉRO - fin de partie en ligne : résultats, vote de carte, partie suivante.
    Le serveur (room-vote.js) décide de tout : cartes proposées, minuteries, votes, résultat, lancement. Ce module ne fait qu'afficher ce qu'il reçoit.
    Les comptes à rebours suivent une minuterie, jamais requestAnimationFrame : un onglet en arrière-plan reste à l'heure. */
-import { rewardBlock } from './attachments-ui.js?v=rc10.10';
-import { payoutBlock } from './payout-ui.js?v=rc10.10';       // [eco2]
+import { rewardBlock } from './attachments-ui.js?v=rc10.11';
+import { payoutBlock } from './payout-ui.js?v=rc10.11';       // [eco2]
 
 const XP_PER_LEVEL = 1000, TICK_MS = 120;
 const MODE_KEY = { ffa: 'mode.deathmatch', tdm: 'mode.teams', dom: 'mode.domination', bomb: 'mode.bomb', sabotage: 'mode.sabotage' /* [sabotage] */, zombie: 'mode.zombies', zone: 'mode.zone', zone2: 'mode.zone2', zone3: 'mode.zone3', zone4: 'mode.zone4' };       // zone2-4: Zone in squads (zone-squads.js)

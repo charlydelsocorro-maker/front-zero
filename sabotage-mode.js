@@ -5,10 +5,13 @@
 // Per frame: nothing. The open buy screen has its own 4 Hz timer, gone as soon as it closes.
 // The charge (CORRECTIF 1): one per round, one carrier (the server draws him). The sites read « SITE A » / « SITE B »; the Saboteurs see who
 // carries it (a gold word on his name, their objective line) or where it fell (a marker); only the carrier gets the plant prompt.
-import './sabotage-rules.js?v=rc10.10';
-import './gear-data.js?v=rc10.10';
-import { WEAPONS, byId } from './data.js?v=rc10.10';
-import { createSabUI } from './sabotage-ui.js?v=rc10.10';
+// CORRECTIF 2: the charge is a thing (sabotage-charge.js): on the ground where it fell (blinking light) and on its carrier's back, for everyone.
+// The Saboteurs also get it on their minimap (the marker's pack icon, a badge on the carrier); the carrier gets « TU PORTES LA CHARGE ».
+import './sabotage-rules.js?v=rc10.11';
+import './gear-data.js?v=rc10.11';
+import { WEAPONS, byId } from './data.js?v=rc10.11';
+import { createSabUI } from './sabotage-ui.js?v=rc10.11';
+import { createChargeThings } from './sabotage-charge.js?v=rc10.11';
 
 const R = globalThis.FZSabotage;
 /** Bombe's words this mode replaces with its own (TEXT keys of sabotage-rules.js). */
@@ -142,32 +145,57 @@ export function sabotageOnline(c, H) {
     } else { M.want = false; closeBuy(); }
     ui.refresh(view); chip();
     if ('ch' in r) {       // [sabotage] the charge of this round (CORRECTIF 1)
-      chargeSet(r.ch);
+      CH.fell = null; chargeSet(r.ch);
       if (M.phase === 'freeze' && prev !== 'freeze' && attacking() && CH.by) E.hud.feed(CH.by === B.me ? L('gotMe') : L('gotAlly', { name: B.name(CH.by) }));
     }
   }
 
   /* ---------- the charge: one per round, one carrier ---------- */
-  const CH = { on: false, by: null, down: false, x: 0, y: 0, z: 0, tagged: null };
+  const CH = { on: false, by: null, down: false, x: 0, y: 0, z: 0, tagged: null, icon: null, iv: 0, fell: null };       // fell: who carried it when it fell (his body may lie on it)
+  let TH = null;       // the charge in the world (sabotage-charge.js); null if it could not be built: the match goes on without it
   /** ch from the server: {by} carried, {by: null, x, y, z} on the ground, null (none: planted, round over). */
   function chargeSet(ch) {
     CH.on = !!ch && (!!ch.by || typeof ch.x === 'number'); CH.by = CH.on && ch.by ? ch.by : null; CH.down = CH.on && !CH.by;
     if (CH.down) { CH.x = ch.x; CH.y = ch.y || 0; CH.z = ch.z; }
+    chargeThing();
     chargeView();
+  }
+  /** The charge in the world, the same for both sides: on the ground, or on its carrier's back (none on mine: I see it on my HUD). */
+  function chargeThing() {
+    if (!TH) return;
+    try {
+      if (CH.down) { if (!TH.down || TH.at.x !== CH.x || TH.at.z !== CH.z) TH.drop(CH.x, CH.y, CH.z, CH.fell && CH.fell !== B.me ? B.actor(CH.fell) : null); } else TH.lift();
+      const a = CH.by && CH.by !== B.me ? B.actor(CH.by) : null; if (TH.worn !== a) TH.wear(a);
+    } catch (e) { console.warn('[sabotage] charge', e); }
+    // a carrier whose soldier is not there yet (late join, replaced actor): look again twice a second while someone carries it, never per frame
+    const want = !!CH.by && CH.by !== B.me;
+    if (want && !CH.iv) CH.iv = setInterval(() => { if (!c.ended) { chargeThing(); chargeIcons(); } }, 500);
+    else if (!want && CH.iv) { clearInterval(CH.iv); CH.iv = 0; }
+  }
+  /** Minimap badges, for the Saboteurs only: on the carrier's dot, or on my own arrow. And my « TU PORTES LA CHARGE » badge. */
+  function chargeIcons() {
+    const att = attacking(), who = att && CH.by && CH.by !== B.me ? B.actor(CH.by) : null;
+    if (CH.icon && CH.icon !== who) { CH.icon.mmIcon = null; CH.icon = null; }
+    if (who && CH.icon !== who) { who.mmIcon = 'charge'; CH.icon = who; }
+    const mine = att && !!CH.by && CH.by === B.me;
+    P.mmIcon = mine ? 'charge' : null;
+    ui.carry(mine ? L('carryBadge') : null);
   }
   function chargeView() {
     const att = attacking(), who = att && CH.by && CH.by !== B.me ? B.actor(CH.by) : null;
     if (E.tagNote) { if (CH.tagged && CH.tagged !== who) { E.tagNote(CH.tagged, null); CH.tagged = null; } if (who && CH.tagged !== who) { E.tagNote(who, L('tagCharge')); CH.tagged = who; } }
-    c.marker('sab_charge', att && CH.down && M.phase === 'live' ? { x: CH.x, y: CH.y + 0.3, z: CH.z, label: '◆', text: L('chargeMk'), color: '#e8a628' } : null);
+    c.marker('sab_charge', att && CH.down && M.phase === 'live' ? { x: CH.x, y: CH.y + 0.3, z: CH.z, label: '◆', text: L('chargeMk'), color: '#e8a628', icon: 'charge' } : null);       // [sabotage] icon: the minimap draws a pack (CORRECTIF 2)
+    chargeIcons();
     if (att && M.phase === 'live' && S.phase === 'live' && CH.on) c.objective(CH.by === B.me ? L('carryMe') : CH.by ? L('carryAlly', { name: B.name(CH.by) }) : L('chargeDown'));
   }
   /** bombOnline asks, on a site: null lets this soldier plant; otherwise what the prompt says instead. */
   function noPlant() { return CH.on && CH.by !== B.me ? L('noCharge') : null; }
   function onCharge(d) {
-    const was = CH.by; chargeSet(d);
+    const was = CH.by, wasDown = CH.down; CH.fell = was; chargeSet(d);
     if (!attacking() || !CH.on || M.phase !== 'live') return;
+    if (CH.by && wasDown) E.hud.feed(CH.by === B.me ? L('pickMe') : L('pickAlly', { name: B.name(CH.by) }));       // [sabotage] picked up from the ground: a feed line for the whole side (CORRECTIF 2)
     if (CH.by === B.me && was !== B.me) c.msg(L('gotMe'), 'good');
-    else if (CH.by && CH.by !== was) E.hud.feed(L('gotAlly', { name: B.name(CH.by) }));
+    else if (CH.by && CH.by !== was && !wasDown) E.hud.feed(L('gotAlly', { name: B.name(CH.by) }));
     else if (CH.down) c.msg(L('dropped'), 'bad');
   }
 
@@ -186,9 +214,10 @@ export function sabotageOnline(c, H) {
   }
 
   return {
-    state: S, base: B, sab: M,
+    state: S, base: B, sab: M, charge: CH, get things() { return TH; },
     start() {
       ui.mount();
+      try { TH = createChargeThings(E); } catch (e) { TH = null; console.warn('[sabotage] charge model', e); }       // [sabotage] CORRECTIF 2: in the scene before the load's warm-up
       E.setKit({ p: null, s: 'p9', g: 0, a: 0, hp: R.BASE_HP, maxArmor: R.VEST, label: '' });       // the free kit until the server's answer
       impl.start();
       c.netOn('action', a => { if (c.ended || !a) return; if (a.type === 'sab') onMe(a.data); else if (a.type === 'sab_charge') onCharge(a.data); });       // [sabotage] sab_charge: CORRECTIF 1
@@ -204,6 +233,9 @@ export function sabotageOnline(c, H) {
       stopTimer(); clearTimeout(M.chipT);
       if (ui.isOpen()) { ui.close(); E.holdInput(false, true); }
       if (CH.tagged && E.tagNote) { E.tagNote(CH.tagged, null); CH.tagged = null; }       // [sabotage] CORRECTIF 1
+      if (CH.iv) { clearInterval(CH.iv); CH.iv = 0; }       // [sabotage] CORRECTIF 2: the charge's things go with the match
+      if (CH.icon) { CH.icon.mmIcon = null; CH.icon = null; } P.mmIcon = null;
+      if (TH) { try { TH.dispose(); } catch { /* gone with the scene */ } TH = null; }
       ui.unmount();
       if (impl.stop) impl.stop();
     },
