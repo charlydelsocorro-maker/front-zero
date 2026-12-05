@@ -6,11 +6,12 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit): hub:quick is JOUER (hub:mode:<id> its mode chips), playmode:multi the ENTRE AMIS entry ([en-ligne] playmode:solo is gone).
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.11';
-import './gear-data.js?v=rc10.11';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.11'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.12';
+import './gear-data.js?v=rc10.12';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.12'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.11'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.12'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Pick = null; try { Pick = await import('./play-picker.js?v=rc10.12'); } catch (e) { console.warn('[flow] play picker unavailable', e && e.message); }       // [play-picker] Partie rapide: choose the mode, then the map (flows 'pick', 'pickmap'); without it, the mode chips
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -437,6 +438,7 @@ export function create(api, deps = {}) {
     K.sfx('ui');
     if (st.screen !== 'play') { const to = st.back === 'loadout' ? 'loadout' : st.flow; st.back = null; setFlow(to, 'back'); return; }
     if (st.flow === 'loadout') { setFlow(st.loFrom && st.loFrom !== 'loadout' ? st.loFrom : 'hub', 'back'); return; }
+    if (pick && (st.flow === 'pick' || st.flow === 'pickmap')) { try { if (pick.back()) return; } catch (e) { console.warn('[flow] pick back', e); } }       // [play-picker] the map step goes back to the mode step
     if (ext('quickCancel') || (st.pending && !st.room)) K.cancelPending();       // leaving while a match is being found: stop looking
     setFlow('hub', 'back');
   }
@@ -532,6 +534,10 @@ export function create(api, deps = {}) {
     if (!list.some(m => m.id === st.mode)) st.mode = list[0].id;
     return K.radios('hub:mode', K.T('mode.title'), st.mode, list.map(m => ({ id: m.id, kids: K.modeName(m) || m.id })), id => { st.mode = id; K.savePrefs(); K.render(); }, 'fzh-chips');
   }
+  /* [play-picker] the Partie rapide choice: mode, then map (play-picker.js); a failure there gives the mode chips back */
+  let pick = null;
+  try { pick = Pick ? Pick.create({ K, i18n, crumb, setFlow, back, startQuick, FL: L }) : null; } catch (e) { pick = null; console.warn('[flow] play picker', e); }
+  function quickChoice() { if (!pick) return null; try { return pick.hubPart(modeChips()); } catch (e) { console.warn('[flow] play picker', e); return null; } }
   /** A text that counts down to the next automatic try (its own 1 s timer, gone with the element). */
   function countdown(at) {
     const el = h('small', null);
@@ -590,8 +596,9 @@ export function create(api, deps = {}) {
     const mode = byId(K.MODES, st.mode);
     // [en-ligne] JOUER: the mode chips, the mode's line, JOUER MAINTENANT and the public rooms; while it looks for a match, the search card instead
     const search = K.net ? searchBlock() : null, busy = !!search;
-    const quick = card({ kind: 'quick', fid: 'hub:quick', pic: pic('quick', 'port'), kicker: L('quickK'), title: L('quickT'), desc: mode ? K.modeDesc(mode) : L('quickD'), go: L('quickGo'), onclick: startQuick,
-      pill: ext('statusPill'), chips: K.net ? modeChips() : null, search, alert: busy ? null : K.net ? K.alertBox() : h('div', { class: 'fzm-alert', role: 'alert', text: K.L('m.errNoNet') }),
+    const choice = K.net ? quickChoice() : null;       // [play-picker] the current mode and map(s) with « Changer » (the mode chips stay inside, hidden)
+    const quick = card({ kind: 'quick', fid: 'hub:quick', pic: pic('quick', 'port'), kicker: L('quickK'), title: L('quickT'), desc: choice ? '' : mode ? K.modeDesc(mode) : L('quickD'), go: L('quickGo'), onclick: startQuick,
+      pill: ext('statusPill'), chips: K.net ? choice || modeChips() : null, search, alert: busy ? null : K.net ? K.alertBox() : h('div', { class: 'fzm-alert', role: 'alert', text: K.L('m.errNoNet') }),
       acts: K.net ? K.button('fzm-btn--sm fzh-more', 'hub:public', L('quickMore'), () => { K.sfx('ui'); setFlow('quick'); }) : h('span') });
     const friends = card({ kind: 'friends', fid: 'playmode:multi', pic: pic('friends', 'vieille-ville'), kicker: L('friendsK'), title: L('friendsT'), desc: L('friendsD'), go: L('friendsGo'), onclick: () => { K.sfx('ui'); setFlow('friends'); } });
     if (!K.net) quick.classList.add('is-off');
@@ -658,6 +665,10 @@ export function create(api, deps = {}) {
     if (kind === 'solo') { st.flow = 'hub'; return hub(); }       // [en-ligne] no offline screen any more
     if (kind === 'friends') return friendsScreen(P);
     if (kind === 'quick') return quickScreen(P);
+    if (kind === 'pick' || kind === 'pickmap') {       // [play-picker] step 1 (mode) and step 2 (map); without the module: the home
+      let v = null; try { v = pick ? pick.screen(kind === 'pickmap' ? 2 : 1) : null; } catch (e) { v = null; console.warn('[flow] play picker', e); }
+      if (v) return v; st.flow = 'hub'; return hub();
+    }
     return null;
   }
   function friendsScreen(P) {

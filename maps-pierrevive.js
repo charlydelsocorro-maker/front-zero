@@ -7,8 +7,8 @@
    parements, sols et lumière cuite ; les bâtiments sont des murs épais percés (pas de boîte retournée), voûtes, arcades et toits du kit.
    Chaque pièce tire son mobilier dans sa propre suite aléatoire (RS('nom')) : changer une pièce ne déplace rien ailleurs. */
 import * as THREE from 'three';
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.11';
-import { openContainer, detailedVehicle, clothesLine, propKit } from './map-pieces.js?v=rc10.11';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.12';
+import { openContainer, detailedVehicle, clothesLine, propKit } from './map-pieces.js?v=rc10.12';
 
 const S = 56, G = .5, N = 224;
 const UG = 2.4, WF = 2.12, WAT = 2.2, P = 8.4, CHO = 9.2, UP = 12.6, RW = 11.4, BL = 7, T1 = 7, T2 = 5.8, T3 = 4.6, NH = 9.8, RK = 12.6, BELL = 15.6;
@@ -317,8 +317,19 @@ export function* pierreviveSteps(Kit) {
     for (let i = 0; i <= n; i++) { const u = u0 + .04 + (u1 - u0 - .08) * i / n, [x, , z] = P3(ax, u, 0, c); if (wood) A.box(x - .05, x + .05, y, y + h + .02, z - .05, z + .05); else { A.rod(x, y, z, x, y + h, z, .021, 5); A.box(x - .05, x + .05, y, y + .012, z - .05, z + .05); } }
     for (const f of [1, .52]) { if (wood) { if (ax === 'x') A.box(u0 + .04, u1 - .04, y + h * f - .07, y + h * f, c - .035, c + .035); else A.box(c - .035, c + .035, y + h * f - .07, y + h * f, u0 + .04, u1 - .04); } else { const [xa, , za] = P3(ax, u0 + .04, 0, c), [xb, , zb] = P3(ax, u1 - .04, 0, c); A.rod(xa, y + h * f, za, xb, y + h * f, zb, f === 1 ? .027 : .015, 5); } }
     A.end(); if (ax === 'x') k.col(u0, u1, y, y + h + .04, c - .045, c + .045, 'metal'); else k.col(c - .045, c + .045, y, y + h + .04, u0, u1, 'metal'); };
-  /* lanterne murale sur potence (ancrée au mur) ; y = hauteur de la lanterne */
-  const wallLamp = (ax, c, s, u, y) => { const [x, , z] = P3(ax, u, 0, c + s * .34), [x0, , z0] = P3(ax, u, 0, c + s * .01); A.begin('ar_iron'); A.tint(.2, .19, .18); A.rod(x0, y + .3, z0, x, y + .3, z, .017, 4); A.rod(x0, y - .05, z0, x0 + (x - x0) * .62, y + .3, z0 + (z - z0) * .62, .013, 4); { const [pa, , pb] = P3(ax, u - .06, 0, c), [qa, , qb] = P3(ax, u + .06, 0, c + s * .025); A.box(Math.min(pa, qa), Math.max(pa, qa), y - .12, y + .38, Math.min(pb, qb), Math.max(pb, qb)); } A.end(true); A.lantern(x, y, z); };
+  /* lanterne murale sur potence (ancrée au mur) ; y = hauteur de la lanterne.
+     [notes-1205] potence en lot plein (en lot fin, la qualité basse la cachait : « toutes les lumières flottent ») et lisible de loin : platine,
+     bras carré qui dépasse l'axe de la lanterne, console, volute, crochet ; la lanterne reste à 34 cm du mur (même lumière cuite) */
+  const wallLamp = (ax, c, s, u, y) => { const [x, , z] = P3(ax, u, 0, c + s * .34), W3 = (du, dw, yy) => P3(ax, u + du, yy, c + s * dw);
+    const BW = (u0, u1, y0, y1, w0, w1) => { const [a0, , b0] = P3(ax, u + u0, 0, c + s * w0), [a1, , b1] = P3(ax, u + u1, 0, c + s * w1); A.box(Math.min(a0, a1), Math.max(a0, a1), y0, y1, Math.min(b0, b1), Math.max(b0, b1)); };
+    A.begin('ar_iron'); A.tint(.2, .19, .18); BW(-.07, .07, y - .16, y + .46, 0, .028); BW(-.02, .02, y + .3, y + .345, .02, .42);
+    { const p = W3(0, .026, y - .1), q = W3(0, .26, y + .305); A.rod(p[0], p[1], p[2], q[0], q[1], q[2], .014, 4); } { const p = W3(0, .41, y + .335), q = W3(0, .44, y + .42); A.rod(p[0], p[1], p[2], q[0], q[1], q[2], .013, 4); }
+    A.tint(.26, .24, .22); for (const yy of [y - .1, y + .4]) BW(-.018, .018, yy - .018, yy + .018, .026, .042); A.end(); A.lantern(x, y, z); };
+  /* [notes-1205] chaîne à maillons (lot plein) entre y0 (haut) et y1 (bas), maillons alternés d'un quart de tour */
+  const chainLinks = (x, z, y0, y1) => { const n = Math.max(1, Math.round((y0 - y1) / .065)), st = (y0 - y1) / n; for (let i = 0; i < n; i++) { const yy = y0 - (i + 1) * st; if (i & 1) A.box(x - .006, x + .006, yy - .008, yy + st + .008, z - .02, z + .02); else A.box(x - .02, x + .02, yy - .008, yy + st + .008, z - .006, z + .006); } };
+  /* lanterne pendue à une solive : patte en croix plantée dans le bois, chaîne jusqu'à l'anneau de la lanterne. [notes-1205] lot plein (avant : tige
+     de 1 cm en lot fin, cachée en qualité basse : la lanterne flottait sous le plafond) */
+  const hang = (x, z, yTop, yL) => { A.begin('ar_iron'); A.tint(.25, .24, .22); A.box(x - .05, x + .05, yTop - .17, yTop, z - .012, z + .012); A.box(x - .012, x + .012, yTop - .17, yTop, z - .05, z + .05); chainLinks(x, z, yTop - .15, yL + .29); A.end(); A.lantern(x, yL, z); };
   /* appentis (toit à un pan) : tuiles dessus, planches dessous, chevrons ; ax = axe du faîtage, w de l'égout (wLo) au mur (wHi) */
   const leanTo = (ax, u0, u1, wLo, wHi, yLo, yHi, o = {}) => { const th = .16, Pq = (u, w, y) => (ax === 'x' ? [u, y, w] : [w, y, u]), sg = Math.sign(wHi - wLo), out = ax === 'x' ? [0, 0, -sg] : [-sg, 0, 0];
     A.begin('ar_tile'); A.tint(...(o.tone || [1.02, .9, .8])); const nu = Math.max(1, Math.round((u1 - u0) / 1.6)); for (let i = 0; i < nu; i++) { const a = u0 + (u1 - u0) * i / nu, b = u0 + (u1 - u0) * (i + 1) / nu; QO(Pq(a, wLo, yLo), Pq(b, wLo, yLo), Pq(b, wHi, yHi), Pq(a, wHi, yHi), 0, 1, 0); }
@@ -348,11 +359,28 @@ export function* pierreviveSteps(Kit) {
         if (alongX) A.box(ix0, ix1, yb - .2, yb, c - .08, c + .08, 0, 'xXY'); else A.box(c - .08, c + .08, yb - .2, yb, iz0, iz1, 0, 'zZY'); } A.end(); }
     A.begin('ar_iron'); A.tint(.3, .28, .26); A.rod(cx, y + h - .2, cz, cx, y + h + .9, cz, .03, 5); A.rod(cx - .3, y + h + .55, cz, cx + .3, y + h + .55, cz, .02, 4); A.end(true); };
   /* lit de camp, banc, table, rayonnage, caisse, tonneau couché */
-  const cot = (x, z, y, ax, r) => { const L = 1.95, W = .78, a = ax === 'x', bx = a ? L / 2 : W / 2, bz = a ? W / 2 : L / 2; A.begin('ar_iron'); A.tint(.34, .38, .3); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.rod(x + sx * (bx - .05), y, z + sz * (bz - .05), x + sx * (bx - .05), y + .42, z + sz * (bz - .05), .018, 4); A.box(x - bx, x + bx, y + .38, y + .42, z - bz, z + bz); A.end(true);
-    A.begin('ar_cloth'); const v = .78 + .2 * r(); A.tint(.62 * v, .64 * v, .5 * v); A.box(x - bx + .04, x + bx - .04, y + .42, y + .52, z - bz + .04, z + bz - .04); A.tint(.9, .9, .86); const px = a ? x - bx + .3 : x, pz = a ? z : z - bz + .3; A.box(px - (a ? .2 : .3), px + (a ? .2 : .3), y + .52, y + .62, pz - (a ? .3 : .2), pz + (a ? .3 : .2)); A.tint(.42 * v, .46 * v, .36 * v); const fx = a ? x + bx * .3 : x, fz = a ? z : z + bz * .3; A.box(fx - (a ? bx * .62 : bz * .0 + W / 2 - .02), fx + (a ? bx * .62 : W / 2 - .02), y + .52, y + .58, fz - (a ? W / 2 - .02 : bz * .62), fz + (a ? W / 2 - .02 : bz * .62)); A.end(true);
-    k.col(x - bx, x + bx, y, y + .62, z - bz, z + bz, 'wood'); };
-  const bench = (x, z, y, ax, L, r, back) => { const a = ax === 'x', hl = L / 2, hd = .2; A.begin('ar_wood'); const v = .85 + .2 * r(); A.tint(.54 * v, .4 * v, .28 * v); if (a) { A.box(x - hl, x + hl, y + .42, y + .47, z - hd, z + hd); for (const e of [-hl + .12, hl - .12]) A.box(x + e - .04, x + e + .04, y, y + .42, z - hd + .03, z + hd - .03); if (back) { A.box(x - hl, x + hl, y + .5, y + .95, z + hd - .04, z + hd); for (const e of [-hl + .12, hl - .12]) A.box(x + e - .04, x + e + .04, y + .42, y + .5, z + hd - .04, z + hd); } }
-    else { A.box(x - hd, x + hd, y + .42, y + .47, z - hl, z + hl); for (const e of [-hl + .12, hl - .12]) A.box(x - hd + .03, x + hd - .03, y, y + .42, z + e - .04, z + e + .04); if (back) { A.box(x + hd - .04, x + hd, y + .5, y + .95, z - hl, z + hl); for (const e of [-hl + .12, hl - .12]) A.box(x + hd - .04, x + hd, y + .42, y + .5, z + e - .04, z + e + .04); } }
+  /* [notes-1205] lit : l'ancien lit de camp (cadre en lot fin, sans tête ni sens) se lisait en qualité basse comme une dalle gris-bleu posée en l'air,
+     tous dans le même sens. Lit de fer peint : quatre pieds, tête à barreaux (côté hd le long de ax, contre le mur), pied plus bas, longerons, matelas,
+     oreiller, couverture qui retombe sur les côtés et le pied, drap retourné ; certains défaits (couverture pliée au pied). Cadre, literie : lots pleins ;
+     barreaux seuls en lot fin. Un seul tirage dans la suite de la pièce (comme avant) ; couleur et état tirés dans la suite propre au lit. */
+  const BLANK = [[.36, .38, .26], [.42, .42, .3], [.52, .2, .16], [.3, .33, .44], [.56, .54, .48], [.46, .33, .22], [.27, .3, .21], [.62, .58, .42]];
+  const cot = (x, z, y, ax, r, hd = -1, o = {}) => { const L = 1.95, W = .84, hl = L / 2, hw = W / 2, a = ax === 'x', v = .8 + .2 * r(), q = RS('lit:' + x.toFixed(2) + ':' + z.toFixed(2) + ':' + y), D = (u, w) => (a ? [x + hd * u, z + w] : [x + w, z + hd * u]);
+    const B = (u0, u1, y0, y1, w0, w1, sk = '') => { const p = D(u0, w0), s = D(u1, w1); A.box(Math.min(p[0], s[0]), Math.max(p[0], s[0]), y + y0, y + y1, Math.min(p[1], s[1]), Math.max(p[1], s[1]), 0, sk); };
+    const fr = o.white ? [.78, .8, .76] : q() < .5 ? [.25, .3, .23] : [.3, .3, .31], bl = o.blanket || BLANK[(q() * BLANK.length) | 0], unmade = o.made ? false : q() < .22;
+    A.begin('ar_iron'); A.tint(...fr);
+    for (const sw of [-1, 1]) { B(hl - .045, hl, 0, .98, sw * (hw - .02) - .022, sw * (hw - .02) + .022); B(-hl, -hl + .045, 0, .66, sw * (hw - .02) - .022, sw * (hw - .02) + .022); B(-hl + .04, hl - .04, .37, .42, sw * (hw - .02) - .016, sw * (hw - .02) + .016); }
+    B(hl - .04, hl - .008, .42, .47, -hw + .01, hw - .01); B(hl - .042, hl - .006, .9, .95, -hw + .01, hw - .01); B(-hl + .008, -hl + .04, .42, .47, -hw + .01, hw - .01); B(-hl + .006, -hl + .042, .59, .64, -hw + .01, hw - .01);
+    A.tint(fr[0] * .8, fr[1] * .8, fr[2] * .8); B(-hl + .05, hl - .05, .405, .43, -hw + .04, hw - .04, 'Y'); A.end();
+    A.begin('ar_iron'); A.tint(...fr); for (const w of [-.26, -.09, .09, .26]) B(hl - .032, hl - .016, .47, .9, w - .008, w + .008); for (const w of [-.18, 0, .18]) B(-hl + .016, -hl + .032, .47, .59, w - .008, w + .008); A.end(true);
+    A.begin('ar_cloth'); A.tint(.76 * v, .74 * v, .64 * v); B(-hl + .05, hl - .05, .43, .57, -hw + .04, hw - .04, 'y');
+    A.tint(.9, .89, .84); B(hl - .44, hl - .08, .57, .67, -hw + .12, hw - .12, 'y'); B(hl - .4, hl - .12, .67, .7, -hw + .16, hw - .16, 'y');
+    if (!unmade) { /* [notes-1205] couverture bordée au pied, à l'intérieur du pied de lit (le pan tombant dehors était collé à la barre : scintillement) */ A.tint(...bl); B(-hl + .05, hl - .5, .57, .61, -hw - .012, hw + .012, 'y'); A.tint(bl[0] * .85, bl[1] * .85, bl[2] * .85); for (const sw of [-1, 1]) B(-hl + .05, hl - .5, .3, .57, sw > 0 ? hw - .005 : -hw - .012, sw > 0 ? hw + .012 : -hw + .005, 'yY');
+      A.tint(.92, .91, .86); B(hl - .56, hl - .48, .575, .62, -hw - .008, hw + .008, 'y'); }
+    else { A.tint(.88, .87, .82); B(-hl + .05, hl - .45, .57, .585, -hw + .05, hw - .05, 'y'); A.tint(...bl); B(-hl + .06, -hl + .52, .585, .7, -hw + .08, hw - .08, 'y'); }
+    A.end(); { const p = D(-hl, -hw), s = D(hl, hw); k.col(Math.min(p[0], s[0]), Math.max(p[0], s[0]), y, y + .62, Math.min(p[1], s[1]), Math.max(p[1], s[1]), 'wood'); } };
+  /* banc ; back : dossier côté +w (true ou 1) ou côté -w (-1) [notes-1205] */
+  const bench = (x, z, y, ax, L, r, back) => { const a = ax === 'x', hl = L / 2, hd = .2, bs = back === -1 ? -1 : 1, b0 = bs > 0 ? hd - .04 : -hd, b1 = bs > 0 ? hd : -hd + .04; A.begin('ar_wood'); const v = .85 + .2 * r(); A.tint(.54 * v, .4 * v, .28 * v); if (a) { A.box(x - hl, x + hl, y + .42, y + .47, z - hd, z + hd); for (const e of [-hl + .12, hl - .12]) A.box(x + e - .04, x + e + .04, y, y + .42, z - hd + .03, z + hd - .03); if (back) { A.box(x - hl, x + hl, y + .5, y + .95, z + b0, z + b1); for (const e of [-hl + .12, hl - .12]) A.box(x + e - .04, x + e + .04, y + .42, y + .5, z + b0, z + b1); } }
+    else { A.box(x - hd, x + hd, y + .42, y + .47, z - hl, z + hl); for (const e of [-hl + .12, hl - .12]) A.box(x - hd + .03, x + hd - .03, y, y + .42, z + e - .04, z + e + .04); if (back) { A.box(x + b0, x + b1, y + .5, y + .95, z - hl, z + hl); for (const e of [-hl + .12, hl - .12]) A.box(x + b0, x + b1, y + .42, y + .5, z + e - .04, z + e + .04); } }
     A.end(); k.col(a ? x - hl : x - hd, a ? x + hl : x + hd, y, y + (back ? .95 : .47), a ? z - hd : z - hl, a ? z + hd : z + hl, 'wood'); };
   const table = (x, z, y, w, d, r, h = .78) => { A.begin('ar_wood'); const v = .85 + .18 * r(); A.tint(.56 * v, .42 * v, .3 * v); A.box(x - w / 2, x + w / 2, y + h - .06, y + h, z - d / 2, z + d / 2); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.box(x + sx * (w / 2 - .1) - .045, x + sx * (w / 2 - .1) + .045, y, y + h - .06, z + sz * (d / 2 - .1) - .045, z + sz * (d / 2 - .1) + .045); for (const sx of [-1, 1]) A.box(x + sx * (w / 2 - .1) - .02, x + sx * (w / 2 - .1) + .02, y + .16, y + .22, z - d / 2 + .1, z + d / 2 - .1); A.box(x - w / 2 + .12, x + w / 2 - .12, y + .16, y + .22, z - .02, z + .02); A.end(); k.col(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, 'wood'); };
   const shelf = (ax, x, z, y, L, h, r, d = .42) => { const a = ax === 'x', hl = L / 2, hd = d / 2, x0 = a ? x - hl : x - hd, x1 = a ? x + hl : x + hd, z0 = a ? z - hd : z - hl, z1 = a ? z + hd : z + hl; A.begin('ar_wood'); A.tint(.42, .31, .22); for (const e of [-hl, hl - .05]) a ? A.box(x + e, x + e + .05, y, y + h, z0, z1) : A.box(x0, x1, y, y + h, z + e, z + e + .05); const nS = Math.max(3, Math.round(h / .42)); for (let i = 0; i <= nS; i++) { const yy = y + .06 + (h - .12) * i / nS; A.box(x0 + (a ? .05 : 0), x1 - (a ? .05 : 0), yy, yy + .03, z0 + (a ? 0 : .05), z1 - (a ? 0 : .05)); } a ? A.box(x0, x1, y, y + h, z0, z0 + .02) : A.box(x0, x0 + .02, y, y + h, z0, z1); A.end();
@@ -360,7 +388,7 @@ export function* pierreviveSteps(Kit) {
       for (let q = 0; q < row.length; q++) { const b = row[q]; if (!b) continue; const [ua, ub, bh, tone] = b, lo = q === 0 || !row[q - 1] || row[q - 1][2] < bh, hi = q === row.length - 1 || !row[q + 1] || row[q + 1][2] < bh; A.tint(tone[0] * 1.6, tone[1] * 1.6, tone[2] * 1.6); a ? A.box(x + ua, x + ub, yy, yy + bh, z0 + .04, z1 - .03, 0, 'yz' + (lo ? '' : 'x') + (hi ? '' : 'X')) : A.box(x0 + .04, x1 - .03, yy, yy + bh, z + ua, z + ub, 0, 'yx' + (lo ? '' : 'z') + (hi ? '' : 'Z')); } } A.end(true);
     k.col(x0, x1, y, y + h, z0, z1, 'wood'); };
   const crates = (x, z, y, r, n = 2, s = .9) => { A.begin('ar_plank'); let yy = y; for (let i = 0; i < n; i++) { const w = s * (.85 + .2 * r()), d = s * (.8 + .2 * r()), o = (r() - .5) * .12; A.tint(.62, .55, .4); A.box(x - w / 2 + o, x + w / 2 + o, yy, yy + s * .78, z - d / 2, z + d / 2); A.tint(.5, .44, .32); A.box(x - w / 2 + o - .012, x + w / 2 + o + .012, yy + s * .34, yy + s * .42, z - d / 2 - .012, z + d / 2 + .012); k.col(x - w / 2 + o, x + w / 2 + o, yy, yy + s * .78, z - d / 2, z + d / 2, 'wood'); yy += s * .78; s *= .86; } A.end(); };
-  const medCrate = (x, z, y, ax, r) => { const a = ax === 'x', L = .9, W = .55, H = .48; A.begin('ar_plank'); A.tint(.86, .86, .8); a ? A.box(x - L / 2, x + L / 2, y, y + H, z - W / 2, z + W / 2) : A.box(x - W / 2, x + W / 2, y, y + H, z - L / 2, z + L / 2); A.tint(.3, .42, .3); a ? A.box(x - .12, x + .12, y + .1, y + .38, z - W / 2 - .006, z + W / 2 + .006) : A.box(x - W / 2 - .006, x + W / 2 + .006, y + .1, y + .38, z - .12, z + .12); A.end(true); a ? k.col(x - L / 2, x + L / 2, y, y + H, z - W / 2, z + W / 2, 'wood') : k.col(x - W / 2, x + W / 2, y, y + H, z - L / 2, z + L / 2, 'wood'); };
+  const medCrate = (x, z, y, ax, r) => { const a = ax === 'x', L = .9, W = .55, H = .48; A.begin('ar_plank'); A.tint(.86, .86, .8); a ? A.box(x - L / 2, x + L / 2, y, y + H, z - W / 2, z + W / 2) : A.box(x - W / 2, x + W / 2, y, y + H, z - L / 2, z + L / 2); A.tint(.3, .42, .3); a ? A.box(x - .12, x + .12, y + .1, y + .38, z - W / 2 - .006, z + W / 2 + .006) : A.box(x - W / 2 - .006, x + W / 2 + .006, y + .1, y + .38, z - .12, z + .12); A.end();   /* [notes-1205] lot plein : en lot fin la caisse disparaissait en qualité basse et sa collision restait */ a ? k.col(x - L / 2, x + L / 2, y, y + H, z - W / 2, z + W / 2, 'wood') : k.col(x - W / 2, x + W / 2, y, y + H, z - L / 2, z + L / 2, 'wood'); };
   /* disque plein (éventail) dans le plan normal à ax ('x' ou 'z'), tourné vers dir ; fonds de barrique */
   const fanDisc = (ax, cx, cy, cz, dir, R, n = 10) => { const pt = (t) => (ax === 'z' ? [cx + Math.cos(t) * R, cy + Math.sin(t) * R, cz] : [cx, cy + Math.sin(t) * R, cz + Math.cos(t) * R]);
     for (let i = 0; i < n; i++) { const p = pt(i / n * TAU), q = pt((i + 1) / n * TAU), c = [cx, cy, cz], e1 = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], e2 = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], nn = ax === 'z' ? e1[0] * e2[1] - e1[1] * e2[0] : e1[1] * e2[2] - e1[2] * e2[1]; if (nn * dir >= 0) A.tri(...c, ...p, ...q); else A.tri(...c, ...q, ...p); } };
@@ -376,7 +404,7 @@ export function* pierreviveSteps(Kit) {
   const colonnette = (x, z, y0, y1, r) => { const H = y1 - y0, prof = [[1.42, 0], [1.42, .07], [1.06, .15], [.97, .24], [.9, H - .24], [1.08, H - .15], [1.42, H - .08], [1.42, H]], seg = 12, rows = prof.map(([f, h]) => { const row = []; for (let j = -1; j <= seg + 1; j++) { const a = j / seg * TAU, v = .9 + .06 * Math.cos(a * 2 + x); row.push([x + Math.cos(a) * r * f, y0 + h, z + Math.sin(a) * r * f, v * 1.04, v, v * .9]); } return row; });
     A.surface('ar_ashlar', rows, (px, py, pz) => [px - x, 0, pz - z], { keep: (i, j) => j >= 1 && j <= seg }); A.begin('ar_ashlar'); A.tint(.9, .87, .8); const q = []; for (let j = 0; j < seg; j++) { const a = j / seg * TAU; q.push([x + Math.cos(a) * r * 1.42, z + Math.sin(a) * r * 1.42]); } for (let j = 1; j < seg - 1; j++) A.tri(q[0][0], y1, q[0][1], q[j + 1][0], y1, q[j + 1][1], q[j][0], y1, q[j][1]); A.end(); k.col(x - r, x + r, y0, y1, z - r, z + r); };
   /* cyprès : tronc sur le sol, fuseau de feuillage serré, collision du tronc */
-  const cypress = (x, z, y, s = 1) => { A.begin('ar_wood'); A.tint(.36, .28, .2); A.rod(x, y - .05, z, x, y + 1.3 * s, z, .1 * s, 6); A.end(true); A.begin('ar_leaf'); A.tint(.4, .5, .3); for (let i = 0; i < 9; i++) { const f = i / 8, rr = s * (.56 - .4 * f * f + .06 * Math.sin(f * 3)); A.blob(x + (A.r() - .5) * .06 * s, y + (.95 + 5.2 * f) * s, z + (A.r() - .5) * .06 * s, Math.max(.14 * s, rr), .95 * s); } A.end(true); k.disc(x, z, .14 * s, y, y + 1.3 * s, 'wood'); };
+  const cypress = (x, z, y, s = 1) => { A.begin('ar_wood'); A.tint(.36, .28, .2); A.rod(x, y - .05, z, x, y + 1.3 * s, z, .1 * s, 6); A.end();   /* [notes-1205] tronc en lot plein (collision visible en qualité basse) */ A.begin('ar_leaf'); A.tint(.4, .5, .3); for (let i = 0; i < 9; i++) { const f = i / 8, rr = s * (.56 - .4 * f * f + .06 * Math.sin(f * 3)); A.blob(x + (A.r() - .5) * .06 * s, y + (.95 + 5.2 * f) * s, z + (A.r() - .5) * .06 * s, Math.max(.14 * s, rr), .95 * s); } A.end(true); k.disc(x, z, .14 * s, y, y + 1.3 * s, 'wood'); };
   yield;
 
   /* ---------- 8. église abbatiale ---------- */
@@ -399,15 +427,17 @@ export function* pierreviveSteps(Kit) {
     A.stairs(13.82, -31, 11.96, 'x+', P, CHO, { walls: false, rise: .2, tread: .42, wear: .012 });
     A.rbox('ar_ashlar', 19.6, 21.2, CHO, CHO + 1.02, -32.2, -30.3, { solid: true, b: .05 }); A.begin('ar_cloth'); A.tint(.92, .9, .84); A.box(19.55, 21.25, CHO + 1.02, CHO + 1.04, -32.25, -30.25); A.tint(.6, .14, .12); A.box(19.54, 19.6, CHO + .62, CHO + 1.04, -32.25, -30.25); A.end(true);
     for (const z of [-36.3, -25.7]) { const nr = z < -30; for (let x = 16.2; x < 22.4; x += 1.4) { if (nr && Math.abs(x - 18.7) < 1.3) continue; bench(x, z + (nr ? .25 : -.25), CHO, 'x', 1.15, r, !nr); } }
-    A.begin('ar_iron'); A.tint(.62, .5, .28); for (const z of [-32.6, -29.9]) { A.rod(20.4, CHO + 1.02, z, 20.4, CHO + 1.5, z, .02, 5); A.box(20.35, 20.45, CHO + 1.5, CHO + 1.53, z - .05, z + .05); } for (const z of [-34.2, -28]) { A.rod(18.6, CHO, z, 18.6, CHO + 1.6, z, .035, 6); A.box(18.45, 18.75, CHO, CHO + .05, z - .15, z + .15); } A.end(true); for (const z of [-34.2, -28]) k.disc(18.6, z, .16, CHO, CHO + 1.6, 'metal');
-    A.begin('ar_plaster'); A.tint(1.12, 1.06, .96); for (const z of [-34.2, -28]) A.rod(18.6, CHO + 1.6, z, 18.6, CHO + 1.84, z, .028, 6); A.end(true); A.begin('lampA'); for (const z of [-34.2, -28]) A.box(18.58, 18.62, CHO + 1.85, CHO + 1.93, z - .02, z + .02); A.end(true);
+    /* [notes-1205] chandeliers posés SUR l'autel (ils étaient 30 cm au-delà de ses bouts, en l'air) avec pied et cierge ; grands chandeliers du chœur :
+       pied, fût, bobèche, cierge et flamme ; tout en lots pleins (en lot fin, la flamme restait seule en l'air en qualité basse, la collision sans rien) */
+    A.begin('ar_iron'); A.tint(.62, .5, .28); for (const z of [-31.95, -30.55]) { A.box(20.33, 20.47, CHO + 1.04, CHO + 1.07, z - .07, z + .07); A.rod(20.4, CHO + 1.07, z, 20.4, CHO + 1.42, z, .02, 5); A.box(20.35, 20.45, CHO + 1.42, CHO + 1.45, z - .05, z + .05); } for (const z of [-34.2, -28]) { A.rod(18.6, CHO, z, 18.6, CHO + 1.6, z, .035, 6); A.box(18.45, 18.75, CHO, CHO + .05, z - .15, z + .15); A.box(18.52, 18.68, CHO + 1.58, CHO + 1.61, z - .08, z + .08); } A.end(); for (const z of [-34.2, -28]) k.disc(18.6, z, .16, CHO, CHO + 1.6, 'metal');
+    A.begin('ar_plaster'); A.tint(1.12, 1.06, .96); for (const z of [-34.2, -28]) A.rod(18.6, CHO + 1.61, z, 18.6, CHO + 1.84, z, .028, 6); for (const z of [-31.95, -30.55]) A.rod(20.4, CHO + 1.45, z, 20.4, CHO + 1.62, z, .016, 5); A.end(); A.begin('lampA'); for (const z of [-34.2, -28]) A.box(18.58, 18.62, CHO + 1.85, CHO + 1.93, z - .02, z + .02); for (const z of [-31.95, -30.55]) A.box(20.39, 20.41, CHO + 1.625, CHO + 1.68, z - .01, z + .01); A.end();
     /* bancs de la nef (quelques-uns renversés), pupitre */
     for (let x = -3.2; x < 10.8; x += 1.05) { if (x > 1.4 && x < 2.6) continue; const t = r(); if (t < .16) { A.begin('ar_wood'); A.tint(.5, .37, .26); const z0 = -32.8, z1 = -29.7, xx = x + (r() - .5) * .3; A.box(xx - .02, xx + .45, P, P + .06, z0, z1); A.box(xx + .38, xx + .45, P, P + .5, z0, z1); A.box(xx - .05, xx + .05, P, P + .42, z0 + .1, z0 + .2); A.end(); k.col(xx - .05, xx + .45, P, P + .5, z0, z1, 'wood'); } else bench(x, -31.25 + (t > .85 ? (r() - .5) * .5 : 0), P, 'z', 3.1, r, true); }
     /* tribune (étage de l'ouest) : poutre, poteaux, balustrade ; galerie sud vers la porte du cloître */
     slab(-11, -6, -33.6, -25, UP, { th: .4, wood: true, beams: 'x', edges: 'X' }); slab(-7.6, -6, -37, -33.6, UP, { th: .4, wood: true, beams: 'x', edges: 'X' }); slab(-6, -2.2, -26.4, -25, UP, { th: .4, wood: true, edges: 'Xz' });
     A.begin('ar_wood'); A.tint(.44, .33, .23); A.box(-6.4, -5.95, 11.86, 12.2, -37, -25); A.box(-6, -2.2, 11.86, 12.2, -26.7, -26.4); A.end();
     for (const z of [-32.9, -29.6]) A.column(-6.15, z, P, 11.86, .26, { seg: 16 });
-    A.begin('ar_iron'); A.tint(.25, .24, .22); A.rod(-8.6, 12.08, -31.6, -8.6, 11.68, -31.6, .01, 4); A.end(true); A.lantern(-8.6, 11.4, -31.6);
+    hang(-8.6, -31.6, 12.1, 11.4);   /* [notes-1205] patte et chaîne en lot plein, sous la solive de la tribune */
     rail('z', -6.08, -37, -26.4, UP, { wood: true }); rail('x', -26.34, -6, -2.2, UP, { wood: true }); rail('z', -2.28, -26.4, -25, UP, { wood: true });
     /* cage de l'escalier à vis de la tribune */
     wall('z', -7.85, -7.6, -37, -33.6, P, 15.6, [{ a: -35.9, b: -34.7, y0: UP, y1: 14.8 }], { m: 'ar_plaster', endA: 0, endB: 1 }); wall('x', -33.85, -33.6, -11, -7.85, P, 15.6, [{ a: -10.5, b: -9.35, y0: P, y1: 10.6 }], { m: 'ar_plaster' });
@@ -420,7 +450,8 @@ export function* pierreviveSteps(Kit) {
     /* nid de mitrailleuse au portail ouest, caisses dans le bas-côté nord */
     sandbags(-6.75, -32.9, -6.75, -29.6, UP, 3, r); crates(-6.6, -36.5, P, r, 3); crates(8.5, -36.5, P, r, 2); crates(.4, -36.5, P, r, 1, .8);
     /* lampes de la nef (suspendues aux solives par une chaîne) */
-    for (const [x, z] of [[-1.2, -31.25], [7.2, -31.25], [17.4, -31.25]]) { A.begin('ar_iron'); A.tint(.25, .24, .22); A.rod(x, 15.45, z, x, 12.2, z, .012, 4); A.rod(x - .35, 12.2, z, x + .35, 12.2, z, .02, 5); A.end(true); A.lantern(x - .35, 11.9, z); A.lantern(x + .35, 11.9, z); }
+    /* [notes-1205] patte sous la poutre, chaîne à maillons, palonnier à crochets ; lots pleins (la qualité basse cachait chaîne et palonnier) */
+    for (const [x, z] of [[-1.2, -31.25], [7.2, -31.25], [17.4, -31.25]]) { A.begin('ar_iron'); A.tint(.25, .24, .22); A.box(x - .06, x + .06, 15.3, 15.45, z - .015, z + .015); A.box(x - .015, x + .015, 15.3, 15.45, z - .06, z + .06); chainLinks(x, z, 15.32, 12.22); A.box(x - .4, x + .4, 12.18, 12.225, z - .018, z + .018); A.box(x - .03, x + .03, 12.16, 12.27, z - .03, z + .03); for (const s of [-1, 1]) A.box(x + s * .35 - .022, x + s * .35 + .022, 12.12, 12.2, z - .01, z + .01); A.end(); A.lantern(x - .35, 11.9, z); A.lantern(x + .35, 11.9, z); }
     /* toit */
     roofG(-12.3, 24.3, -38.3, -23.7, E, 'x', { pitch: .5, over: .35, gm: 'ar_rubble', gt: .92 });
     A.cornice('x', -38, -1, -12, 24, E - .3); A.cornice('x', -24, 1, -12, 24, E - .3);
@@ -480,7 +511,7 @@ export function* pierreviveSteps(Kit) {
     A.begin('ar_wood'); A.tint(.38, .28, .19); for (const x of [-9.7, -6.3]) for (const z of [-21.4, -19.4]) A.box(x - .12, x + .12, BELL, yS - .28, z - .12, z + .12); for (const z of [-21.4, -19.4]) A.box(-9.95, -6.05, yS - .28, yS, z - .14, z + .14);
     A.tint(.34, .25, .17); A.box(-8.75, -8.45, yS, yS + .24, -21.6, -19.2); A.box(-7.05, -6.75, yS, yS + .2, -21.6, -19.2); A.end();
     for (const x of [-9.7, -6.3]) for (const z of [-21.4, -19.4]) sol(x - .12, x + .12, BELL, yS, z - .12, z + .12, 'wood');
-    A.begin('ar_iron'); A.tint(.22, .21, .2); for (const x of [-8.6, -6.9]) for (const s of [-1, 1]) A.box(x - .04, x + .04, yS - .1, yS + .02, -20.4 + s * .18 - .02, -20.4 + s * .18 + .02); A.end(true);
+    A.begin('ar_iron'); A.tint(.22, .21, .2); for (const x of [-8.6, -6.9]) for (const s of [-1, 1]) A.box(x - .04, x + .04, yS - .1, yS + .02, -20.4 + s * .18 - .02, -20.4 + s * .18 + .02); A.end();   /* [notes-1205] étriers des cloches en lot plein (la cloche flottait sous le joug en qualité basse) */
     bell(-8.6, -20.4, yS - .1, .62); bell(-6.9, -20.4, yS - .1, .42); k.disc(-8.6, -20.4, .66, yS - .86, yS - .05, 'metal'); k.disc(-6.9, -20.4, .46, yS - .62, yS - .05, 'metal');
     A.begin('ar_wood'); A.tint(.36, .26, .18); A.box(-8.64, -8.56, yS + .02, yS + .1, -21.9, -21.6); A.end(true);
     A.begin('ar_cloth'); A.tint(.74, .64, .48); A.rod(-8.6, yS + .04, -21.86, -8.6, BELL + .04, -21.86, .016, 5); A.tint(.62, .18, .14); A.rod(-8.6, BELL + 1.25, -21.86, -8.6, BELL + 1.6, -21.86, .045, 8);
@@ -512,16 +543,20 @@ export function* pierreviveSteps(Kit) {
     const wx = 4.5, wz = -13; A.wellCurb(wx, wz, P - .12, .62, .82, .3, 0, true);
     A.begin('ar_iron'); A.tint(.28, .26, .25); for (const s of [-1, 1]) { A.rod(wx + s * .78, P + .7, wz, wx + s * .78, P + 2.55, wz, .035, 6); A.rod(wx + s * .78, P + 2.55, wz, wx + s * .2, P + 2.95, wz, .03, 5); } A.rod(wx - .2, P + 2.95, wz, wx + .2, P + 2.95, wz, .03, 5); A.rod(wx, P + 2.95, wz - .06, wx, P + 2.95, wz + .06, .12, 12); A.box(wx - .82, wx - .74, P + 1.3, P + 1.4, wz - .05, wz + .05); A.end();
     A.begin('ar_cloth'); A.tint(.66, .56, .42); A.rod(wx + .12, P + 2.95, wz, wx + .12, P + 1.32, wz, .012, 4); A.rod(wx - .12, P + 2.95, wz, wx - .74, P + 1.36, wz, .012, 4); A.end(true);
-    A.begin('ar_wood'); A.tint(.46, .35, .24); A.rod(wx + .12, P + .95, wz, wx + .12, P + 1.22, wz, .15, 10); A.end(true); A.begin('ar_iron'); A.tint(.3, .28, .26); A.rod(wx - .02, P + 1.32, wz, wx + .26, P + 1.32, wz, .008, 3); for (const f of [.97, 1.2]) A.rod(wx + .12, P + f, wz, wx + .12, P + f + .015, wz, .155, 10); A.end(true);
+    A.begin('ar_wood'); A.tint(.46, .35, .24); A.rod(wx + .12, P + .95, wz, wx + .12, P + 1.22, wz, .15, 10); A.end(); A.begin('ar_iron'); A.tint(.3, .28, .26); A.rod(wx - .02, P + 1.32, wz, wx + .26, P + 1.32, wz, .008, 3); for (const s of [-1, 1]) A.rod(wx + .12 + s * .14, P + 1.32, wz, wx + .12 + s * .152, P + 1.18, wz, .008, 3); for (const f of [.97, 1.2]) A.rod(wx + .12, P + f, wz, wx + .12, P + f + .015, wz, .155, 10); A.end();   /* [notes-1205] anse jusqu'au seau (le seau pendait 10 cm sous sa poignée), lots pleins */
     A.begin('ar_dark'); A.tint(.3); A.quad(wx - .55, P + .3, wz + .55, wx + .55, P + .3, wz + .55, wx + .55, P + .3, wz - .55, wx - .55, P + .3, wz - .55); A.quad(wx - .55, P + .3, wz - .55, wx + .55, P + .3, wz - .55, wx + .55, P + .3, wz + .55, wx - .55, P + .3, wz + .55); A.end();
     for (const [x0, x1, z0, z1] of [[3, 5.4, -18.8, -14.8], [8.6, 11.8, -18.8, -14.8], [3, 5.4, -11.2, -7.2], [8.6, 11.8, -11.2, -7.2]]) { A.begin('ar_leaf'); A.tint(.62, .7, .44); for (let x = x0; x < x1; x += .55) for (const z of [z0, z1]) A.blob(x + .25, P + .25, z, .32, .28); for (let z = z0 + .55; z < z1 - .3; z += .55) for (const x of [x0, x1]) A.blob(x, P + .25, z + .25, .32, .28); A.end(true); }
     for (const [x, z] of [[12.9, -18.6], [12.9, -7.4]]) cypress(x, z, P - .12, .8);
     /* trémie de la citerne : l'escalier remplit la trémie d'un bout à l'autre ; garde-corps sur le grand côté et au bas ; on sort par la baie nord */
     A.stairs(1.25, -8.5, 1.54, 'z-', UG, P - .12, { walls: false }); rail('z', 2.18, -19, -8.5, P - .12); rail('x', -8.44, .5, 2, P - .12);
     /* vie : brancards, caisses, bancs dans les galeries (contre les murs, jamais devant une porte) */
-    for (const [x, z] of [[-3.4, -14.6], [-3.4, -16.2], [17.4, -12.2]]) crates(x, z, P, r, 1, .7);
-    cot(10.5, -2.6, P, 'x', r); cot(12.6, -2.6, P, 'x', r);
-    bench(16.5, -22.6, P, 'x', 1.8, r, true); bench(2, -3.1, P, 'x', 1.8, r, true); table(-2.2, -8.2, P, .9, 1.6, r);
+    /* [notes-1205] note 14 : la caisse seule de la galerie est (17,4 ; -12,2) est retirée ; notes 12-13 : les deux lits de camp couchés dans la galerie sud
+       sont retirés ; notes 11 et 15 : les bancs sont adossés aux murs (galerie sud contre le mur du réfectoire, galerie nord contre l'église, hors de l'angle) ;
+       note 10 : la table qui coupait la galerie ouest est poussée contre le mur (2,75 m de passage). Tirages : mêmes appels qu'avant (deux r() des lits en moins
+       compensés par deux tirages perdus), la suite du cloître ne bouge pas. */
+    for (const [x, z] of [[-3.4, -14.6], [-3.4, -16.2]]) crates(x, z, P, r, 1, .7); r(); r(); r();   /* tirages de la caisse retirée */
+    r(); r();   /* tirages des deux lits retirés */
+    bench(11, -23.77, P, 'x', 1.8, r, -1); bench(2, -2.23, P, 'x', 1.8, r, true); table(-3.5, -8.2, P, .9, 1.6, r);
     wallLamp('x', -24, 1, 8.5, P + 2.1); wallLamp('x', -2, -1, 9, P + 2.1); wallLamp('z', -4, 1, -13.6, P + 2.1); wallLamp('z', 18, -1, -13, P + 2.1);
   });
   yield;
@@ -529,22 +564,21 @@ export function* pierreviveSteps(Kit) {
   /* ---------- 11. petit mobilier propre aux bâtiments conventuels et au poste ---------- */
   /* râtelier de fusils contre un mur (ax : direction du mur), poêle à bois et son tuyau jusqu'au plafond, carte punaisée */
   const rack = (ax, x, z, y, L, r) => { const a = ax === 'x', hl = L / 2; A.begin('ar_wood'); A.tint(.46, .34, .24); for (const e of [-hl, hl - .06]) a ? A.box(x + e, x + e + .06, y, y + 1.3, z - .12, z + .12) : A.box(x - .12, x + .12, y, y + 1.3, z + e, z + e + .06); a ? (A.box(x - hl, x + hl, y + .08, y + .16, z - .16, z + .16), A.box(x - hl, x + hl, y + 1.08, y + 1.16, z - .06, z + .06)) : (A.box(x - .16, x + .16, y + .08, y + .16, z - hl, z + hl), A.box(x - .06, x + .06, y + 1.08, y + 1.16, z - hl, z + hl)); A.end();
-    A.begin('ar_iron'); A.tint(.2, .2, .19); for (let u = -hl + .2; u < hl - .12; u += .2) { if (r() < .2) continue; const [px, pz] = a ? [x + u, z] : [x, z + u]; A.rod(px, y + .16, pz, px + (a ? 0 : .03), y + 1.25, pz + (a ? .03 : 0), .018, 4); } A.end(true); a ? k.col(x - hl, x + hl, y, y + 1.3, z - .16, z + .16, 'wood') : k.col(x - .16, x + .16, y, y + 1.3, z - hl, z + hl, 'wood'); };
+    A.begin('ar_iron'); A.tint(.2, .2, .19); for (let u = -hl + .2; u < hl - .12; u += .2) { if (r() < .2) continue; const [px, pz] = a ? [x + u, z] : [x, z + u]; A.rod(px, y + .16, pz, px + (a ? 0 : .03), y + 1.25, pz + (a ? .03 : 0), .018, 4); } A.end();   /* [notes-1205] fusils en lot plein */ a ? k.col(x - hl, x + hl, y, y + 1.3, z - .16, z + .16, 'wood') : k.col(x - .16, x + .16, y, y + 1.3, z - hl, z + hl, 'wood'); };
   const stove = (x, z, y, yC) => { A.begin('ar_iron'); A.tint(.2, .19, .18); A.box(x - .3, x + .3, y + .12, y + .78, z - .25, z + .25); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.box(x + sx * .26 - .03, x + sx * .26 + .03, y, y + .12, z + sz * .21 - .03, z + sz * .21 + .03); A.rod(x, y + .78, z, x, yC, z, .065, 8); A.box(x - .1, x + .1, yC - .03, yC, z - .1, z + .1); A.end(); k.col(x - .3, x + .3, y, y + .78, z - .25, z + .25, 'metal'); };
   const board = (ax, c, s, u, y, w, h, tone = [.86, .82, .7]) => { const [x0, , z0] = P3(ax, u - w / 2, 0, c), [x1, , z1] = P3(ax, u + w / 2, 0, c + s * .03); A.begin('ar_wood'); A.tint(.4, .3, .22); A.box(Math.min(x0, x1), Math.max(x0, x1), y, y + h, Math.min(z0, z1), Math.max(z0, z1)); A.end(); const [a0, , b0] = P3(ax, u - w / 2 + .05, 0, c + s * .03), [a1, , b1] = P3(ax, u + w / 2 - .05, 0, c + s * .042); A.begin('ar_cloth'); A.tint(...tone); A.box(Math.min(a0, a1), Math.max(a0, a1), y + .05, y + h - .05, Math.min(b0, b1), Math.max(b0, b1)); A.end(true); };
   /* pupitre de copiste (plateau incliné), lit de cellule, coffre, tabouret */
   const desk = (x, z, y, r) => { A.begin('ar_wood'); const v = .85 + .2 * r(); A.tint(.5 * v, .37 * v, .26 * v); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.box(x + sx * .45 - .03, x + sx * .45 + .03, y, y + .74, z + sz * .28 - .03, z + sz * .28 + .03); A.ext('z', [[z - .32, y + .74], [z + .32, y + .74], [z + .32, y + .98], [z - .32, y + .8]], x - .5, x + .5); A.end(); k.col(x - .5, x + .5, y, y + .95, z - .32, z + .32, 'wood'); };
   const chest = (x, z, y, ax, r) => { const a = ax === 'x', hx = a ? .45 : .25, hz = a ? .25 : .45; A.begin('ar_wood'); const v = .8 + .25 * r(); A.tint(.46 * v, .32 * v, .2 * v); A.box(x - hx, x + hx, y, y + .45, z - hz, z + hz); A.tint(.3, .22, .15); A.box(x - hx - .01, x + hx + .01, y + .42, y + .5, z - hz - .01, z + hz + .01); A.end(); k.col(x - hx, x + hx, y, y + .5, z - hz, z + hz, 'wood'); };
-  const stool = (x, z, y, r, down) => { A.begin('ar_wood'); A.tint(.5, .38, .27); if (down) { A.box(x - .2, x + .2, y, y + .04, z - .2, z + .2); A.rod(x - .15, y + .1, z - .15, x - .15, y + .1, z + .3, .02, 4); A.rod(x + .15, y + .1, z - .15, x + .15, y + .1, z + .3, .02, 4); A.box(x - .2, x + .2, y, y + .2, z + .3, z + .34); } else { A.box(x - .2, x + .2, y + .42, y + .46, z - .2, z + .2); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.box(x + sx * .15 - .02, x + sx * .15 + .02, y, y + .42, z + sz * .15 - .02, z + sz * .15 + .02); } A.end(true); };
+  const stool = (x, z, y, r, down) => { A.begin('ar_wood'); A.tint(.5, .38, .27); if (down) { A.box(x - .2, x + .2, y, y + .04, z - .2, z + .2); A.rod(x - .15, y + .1, z - .15, x - .15, y + .1, z + .3, .02, 4); A.rod(x + .15, y + .1, z - .15, x + .15, y + .1, z + .3, .02, 4); A.box(x - .2, x + .2, y, y + .2, z + .3, z + .34); } else { A.box(x - .2, x + .2, y + .42, y + .46, z - .2, z + .2); for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) A.box(x + sx * .15 - .02, x + sx * .15 + .02, y, y + .42, z + sz * .15 - .02, z + sz * .15 + .02); } A.end(); };   /* [notes-1205] lot plein : visible en qualité basse */
   /* paravent d'hôpital : cadre de tubes, toile à deux faces qui pend en léger ventre, ourlet lesté en bas */
-  const screen = (ax, x, z, y, L) => { const a = ax === 'x', hl = L / 2, H = 1.75, P2 = (u, w) => (a ? [x + u, z + w] : [x + w, z + u]); A.begin('ar_iron'); A.tint(.62, .64, .62); for (const e of [-hl, hl]) { const [px, pz] = P2(e, 0); A.rod(px, y, pz, px, y + H, pz, .016, 5); for (const f of [-1, 1]) { const [fx, fz] = P2(e, f * .22); A.rod(px, y + .02, pz, fx, y + .02, fz, .014, 4); } } { const [ax0, az0] = P2(-hl, 0), [ax1, az1] = P2(hl, 0); A.rod(ax0, y + H, az0, ax1, y + H, az1, .014, 5); A.rod(ax0, y + .32, az0, ax1, y + .32, az1, .01, 4); } A.end(true);
+  const screen = (ax, x, z, y, L) => { const a = ax === 'x', hl = L / 2, H = 1.75, P2 = (u, w) => (a ? [x + u, z + w] : [x + w, z + u]); A.begin('ar_iron'); A.tint(.62, .64, .62); for (const e of [-hl, hl]) { const [px, pz] = P2(e, 0); A.rod(px, y, pz, px, y + H, pz, .016, 5); for (const f of [-1, 1]) { const [fx, fz] = P2(e, f * .22); A.rod(px, y + .02, pz, fx, y + .02, fz, .014, 4); } } { const [ax0, az0] = P2(-hl, 0), [ax1, az1] = P2(hl, 0); A.rod(ax0, y + H, az0, ax1, y + H, az1, .014, 5); A.rod(ax0, y + .32, az0, ax1, y + .32, az1, .01, 4); } A.end();   /* [notes-1205] cadre en lot plein (la toile flottait en qualité basse) */
     A.begin('ar_cloth'); A.tint(.9, .9, .86); const nu = 6, nv = 4; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = -hl + .03 + (L - .06) * i / nu, u1 = -hl + .03 + (L - .06) * (i + 1) / nu, v0 = y + .38 + (H - .44) * j / nv, v1 = y + .38 + (H - .44) * (j + 1) / nv, bw = (u, v) => .035 * Math.sin(Math.PI * (u + hl) / L) * Math.sin(Math.PI * (v - y - .38) / (H - .44)) + .012 * Math.sin(u * 9);
       for (const sg of [-1, 1]) { const p = (u, v) => { const [qx, qz] = P2(u, sg * .004 + bw(u, v)); return [qx, v, qz]; }; QO(p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1), ...(a ? [0, 0, sg] : [sg, 0, 0])); } }
     A.tint(.74, .74, .7); { const [h0x, h0z] = P2(-hl + .03, 0), [h1x, h1z] = P2(hl - .03, 0); A.rod(h0x, y + .4, h0z, h1x, y + .4, h1z, .016, 5); } A.end(true);
     const [c0x, c0z] = P2(-hl, -.05), [c1x, c1z] = P2(hl, .05); k.col(Math.min(c0x, c1x), Math.max(c0x, c1x), y, y + H, Math.min(c0z, c1z), Math.max(c0z, c1z), 'wood'); };
-  const drip = (x, z, y) => { A.begin('ar_iron'); A.tint(.6, .62, .62); A.rod(x, y, z, x, y + 1.85, z, .014, 5); A.rod(x, y + 1.85, z, x + .22, y + 1.85, z, .01, 4); for (let q = 0; q < 3; q++) { const a = q / 3 * TAU; A.rod(x, y + .02, z, x + Math.cos(a) * .25, y + .02, z + Math.sin(a) * .25, .012, 4); } A.end(true); A.begin('ar_dark'); A.tint(4.5, 5.2, 5.4); A.box(x + .17, x + .27, y + 1.55, y + 1.82, z - .05, z + .05); A.end(); };
-  /* lanterne pendue à une solive (chaîne jusqu'au bois) */
-  const hang = (x, z, yTop, yL) => { A.begin('ar_iron'); A.tint(.25, .24, .22); A.rod(x, yTop, z, x, yL + .3, z, .01, 4); A.end(true); A.lantern(x, yL, z); };
+  const drip = (x, z, y) => { A.begin('ar_iron'); A.tint(.6, .62, .62); A.rod(x, y, z, x, y + 1.85, z, .014, 5); A.rod(x, y + 1.85, z, x + .22, y + 1.85, z, .01, 4); for (let q = 0; q < 3; q++) { const a = q / 3 * TAU; A.rod(x, y + .02, z, x + Math.cos(a) * .25, y + .02, z + Math.sin(a) * .25, .012, 4); } A.rod(x + .22, y + 1.85, z, x + .22, y + 1.82, z, .008, 3); A.end();   /* [notes-1205] pied en lot plein (la poche flottait), crochet de la poche */ A.begin('ar_dark'); A.tint(4.5, 5.2, 5.4); A.box(x + .17, x + .27, y + 1.55, y + 1.82, z - .05, z + .05); A.end(); };
+  /* (lanterne pendue à une solive : hang(), définie plus haut avec wallLamp) [notes-1205] */
   /* cyprès (fût étroit de feuillage sombre) planté sur sa motte */
   /* triangle tourné vers o (le sens des sommets fait la normale) */
   const triO = (a, b, c, o) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2]; ((uy * wz - uz * wy) * o[0] + (uz * wx - ux * wz) * o[1] + (ux * wy - uy * wx) * o[2] >= 0) ? A.tri(...a, ...b, ...c) : A.tri(...a, ...c, ...b); };
@@ -629,7 +663,7 @@ export function* pierreviveSteps(Kit) {
     A.begin('ar_iron'); A.tint(.3, .3, .28); for (const se of [-1, 1]) { const [gx, gz] = P2(se * (hl + 1.3), 0); A.box(gx - .03, gx + .03, y, y + .12, gz - .03, gz + .03); } for (const sd of [-1, 1]) for (const u of [-hl * .6, 0, hl * .6]) { const [gx, gz] = P2(u, sd * (hw + .7)); A.box(gx - .025, gx + .025, y, y + .1, gz - .025, gz + .025); } A.end(true);
     const [c0x, c0z] = P2(-hl, -hw), [c1x, c1z] = P2(hl, hw); k.col(Math.min(c0x, c1x), Math.max(c0x, c1x), y, y + He + .5, Math.min(c0z, c1z), Math.max(c0z, c1z), 'wood'); const [d0x, d0z] = P2(-hl, -hw * .5), [d1x, d1z] = P2(hl, hw * .5); k.col(Math.min(d0x, d1x), Math.max(d0x, d1x), y + He + .5, y + Hr, Math.min(d0z, d1z), Math.max(d0z, d1z), 'wood'); };
   /* bloc de béton antichar (jersey) */
-  const jersey = (x, z, y, ax) => { const a = ax === 'x', hl = 1, P2 = (u, w) => (a ? [u, w] : [w, u]); A.begin('ar_ashlar'); A.tint(.72, .72, .7); A.ext(a ? 'x' : 'z', [[(a ? z : x) - .32, y], [(a ? z : x) + .32, y], [(a ? z : x) + .3, y + .22], [(a ? z : x) + .1, y + .4], [(a ? z : x) + .1, y + .82], [(a ? z : x) - .1, y + .82], [(a ? z : x) - .1, y + .4], [(a ? z : x) - .3, y + .22]].map(([w, h]) => [w, h]), a ? x - hl : z - hl, a ? x + hl : z + hl); A.end(); void P2; a ? k.col(x - hl, x + hl, y, y + .82, z - .32, z + .32) : k.col(x - .32, x + .32, y, y + .82, z - hl, z + hl); };
+  const jersey = (x, z, y, ax) => { const a = ax === 'x', hl = 1, P2 = (u, w) => (a ? [u, w] : [w, u]); A.begin('ar_ashlar'); A.tint(.72, .72, .7); A.ext(a ? 'z' : 'x',   /* [notes-1205] axe du profil corrigé : le bloc se dessinait x et z permutés (au-dessus de la gorge, et sa collision restait invisible) */ [[(a ? z : x) - .32, y], [(a ? z : x) + .32, y], [(a ? z : x) + .3, y + .22], [(a ? z : x) + .1, y + .4], [(a ? z : x) + .1, y + .82], [(a ? z : x) - .1, y + .82], [(a ? z : x) - .1, y + .4], [(a ? z : x) - .3, y + .22]].map(([w, h]) => [w, h]), a ? x - hl : z - hl, a ? x + hl : z + hl); A.end(); void P2; a ? k.col(x - hl, x + hl, y, y + .82, z - .32, z + .32) : k.col(x - .32, x + .32, y, y + .82, z - hl, z + hl); };
   yield;
 
   /* ---------- 12. aile ouest : passage voûté depuis la basse-cour, corps de garde, salle d'état-major, chambrée à l'étage ---------- */
@@ -653,7 +687,7 @@ export function* pierreviveSteps(Kit) {
     A.begin('ar_plank'); A.tint(.56, .44, .32); A.quad(W1, 16.6, -16, E0, 16.6, -16, E0, 16.6, 9.2, W1, 16.6, 9.2); A.end();
     A.begin('ar_wood'); A.tint(.42, .31, .21); for (let z = -15.2; z < 9; z += 1.9) A.box(W1, E0, 16.38, 16.6, z - .1, z + .1, 0, 'Y'); A.end();
     /* corps de garde */
-    cot(-9.9, -15.4, P, 'x', r); cot(-5.9, -15.4, P, 'x', r); table(-9.6, -13.8, P, .8, .8, r); stool(-9.6, -14.5, P, r); rack('x', -5.5, -13.25, P, 1.2, r); stove(-10.8, -13.6, P, UP - .45);
+    cot(-9.9, -15.4, P, 'x', r); cot(-5.9, -15.4, P, 'x', r, 1);   /* [notes-1205] tête contre le mur est */ table(-9.6, -13.8, P, .8, .8, r); stool(-9.6, -14.5, P, r); rack('x', -5.5, -13.25, P, 1.2, r); stove(-10.8, -13.6, P, UP - .45);
     /* passage : tableau de service, lanterne */
     board('x', -12.6, 1, -5.4, P + 1.3, 1.1, .8); wallLamp('x', -12.6, 1, -8.0, P + 1.9); wallLamp('x', -9.4, -1, -10.6, BL + 2.4);
     /* salle d'état-major : table des cartes, poste radio, caisses, bancs */
@@ -700,7 +734,7 @@ export function* pierreviveSteps(Kit) {
     A.begin('ar_plank'); for (const [x, z] of [[21.9, -19.6], [22.8, -19.3], [25.6, -19.6], [26.6, -19.4]]) { A.tint(.5 + .2 * r(), .4, .3); A.box(x - .16, x + .16, P + .78, P + .84, z - .12, z + .12); } A.end(true);
     /* globe terrestre : sphère lisse (8 × 12 facettes, mers et terres peintes), axe incliné de 23°, demi-méridien de laiton tenu par deux tourillons et une console sur le pied (l'ancien blob de 20 faces se lisait comme un caillou pâle sur un bâton) */
     { const gx = 28.6, gz = -18.3, cy = P + 1.18, R = .28, tl = 23 / 180 * Math.PI, ax = [Math.sin(tl), Math.cos(tl)], ex = [Math.cos(tl), -Math.sin(tl)];
-      A.begin('ar_wood'); A.tint(.4, .3, .2); A.rod(gx, P, gz, gx, P + 1.0, gz, .04, 6); A.end(true);
+      A.begin('ar_wood'); A.tint(.4, .3, .2); A.rod(gx, P, gz, gx, P + 1.0, gz, .04, 6); A.box(gx - .16, gx + .16, P, P + .04, gz - .16, gz + .16); A.end();   /* [notes-1205] pied du globe en lot plein, embase */
       const rows = []; for (let i = 0; i <= 8; i++) { const la = (i / 8 - .5) * Math.PI, row = []; for (let j = -1; j <= 13; j++) { const lo = j / 12 * TAU, lx = Math.cos(la) * Math.cos(lo), ly = Math.sin(la), lz = Math.cos(la) * Math.sin(lo), wx = lx * ax[1] + ly * ax[0], wy = -lx * ax[0] + ly * ax[1], land = noise2(lo * 1.3 + 2, la * 2.1) > .55;
         row.push([gx + wx * R, cy + wy * R, gz + lz * R, ...(land ? [.74, .62, .4] : [.32, .44, .52])]); } rows.push(row); }
       A.surface('ar_plant', rows, (px, py, pz) => [px - gx, py - cy, pz - gz], { keep: (i, j) => j >= 1 && j <= 12 }); A.end(true);
@@ -720,7 +754,7 @@ export function* pierreviveSteps(Kit) {
     A.begin('ar_ashlar'); A.tint(.86, .8, .72); A.box(27.5, X2, P + 1.7, P + 2, -1.5, 3.5, 0, 'z'); A.end(); sol(27.5, X2, P + 1.7, P + 2, -1.5, 3.5);
     { const yb = P + 2, yt = UP - .35; A.begin('ar_plaster'); A.tint(.9, .84, .74); QO([27.5, yb, -1.5], [27.5, yb, 3.5], [28.3, yt, 2.6], [28.3, yt, -.6], -1, .5, 0); QO([27.5, yb, -1.5], [28.3, yt, -.6], [X2, yt, -.6], [X2, yb, -1.5], 0, .4, -1); QO([27.5, yb, 3.5], [X2, yb, 3.5], [X2, yt, 2.6], [28.3, yt, 2.6], 0, .4, 1); A.end(); sol(27.7, X2, yb, yt, -1.2, 3.2); }
     A.begin('ar_dark'); A.tint(.5); A.quad(27.75, P + .012, 2.85, X2, P + .012, 2.85, X2, P + .012, -.85, 27.75, P + .012, -.85); A.end();
-    A.begin('ar_wood'); A.tint(.3, .22, .15); for (const [a, b] of [[-.5, 2.4], [-.3, 2.2], [0, 2.5]]) A.rod(28.6, P + .08, a, 28.4, P + .12, b, .07, 6); A.end(true); A.begin('lampA'); for (const z of [.3, 1, 1.7]) A.box(28.5, 28.62, P + .02, P + .08, z, z + .1); A.end();
+    A.begin('ar_wood'); A.tint(.3, .22, .15); for (const [a, b] of [[-.5, 2.4], [-.3, 2.2], [0, 2.5]]) A.rod(28.6, P + .08, a, 28.4, P + .12, b, .07, 6); A.end();   /* [notes-1205] bûches en lot plein (les braises restaient seules) */ A.begin('lampA'); for (const z of [.3, 1, 1.7]) A.box(28.5, 28.62, P + .02, P + .08, z, z + .1); A.end();
     A.begin('ar_iron'); A.tint(.2, .19, .18); A.rod(29.05, P, -.6, 29.05, P + 1.7, -.6, .03, 5); for (const yy of [P + .45, P + 1.35]) A.box(29.05, X2, yy - .025, yy + .025, -.63, -.57); A.rod(29.05, P + 1.5, -.6, 28.5, P + 1.5, .9, .025, 4); A.rod(28.5, P + 1.5, .9, 28.5, P + .9, .9, .01, 3); A.rod(28.5, P + .62, .9, 28.5, P + .88, .9, .24, 12); A.end(true);
     A.begin('ar_iron'); A.tint(.24, .22, .2); A.rod(27.38, P + 1.95, -1.3, 27.38, P + 1.95, 3.3, .016, 5); for (const z of [-1.3, 3.3]) A.rod(27.38, P + 1.95, z, 27.5, P + 1.95, z, .014, 4); A.end(true);
     A.begin('ar_iron'); for (let z = -1.05; z < 3.1; z += .48) { const R = .1 + .07 * r(), h = .14 + .12 * r(); A.tint(.82, .44, .24); A.rod(27.38, P + 1.95 - .03, z, 27.38, P + 1.95 - .2, z, .006, 3); A.rod(27.38, P + 1.95 - .2 - h, z, 27.38, P + 1.95 - .2, z, R, 10); } A.end(true);
@@ -732,7 +766,7 @@ export function* pierreviveSteps(Kit) {
     A.stairs(19, 8.25, 1.54, 'x+', UG, P, { walls: false, tread: .32 }); rail('x', 7.44, X1, 27, P); wallLamp('x', 9.0, -1, 21, 6.0); wallLamp('x', Z2, -1, 25, 9.1);
     hang(23.6, .4, 12.12, 11.1); hang(20.5, -3.6, 12.12, 11.2);
     /* cellules : lit, coffre, tabouret, crucifix ; certaines fouillées */
-    for (let i = 0; i < 8; i++) { const z0 = cellZ(i) + .08, z1 = cellZ(i + 1) - .08, rr = RS('pierrevive:cellule' + i); const nearFlue = i === 4 || i === 5; cot(28.15, i === 4 ? z0 + .55 : z1 - .55, UP, 'x', rr); if (rr() < .8 && !nearFlue) chest(28.6, z0 + .45, UP, 'x', rr); stool(23.6, z0 + .5 + rr() * (z1 - z0 - 1.2), UP, rr, rr() < .3);
+    for (let i = 0; i < 8; i++) { const z0 = cellZ(i) + .08, z1 = cellZ(i + 1) - .08, rr = RS('pierrevive:cellule' + i); const nearFlue = i === 4 || i === 5; cot(28.15, i === 4 ? z0 + .55 : z1 - .55, UP, 'x', rr, 1);   /* [notes-1205] tête contre le mur est de la cellule */ if (rr() < .8 && !nearFlue) chest(28.6, z0 + .45, UP, 'x', rr); stool(23.6, z0 + .5 + rr() * (z1 - z0 - 1.2), UP, rr, rr() < .3);
       A.begin('ar_wood'); A.tint(.3, .22, .16); A.box(21.2, 21.24, 14.3, 15.1, (z0 + z1) / 2 + .3 - .03, (z0 + z1) / 2 + .3 + .03); A.box(21.2, 21.24, 14.75, 14.81, (z0 + z1) / 2 + .3 - .2, (z0 + z1) / 2 + .3 + .2); A.end(true);
       if (rr() < .4) { A.begin('ar_cloth'); A.tint(.42, .44, .3); A.sack(25.4, UP, (z0 + z1) / 2, .7, .4, .3, rr() * TAU); A.end(true); } hang(25.2, [-9.8, -7.7, -5.6, -3.5, .7, 2.8, 4.9, 7][i], 16.25, 14.6); }
     A.begin('ar_plaster'); A.tint(.86, .8, .72); A.box(28.2, X2, UP, 16.4, .85, 1.65, 0, 'yY'); A.end(); sol(28.2, X2, UP, 16.4, .85, 1.65); A.chimney(28.7, 1.25, 16.4, 19.2, .8);
@@ -749,13 +783,9 @@ export function* pierreviveSteps(Kit) {
     wall('x', 9.2, 10, -4, 18, P, E, sh, { m0: 'ar_plaster', m1: 'ar_ashlar' });
     A.begin('ar_plank'); A.tint(.55, .43, .31); A.quad(-4, 15.2, -1.2, 18, 15.2, -1.2, 18, 15.2, 9.2, -4, 15.2, 9.2); A.end();
     A.begin('ar_wood'); A.tint(.4, .3, .2); for (let x = -1.6; x < 17.5; x += 2.75) { A.box(x - .14, x + .14, 14.7, 15.2, -1.2, 9.2, 0, 'Y'); for (const zz of [-1.2, 9.2]) { const s = zz < 0 ? 1 : -1; A.rod(x, 13.6, zz + s * .02, x, 14.75, zz + s * .9, .07, 5); } } A.end();
-    /* lits de camp le long des murs, paravents, caisses médicales, perfusions ; allées libres (portes nord, sud, ouest, est) */
-    for (const x of [.1, 1.3, 2.5, 3.7, 4.9, 9.1, 10.3, 11.5, 12.7, 13.9, 15.1, 16.3]) { cot(x, 0, P, 'z', r); if (r() < .5) drip(x + .5, 1.24, P); }
-    for (const x of [-3.2, -2, -.8, .4, 1.6, 2.8, 4, 9.6, 10.8, 12, 13.2, 14.4]) cot(x, 8.0, P, 'z', r);
-    screen('z', 5.35, 0, P, 1.9); screen('z', 8.6, 0, P, 1.9); screen('z', 8.95, 8.0, P, 1.9); screen('x', 12, 6.4, P, 2.4); screen('x', 15.4, 6.4, P, 2.4);
-    table(12, 5.2, P, 2, .9, r, .9); A.begin('ar_cloth'); A.tint(.9, .9, .88); A.box(11.02, 12.98, P + .9, P + .93, 4.77, 5.63); A.end(true); hang(12.15, 5.2, 14.8, 11.4);
-    for (const [x, z, ax] of [[17.4, .9, 'z'], [17.4, 1.9, 'z'], [-3.2, 6.2, 'z'], [-3.2, 5.2, 'z']]) medCrate(x, z, P, ax, r); medCrate(17.4, 1.4, P + .48, 'z', r);
-    table(-2.6, 1.5, P, 1.6, .8, r); stool(-3.3, .75, P, r); stove(17.3, 6.4, P, 15.2);
+    /* [notes-1205] note 17 : lits, perfusions, paravents, tables, caisses et tabouret sont refaits dans la salle des malades (22 ter, « salle-des-malades ») ;
+       restent ici la lanterne de la table, le poêle et les lanternes de l'allée (lumière cuite inchangée) */
+    hang(12.15, 5.2, 14.8, 11.4); stove(17.3, 6.4, P, 15.2);
     for (const x of [1.15, 6.65, 12.15]) hang(x, 3.6, 14.8, 12.2);
     wallLamp('x', 9.2, -1, -3.6, P + 2.2); wallLamp('x', 9.2, -1, 17.4, P + 2.2);
     roofG(-4, 18, -2, 10, E, 'x', { pitch: .5, over: .35, gm: 'ar_rubble' }); A.cornice('x', 10, 1, -4, 18, E - .3);
@@ -824,9 +854,9 @@ export function* pierreviveSteps(Kit) {
     A.stairs(37.06, -48, 1.4, 'x+', NH, RW, { wallH: .9 });
     /* intérieur des tours : sacs de sable aux meurtrières, mitrailleuse sur trépied, caisses, téléphone de campagne */
     sandbags(47.4, -49.6, 47.4, -46.4, RW, 3, r); crates(41.6, -50.4, RW, r, 2, .8); crates(41.5, -45.8, RW, r, 1, .7); stool(44, -46, RW, r);
-    { const x = 46.9, z = -48, y = RW + .62; A.begin('ar_iron'); A.tint(.2, .2, .2); for (let q = 0; q < 3; q++) { const a = q / 3 * TAU + .5; A.rod(x, y, z, x - .35 + Math.cos(a) * .3, RW + .6, z + Math.sin(a) * .35, .016, 4); } A.rod(x - .3, y + .06, z, x + .55, y + .06, z, .035, 6); A.box(x - .35, x - .05, y, y + .16, z - .07, z + .07); A.end(true); }
+    { const x = 46.9, z = -48, y = RW + .62; A.begin('ar_iron'); A.tint(.2, .2, .2); for (let q = 0; q < 3; q++) { const a = q / 3 * TAU + .5; A.rod(x, y, z, x - .35 + Math.cos(a) * .3, RW, z + Math.sin(a) * .35, .016, 4); } A.rod(x - .3, y + .06, z, x + .55, y + .06, z, .035, 6); A.box(x - .35, x - .05, y, y + .16, z - .07, z + .07); A.end(); }   /* [notes-1205] pieds du trépied jusqu'au sol (ils s'arrêtaient à 60 cm), lot plein */
     table(43.3, -8.2, RW, .9, 1.6, r); A.begin('ar_iron'); A.tint(.3, .34, .28); A.box(43, 43.6, RW + .78, RW + 1.1, -8.8, -8.3); A.end(true); crates(43.4, -6.4, RW, r, 2, .7); stool(44.1, -8.6, RW, r);
-    sandbags(46.2, 16.9, 44.2, 16.9, RW, 3, r); sandbags(47.4, 15.9, 47.4, 13, RW, 3, r); crates(41.5, 16.4, RW, r, 2, .8); crates(41.5, 11.6, RW, r, 1, .7);
+    sandbags(46.2, 16.9, 44.2, 16.9, RW, 3, r); sandbags(47.4, 15.9, 47.4, 13, RW, 3, r); crates(41.5, 16.4, RW, r, 2, .8); crates(42.55, 16.55, RW, r, 1, .7);   /* [notes-1205] caisse poussée au sud (le lit du guetteur longe le mur nord) */
     for (const [x, z, yt, yl] of [[44.3, -48, 15.16, 13.8], [45.3, -8.5, 14.76, 13.6], [44.3, 14, 15.16, 13.8]]) hang(x, z, yt, yl);
   });
   /* ---------- 18. chapelle en ruine de l'oliveraie : murs cassés, gravats, poutres calcinées, figuier dans la nef ---------- */
@@ -967,7 +997,8 @@ export function* pierreviveSteps(Kit) {
     A.vault('z', -36.5, -25.5, 15.5, 19, 5, 6.6, { m: 'ar_rubble', rib: 2.75, tone: .9 }); A.vault('z', -36.5, -25.5, 19, 22.5, 5, 6.6, { m: 'ar_rubble', rib: 2.75, tone: .9 });
     for (const z of [-33.2, -28.8]) { A.column(19, z, UG, 4.7, .3); k.col(18.7, 19.3, UG, 4.7, z - .3, z + .3); }
     A.rbox('ar_ashlar', 18.72, 19.28, 4.7, 5.08, -36.5, -25.5, { b: .04 });
-    for (const [x, z, dx] of [[19.62, -33.2, 1], [18.38, -28.8, -1]]) { A.begin('ar_iron'); A.tint(.2, .19, .18); A.rod(19 + dx * .26, 4.6, z, x, 4.6, z, .017, 4); A.rod(19 + dx * .3, 4.25, z, 19 + dx * .52, 4.6, z, .013, 4); A.end(true); A.lantern(x, 4.3, z); }
+    /* [notes-1205] potence de colonne en lot plein : collier, bras carré, console */
+    for (const [x, z, dx] of [[19.62, -33.2, 1], [18.38, -28.8, -1]]) { A.begin('ar_iron'); A.tint(.2, .19, .18); A.box(Math.min(19 + dx * .25, x + dx * .07), Math.max(19 + dx * .25, x + dx * .07), 4.6, 4.645, z - .02, z + .02); A.box(Math.min(19 + dx * .28, 19 + dx * .32), Math.max(19 + dx * .28, 19 + dx * .32), 4.1, 4.7, z - .07, z + .07); A.rod(19 + dx * .31, 4.18, z, 19 + dx * .5, 4.6, z, .014, 4); A.end(); A.lantern(x, 4.3, z); }
     /* tombeaux de pierre (couvercles débordants), un couvercle glissé ; caisses de munitions de l'armée au fond */
     for (const [x0, z0, open] of [[16.1, -35.7, 0], [16.1, -31.6, 1], [20.9, -35.7, 0], [20.9, -31.6, 0]]) { A.rbox('ar_ashlar', x0, x0 + 1, UG, UG + .78, z0, z0 + 2.1, { solid: true, b: .05 }); const sh = open ? .35 : 0; A.rbox('ar_ashlar', x0 - .06, x0 + 1.06, UG + .78, UG + .92, z0 - .06 + sh, z0 + 2.16 + sh, { b: .04 }); A.begin('ar_ashlar'); A.tint(.82); A.box(x0 + .38, x0 + .62, UG + .92, UG + .94, z0 + .3 + sh, z0 + 1.8 + sh); A.end(); }
     crates(21.6, -26.4, UG, r, 3, .8); crates(20.6, -26.3, UG, r, 2, .75); medCrate(17.8, -36.1, UG, 'x', r);
@@ -988,7 +1019,7 @@ export function* pierreviveSteps(Kit) {
     A.vault('x', -1, 17, -.5, 3.75, 4.6, 6, { m: 'ar_rubble', rib: 3, tone: .9 }); A.vault('x', -1, 17, 4.25, 8.5, 4.6, 6, { m: 'ar_rubble', rib: 3, tone: .9 });
     wall('x', 3.75, 4.25, -1, 17, UG, 6, [[-.5, 2.5], [3.5, 6.5], [7.5, 10.5], [11.5, 14.5]].map(([a, b]) => ({ a, b, y0: UG, y1: 4.4, sp: 2.95 })), { m: 'ar_ashlar', cap: false, tone: .92 });
     const rack = (x0, x1, zw, s) => { const zc = zw + s * .58, ns = Math.max(1, Math.round((x1 - x0) / 1.6)), sl = (x1 - x0) / ns; A.begin('ar_wood'); A.tint(.4, .3, .21);
-      for (const dz of [-.36, .36]) { for (const yb of [UG, UG + .74]) A.box(x0, x1, yb, yb + .12, zc + dz - .06, zc + dz + .06); for (let q = 0; q <= ns; q++) A.box(x0 + q * sl - .05, x0 + q * sl + .05, UG, UG + .86, zc + dz - .05, zc + dz + .05); } A.end(true);
+      for (const dz of [-.36, .36]) { for (const yb of [UG, UG + .74]) A.box(x0, x1, yb, yb + .12, zc + dz - .06, zc + dz + .06); for (let q = 0; q <= ns; q++) A.box(x0 + q * sl - .05, x0 + q * sl + .05, UG, UG + .86, zc + dz - .05, zc + dz + .05); } A.end();   /* [notes-1205] chantiers en lot plein (les barriques flottaient en qualité basse) */
       for (let q = 0; q < ns; q++) { const nb = Math.max(1, Math.floor((sl - .1) / .72)); for (let b = 0; b < nb; b++) { const x = x0 + q * sl + .05 + (sl - .1) * (b + .5) / nb; for (const yb of [UG + .12, UG + .86]) if (r() > .08) barrelLying(x, zc, yb - .02, 'z', r); } }
       k.col(x0, x1, UG, UG + 1.56, zc - .5, zc + .5, 'wood'); { const q = k.col(x0, x1, UG + 1.56, UG + 3.6, zc - .5, zc + .5); q.mm = 0; q.mvo = 1; } };
     rack(-.9, 4.4, -.5, 1); rack(7.6, 16.4, -.5, 1); rack(-.9, 6.4, 8.5, -1); rack(7.6, 15.6, 8.5, -1);
@@ -1025,17 +1056,16 @@ export function* pierreviveSteps(Kit) {
   room('basse-cour', r => {
     tent(-40, -32, 'z', BL); tent(-40, -24, 'z', BL, 4.6, 3.4, [.44, .46, .32]); tent(-24, -28, 'x', BL, 6, 4, [.5, .5, .38]);
     table(-24, -28, BL, 2.2, .9, r); bench(-24, -28.85, BL, 'x', 2, r, false); bench(-24, -27.15, BL, 'x', 2, r, false);
-    { const mx = -30, mz = -36, top = BL + 9; A.begin('ar_iron'); A.tint(.36, .38, .34); A.rod(mx, BL - .05, mz, mx, top, mz, .055, 8); A.rod(mx, top, mz, mx, top + 1.6, mz, .015, 4); for (const h of [3, 6]) A.rod(mx - .4, BL + h, mz, mx + .4, BL + h, mz, .02, 4); A.box(mx - .22, mx + .22, BL, BL + .08, mz - .22, mz + .22); A.end(true); k.disc(mx, mz, .12, BL, top);
+    { const mx = -30, mz = -36, top = BL + 9; A.begin('ar_iron'); A.tint(.36, .38, .34); A.rod(mx, BL - .05, mz, mx, top, mz, .055, 8); A.rod(mx, top, mz, mx, top + 1.6, mz, .015, 4); for (const h of [3, 6]) A.rod(mx - .4, BL + h, mz, mx + .4, BL + h, mz, .02, 4); A.box(mx - .22, mx + .22, BL, BL + .08, mz - .22, mz + .22); A.end(); k.disc(mx, mz, .12, BL, top);   /* [notes-1205] mât et socle en lots pleins (en qualité basse, seul le fil restait : le « bâton » de la note 04) */
       for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * TAU / 3, gx = mx + Math.cos(a) * 5, gz = mz + Math.sin(a) * 5; A.cable(mx, BL + 8.6, mz, gx, BL + .12, gz, .06); A.begin('ar_iron'); A.tint(.3); A.box(gx - .06, gx + .06, BL, BL + .16, gz - .06, gz + .06); A.end(true); }
-      A.begin('ar_iron'); A.tint(.3, .34, .28); A.box(mx + .5, mx + 1.1, BL, BL + .5, mz - .3, mz + .2); A.tint(.38, .4, .34); A.box(mx - 1.3, mx - .5, BL, BL + .6, mz - .35, mz + .25); A.end(true); k.col(mx + .5, mx + 1.1, BL, BL + .5, mz - .3, mz + .2); k.col(mx - 1.3, mx - .5, BL, BL + .6, mz - .35, mz + .25);
-      A.begin('ar_dark'); A.tint(.2); A.rod(mx + .6, BL + .45, mz, mx, BL + .4, mz, .012, 4); A.end(true); }
+      /* [notes-1205] les deux blocs nus au pied du mât sont remplacés par un vrai poste radio (pièce « vie-1205 », plus bas) */
+      /* [notes-1205] note 04 : le fil couché entre le poste et le mât (un « bâton » au sol en qualité basse) est retiré */ }
     sandbags(-34.5, -11.6, -34.5, -9, BL, 3, r); sandbags(-34.5, -5, -34.5, -2.4, BL, 3, r); sandbags(-23.8, 7.2, -21.2, 7.2, BL, 3, r);
     crates(-37.4, -14.2, BL, r, 2, .9); crates(-36.3, -14.4, BL, r, 1, .8); PK.pallet(-35, -14.1, BL, 'x+', 2); PK.wrapped(-35, -12.9, BL, 'x+');
     A.rbox('ar_ashlar', -27.2, -24.8, BL, BL + .2, -10.4, -9.6, { b: .04 }); for (const [a, b, c, d] of [[-27.2, -24.8, -10.4, -10.28], [-27.2, -24.8, -9.72, -9.6], [-27.2, -27.08, -10.28, -9.72], [-24.92, -24.8, -10.28, -9.72]]) A.rbox('ar_ashlar', a, b, BL + .2, BL + .62, c, d, { b: .03 }); k.col(-27.2, -24.8, BL, BL + .62, -10.4, -9.6);
     A.begin('ar_water_cave'); A.tint(.6, .66, .64); A.quad(-27.08, BL + .5, -9.72, -24.92, BL + .5, -9.72, -24.92, BL + .5, -10.28, -27.08, BL + .5, -10.28); A.end();
     PK.woodpile(-12.75, -20.4, BL, 'z+', 3, 1.1, .9);
-    for (const z of [-20, -15]) { A.begin('ar_wood'); A.tint(.4, .31, .22); A.rod(-44, BL - .05, z, -44, BL + 3.95, z, .07, 6); A.end(true); A.begin('ar_rubble'); A.tint(.8); A.box(-44.25, -43.75, BL, BL + .12, z - .25, z + .25); A.end(); k.disc(-44, z, .1, BL, BL + 3.95); }
-    clothesLine(k, -44, -19.93, -44, -15.07, BL + 3.7, { seed: 7 });
+    /* [notes-1205] note 22 : l'étendoir (poteaux et fil à linge contre la courtine) est retiré : en qualité basse les poteaux disparaissaient et le linge flottait */
     A.tree(-43.5, -38, BL, .95); A.tree(-15.5, -48, BL, 1); A.tree(-44, -48.5, BL, .85);
     /* milieu de la cour : conteneur ouvert (on y entre), fûts contre sa paroi, piles de caisses autour du point A */
     openContainer(k, -29, -2, false, BL, 0, { door: 1 }); PK.barrel(-30.75, -3.62, BL); PK.barrel(-30.1, -3.62, BL); PK.barrel(-27.6, -3.62, BL, 0x6b5d3a);
@@ -1051,12 +1081,11 @@ export function* pierreviveSteps(Kit) {
     { const px = -46.8, pz = 35.2; A.begin('ar_iron'); A.tint(.34, .34, .32); A.rod(px, -.02, pz, px, 1.15, pz, .07, 8); A.box(px - .2, px + .2, 0, .05, pz - .2, pz + .2); A.end(true); k.disc(px, pz, .1, 0, 1.15);
       const a = 1.3, ex = -Math.cos(a), ey = Math.sin(a); A.begin('ar_plank'); for (let i = 0; i < 8; i++) { const t0 = i * .48, t1 = t0 + .46; A.tint(...(i & 1 ? [.8, .18, .14] : [.92, .9, .86])); A.rod(px + ex * t0, 1.1 + ey * t0, pz, px + ex * t1, 1.1 + ey * t1, pz, .045, 6); } A.end(true);
       A.begin('ar_iron'); A.tint(.3); A.box(px - .12 - ex * .5, px + .12 - ex * .5, 1.1 - ey * .5 - .2, 1.1 - ey * .5 + .12, pz - .1, pz + .1); A.rod(px, 1.1, pz, px - ex * .5, 1.1 - ey * .5, pz, .035, 5); A.end(true); }
-    /* guérite de planches au bord du carrefour, sacs de sable devant */
-    { const x0 = -54.8, x1 = -53.2, z0 = 37.7, z1 = 39.3, h = 2.25; A.begin('ar_plank'); A.tint(.56, .5, .38); A.box(x0, x1, 0, h, z0, z0 + .06); A.box(x0, x1, 0, h, z1 - .06, z1); A.box(x0, x0 + .06, 0, h, z0, z1); A.box(x1 - .06, x1, 0, .95, z0, z1); A.box(x1 - .06, x1, 1.9, h, z0, z1); A.box(x1 - .06, x1, .95, 1.9, z0, z0 + .4); A.box(x1 - .06, x1, .95, 1.9, z1 - .4, z1); A.end(true);
-      A.begin('ar_shingle'); A.tint(.5, .46, .4); A.box(x0 - .15, x1 + .2, h, h + .08, z0 - .15, z1 + .15); A.end(); for (const q of [[x0, x1, z0, z0 + .06], [x0, x1, z1 - .06, z1], [x0, x0 + .06, z0, z1], [x1 - .06, x1, z0, z1]]) k.col(q[0], q[1], 0, h + .08, q[2], q[3], 'wood'); }
+    /* [notes-1205] note 01 : la guérite est retirée (en qualité basse ses planches, en lot fin, disparaissaient : son toit flottait contre le rocher) ;
+       les sacs de sable restent */
     sandbags(-52.4, 36.9, -52.4, 40.3, 0, 3, r);
     /* route du ravin : ligne téléphonique de campagne sur poteaux le long du rocher, éboulis tombés de la paroi */
-    { const PZ = [-12, 0, 12, 24], px = -54.45; A.begin('ar_wood'); A.tint(.34, .27, .2); for (const z of PZ) { A.rod(px, -.05, z, px, 5.2, z, .09, 6); A.box(px + .08, px + .2, 4.82, 4.9, z - .03, z + .03); } A.end(true); for (const z of PZ) k.disc(px, z, .1, 0, 5.2, 'wood');
+    { const PZ = [-12, 0, 12, 24], px = -54.45; A.begin('ar_wood'); A.tint(.34, .27, .2); for (const z of PZ) { A.rod(px, -.05, z, px, 5.2, z, .09, 6); A.box(px + .08, px + .2, 4.82, 4.9, z - .03, z + .03); } A.end();   /* [notes-1205] poteaux en lot plein (collision invisible en qualité basse) */ for (const z of PZ) k.disc(px, z, .1, 0, 5.2, 'wood');
       for (let i = 0; i < PZ.length - 1; i++) A.cable(px + .17, 4.95, PZ[i], px + .17, 4.95, PZ[i + 1], .3); }
     for (const [x, z, s] of [[-54.5, 5.6, .42], [-54.55, 29.2, .36], [-54.5, -7.4, .4]]) A.boulder(x, z, s, { y: 0, m: 'ar_rock', sx: 1.3, tone: .86 });
   });
@@ -1091,6 +1120,276 @@ export function* pierreviveSteps(Kit) {
     crates(27.4, -39.2, P, r, 2, .85);
   });
   PK.done();
+  /* ---------- 22 a. [notes-1205] mobilier de campagne (notes du 5/12 : « c'est trop vide ») : pièces posées par leur pied sur le sol, en lots pleins
+     (visibles aux qualités 3-4, où les lots fins sont cachés), collision à leur taille. Repère d'une pièce : posée en (x, z), tournée vers d ('x+', 'x-',
+     'z+', 'z-') ; a vers l'avant, b sur le côté. Toute collision posée ici qui en coupe une autre est notée dans k.pv1205 (l'outil de contrôle attend une
+     liste vide) ; k.pv1205b garde les emprises (distance aux apparitions et aux objectifs vérifiée par l'outil). ---------- */
+  const DV = { 'x+': [1, 0], 'x-': [-1, 0], 'z+': [0, 1], 'z-': [0, -1] };
+  const FW = (x, z, d, a, b) => { const [fx, fz] = DV[d]; return [x + fx * a - fz * b, z + fz * a + fx * b]; };
+  const FB = (x, z, d, a0, a1, y0, y1, b0, b1, sk = '') => { const p = FW(x, z, d, a0, b0), q = FW(x, z, d, a1, b1); A.box(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y0, y1, Math.min(p[1], q[1]), Math.max(p[1], q[1]), 0, sk); };
+  const FR = (x, z, d, a0, y0, b0, a1, y1, b1, rad, seg = 4) => { const p = FW(x, z, d, a0, b0), q = FW(x, z, d, a1, b1); A.rod(p[0], y0, p[1], q[0], y1, q[1], rad, seg); };
+  const pv1205 = k.pv1205 = [], pv1205b = k.pv1205b = [];
+  const chk = (name, X0, X1, y0, y1, Z0, Z1) => { pv1205b.push([name, X0, X1, y0, y1, Z0, Z1]);
+    for (const o of k.solids) if (!o.occ && !o.mvo && o.y1 > y0 + .06 && o.y0 < y1 - .02 && o.x0 < X1 - .02 && o.x1 > X0 + .02 && o.z0 < Z1 - .02 && o.z1 > Z0 + .02) { pv1205.push(name + ' @' + [X0, X1, y0, y1, Z0, Z1].map(v => +v.toFixed(2)).join(',') + ' / ' + [o.x0, o.x1, o.y0, o.y1, o.z0, o.z1].map(v => +v.toFixed(2)).join(',')); return false; }
+    return true; };
+  const FC = (x, z, d, a0, a1, y0, y1, b0, b1, s = 'wood', name = 'objet') => { const p = FW(x, z, d, a0, b0), q = FW(x, z, d, a1, b1), X0 = Math.min(p[0], q[0]), X1 = Math.max(p[0], q[0]), Z0 = Math.min(p[1], q[1]), Z1 = Math.max(p[1], q[1]); chk(name, X0, X1, y0, y1, Z0, Z1); return k.col(X0, X1, y0, y1, Z0, Z1, s); };
+  /* objet tourné : profil [[rayon, hauteur], ...] de bas en haut ; un rayon nul ferme le fond ou le dessus */
+  const lathe = (x, z, y, prof, seg = 8) => { for (let i = 0; i < prof.length - 1; i++) { const [r0, h0] = prof[i], [r1, h1] = prof[i + 1], nr = Math.abs(h1 - h0) < 1e-4 ? 0 : h1 - h0, ny = r0 - r1;
+      for (let q = 0; q < seg; q++) { const a0 = q / seg * TAU, a1 = (q + 1) / seg * TAU, am = (a0 + a1) / 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), n = [Math.cos(am) * nr, ny, Math.sin(am) * nr];
+        if (r0 < 1e-4) triO([x, y + h0, z], [x + c1 * r1, y + h1, z + s1 * r1], [x + c0 * r1, y + h1, z + s0 * r1], n);
+        else if (r1 < 1e-4) triO([x + c0 * r0, y + h0, z + s0 * r0], [x + c1 * r0, y + h0, z + s1 * r0], [x, y + h1, z], n);
+        else QO([x + c0 * r0, y + h0, z + s0 * r0], [x + c1 * r0, y + h0, z + s1 * r0], [x + c1 * r1, y + h1, z + s1 * r1], [x + c0 * r1, y + h1, z + s0 * r1], ...n); } } };
+  const OLV = [.3, .33, .23], CAPO = [[.36, .38, .26], [.3, .27, .2], [.46, .42, .32], [.24, .27, .2]];
+  const hs1205 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  /* caisse à munitions de tôle (couvercle, loquet, pochoir) ; n caisses empilées */
+  const ammo = (x, z, y, d, n = 1) => { A.begin('ar_iron'); for (let i = 0; i < n; i++) { const yy = y + i * .2, v = .88 + .16 * hs1205(x + i, z); A.tint(OLV[0] * v, OLV[1] * v, OLV[2] * v); FB(x, z, d, -.14, .14, yy, yy + .165, -.27, .27);
+      A.tint(.2, .22, .16); FB(x, z, d, -.15, .15, yy + .165, yy + .2, -.28, .28); FB(x, z, d, .14, .158, yy + .06, yy + .12, -.05, .05); A.tint(.78, .72, .46); FB(x, z, d, .14, .144, yy + .03, yy + .055, -.17, .17); } A.end(); FC(x, z, d, -.15, .15, y, y + n * .2, -.28, .28, 'metal', 'munitions'); };
+  /* jerricane : corps, ceinture, poignée à trois branches, bec */
+  const jerry = (x, z, y, d, c = OLV) => { A.begin('ar_iron'); A.tint(...c); FB(x, z, d, -.085, .085, y, y + .44, -.175, .175); A.tint(c[0] * .82, c[1] * .82, c[2] * .82); FB(x, z, d, -.09, .09, y + .2, y + .24, -.18, .18);
+    for (const b of [-.1, 0, .1]) FB(x, z, d, -.016, .016, y + .44, y + .49, b - .016, b + .016); FB(x, z, d, -.016, .016, y + .49, y + .515, -.116, .116); FB(x, z, d, -.035, .035, y + .44, y + .48, .12, .165); A.end(); FC(x, z, d, -.09, .09, y, y + .5, -.18, .18, 'metal', 'jerricane'); };
+  /* chaise de bois paillée : d = où regarde l'assis */
+  const chair = (x, z, y, d, t = 1) => { A.begin('ar_wood'); A.tint(.5 * t, .37 * t, .25 * t); FB(x, z, d, -.2, .21, y + .43, y + .47, -.21, .21);
+    for (const a of [-.17, .17]) for (const b of [-.17, .17]) FB(x, z, d, a - .02, a + .02, y, a < 0 ? y + .96 : y + .43, b - .02, b + .02);
+    A.tint(.44 * t, .32 * t, .21 * t); for (const yy of [.62, .82]) FB(x, z, d, -.185, -.165, y + yy, y + yy + .09, -.15, .15); for (const b of [-.17, .17]) FB(x, z, d, -.15, .15, y + .15, y + .18, b - .012, b + .012); A.end(); FC(x, z, d, -.2, .21, y, y + .47, -.21, .21, 'wood', 'chaise'); };
+  /* bureau : plateau, caisson de trois tiroirs (poignées de laiton) à droite de l'assis, pieds à gauche ; d = côté de l'assis */
+  const bureau = (x, z, y, d, w = 1.2, dp = .66) => { const hw = w / 2, hd = dp / 2; A.begin('ar_wood'); A.tint(.42, .3, .2); FB(x, z, d, -hd, hd, y + .72, y + .76, -hw, hw);
+    FB(x, z, d, -hd + .03, hd - .03, y, y + .72, hw - .44, hw - .03); for (const a of [-hd + .05, hd - .05]) FB(x, z, d, a - .025, a + .025, y, y + .72, -hw + .03, -hw + .08); FB(x, z, d, -hd + .03, -hd + .06, y + .3, y + .7, -hw + .08, hw - .44);
+    A.tint(.35, .25, .16); for (let i = 0; i < 3; i++) FB(x, z, d, hd - .03, hd - .012, y + .05 + i * .22, y + .25 + i * .22, hw - .41, hw - .06); A.end();
+    A.begin('ar_iron'); A.tint(.62, .52, .3); for (let i = 0; i < 3; i++) FB(x, z, d, hd - .012, hd - .002, y + .14 + i * .22, y + .17 + i * .22, hw - .27, hw - .2); A.end(); FC(x, z, d, -hd, hd, y, y + .76, -hw, hw, 'wood', 'bureau'); };
+  /* papiers : feuilles éparses (légèrement décalées) et liasse */
+  const papers = (x, y, z, n = 3, seed = 1) => { A.begin('ar_cloth'); for (let i = 0; i < n; i++) { const ox = (hs1205(seed, i) - .5) * .2, oz = (hs1205(i, seed) - .5) * .16, v = .9 + .06 * hs1205(seed + i, 3); A.tint(.93 * v, .91 * v, .85 * v); const w = i ? .21 : .3, dp = i ? .29 : .22; A.box(x + ox - w / 2, x + ox + w / 2, y + i * .002, y + i * .002 + .003, z + oz - dp / 2, z + oz + dp / 2, 0, 'y'); } A.end(); };
+  const cup = (x, y, z, c = [.86, .86, .82]) => { A.begin('ar_plaster'); A.tint(...c); lathe(x, z, y, [[.034, 0], [.04, .09], [0, .09]], 6); A.end(); };
+  const bottle = (x, y, z, c = [.36, .22, .1], h = .24) => { A.begin('ar_plaster'); A.tint(...c); lathe(x, z, y, [[.034, 0], [.036, h * .68], [.013, h * .9], [0, h]], 6); A.end(); };
+  /* machine à écrire, téléphone de campagne (combiné sur sa fourche, manivelle), poste radio (cadrans, boutons, antenne fouet en lot fin) */
+  const typewriter = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.12, .12, .12); FB(x, z, d, -.15, .13, y, y + .07, -.17, .17); FB(x, z, d, -.15, -.02, y + .07, y + .15, -.16, .16); A.tint(.16, .16, .15); FR(x, z, d, -.085, y + .185, -.2, -.085, y + .185, .2, .03, 6); A.tint(.82, .8, .72); FB(x, z, d, .01, .12, y + .07, y + .085, -.15, .15); A.end();
+    A.begin('ar_cloth'); A.tint(.94, .93, .88); FB(x, z, d, -.11, -.1, y + .2, y + .38, -.1, .1); A.end(); };
+  const phone = (x, z, y, d) => { A.begin('ar_wood'); A.tint(.36, .3, .2); FB(x, z, d, -.09, .09, y, y + .2, -.13, .13); A.end(); A.begin('ar_iron'); A.tint(.1, .1, .1); FR(x, z, d, 0, y + .23, -.11, 0, y + .23, .11, .022, 5); FB(x, z, d, -.02, .02, y + .2, y + .21, -.1, -.06); FB(x, z, d, -.02, .02, y + .2, y + .21, .06, .1);
+    A.tint(.3, .28, .25); FR(x, z, d, 0, y + .1, .13, 0, y + .1, .17, .01, 4); FB(x, z, d, -.012, .012, y + .03, y + .1, .165, .18); A.end(); };
+  const radio = (x, z, y, d, ant = true) => { A.begin('ar_iron'); A.tint(.28, .31, .24); FB(x, z, d, -.15, .15, y, y + .3, -.24, .24); A.tint(.12, .13, .12); FB(x, z, d, .15, .153, y + .05, y + .26, -.21, .21); A.tint(.75, .72, .6); for (const b of [-.13, -.02, .09]) FB(x, z, d, .153, .175, y + .16, y + .2, b - .02, b + .02);
+    A.tint(.82, .78, .58); FB(x, z, d, .153, .16, y + .07, y + .12, -.17, -.05); A.tint(.2, .2, .2); FB(x, z, d, -.06, .06, y + .3, y + .33, -.2, -.12); A.end();
+    if (ant) { const p = FW(x, z, d, -.08, .18); A.begin('ar_iron'); A.tint(.2); A.rod(p[0], y + .3, p[1], p[0], y + 1.25, p[1], .005, 3); A.end(true); } };
+  /* casque posé sur son bord */
+  const helmet = (x, y, z, c = [.3, .33, .24]) => { A.begin('ar_iron'); A.tint(...c); lathe(x, z, y, [[.19, 0], [.165, .012], [.16, .05], [.14, .1], [.09, .135], [0, .15]], 9); A.end(); };
+  /* musette ou sac de toile (sac du kit), couverture roulée sanglée */
+  const kitbag = (x, y, z, yaw, c = [.42, .4, .3], L = .5) => { A.begin('ar_cloth'); A.sack(x, y, z, L, .32, .26, yaw, c); A.end(); };
+  const bedroll = (x, y, z, ax, c = [.36, .36, .28]) => { const a = ax === 'x', P2 = (u) => (a ? [x + u, z] : [x, z + u]); A.begin('ar_cloth'); A.tint(...c); { const p = P2(-.36), q = P2(.36); A.rod(p[0], y + .1, p[1], q[0], y + .1, q[1], .1, 8); fanDisc(ax, p[0], y + .1, p[1], -1, .1 / Math.cos(Math.PI / 8), 8); fanDisc(ax, q[0], y + .1, q[1], 1, .1 / Math.cos(Math.PI / 8), 8); }
+    A.tint(.3, .24, .16); for (const u of [-.2, .2]) { const p = P2(u - .02), q = P2(u + .02); A.rod(p[0], y + .1, p[1], q[0], y + .1, q[1], .104, 8); } A.end(); };
+  /* cantine (coffre du soldat) au pied du lit : couvercle débordant, poignées, moraillons */
+  const cantine = (x, z, y, ax, c = [.32, .34, .24]) => { const a = ax === 'x', hx = a ? .36 : .2, hz = a ? .2 : .36; A.begin('ar_wood'); A.tint(...c); A.box(x - hx, x + hx, y, y + .3, z - hz, z + hz); A.tint(c[0] * .75, c[1] * .75, c[2] * .75); A.box(x - hx - .008, x + hx + .008, y + .3, y + .37, z - hz - .008, z + hz + .008); A.end();
+    A.begin('ar_iron'); A.tint(.24, .23, .21); if (a) { A.box(x - hx - .022, x - hx, y + .2, y + .24, z - .07, z + .07); A.box(x + hx, x + hx + .022, y + .2, y + .24, z - .07, z + .07); for (const s of [-1, 1]) A.box(x - .04, x + .04, y + .22, y + .31, s < 0 ? z - hz - .012 : z + hz, s < 0 ? z - hz : z + hz + .012); }
+    else { A.box(x - .07, x + .07, y + .2, y + .24, z - hz - .022, z - hz); A.box(x - .07, x + .07, y + .2, y + .24, z + hz, z + hz + .022); for (const s of [-1, 1]) A.box(s < 0 ? x - hx - .012 : x + hx, s < 0 ? x - hx : x + hx + .012, y + .22, y + .31, z - .04, z + .04); } A.end(); FC(x, z, 'x+', -hx, hx, y, y + .37, -hz, hz, 'wood', 'cantine'); };
+  /* planchette à deux patères (lot plein) : capote, musette ou rien ; u = milieu le long du mur */
+  const coats = (ax, c, s, u, y, q) => { const Bw = (u0, u1, y0, y1, w0, w1) => { const p = P3(ax, u0, 0, c + s * w0), t = P3(ax, u1, 0, c + s * w1); A.box(Math.min(p[0], t[0]), Math.max(p[0], t[0]), y0, y1, Math.min(p[2], t[2]), Math.max(p[2], t[2])); };
+    A.begin('ar_wood'); A.tint(.4, .29, .19); Bw(u - .3, u + .3, y - .05, y + .05, 0, .025); for (const du of [-.15, .15]) { const p = P3(ax, u + du, 0, c + s * .025), t = P3(ax, u + du, 0, c + s * .12); A.rod(p[0], y, p[2], t[0], y + .035, t[2], .014, 4); } A.end();
+    A.begin('ar_cloth'); for (const du of [-.15, .15]) { const v = q(), uu = u + du; if (v < .2) continue; if (v < .68) { const cl = CAPO[(q() * CAPO.length) | 0], L = .78 + .2 * q(), w0 = Math.min(c + s * .03, c + s * .12), w1 = Math.max(c + s * .03, c + s * .12); A.tint(...cl); A.ext(ax, [[uu - .21, y - L], [uu + .21, y - L], [uu + .15, y - .15], [uu - .15, y - .15]], w0, w1);
+        A.tint(cl[0] * .84, cl[1] * .84, cl[2] * .84); Bw(uu - .205, uu - .15, y - .64, y - .17, .036, .126); Bw(uu + .15, uu + .205, y - .64, y - .17, .036, .126); Bw(uu - .17, uu + .17, y - .5, y - .45, .026, .124); A.tint(cl[0] * .92, cl[1] * .92, cl[2] * .92); Bw(uu - .1, uu + .1, y - .16, y + .02, .045, .13); }
+      else { A.tint(.42, .4, .3); Bw(uu - .12, uu + .12, y - .42, y - .16, .03, .11); A.tint(.36, .34, .25); Bw(uu - .125, uu + .125, y - .22, y - .15, .028, .115); Bw(uu - .015, uu + .015, y - .16, y + .01, .05, .08); } } A.end(); };
+  /* étagère de fournitures (dos au mur côté -a) : piles de linge, boîtes, flacons, bandes roulées */
+  const stores = (x, z, y, d, L, H, q) => { const hl = L / 2, nS = 4; A.begin('ar_wood'); A.tint(.46, .35, .24); for (const b of [-hl, hl - .04]) FB(x, z, d, -.2, .2, y, y + H, b, b + .04);
+    for (let i = 0; i < nS; i++) { const yy = y + .08 + (H - .16) * i / (nS - 1); FB(x, z, d, -.19, .2, yy, yy + .025, -hl + .04, hl - .04); } FB(x, z, d, -.2, -.188, y, y + H, -hl + .04, hl - .04); A.end();
+    for (let i = 0; i < nS - 1; i++) { const yy = y + .105 + (H - .16) * i / (nS - 1); let b = -hl + .08; while (b < hl - .14) { const v = q(), w = v < .35 ? .3 : v < .65 ? .22 : .14;
+        if (b + w > hl - .06) break;
+        if (v < .35) { A.begin('ar_cloth'); for (let j = 0; j < 4; j++) { const t = .92 - .05 * (j & 1); A.tint(t, t * .99, t * .94); FB(x, z, d, -.15, .15, yy + j * .045, yy + j * .045 + .042, b + .005 * (j & 1), b + w - .005 * (j & 1)); } A.end(); }
+        else if (v < .65) { A.begin('ar_plank'); A.tint(...(q() < .5 ? [.74, .68, .52] : [.84, .84, .8])); FB(x, z, d, -.16, .14, yy, yy + .16 + .1 * q(), b, b + w); A.end(); }
+        else { const n = 2 + ((q() * 2) | 0); for (let j = 0; j < n; j++) { const p = FW(x, z, d, -.05 + .1 * (j & 1), b + .035 + j * .035); if (q() < .5) bottle(p[0], yy, p[1], [[.36, .22, .1], [.2, .3, .2], [.8, .82, .8]][(q() * 3) | 0], .18 + .08 * q()); else { A.begin('ar_cloth'); A.tint(.94, .93, .9); A.rod(p[0], yy, p[1], p[0], yy + .09, p[1], .035, 7); A.end(); } } }
+        b += w + .03; } }
+    FC(x, z, d, -.2, .2, y, y + H, -hl, hl, 'wood', 'etagere'); };
+  /* armoire métallique (porte, persiennes, poignée) et classeur à quatre tiroirs ; d = face */
+  const steelLocker = (x, z, y, d, c = [.36, .4, .32]) => { A.begin('ar_iron'); A.tint(...c); FB(x, z, d, -.25, .25, y, y + 1.82, -.3, .3); A.tint(c[0] * .7, c[1] * .7, c[2] * .7); FB(x, z, d, .25, .254, y + .08, y + 1.76, -.004, .004); for (let i = 0; i < 4; i++) FB(x, z, d, .25, .256, y + 1.5 + i * .05, y + 1.52 + i * .05, -.24, -.06);
+    A.tint(.2, .2, .19); FB(x, z, d, .25, .27, y + .9, y + 1.06, .03, .05); A.end(); FC(x, z, d, -.25, .25, y, y + 1.82, -.3, .3, 'metal', 'armoire'); };
+  const filing = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.42, .44, .4); FB(x, z, d, -.3, .3, y, y + 1.32, -.23, .23); A.tint(.36, .38, .34); for (let i = 0; i < 4; i++) FB(x, z, d, .3, .312, y + .04 + i * .32, y + .33 + i * .32, -.21, .21);
+    A.tint(.68, .62, .4); for (let i = 0; i < 4; i++) { FB(x, z, d, .312, .33, y + .26 + i * .32, y + .285 + i * .32, -.07, .07); FB(x, z, d, .312, .316, y + .2 + i * .32, y + .24 + i * .32, -.05, .05); } A.end(); FC(x, z, d, -.3, .3, y, y + 1.32, -.23, .23, 'metal', 'classeur'); };
+  /* bâche tendue sur perches (côté haut w0, côté bas w1) : toile en léger ventre, deux faces, ourlet lesté tout autour, cordes et piquets aux angles bas */
+  const tarp = (ax, u0, u1, w0, w1, y, hHi, hLo, col = [.34, .35, .24]) => { const W3 = (u, w, yy) => (ax === 'x' ? [u, yy, w] : [w, yy, u]), ov = .18, sw = Math.sign(w1 - w0), nu = Math.max(2, Math.round((u1 - u0) / .7)), nv = 3;
+    const U0 = u0 - ov, U1 = u1 + ov, Wa = w0 - sw * ov * .5, Wb = w1 + sw * ov, Hy = (u, w) => { const s = (u - U0) / (U1 - U0), t = (w - Wa) / (Wb - Wa); return y + hHi + (hLo - hHi) * t - .1 * Math.sin(Math.PI * s) * Math.sin(Math.PI * Math.min(1, t * 1.15)) - .02 * Math.sin(s * 9.4) * t; };
+    const np = u1 - u0 > 4.2 ? 3 : 2, poles = []; for (let i = 0; i < np; i++) { const u = u0 + (u1 - u0) * i / (np - 1); poles.push([u, w0], [u, w1]); }
+    A.begin('ar_wood'); A.tint(.44, .34, .24); for (const [u, w] of poles) { const p = W3(u, w, 0); A.rod(p[0], y - .05, p[2], p[0], Hy(u, w) + .03, p[2], .035, 6); } A.end(); for (const [u, w] of poles) { const p = W3(u, w, 0); chk('perche', p[0] - .05, p[0] + .05, y, Hy(u, w), p[2] - .05, p[2] + .05); k.disc(p[0], p[2], .05, y, Hy(u, w), 'wood'); }
+    A.begin('ar_cloth'); A.tint(...col); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const ua = U0 + (U1 - U0) * i / nu, ub = U0 + (U1 - U0) * (i + 1) / nu, wa = Wa + (Wb - Wa) * j / nv, wb = Wa + (Wb - Wa) * (j + 1) / nv;
+      for (const sg of [1, -1]) { const o = sg > 0 ? 0 : -.008, p = (u, w) => W3(u, w, Hy(u, w) + o); QO(p(ua, wa), p(ub, wa), p(ub, wb), p(ua, wb), 0, sg, 0); } }
+    A.tint(col[0] * .78, col[1] * .78, col[2] * .78); const C3 = (u, w) => W3(u, w, Hy(u, w) - .012), hem = (p, q) => A.rod(p[0], p[1], p[2], q[0], q[1], q[2], .018, 4);
+    for (let i = 0; i < nu; i++) { const ua = U0 + (U1 - U0) * i / nu, ub = U0 + (U1 - U0) * (i + 1) / nu; hem(C3(ua, Wa), C3(ub, Wa)); hem(C3(ua, Wb), C3(ub, Wb)); }
+    for (let j = 0; j < nv; j++) { const wa = Wa + (Wb - Wa) * j / nv, wb = Wa + (Wb - Wa) * (j + 1) / nv; hem(C3(U0, wa), C3(U0, wb)); hem(C3(U1, wa), C3(U1, wb)); } A.end();
+    for (const u of [U0 + .05, U1 - .05]) { const p = C3(u, Wb), g = W3(u + (u < (U0 + U1) / 2 ? -.45 : .45), Wb + sw * 1.0, y); A.cable(p[0], p[1], p[2], g[0], y + .1, g[2], .04); A.begin('ar_wood'); A.tint(.4, .32, .22); A.box(g[0] - .025, g[0] + .025, y - .02, y + .12, g[2] - .025, g[2] + .025); A.end(true); } };
+  /* cuisinière de campagne : caisson de tôle sur pieds, porte du foyer (côté +a), deux marmites couvertes, tuyau et chapeau */
+  const fieldStove = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.2, .21, .19); FB(x, z, d, -.35, .35, y + .12, y + .78, -.55, .55); for (const a of [-.3, .3]) for (const b of [-.5, .5]) FB(x, z, d, a - .03, a + .03, y, y + .12, b - .03, b + .03);
+    A.tint(.1, .1, .09); FB(x, z, d, .35, .37, y + .22, y + .48, -.2, .2); A.tint(.3, .3, .28); FB(x, z, d, -.37, .37, y + .78, y + .81, -.57, .57); A.tint(.5, .48, .44); FB(x, z, d, .37, .39, y + .32, y + .36, -.06, .06);
+    for (const b of [-.24, .24]) { const p = FW(x, z, d, .02, b); A.tint(.38, .39, .37); lathe(p[0], p[1], y + .81, [[.18, 0], [.2, .02], [.2, .34], [.18, .36], [0, .37]], 10); }
+    const c = FW(x, z, d, -.27, .5); A.tint(.16, .16, .15); A.rod(c[0], y + .81, c[1], c[0], y + 2.3, c[1], .055, 7); A.box(c[0] - .1, c[0] + .1, y + 2.3, y + 2.34, c[1] - .1, c[1] + .1); A.end(); FC(x, z, d, -.37, .39, y, y + .81, -.57, .57, 'metal', 'cuisiniere'); };
+  /* roue à rayons (ax : axe de l'essieu) */
+  const wheelR = (cx, cy, cz, ax, R, th, nS) => { const W = (u, v) => (ax === 'z' ? [cx + u, cy + v, cz] : [cx, cy + v, cz + u]), n = 14;
+    for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU; A.rod(...W(Math.cos(a0) * R, Math.sin(a0) * R), ...W(Math.cos(a1) * R, Math.sin(a1) * R), th, 4); }
+    for (let i = 0; i < nS; i++) { const a = i / nS * TAU + .3; A.rod(...W(0, 0), ...W(Math.cos(a) * R * .96, Math.sin(a) * R * .96), th * .55, 4); } const [hx, hy, hz] = W(0, 0); if (ax === 'z') A.rod(hx, hy, hz - .07, hx, hy, hz + .07, th * 1.8, 6); else A.rod(hx - .07, hy, hz, hx + .07, hy, hz, th * 1.8, 6); };
+  /* charrette à bras : plateau de planches, ridelles, deux roues, brancards posés sur leurs béquilles ; chargement de sacs, de caisses ou de cagettes */
+  const handcart = (x, z, y, d, load = 'sacs') => { const R = .42, yb = y + .54; A.begin('ar_wood'); for (let i = 0; i < 5; i++) { const v = .86 + .2 * hs1205(x + i, z); A.tint(.52 * v, .4 * v, .28 * v); FB(x, z, d, -.7, .7, yb, yb + .04, -.5 + i * .2 + .005, -.5 + (i + 1) * .2 - .005); }
+    A.tint(.42, .32, .22); for (const s of [-1, 1]) { FB(x, z, d, -.72, .72, yb + .04, yb + .3, s * .5 - .025, s * .5 + .025); FB(x, z, d, -.78, 1.85, yb - .07, yb, s * .3 - .035, s * .3 + .035); FB(x, z, d, 1.55, 1.6, y, yb - .07, s * .3 - .02, s * .3 + .02); }
+    FB(x, z, d, -.72, -.68, yb + .04, yb + .27, -.475, .475); FB(x, z, d, .68, .72, yb + .04, yb + .27, -.475, .475); FB(x, z, d, 1.6, 1.66, yb - .06, yb - .01, -.33, .33);
+    A.tint(.36, .28, .2); for (const s of [-1, 1]) { const c = FW(x, z, d, -.05, s * .62); wheelR(c[0], y + R, c[1], DV[d][0] ? 'z' : 'x', R, .035, 8); } FR(x, z, d, -.05, y + R, -.69, -.05, y + R, .69, .03, 6); A.end();
+    if (load === 'sacs') { A.begin('ar_cloth'); const p = FW(x, z, d, -.3, -.2), t = FW(x, z, d, .25, .15), u = FW(x, z, d, -.05, 0); A.sack(p[0], yb + .04, p[1], .7, .4, .28, DV[d][0] ? Math.PI / 2 : 0); A.sack(t[0], yb + .04, t[1], .7, .4, .28, DV[d][0] ? Math.PI / 2 + .2 : .2, [.5, .44, .3]); A.sack(u[0], yb + .28, u[1], .68, .38, .26, DV[d][0] ? 0 : Math.PI / 2); A.end(); }
+    else if (load === 'cagettes') { for (const [a, b] of [[-.35, -.24], [-.35, .24], [.3, -.24], [.3, .24]]) { const p = FW(x, z, d, a, b); cagette(p[0], p[1], yb + .04, DV[d][0] ? 'x' : 'z', 1 + ((a > 0 && b > 0) ? 1 : 0), false); } }
+    else { A.begin('ar_plank'); A.tint(.66, .58, .42); FB(x, z, d, -.62, -.02, yb + .04, yb + .44, -.42, .42); A.tint(.6, .54, .4); FB(x, z, d, .04, .6, yb + .04, yb + .36, -.4, .4); A.end(); }
+    FC(x, z, d, -.78, .74, y, yb + .32, -.67, .67, 'wood', 'charrette'); };
+  /* cagette d'olives à claire-voie ; olives en tas dessus (lot plein) */
+  const cagette = (x, z, y, ax, n = 1, col = true) => { const a = ax === 'x', hx = a ? .3 : .22, hz = a ? .22 : .3; let yy = y; A.begin('ar_plank'); for (let i = 0; i < n; i++) { const v = .85 + .2 * hs1205(x + i, z); A.tint(.66 * v, .58 * v, .42 * v); A.box(x - hx, x + hx, yy, yy + .03, z - hz, z + hz);
+      for (const [a0, a1, b0, b1] of [[x - hx, x + hx, z - hz, z - hz + .025], [x - hx, x + hx, z + hz - .025, z + hz], [x - hx, x - hx + .025, z - hz + .025, z + hz - .025], [x + hx - .025, x + hx, z - hz + .025, z + hz - .025]]) { A.box(a0, a1, yy + .03, yy + .1, b0, b1); A.box(a0, a1, yy + .14, yy + .24, b0, b1); } yy += .25; } A.end();
+    A.begin('ar_plant'); A.tint(.13, .09, .12); A.box(x - hx + .026, x + hx - .026, yy - .14, yy - .06, z - hz + .026, z + hz - .026); for (let q = 0; q < 7; q++) { const px = x + (hs1205(q, x) - .5) * (hx * 1.5), pz = z + (hs1205(z, q) - .5) * (hz * 1.5); A.tint(q & 1 ? .3 : .14, q & 1 ? .34 : .1, .12); A.box(px - .022, px + .022, yy - .07, yy - .035, pz - .022, pz + .022); } A.end();
+    if (col) { chk('cagette', x - hx, x + hx, y, yy, z - hz, z + hz); k.col(x - hx, x + hx, y, yy, z - hz, z + hz, 'wood'); } };
+  /* échelle de cueillette appuyée (pied b, tête t) */
+  const ladderL = (bx, bz, y, tx, ty, tz, w = .46) => { const dx = tx - bx, dz = tz - bz, L = Math.hypot(dx, dz) || 1, ox = -dz / L * w / 2, oz = dx / L * w / 2, n = Math.floor(Math.hypot(dx, ty - y, dz) / .3); A.begin('ar_wood'); A.tint(.5, .4, .28);
+    for (const s of [-1, 1]) A.rod(bx + s * ox, y - .02, bz + s * oz, tx + s * ox * .7, ty, tz + s * oz * .7, .028, 5); for (let i = 1; i < n; i++) { const t = i / n, w2 = 1 - .3 * t; A.rod(bx + dx * t - ox * w2, y + (ty - y) * t, bz + dz * t - oz * w2, bx + dx * t + ox * w2, y + (ty - y) * t, bz + dz * t + oz * w2, .016, 4); } A.end(); };
+  /* billons de terre labourée (le long de ax) et légumes : choux, salades, poireaux */
+  const vegRows = (ax, u0, u1, ws, y, kinds) => { A.begin('ar_pvsoil'); A.tint(.68, .52, .4); for (const w of ws) A.ext(ax === 'x' ? 'z' : 'x', [[w - .24, y - .03], [w + .24, y - .03], [w + .13, y + .11], [w - .13, y + .11]], u0, u1); A.end();
+    A.begin('ar_plant'); ws.forEach((w, i) => { const kd = kinds[i % kinds.length], step = kd === 'poireau' ? .22 : kd === 'chou' ? .42 : .32; for (let u = u0 + .25; u < u1 - .15; u += step) { const j = hs1205(u, w), [px, , pz] = P3(ax, u + (j - .5) * .06, 0, w + (hs1205(w, u) - .5) * .06);
+      if (kd === 'chou') { A.tint(.3 + .08 * j, .46 + .1 * j, .3); A.blob(px, y + .19, pz, .15, .1); A.tint(.42, .56, .36); A.blob(px, y + .24, pz, .085, .07); }
+      else if (kd === 'salade') { A.tint(.42 + .1 * j, .62, .24); A.blob(px, y + .16, pz, .11, .06); }
+      else { A.tint(.34, .5, .3); for (const s of [-1, 1]) { A.tri(px - .012, y + .1, pz, px + .012, y + .1, pz, px + s * .06, y + .42 + .08 * j, pz + s * .02); A.tri(px + .012, y + .1, pz, px - .012, y + .1, pz, px + s * .06, y + .42 + .08 * j, pz + s * .02); } } } }); A.end(); };
+  /* arrosoir de tôle galvanisée */
+  const wcan = (x, z, y, d = 'x+') => { A.begin('ar_iron'); A.tint(.62, .64, .62); lathe(x, z, y, [[.13, 0], [.13, .26], [.1, .29], [0, .29]], 10); const s = FW(x, z, d, .1, 0), t = FW(x, z, d, .42, 0), h0 = FW(x, z, d, -.12, 0), h1 = FW(x, z, d, .06, 0);
+    A.rod(s[0], y + .06, s[1], t[0], y + .34, t[1], .016, 5); A.rod(h0[0], y + .27, h0[1], h0[0], y + .4, h0[1], .012, 4); A.rod(h0[0], y + .4, h0[1], h1[0], y + .4, h1[1], .012, 4); A.rod(h1[0], y + .4, h1[1], h1[0], y + .28, h1[1], .012, 4); A.tint(.5, .52, .5); A.rod(t[0], y + .34, t[1], t[0] + (t[0] - s[0]) * .08, y + .36, t[1] + (t[1] - s[1]) * .08, .035, 6); A.end(); chk('arrosoir', x - .14, x + .14, y, y + .3, z - .14, z + .14); };
+  /* outil appuyé au mur : manche et fer (bêche, râteau, fourche) ; wax = axe du mur (le fer s'étale le long du mur) */
+  const tool = (bx, bz, y, tx, ty, tz, kind, wax) => { A.begin('ar_wood'); A.tint(.56, .44, .3); A.rod(bx, y + .02, bz, tx, ty, tz, .018, 5); A.end(); A.begin('ar_iron'); A.tint(.34, .33, .31); const E = (f) => (wax === 'x' ? [bx + f, bz] : [bx, bz + f]);
+    if (kind === 'beche') { const p = E(-.1), q = E(.1); A.box(Math.min(p[0], q[0]) - (wax === 'x' ? 0 : .012), Math.max(p[0], q[0]) + (wax === 'x' ? 0 : .012), y, y + .28, Math.min(p[1], q[1]) - (wax === 'x' ? .012 : 0), Math.max(p[1], q[1]) + (wax === 'x' ? .012 : 0)); }
+    else if (kind === 'rateau') { const p = E(-.2), q = E(.2); A.rod(p[0], y + .06, p[1], q[0], y + .06, q[1], .012, 4); for (let i = 0; i < 8; i++) { const t = E(-.18 + i * .0514); A.rod(t[0], y + .06, t[1], t[0], y, t[1], .006, 3); } }
+    else { const p = E(-.1), q = E(.1); A.rod(p[0], y + .22, p[1], q[0], y + .22, q[1], .012, 4); for (const f of [-.09, -.03, .03, .09]) { const t = E(f), u = E(f * 1.1); A.rod(t[0], y + .22, t[1], u[0], y, u[1], .008, 3); } } A.end(); };
+  /* brouette de bois, roue à l'avant, chargée */
+  const barrow = (x, z, y, d, load = 'terre') => { A.begin('ar_wood'); A.tint(.48, .37, .26); FB(x, z, d, -.38, .38, y + .34, y + .37, -.26, .26); for (const s of [-1, 1]) FB(x, z, d, -.42, .42, y + .37, y + .58, s * .27 - .015, s * .27 + .015); FB(x, z, d, -.42, -.39, y + .37, y + .58, -.255, .255); FB(x, z, d, .39, .42, y + .37, y + .56, -.255, .255);
+    for (const s of [-1, 1]) { FR(x, z, d, .5, y + .2, s * .18, -1.05, y + .55, s * .24, .022, 5); FR(x, z, d, -.3, y + .36, s * .2, -.32, y, s * .22, .02, 4); } A.tint(.36, .28, .2); { const c = FW(x, z, d, .56, 0); wheelR(c[0], y + .19, c[1], DV[d][0] ? 'z' : 'x', .19, .03, 6); } A.end();
+    if (load === 'terre') { A.begin('ar_pvsoil'); A.tint(.95, .9, .85); const c = FW(x, z, d, 0, 0); A.blob(c[0], y + .52, c[1], .3, .1); A.end(); } else { A.begin('ar_wood'); A.tint(.46, .34, .22); for (let i = 0; i < 6; i++) FR(x, z, d, -.3, y + .44 + (i % 3) * .07, -.18 + (i >> 1) * .07 + (i & 1) * .03, .34, y + .44 + (i % 3) * .07, -.18 + (i >> 1) * .07 + (i & 1) * .03, .032, 6); A.end(); }
+    FC(x, z, d, -.45, .78, y, y + .6, -.32, .32, 'wood', 'brouette'); };
+  /* cadran solaire sur colonnette octogonale, gnomon de bronze */
+  const sundial = (x, z, y) => { const oct = (R) => { const p = []; for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * TAU; p.push([x + Math.cos(a) * R, z + Math.sin(a) * R]); } return p; }; A.begin('ar_ashlar'); A.tint(.88, .84, .76); A.prism(oct(.3), y - .03, y + .12); A.tint(.84, .8, .72); A.prism(oct(.15), y + .12, y + .84); A.tint(.88, .84, .76); A.prism(oct(.26), y + .84, y + .92); A.end();
+    A.begin('ar_iron'); A.tint(.52, .42, .24); A.box(x - .2, x + .2, y + .92, y + .935, z - .2, z + .2); A.ext('z', [[z - .15, y + .935], [z + .14, y + .935], [z - .15, y + 1.1]], x - .006, x + .006); A.end(); chk('cadran', x - .3, x + .3, y, y + .92, z - .3, z + .3); k.col(x - .3, x + .3, y, y + .92, z - .3, z + .3, 'concrete'); };
+  /* mortier sur sa plaque, bipied ; d = vers où il tire */
+  const mortar = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.24, .26, .2); FB(x, z, d, -.25, .25, y, y + .05, -.25, .25); const p = FW(x, z, d, -.05, 0), q = FW(x, z, d, .45, 0); A.rod(p[0], y + .05, p[1], q[0], y + 1.05, q[1], .045, 8); A.tint(.18, .19, .16); A.rod(q[0], y + 1.0, q[1], q[0] + (q[0] - p[0]) * .06, y + 1.12, q[1] + (q[1] - p[1]) * .06, .052, 8);
+    const m = FW(x, z, d, .3, 0); for (const s of [-1, 1]) { const f = FW(x, z, d, .55, s * .32); A.rod(m[0], y + .75, m[1], f[0], y, f[1], .014, 4); } const c1 = FW(x, z, d, .46, -.26), c2 = FW(x, z, d, .46, .26); A.rod(c1[0], y + .24, c1[1], c2[0], y + .24, c2[1], .01, 4); A.end(); FC(x, z, d, -.25, .25, y, y + .5, -.25, .25, 'metal', 'mortier'); };
+  /* mitrailleuse sur bipied (posée sur des sacs : y = dessus des sacs) */
+  const mgun = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.14, .14, .13); FB(x, z, d, -.32, .12, y + .07, y + .2, -.045, .045); FR(x, z, d, .12, y + .14, 0, .8, y + .14, 0, .02, 6); A.tint(.2, .2, .18); FR(x, z, d, .16, y + .14, 0, .6, y + .14, 0, .042, 7); for (const s of [-1, 1]) FR(x, z, d, .58, y + .13, 0, .66, y, s * .2, .012, 4);
+    A.tint(.36, .27, .18); FB(x, z, d, -.7, -.32, y + .06, y + .16, -.03, .03); FB(x, z, d, -.76, -.62, y + .01, y + .17, -.035, .035); A.tint(.28, .3, .22); FB(x, z, d, -.14, .04, y + .02, y + .08, .045, .2); A.tint(.62, .5, .26); for (let i = 0; i < 6; i++) FB(x, z, d, -.1 + i * .03, -.09 + i * .03, y + .1, y + .16, .045, .1); A.end(); };
+  /* statue de saint sur son socle (robe, manteau, mains jointes, tête) */
+  const statue = (x, z, y) => { A.begin('ar_ashlar'); A.tint(.84, .8, .72); A.box(x - .26, x + .26, y, y + .12, z - .26, z + .26); A.tint(.8, .76, .68); A.box(x - .2, x + .2, y + .12, y + .78, z - .2, z + .2); A.tint(.86, .82, .74); A.box(x - .25, x + .25, y + .78, y + .86, z - .25, z + .25); A.end();
+    A.begin('ar_plaster'); A.tint(.42, .5, .66); lathe(x, z, y + .86, [[.18, 0], [.17, .42], [.15, .62]], 10); A.tint(.88, .84, .74); lathe(x, z, y + .86, [[.15, .62], [.13, .8], [.09, .92], [.05, .95], [0, .955]], 10); A.tint(.86, .74, .62); lathe(x, z, y + 1.8, [[0, 0], [.07, .04], [.085, .12], [.07, .2], [0, .23]], 8); A.tint(.84, .72, .6); A.box(x - .045, x + .045, y + 1.44, y + 1.56, z + .12, z + .19); A.end();
+    chk('statue', x - .26, x + .26, y, y + 2.05, z - .26, z + .26); k.col(x - .26, x + .26, y, y + 2.05, z - .26, z + .26, 'concrete'); };
+  /* séchoir à linge pliant (deux pieds en A, trois barreaux) : torchons, chemises, chaussettes */
+  const airer = (x, z, y, d, L = 1.6) => { A.begin('ar_wood'); A.tint(.62, .52, .38); for (const b of [-L / 2, L / 2]) { FR(x, z, d, -.3, y, b, -.015, y + 1.32, b, .018, 4); FR(x, z, d, .3, y, b, .015, y + 1.32, b, .018, 4); } for (const [a, h] of [[0, 1.3], [-.16, .7], [.16, .7]]) FR(x, z, d, a, y + h, -L / 2, a, y + h, L / 2, .013, 4); A.end();
+    A.begin('ar_cloth'); const LIN = [[.9, .9, .86], [.62, .66, .74], [.4, .42, .3], [.86, .82, .7], [.72, .3, .24]]; let i = 0; for (const [a, h] of [[0, 1.3], [-.16, .7], [.16, .7]]) { let b = -L / 2 + .08; while (b < L / 2 - .2) { const w = .22 + .16 * hs1205(b, h), c = LIN[(i++ * 3 + (h > 1 ? 1 : 0)) % LIN.length], dr = h > 1 ? .42 : .3; if (b + w > L / 2 - .06) break; A.tint(...c);
+        FB(x, z, d, a - .022, a - .016, y + h - dr, y + h + .012, b, b + w); FB(x, z, d, a + .016, a + .022, y + h - dr * .8, y + h + .012, b, b + w); FB(x, z, d, a - .022, a + .022, y + h + .012, y + h + .018, b, b + w); b += w + .05; } } A.end(); FC(x, z, d, -.32, .32, y, y + 1.34, -L / 2 - .03, L / 2 + .03, 'wood', 'sechoir'); };
+  /* paillasse posée au sol (toile rayée bourrée), couverture, capote roulée en oreiller */
+  const paillasse = (x, z, y, ax, bl = [.4, .42, .32]) => { const a = ax === 'x', hx = a ? .95 : .4, hz = a ? .4 : .95; A.begin('ar_cloth'); A.tint(.72, .68, .56); A.box(x - hx, x + hx, y, y + .13, z - hz, z + hz, 0, 'y'); A.tint(...bl); const f = .62; a ? A.box(x - hx + .02, x + hx * f, y + .13, y + .16, z - hz - .01, z + hz + .01, 0, 'y') : A.box(x - hx - .01, x + hx + .01, y + .13, y + .16, z - hz + .02, z + hz * f, 0, 'y');
+    A.tint(bl[0] * .85, bl[1] * .85, bl[2] * .85); a ? (A.box(x - hx + .02, x + hx * f, y + .02, y + .13, z - hz - .012, z - hz - .002), A.box(x - hx + .02, x + hx * f, y + .02, y + .13, z + hz + .002, z + hz + .012)) : (A.box(x - hx - .012, x - hx - .002, y + .02, y + .13, z - hz + .02, z + hz * f), A.box(x + hx + .002, x + hx + .012, y + .02, y + .13, z - hz + .02, z + hz * f)); A.end();
+    const pz = a ? [x + hx - .2, z] : [x, z + hz - .2]; bedroll(pz[0], y + .1, pz[1], a ? 'z' : 'x', [.36, .38, .26]); chk('paillasse', x - hx, x + hx, y, y + .16, z - hz, z + hz); k.col(x - hx, x + hx, y, y + .16, z - hz, z + hz, 'wood'); };
+  /* buffet d'orgue positif (dos au mur côté -a) : soubassement, clavier, buffet à tuyaux d'étain (plus hauts au milieu), corniche, banc */
+  const organ = (x, z, y, d, L = 2.6) => { const hl = L / 2; A.begin('ar_wood'); A.tint(.38, .26, .16); FB(x, z, d, -.45, .35, y, y + .92, -hl, hl); A.tint(.3, .2, .13); FB(x, z, d, .35, .365, y + .1, y + .62, -hl + .08, -.03); FB(x, z, d, .35, .365, y + .1, y + .62, .03, hl - .08);
+    A.tint(.36, .25, .16); FB(x, z, d, .35, .58, y + .68, y + .74, -.62, .62); FB(x, z, d, -.45, -.1, y + .92, y + 2.62, -hl, -hl + .1); FB(x, z, d, -.45, -.1, y + .92, y + 2.62, hl - .1, hl); FB(x, z, d, -.45, -.12, y + .92, y + 2.62, -hl + .1, hl - .1);
+    A.tint(.42, .3, .19); FB(x, z, d, -.48, -.06, y + 2.62, y + 2.78, -hl - .03, hl + .03); FB(x, z, d, -.44, -.1, y + 2.78, y + 2.86, -hl + .05, hl - .05); FB(x, z, d, -.47, 0, y + .92, y + .97, -hl - .02, hl + .02);
+    A.tint(.3, .21, .14); FB(x, z, d, .05, .09, y + .92, y + 1.3, -.42, .42); FB(x, z, d, .09, .13, y + .92, y + .96, -.42, .42); A.end();
+    A.begin('ar_plaster'); A.tint(.9, .88, .8); FB(x, z, d, .37, .55, y + .74, y + .765, -.58, .58); A.tint(.08, .07, .07); for (let i = 0; i < 16; i++) { if ([2, 6, 9, 13].includes(i)) continue; const b = -.56 + i * .072; FB(x, z, d, .45, .55, y + .765, y + .785, b, b + .03); } A.tint(.92, .9, .84); FB(x, z, d, .09, .093, y + 1.0, y + 1.24, -.18, .18); A.end();
+    A.begin('ar_iron'); const nP = 17; for (let i = 0; i < nP; i++) { const t = (i + .5) / nP, b = -hl + .14 + (L - .28) * t, ex = Math.abs(t - .5) * 2, h = .6 + .9 * (1 - ex) * (1 - ex) + (i % 2 ? 0 : .06), rr = .028 + .022 * (1 - ex), p = FW(x, z, d, -.06, b); A.tint(.74, .74, .7); A.rod(p[0], y + 1.03, p[1], p[0], y + .97 + h, p[1], rr, 8); A.rod(p[0], y + .97, p[1], p[0], y + 1.03, p[1], rr * .45, 6); A.tint(.12, .12, .12); { const m = FW(x, z, d, -.06 + rr * .9, b); A.box(m[0] - .012, m[0] + .012, y + 1.1, y + 1.14, m[1] - .012, m[1] + .012); } } A.end();
+    A.begin('ar_wood'); A.tint(.4, .29, .19); FB(x, z, d, .86, 1.16, y + .44, y + .49, -.55, .55); for (const b of [-.48, .48]) FB(x, z, d, .88, 1.14, y, y + .44, b - .03, b + .03); A.end();
+    FC(x, z, d, -.48, .58, y, y + 2.86, -hl - .03, hl + .03, 'wood', 'orgue'); FC(x, z, d, .86, 1.16, y, y + .49, -.55, .55, 'wood', 'banc-orgue'); };
+  /* lutrin de chœur (pied tourné, pupitre incliné vers le lecteur, antiphonaire ouvert) ; d = côté du lecteur */
+  const lectern = (x, z, y, d) => { const ax = DV[d][0] ? 'x' : 'z', s = DV[d][0] || DV[d][1], c = ax === 'x' ? x : z, cw = ax === 'x' ? z : x, top = t => y + 1.3 - .23 * (t + .28) / .58;
+    A.begin('ar_wood'); A.tint(.36, .25, .16); A.box(x - .26, x + .26, y, y + .08, z - .26, z + .26); lathe(x, z, y + .08, [[.06, 0], [.05, .9], [.08, .98], [0, 1.0]], 8);
+    A.ext(ax, [[c - .28 * s, top(-.28)], [c + .3 * s, top(.3)], [c + .3 * s, top(.3) - .05], [c - .28 * s, top(-.28) - .05]], cw - .3, cw + .3); FB(x, z, d, .28, .31, top(.3) - .04, top(.3) + .04, -.3, .3); A.end();
+    A.begin('ar_cloth'); A.tint(.88, .84, .7); for (const [w0, w1] of [[cw - .26, cw - .004], [cw + .004, cw + .26]]) A.ext(ax, [[c - .24 * s, top(-.24) + .001], [c + .26 * s, top(.26) + .001], [c + .26 * s, top(.26) + .022], [c - .24 * s, top(-.24) + .03]], w0, w1); A.end();
+    chk('lutrin', x - .3, x + .3, y, y + 1.3, z - .3, z + .3); k.col(x - .26, x + .26, y, y + 1.2, z - .26, z + .26, 'wood'); };
+  /* brancard (deux hampes, toile, quatre pieds) */
+  const stretcher = (x, z, y, ax) => { const a = ax === 'x', P2 = (u, w) => (a ? [x + u, z + w] : [x + w, z + u]); A.begin('ar_wood'); A.tint(.52, .41, .28); for (const s of [-1, 1]) { const p = P2(-1.1, s * .27), q = P2(1.1, s * .27); A.rod(p[0], y + .13, p[1], q[0], y + .13, q[1], .022, 5); for (const u of [-.8, .8]) { const f = P2(u, s * .27); A.box(f[0] - .02, f[0] + .02, y, y + .11, f[1] - .02, f[1] + .02); } } A.end();
+    A.begin('ar_cloth'); A.tint(.44, .44, .34); { const p = P2(-.9, -.26), q = P2(.9, .26); A.box(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y + .125, y + .14, Math.min(p[1], q[1]), Math.max(p[1], q[1])); } A.end(); const p = P2(-1.12, -.3), q = P2(1.12, .3); chk('brancard', Math.min(p[0], q[0]), Math.max(p[0], q[0]), y, y + .155, Math.min(p[1], q[1]), Math.max(p[1], q[1])); k.col(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y, y + .155, Math.min(p[1], q[1]), Math.max(p[1], q[1]), 'wood'); };
+  /* chariot de soins à deux plateaux, roulettes ; cuvette, flacons, boîte à instruments */
+  const trolley = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.8, .8, .76); for (const a of [-.26, .26]) for (const b of [-.4, .4]) FB(x, z, d, a - .015, a + .015, y + .06, y + .86, b - .015, b + .015); for (const yy of [.26, .82]) FB(x, z, d, -.28, .28, y + yy, y + yy + .025, -.42, .42); A.tint(.2, .2, .2); for (const a of [-.26, .26]) for (const b of [-.4, .4]) FB(x, z, d, a - .02, a + .02, y, y + .06, b - .025, b + .025); A.end();
+    { const p = FW(x, z, d, .02, -.2); A.begin('ar_plaster'); A.tint(.9, .9, .88); lathe(p[0], p[1], y + .845, [[.08, 0], [.15, .06], [.16, .07], [0, .07]], 10); A.end(); } { const p = FW(x, z, d, -.08, .2); bottle(p[0], y + .845, p[1], [.36, .22, .1], .22); } { const p = FW(x, z, d, .1, .27); bottle(p[0], y + .845, p[1], [.8, .82, .8], .18); }
+    A.begin('ar_iron'); A.tint(.72, .72, .7); FB(x, z, d, -.18, .1, y + .285, y + .34, -.3, .1); A.end(); FC(x, z, d, -.29, .29, y, y + .86, -.43, .43, 'metal', 'chariot'); };
+  /* armoire à pharmacie (dos au mur côté -a) : caisson blanc, deux portes vitrées sur rayons garnis, tiroir */
+  const pharmacy = (x, z, y, d, w = 1.0) => { const hw = w / 2; A.begin('ar_wood'); A.tint(.86, .85, .8); FB(x, z, d, -.21, .21, y, y + .08, -hw + .03, hw - .03); FB(x, z, d, -.21, .19, y + .08, y + 1.9, -hw, -hw + .03); FB(x, z, d, -.21, .19, y + .08, y + 1.9, hw - .03, hw); FB(x, z, d, -.21, -.19, y + .08, y + 1.9, -hw + .03, hw - .03); FB(x, z, d, -.21, .2, y + 1.9, y + 1.96, -hw - .01, hw + .01); FB(x, z, d, -.19, .19, y + .08, y + .12, -hw + .03, hw - .03);
+    for (const yy of [.62, 1.0, 1.4]) FB(x, z, d, -.19, .17, y + yy, y + yy + .02, -hw + .03, hw - .03); FB(x, z, d, .16, .19, y + .12, y + .5, -hw + .03, hw - .03); A.end();
+    for (const yy of [.64, 1.02, 1.42]) for (let b = -hw + .1; b < hw - .1; b += .12) { const p = FW(x, z, d, -.04 + .06 * hs1205(b, yy), b); bottle(p[0], y + yy, p[1], [[.36, .22, .1], [.2, .3, .44], [.84, .84, .82], [.24, .34, .2]][(hs1205(yy, b) * 4) | 0], .14 + .1 * hs1205(b + 1, yy)); }
+    A.begin('ar_wood'); A.tint(.82, .81, .76); for (const s of [-1, 1]) { const b0 = s < 0 ? -hw + .03 : .004, b1 = s < 0 ? -.004 : hw - .03; FB(x, z, d, .17, .2, y + .5, y + .55, b0, b1); FB(x, z, d, .17, .2, y + 1.84, y + 1.9, b0, b1); FB(x, z, d, .17, .2, y + .55, y + 1.84, b0, b0 + .05); FB(x, z, d, .17, .2, y + .55, y + 1.84, b1 - .05, b1); } A.end();
+    A.begin('ar_iron'); A.tint(.3, .28, .25); FB(x, z, d, .2, .215, y + 1.1, y + 1.22, -.035, -.01); FB(x, z, d, .19, .205, y + .3, y + .33, -.08, .08); A.end(); FC(x, z, d, -.21, .2, y, y + 1.96, -hw - .01, hw + .01, 'wood', 'pharmacie'); };
+  /* standard téléphonique de campagne (dos côté -a) : caisson, tableau de jacks, fiches et cordons, combiné */
+  const switchboard = (x, z, y, d) => { A.begin('ar_wood'); A.tint(.34, .27, .18); FB(x, z, d, -.22, .22, y, y + .72, -.36, .36); FB(x, z, d, -.22, .02, y + .72, y + 1.28, -.36, .36); A.end(); A.begin('ar_iron'); A.tint(.14, .14, .13); FB(x, z, d, .02, .03, y + .78, y + 1.22, -.32, .32);
+    A.tint(.62, .56, .36); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) FB(x, z, d, .03, .038, y + .84 + i * .1, y + .86 + i * .1, -.26 + j * .1, -.24 + j * .1); A.tint(.12, .12, .12); for (let j = 0; j < 5; j++) FR(x, z, d, .16, y + .73, -.24 + j * .12, .03, y + .9 + (j % 3) * .1, -.25 + j * .11, .008, 3); A.end(); phone(...FW(x, z, d, .12, -.22), y + .72, d); FC(x, z, d, -.22, .22, y, y + 1.28, -.36, .36, 'wood', 'standard'); };
+  /* étau d'établi et outils posés */
+  const vise = (x, z, y, d) => { A.begin('ar_iron'); A.tint(.3, .34, .4); FB(x, z, d, -.06, .06, y, y + .06, -.08, .08); FB(x, z, d, .06, .1, y, y + .14, -.08, .08); FB(x, z, d, .12, .16, y + .02, y + .14, -.08, .08); A.tint(.5, .5, .48); FR(x, z, d, .06, y + .08, 0, .26, y + .08, 0, .012, 4); FR(x, z, d, .26, y + .08, -.1, .26, y + .08, .1, .008, 4); A.end(); };
+  /* bicyclette appuyée au mur (roues dans le plan parallèle au mur ; ax = axe du mur, c = plan du mur, s = côté pièce) */
+  const bicycle = (ax, c, s, u, y) => { const w = c + s * .26, W = (uu, yy) => P3(ax, uu, yy, w), R = .34, wa = ax === 'x' ? 'z' : 'x', rd = (a, b, r = .016) => A.rod(a[0], a[1], a[2], b[0], b[1], b[2], r, 5);
+    A.begin('ar_iron'); A.tint(.1, .1, .1); for (const uu of [u - .52, u + .52]) { const p = W(uu, y + R); wheelR(p[0], p[1], p[2], wa, R, .018, 12); }
+    A.tint(.2, .28, .22); const hubB = W(u - .52, y + R), hubF = W(u + .52, y + R), crank = W(u - .08, y + .3), seat = W(u - .2, y + .86), head = W(u + .36, y + .9), headLo = W(u + .42, y + .7);
+    rd(hubB, crank); rd(crank, seat); rd(seat, head); rd(crank, headLo); rd(hubB, seat, .012); rd(headLo, hubF, .014); rd(head, headLo, .02); A.tint(.12, .12, .12); rd(seat, W(u - .23, y + .97), .012); rd(head, W(u + .34, y + 1.02), .014);
+    { const a = P3(ax, u + .34, y + 1.02, w - s * .23), b = P3(ax, u + .34, y + 1.02, w + s * .23); rd(a, b, .013); } { const p = W(u - .24, y + .98); A.box(p[0] - (ax === 'x' ? .12 : .05), p[0] + (ax === 'x' ? .12 : .05), y + .97, y + 1.02, p[2] - (ax === 'x' ? .05 : .12), p[2] + (ax === 'x' ? .05 : .12)); }
+    { const p = W(u - .08, y + .3); fanDisc(wa, p[0], p[1], p[2], s, .09, 8); } A.end();
+    const a = P3(ax, u - .9, 0, c + s * .14), b = P3(ax, u + .9, 0, c + s * .38); chk('bicyclette', Math.min(a[0], b[0]), Math.max(a[0], b[0]), y, y + 1.0, Math.min(a[2], b[2]), Math.max(a[2], b[2])); k.col(Math.min(a[0], b[0]), Math.max(a[0], b[0]), y, y + 1.0, Math.min(a[2], b[2]), Math.max(a[2], b[2]), 'metal'); };
+  /* fusil appuyé (crosse au sol en b, canon en t) */
+  const rifle = (bx, bz, y, tx, ty, tz) => { const f = .45, mx = bx + (tx - bx) * f, my = y + (ty - y) * f, mz = bz + (tz - bz) * f; A.begin('ar_wood'); A.tint(.4, .28, .18); A.rod(bx, y + .01, bz, mx, my, mz, .03, 5); A.end(); A.begin('ar_iron'); A.tint(.14, .14, .13); A.rod(mx, my, mz, tx, ty, tz, .011, 4); A.end(); };
+  /* tas de sacs (farine, pommes de terre) */
+  const sackPile = (x, z, y, ax, n = 3, c = [.6, .55, .4]) => { A.begin('ar_cloth'); const a = ax === 'x', yaw = a ? 0 : Math.PI / 2; for (let i = 0; i < Math.min(n, 3); i++) { const o = (i - (Math.min(n, 3) - 1) / 2) * .44; A.sack(x + (a ? 0 : o), y, z + (a ? o : 0), .72, .42, .28, yaw + (hs1205(i, x) - .5) * .2, c); }
+    if (n > 3) { for (let i = 0; i < n - 3; i++) { const o = (i - (n - 4) / 2) * .44; A.sack(x + (a ? 0 : o), y + .24, z + (a ? o : 0), .7, .4, .26, yaw + (hs1205(x, i) - .5) * .3, [c[0] * .95, c[1] * .95, c[2] * .95]); } } A.end();
+    const L = Math.min(n, 3) * .44 + .04; chk('sacs', a ? x - .38 : x - L / 2, a ? x + .38 : x + L / 2, y, y + .5, a ? z - L / 2 : z - .38, a ? z + L / 2 : z + .38); k.col(a ? x - .36 : x - L / 2, a ? x + .36 : x + L / 2, y, y + (n > 3 ? .48 : .26), a ? z - L / 2 : z - .36, a ? z + L / 2 : z + .36, 'wood'); };
+  /* [notes-1205] le dehors habité, posé avant le sol vivant (les touffes d'herbe évitent ces pièces) : chaque groupe hors des apparitions (2,4 m),
+     des fins de zone, des escaliers et des passages */
+  room('vie-1205', r => { const PK2 = propKit(k);
+    /* note 05 — basse-cour : cuisine de campagne sous bâche entre la tente ouest et le mât (cuisinière dehors, côté ouvert, son tuyau loin de la toile),
+       table de cuisine, sacs de pommes de terre, caisses de conserves, tonneau d'eau, bois de chauffe ; dépôt de vivres et d'essence à l'est du mât ;
+       point de munitions derrière les apparitions nord */
+    { const y = BL;
+      tarp('x', -38.2, -34.6, -35.8, -38.6, y, 2.5, 2.05, [.34, .35, .24]);
+      chk('table-cuisine', -37.5, -35.5, y, y + .8, -37.94, -37.16); table(-36.5, -37.55, y, 2.0, .78, r, .8);
+      { const t = y + .8; A.begin('ar_iron'); A.tint(.3, .3, .29); lathe(-37.1, -37.6, t, [[.16, 0], [.18, .03], [.18, .2], [.16, .22], [0, .23]], 10); A.tint(.62, .6, .56); lathe(-36.45, -37.5, t, [[.12, 0], [.22, .07], [.23, .08], [0, .08]], 10); A.tint(.24, .24, .23); A.box(-35.95, -35.65, t, t + .03, -37.8, -37.4); A.rod(-35.8, t + .015, -37.6, -35.4, t + .015, -37.6, .012, 4); A.end();
+        A.begin('ar_plaster'); A.tint(.72, .52, .3); for (const [x, z] of [[-35.9, -37.3], [-36.05, -37.85]]) lathe(x, z, t, [[.06, 0], [.08, .03], [.075, .07], [0, .085]], 8); A.end(); }
+      fieldStove(-35.4, -35.25, y, 'z-');
+      sackPile(-38.0, -37.2, y, 'x', 4, [.58, .5, .34]); crates(-35.05, -38.1, y, r, 2, .6); A.cask(-34.95, -36.65, y, .3, .8);
+      chk('bois', -40.1, -38.7, y, y + .8, -38.1, -36.3); PK2.woodpile(-39.4, -37.2, y, 'z+', 1.6, .8, .55);
+      /* dépôt à l'est du mât : palettes de caisses, palette filmée, jerricanes, fûts */
+      chk('palette-1', -28.1, -26.9, y, y + 1.1, -35.7, -34.7); { const t = PK2.pallet(-27.5, -35.2, y, 'x+', 1); PK2.crate(-27.75, -35.2, t, .6, .45, .7, 'x+'); PK2.crate(-27.18, -35.2, t, .5, .38, .6, 'x+'); }
+      chk('palette-2', -26.4, -25.2, y, y + 1.3, -35.7, -34.7); PK2.wrapped(-25.8, -35.2, y, 'x+', 1.1);
+      for (let i = 0; i < 4; i++) jerry(-27.8 + i * .38, -36.25, y, 'z-', i === 2 ? [.46, .42, .3] : OLV);
+      for (const [x, z] of [[-25.95, -36.45], [-25.32, -36.45]]) { chk('fut', x - .3, x + .3, y, y + .9, z - .3, z + .3); PK2.barrel(x, z, y); }
+      /* point de munitions derrière les apparitions : table, caisses ouvertes et fermées, grenades en caisse de bois, jerricane d'eau */
+      chk('table-munitions', -33, -31.4, y, y + .78, -50.35, -49.65); table(-32.2, -50.0, y, 1.6, .7, r);
+      ammo(-32.6, -50.05, y + .78, 'z+', 2); ammo(-33.6, -50.1, y, 'x+', 3); ammo(-34.22, -50.1, y, 'x+', 2); jerry(-30.95, -50.2, y, 'z+');
+      { A.begin('ar_plank'); A.tint(.6, .5, .34); A.box(-32.2, -31.7, y + .78, y + .92, -50.25, -49.85); A.tint(.2, .22, .16); for (let i = 0; i < 6; i++) { const gx = -32.1 + (i % 3) * .15, gz = -50.15 + (i < 3 ? 0 : .2); A.box(gx - .03, gx + .03, y + .92, y + .96, gz - .04, gz + .04); } A.end(); }
+      helmet(-34.22, y + .4, -50.1); }
+    /* note 04 (vue de la note) : poste radio au pied du mât, à la place de deux blocs nus : caisse servant de table et poste ; caisses de piles et
+       jerricane de l'autre côté du mât */
+    { const y = BL; crates(-30.9, -36.05, y, r, 1, .8); radio(-30.9, -36.1, y + .8 * .78, 'x-');
+      ammo(-29.2, -36.05, y, 'z+', 2); jerry(-28.82, -36.1, y, 'x+'); }
+
+    /* note 06 — oliveraie nord : récolte en cours sous l'olivier (toile étendue, cagettes, échelle), charrette à bras chargée, pièce de mortier dans son
+       fer à cheval de sacs, dépôt bâché contre le rocher ; apparitions, fins de zone et escaliers dégagés */
+    { const y = NH;
+      { /* [notes-1205] toile au-dessus du relief de l'herbe (jusqu'à +5 cm) : elle n'est plus mangée par le sol */ const cx = 0, cz = -51.2, n = 16, sy = (a, rd) => y + .066 + .012 * Math.sin(a * 5 + rd * 3) * (rd / 2); A.begin('ar_cloth'); A.tint(.52, .47, .34); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, r0 = .4 + j * .55, r1 = r0 + .55, p = (a, rd) => [cx + Math.cos(a) * rd, sy(a, rd), cz + Math.sin(a) * rd]; QO(p(a0, r0), p(a1, r0), p(a1, r1), p(a0, r1), 0, 1, 0); } A.end();
+        A.begin('ar_plant'); for (let q = 0; q < 24; q++) { const a = hs1205(q, 1) * TAU, d = .5 + 1.5 * hs1205(2, q), ox = cx + Math.cos(a) * d, oz = cz + Math.sin(a) * d, oy = sy(a, d) - .004; A.tint(q & 1 ? .13 : .3, q & 1 ? .09 : .34, .12); A.box(ox - .014, ox + .014, oy, oy + .025, oz - .014, oz + .014, 0, 'y'); } A.end(); }
+      cagette(2.25, -49.6, y, 'x', 2); cagette(2.95, -50.15, y, 'z', 1); cagette(-1.6, -49.2, y, 'x', 1);
+      ladderL(1.05, -50.35, y, .35, y + 2.75, -51.15);
+      handcart(13.4, -52.7, y, 'x-', 'cagettes');
+      sandbags(4.35, -53.65, 6.85, -53.65, y, 2, r); sandbags(4.35, -53.2, 4.35, -51.9, y, 2, r); sandbags(6.85, -53.2, 6.85, -51.9, y, 2, r);
+      mortar(5.6, -52.55, y, 'z+'); crates(7.75, -53.25, y, r, 2, .6); ammo(5.0, -51.25, y, 'x+', 1);
+      { const x = -8.3, z = -52.9; crates(x - .5, z, y, r, 2, .8); crates(x + .5, z, y, r, 1, .8); A.begin('ar_cloth'); A.tint(.38, .4, .3); A.box(x + .2, x + .8, y + .624, y + .7, z - .3, z + .26); A.tint(.3, .32, .24); A.box(x + .19, x + .81, y + .655, y + .675, z - .31, z + .27); A.end(); sackPile(x + 1.5, z + .05, y, 'z', 2, [.58, .52, .38]); } }
+
+    /* note 09 — préau du cloître : dans les carrés de buis seulement (la croisée des allées, centre de la zone, reste libre) : potager, simples autour
+       d'un cadran solaire, dépôt de munitions, mortier dans un fer à cheval de sacs ; jarres au pied de l'arcade est */
+    { const y = P - .12;
+      vegRows('z', -18.25, -15.35, [3.65, 4.2, 4.78], y, ['chou', 'salade', 'poireau']); wcan(2.5, -16.5, y, 'z+');
+      sundial(10.2, -16.8, y); A.begin('ar_plant'); for (const [x, z, lav] of [[9.4, -17.8, 1], [11.0, -17.8, 0], [9.4, -15.8, 0], [11.0, -15.8, 1]]) { A.tint(...(lav ? [.36, .44, .34] : [.42, .5, .36])); A.blob(x, y + .16, z, .3, .17); A.tint(...(lav ? [.4, .48, .36] : [.48, .56, .4])); A.blob(x + .12, y + .24, z - .06, .17, .11); if (lav) { A.tint(.46, .36, .6); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, d = .16 + .08 * (i & 1); A.box(x + Math.cos(a) * d - .025, x + Math.cos(a) * d + .025, y + .3, y + .36, z + Math.sin(a) * d - .025, z + Math.sin(a) * d + .025); } } } A.end();
+      ammo(3.8, -10.3, y, 'x+', 3); ammo(3.8, -9.7, y, 'x+', 3); ammo(4.45, -10.3, y, 'x+', 2); ammo(4.45, -9.7, y, 'x+', 1); for (const z of [-8.55, -8.15]) jerry(3.75, z, y, 'x+'); jerry(4.2, -8.35, y, 'x+', [.46, .42, .3]);
+      sandbags(9.25, -7.95, 11.15, -7.95, y, 2, r); sandbags(9.25, -10.0, 9.25, -8.45, y, 2, r); sandbags(11.15, -10.0, 11.15, -8.45, y, 2, r); mortar(10.2, -9.3, y, 'z-'); crates(10.62, -8.72, y, r, 1, .45);
+      for (const [x, z, s] of [[13.05, -15.4, .8], [13.05, -10.6, .9], [13.1, -9.85, .65]]) { chk('jarre', x - .26 * s, x + .26 * s, y, y + .72 * s, z - .26 * s, z + .26 * s); A.jar(x, z, y, s); } }
+
+    /* note 19 — jardin de l'est : potager (billons, choux, salades, poireaux, rames de haricots), tonneau de pluie et arrosoir, outils contre le mur
+       de l'aile est, brouette ; dépôt de munitions sur palettes contre le conteneur ; charrette à bras ; fûts près du point B. Apparition (36 ; -2,6),
+       point B, zone C et pied de l'escalier du rempart dégagés */
+    { const y = P;
+      vegRows('z', -4.2, .2, [39.75, 40.45, 41.15, 41.85, 42.55], y, ['chou', 'poireau', 'salade', 'chou', 'salade']);
+      { A.begin('ar_wood'); A.tint(.5, .42, .3); for (const [cx, cz] of [[41.5, -4.55], [42.6, -4.55]]) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; A.rod(cx + Math.cos(a) * .3, y - .05, cz + Math.sin(a) * .3, cx, y + 1.7, cz, .014, 4); } A.end();
+        A.begin('ar_plant'); for (const [cx, cz] of [[41.5, -4.55], [42.6, -4.55]]) for (let q = 0; q < 9; q++) { const t = .15 + q / 9 * .75, a = q * 2.3; A.tint(.3, .46, .22); A.blob(cx + Math.cos(a) * .3 * (1 - t), y + .1 + 1.6 * t, cz + Math.sin(a) * .3 * (1 - t), .11, .1); } A.end(); chk('rames', 41.1, 43, y, y + 1.7, -4.95, -4.15); }
+      chk('tonneau', 38.86, 39.54, y, y + .9, .41, 1.09); A.cask(39.2, .75, y, .34, .9); wcan(39.95, .85, y, 'x+');
+      for (const [z, kd] of [[2.55, 'beche'], [2.95, 'rateau'], [3.35, 'fourche'], [3.75, 'beche']]) tool(30.42, z, y, 30.035, y + 1.45, z + .04, kd, 'z');
+      barrow(31.2, 4.6, y, 'z-'); sackPile(30.48, 5.6, y, 'z', 2, [.6, .55, .4]);
+      chk('palette-m1', 34.8, 35.6, y, y + .8, -10.2, -9.0); PK2.pallet(35.2, -9.6, y, 'z+', 1); ammo(35.2, -9.92, y + .144, 'x+', 3); ammo(35.2, -9.3, y + .144, 'x+', 2);
+      chk('palette-m2', 34.8, 35.6, y, y + .8, -8.2, -7.0); PK2.pallet(35.2, -7.6, y, 'z+', 1); ammo(35.2, -7.92, y + .144, 'x+', 2); ammo(35.2, -7.3, y + .144, 'x+', 3);
+      for (let i = 0; i < 4; i++) jerry(34.5 + (i & 1) * .4, -6.3 - (i >> 1) * .42, y, 'x-', i === 3 ? [.46, .42, .3] : OLV);
+      handcart(41.0, 6.2, y, 'x-', 'caisses');
+      for (const [x, z] of [[33.25, 5.88], [32.62, 5.85]]) { chk('fut', x - .3, x + .3, y, y + .9, z - .3, z + .3); PK2.barrel(x, z, y, 0x6b5d3a); } }
+    PK2.done();
+  });
   yield;
   /* ---------- 22 bis. le verger habité et le sol vivant : puits, charrette, brouette, ruches, cabanon et ses outils, murets de pierre sèche,
      cagettes d'olives, filet de récolte ; touffes d'herbe sèche, fleurs, cailloux, olives tombées, herbe haute au pied des murs.
@@ -1217,7 +1516,7 @@ export function* pierreviveSteps(Kit) {
       Bx(ax, u - w / 2 - j - .03, u + w / 2 + j + .03, y + h, y + h + .16, c, c + s * (d + .03)); Bx(ax, u - w / 2 - j - .05, u + w / 2 + j + .05, y - .08, y, c, c + s * (d + .06)); A.end();
       A.begin('ar_plaster'); A.tint(.5, .45, .38); Bx(ax, u - w / 2, u + w / 2, y, y + h, c, c + s * .006); A.end(); Cx(ax, u - w / 2 - j - .05, u + w / 2 + j + .05, y - .08, y + h + .16, c, c + s * (d + .06), 'concrete');
       if (kind === 0) { A.begin('ar_plaster'); A.tint(.86, .82, .74); A.rod(sx, y, sz, sx, y + .05, sz, .085, 8); A.rod(sx, y + .05, sz, sx, y + .34, sz, .052, 8); A.rod(sx, y + .34, sz, sx, y + .43, sz, .036, 7); A.tint(.5, .58, .72); A.rod(sx, y + .1, sz, sx, y + .3, sz, .056, 8); A.end(true); }
-      else { A.begin('ar_plaster'); A.tint(.94, .92, .84); for (const [du, hh] of [[-.09, .2], [.02, .26], [.12, .15]]) { const [px, , pz] = Pt(ax, u + du, 0, o); A.rod(px, y, pz, px, y + hh, pz, .022, 6); } A.tint(.62, .5, .3); A.rod(sx - .2 * (ax === 'x' ? 1 : 0), y, sz - .2 * (ax === 'z' ? 1 : 0), sx - .2 * (ax === 'x' ? 1 : 0), y + .015, sz - .2 * (ax === 'z' ? 1 : 0), .05, 8); A.end(true);
+      else { A.begin('ar_plaster'); A.tint(.94, .92, .84); for (const [du, hh] of [[-.09, .2], [.02, .26], [.12, .15]]) { const [px, , pz] = Pt(ax, u + du, 0, o); A.rod(px, y, pz, px, y + hh, pz, .022, 6); } A.tint(.62, .5, .3); A.rod(sx - .2 * (ax === 'x' ? 1 : 0), y, sz - .2 * (ax === 'z' ? 1 : 0), sx - .2 * (ax === 'x' ? 1 : 0), y + .015, sz - .2 * (ax === 'z' ? 1 : 0), .05, 8); A.end();   /* [notes-1205] cierges en lot plein (les flammes flottaient) */
         A.begin('lampA'); for (const [du, hh] of [[-.09, .2], [.02, .26], [.12, .15]]) { const [px, , pz] = Pt(ax, u + du, 0, o); A.box(px - .008, px + .008, y + hh, y + hh + .035, pz - .008, pz + .008); } A.end(); } };
     /* étagère murale sur deux consoles : pots, bocaux, livres */
     const wshelf = (ax, c, s, u0, u1, y, rr) => { A.begin('ar_wood'); A.tint(.44, .32, .21); Bx(ax, u0, u1, y - .035, y, c, c + s * .24); for (const uu of [u0 + .12, u1 - .12]) { Bx(ax, uu - .02, uu + .02, y - .26, y - .035, c, c + s * .05); Bx(ax, uu - .02, uu + .02, y - .075, y - .035, c, c + s * .2); } A.end(true);
@@ -1229,7 +1528,7 @@ export function* pierreviveSteps(Kit) {
       A.begin('ar_plaster'); A.tint(.88, .82, .68); Bx(ax, u - .013, u + .013, y + .14, y + .36, c + s * .03, c + s * .052); Bx(ax, u - .12, u + .12, y + .335, y + .358, c + s * .03, c + s * .046); A.end(true); };
     /* planche à patères ; capotes, musettes, habits pendus */
     const pegs = (ax, c, s, u0, u1, y, rr, cols) => { const n = Math.max(2, Math.round((u1 - u0) / .38)); A.begin('ar_wood'); A.tint(.4, .29, .19); Bx(ax, u0, u1, y - .05, y + .05, c, c + s * .025);
-      for (let i = 0; i < n; i++) { const uu = u0 + (u1 - u0) * (i + .5) / n, [a, , b] = Pt(ax, uu, 0, c + s * .025), [a2, , b2] = Pt(ax, uu, 0, c + s * .13); A.rod(a, y, b, a2, y + .04, b2, .014, 5); } A.end(true);
+      for (let i = 0; i < n; i++) { const uu = u0 + (u1 - u0) * (i + .5) / n, [a, , b] = Pt(ax, uu, 0, c + s * .025), [a2, , b2] = Pt(ax, uu, 0, c + s * .13); A.rod(a, y, b, a2, y + .04, b2, .014, 5); } A.end();   /* [notes-1205] planche en lot plein (les capotes pendaient seules en qualité basse) */
       A.begin('ar_cloth'); for (let i = 0; i < n; i++) { if (rr() < .3) continue; const uu = u0 + (u1 - u0) * (i + .5) / n, cl = cols[(rr() * cols.length) | 0], L = .72 + .3 * rr(); A.tint(...cl); Bx(ax, uu - .19, uu + .19, y - L, y - .16, c + s * .03, c + s * .13); A.tint(cl[0] * .9, cl[1] * .9, cl[2] * .9); Bx(ax, uu - .12, uu + .12, y - .17, y + .02, c + s * .05, c + s * .14); } A.end(true); };
     const rug = (x0, x1, z0, z1, y, col) => { A.begin('ar_cloth'); A.tint(col[0] * .55, col[1] * .55, col[2] * .55); A.box(x0, x1, y, y + .008, z0, z1); A.tint(...col); A.box(x0 + .08, x1 - .08, y + .008, y + .013, z0 + .08, z1 - .08); A.tint(col[0] * .7, col[1] * .7, col[2] * .7); A.box(x0 + .24, x1 - .24, y + .013, y + .016, z0 + .24, z1 - .24); A.end(true); };
     const armoire = (ax, c, s, u, y) => { const w = 1.2, d = .55, h = 2.05; A.begin('ar_wood'); A.tint(.4, .29, .19); Bx(ax, u - w / 2, u + w / 2, y + .08, y + h - .1, c, c + s * d); A.tint(.33, .23, .15); Bx(ax, u - w / 2 - .04, u + w / 2 + .04, y + h - .1, y + h, c, c + s * (d + .04));
@@ -1271,10 +1570,144 @@ export function* pierreviveSteps(Kit) {
       A.begin('ar_cloth'); A.sack(-4.38, ay, -21.3, .5, .32, .16, Math.PI / 2, [.42, .36, .24]); A.end(true);
       A.begin('ar_cloth'); A.tint(.34, .36, .24); A.box(-11.08, -10.3, y, y + .09, -23.08, -21.2); A.tint(.42, .3, .22); A.box(-11.06, -10.32, y + .09, y + .12, -22.1, -21.22); A.tint(.3, .32, .22); A.rod(-11.06, y + .2, -22.9, -10.32, y + .2, -22.9, .11, 8); A.end(true);
       A.begin('ar_iron'); A.tint(.3, .34, .24); A.box(-6.2, -5.55, y, y + .3, -23.12, -22.82); A.box(-6.15, -5.6, y + .3, y + .58, -23.1, -22.84); A.tint(.22, .24, .18); A.box(-6.22, -5.53, y + .26, y + .3, -23.14, -22.8); A.box(-6.17, -5.58, y + .54, y + .58, -23.12, -22.82);
-      A.tint(.18, .2, .16); A.box(-6.05, -5.75, y + .58, y + .72, -23.08, -22.88); A.tint(.12, .12, .12); A.rod(-5.9, y + .74, -22.98, -5.78, y + .74, -22.98, .02, 5); A.end(true); k.col(-6.22, -5.53, y, y + .72, -23.14, -22.8, 'metal');
+      A.tint(.18, .2, .16); A.box(-6.05, -5.75, y + .58, y + .72, -23.08, -22.88); A.tint(.12, .12, .12); A.rod(-5.9, y + .74, -22.98, -5.78, y + .74, -22.98, .02, 5); A.end(); k.col(-6.22, -5.53, y, y + .72, -23.14, -22.8, 'metal');   /* [notes-1205] lot plein */
       A.begin('ar_dark'); A.tint(.3); { let px = -5.9, pz = -22.84; for (const [qx, qz] of [[-5.9, -22.4], [-7.2, -22.2], [-9.2, -19.3], [-9.9, -18.75]]) { A.rod(px, y + .012, pz, qx, y + .012, qz, .006, 3); px = qx; pz = qz; } } A.end(true);
       A.begin('ar_iron'); A.tint(.86, .64, .3); for (let q = 0; q < 16; q++) { const x = -5.9 + r() * .9, z = -21.5 + r() * 2.1, a = r() * TAU; A.rod(x, y + .008, z, x + Math.cos(a) * .055, y + .008, z + Math.sin(a) * .055, .007, 4); } A.end(true);
       crates(-7.3, -22.8, y, r, 1, .55); });
+
+    /* [notes-1205] note 17 — salle des malades (réfectoire ; plancher 8,4 ; murs z -1,2 et 9,2, x -4 et 18) : « les lits sont tous du même sens ... c'est trop vide ».
+       Deux rangées de lits de fer, la tête au mur (rangée sud tête au sud, rangée nord tête au nord : les malades se font face de part et d'autre de l'allée),
+       couvertures de plusieurs couleurs, quelques lits défaits ; table de chevet entre deux lits, cantine au pied, feuille de soins pendue au pied, patères
+       (capote, musette) au-dessus des têtes ; au milieu : table de soins, bureau de l'infirmière, table sous la lanterne, chariot ; armoire à pharmacie au mur
+       ouest, étagère de fournitures et caisses sanitaires au mur est, brancards rangés, bouilloire et seau à charbon au poêle, paravents autour d'un lit,
+       perfusions. Allées libres : est-ouest z 2,5 à 4,8 (portes ouest et est), nord-sud x 6,2 à 7,8 (portes nord et sud), devant la porte sud-ouest. */
+    room('salle-des-malades', r => { const y = P, q = RS('pierrevive:salle-des-malades:det');
+      const SB = [-.35, 1.1, 2.55, 4.0, 5.45, 8.55, 10.0, 11.45, 12.9, 14.35, 15.8], NB = [-3.3, -1.85, -.4, 1.05, 2.5, 3.95, 5.4, 8.6, 10.05, 11.5, 12.95, 14.4, 15.85];
+      const WIN = [[-2.3, -.9], [1.9, 3.3], [10.7, 12.1], [14.9, 16.3], [-3.9, -3.3], [17.1, 17.7]];   /* fenêtres hautes et lanternes du mur nord : pas de patères devant */
+      const chart = (x, zf, s) => { const Z = (a, b) => [Math.min(zf + s * a, zf + s * b), Math.max(zf + s * a, zf + s * b)];
+        A.begin('ar_wood'); A.tint(.42, .32, .22); A.box(x - .11, x + .11, y + .36, y + .62, ...Z(.003, .011)); A.end();
+        A.begin('ar_cloth'); A.tint(.92, .9, .84); A.box(x - .095, x + .095, y + .37, y + .58, ...Z(.011, .014)); A.end();
+        A.begin('ar_iron'); A.tint(.3, .3, .3); A.box(x - .04, x + .04, y + .58, y + .655, ...Z(-.012, .016)); A.end(); };
+      const LOCK = [[.32, .34, .24], [.3, .3, .26], [.36, .3, .22]];
+      const onTop = (x, yy, z) => { const v = q(); if (v < .22) helmet(x + (q() - .5) * .3, yy, z); else if (v < .42) kitbag(x, yy, z, (q() - .5) * .4, [.42, .4, .3], .46); else if (v < .62) { A.begin('ar_cloth'); A.tint(...BLANK[(q() * BLANK.length) | 0]); A.box(x - .26, x + .26, yy, yy + .08, z - .15, z + .15); A.end(); } };
+      for (const x of SB) { chk('lit', x - .42, x + .42, y, y + .62, -1.175, .775); cot(x, -.2, y, 'z', r, -1); chart(x, .775, 1); cantine(x, 1.03, y, 'x', LOCK[(q() * 3) | 0]); onTop(x, y + .37, 1.03); coats('x', -1.2, 1, x, y + 2.15, q); }
+      for (const x of NB) { chk('lit', x - .42, x + .42, y, y + .62, 7.225, 9.175); cot(x, 8.2, y, 'z', r, 1); chart(x, 7.225, -1); cantine(x, 6.97, y, 'x', LOCK[(q() * 3) | 0]); onTop(x, y + .37, 6.97); if (!WIN.some(([a, b]) => x + .32 > a && x - .32 < b)) coats('x', 9.2, -1, x, y + 2.15, q); }
+      /* tables de chevet (entre deux lits, contre le mur) : quart émaillé, flacon, livre ou bougeoir */
+      const chev = (x, z, fz) => { A.begin('ar_wood'); A.tint(.8, .79, .74); A.box(x - .19, x + .19, y + .07, y + .68, z - .17, z + .17); A.tint(.7, .69, .64); A.box(x - .205, x + .205, y + .68, y + .71, z - .185, z + .185); A.tint(.62, .6, .55); for (const sx of [-1, 1]) for (const sz of [-1, 1]) A.box(x + sx * .16 - .02, x + sx * .16 + .02, y, y + .07, z + sz * .13 - .02, z + sz * .13 + .02);
+        const f0 = fz > 0 ? z + .17 : z - .182, f1 = fz > 0 ? z + .182 : z - .17; A.tint(.74, .73, .68); A.box(x - .16, x + .16, y + .5, y + .64, f0, f1); A.box(x - .16, x + .16, y + .1, y + .46, f0, f1); A.end();
+        A.begin('ar_iron'); A.tint(.3, .28, .25); A.box(x - .04, x + .04, y + .56, y + .58, fz > 0 ? z + .182 : z - .194, fz > 0 ? z + .194 : z - .182); A.box(x + .1, x + .12, y + .24, y + .32, fz > 0 ? z + .182 : z - .194, fz > 0 ? z + .194 : z - .182); A.end();
+        chk('chevet', x - .205, x + .205, y, y + .71, z - .185, z + .185); k.col(x - .205, x + .205, y, y + .71, z - .185, z + .185, 'wood');
+        const t = y + .71, v = q(); cup(x - .08, t, z + fz * .03, q() < .5 ? [.86, .86, .82] : [.4, .5, .62]);
+        if (v < .45) bottle(x + .08, t, z - fz * .05, [.36, .22, .1], .18); else if (v < .75) { A.begin('ar_plank'); A.tint(...[[.42, .14, .1], [.22, .24, .34], [.3, .22, .14]][(q() * 3) | 0]); A.box(x, x + .15, t, t + .035, z - .1, z + .1); A.end(); }
+        else { A.begin('ar_plaster'); A.tint(.9, .88, .8); lathe(x + .08, z, t, [[.035, 0], [.035, .006], [.012, .006], [.012, .12], [0, .12]], 6); A.end(); } };
+      for (let i = 0; i + 1 < SB.length; i++) { const m = (SB[i] + SB[i + 1]) / 2; if (SB[i + 1] - SB[i] < 1.5 && Math.abs(m - 12.175) > .01 && Math.abs(m - 13.625) > .01) chev(m, -1.0, 1); }
+      for (let i = 0; i + 1 < NB.length; i++) { const m = (NB[i] + NB[i + 1]) / 2; if (NB[i + 1] - NB[i] < 1.5) chev(m, 9.0, -1); }
+      /* lit isolé (paravents) et perfusions */
+      screen('z', 12.175, -.27, y, 1.9); screen('z', 13.625, -.27, y, 1.9);   /* [notes-1205] bout du paravent pris dans le mur (plus de fente) */ drip(1.825, .1, y); drip(15.075, .1, y); drip(9.325, 7.9, y);
+      /* table de soins : nappe blanche retombant côté allée, cuvette et broc émaillés, flacons, bandes roulées, haricot, serviette */
+      chk('table-soins', 1.2, 3.6, y, y + .82, 5.175, 6.025); table(2.4, 5.6, y, 2.4, .85, r, .82);
+      { const t = y + .82, rc = .035 / Math.cos(Math.PI / 8); A.begin('ar_cloth'); A.tint(.92, .91, .87); A.box(1.18, 3.62, t, t + .006, 5.155, 6.045); A.box(1.18, 3.62, t - .26, t + .006, 5.149, 5.155); A.end();
+        A.begin('ar_plaster'); A.tint(.9, .9, .88); lathe(1.6, 5.65, t + .006, [[.1, 0], [.18, .07], [.19, .08], [0, .08]], 12); A.tint(.88, .88, .86); lathe(2.0, 5.82, t + .006, [[.07, 0], [.08, .14], [.06, .2], [.07, .24], [0, .24]], 10); A.tint(.86, .86, .84); A.box(2.95, 3.25, t + .006, t + .04, 5.33, 5.48); A.end();
+        for (const [bx, c, h] of [[2.35, [.36, .22, .1], .22], [2.48, [.2, .3, .2], .18], [2.6, [.84, .84, .82], .2], [2.72, [.36, .22, .1], .16]]) bottle(bx, t + .006, 5.85, c, h);
+        A.begin('ar_cloth'); A.tint(.95, .94, .9); for (const bx of [3.0, 3.12, 3.24]) { A.rod(bx, t + .041, 5.75, bx, t + .041, 5.87, .035, 8); fanDisc('z', bx, t + .041, 5.75, -1, rc, 8); fanDisc('z', bx, t + .041, 5.87, 1, rc, 8); } A.tint(.8, .82, .86); A.box(3.32, 3.56, t + .006, t + .04, 5.6, 5.95); A.end(); }
+      stool(.72, 5.6, y, r); stool(4.08, 5.6, y, r);
+      /* bureau de l'infirmière : registre ouvert, papiers, encrier, quart, téléphone ; armoire à pharmacie derrière, au mur ouest */
+      bureau(-2.3, 5.75, y, 'z-', 1.2, .66); chair(-2.3, 5.12, y, 'z+');
+      { const t = y + .76; A.begin('ar_plank'); A.tint(.3, .2, .14); A.box(-2.72, -2.3, t, t + .03, 5.55, 5.85); A.end(); A.begin('ar_cloth'); A.tint(.92, .9, .84); A.box(-2.7, -2.51, t + .03, t + .036, 5.57, 5.83); A.box(-2.49, -2.32, t + .03, t + .036, 5.57, 5.83); A.end();
+        papers(-2.0, t, 5.82, 3, 7); cup(-1.84, t, 5.58); A.begin('ar_plaster'); A.tint(.15, .15, .2); lathe(-2.05, 5.55, t, [[.03, 0], [.03, .04], [0, .04]], 6); A.end(); phone(-2.75, 5.95, t, 'z-'); }
+      pharmacy(-3.77, 5.15, y, 'x+', 1.0);
+      wash(-3.5, 1.4, y, r); A.begin('ar_iron'); A.tint(.56, .58, .58); lathe(-3.55, 2.02, y, [[.1, 0], [.13, .26], [.115, .26], [.105, .19], [0, .19]], 10); A.rod(-3.68, y + .26, 2.02, -3.55, y + .36, 2.02, .006, 3); A.rod(-3.55, y + .36, 2.02, -3.42, y + .26, 2.02, .006, 3); A.end(); chk('seau', -3.68, -3.42, y, y + .26, 1.89, 2.15);
+      /* étagère de fournitures et caisses sanitaires (mur est), brancards rangés, poêle : bouilloire, seau à charbon, chaise */
+      stores(17.78, .3, y, 'x-', 2.4, 1.8, q);
+      for (const [z, yy] of [[-.55, 0], [-.55, .48], [.5, 0]]) { chk('caisse-sanitaire', 16.67, 17.23, y + yy, y + yy + .48, z - .45, z + .45); medCrate(16.95, z, y + yy, 'z', r); }
+      stretcher(17.25, 8.05, y, 'z'); stretcher(17.25, 8.05, y + .152, 'z');
+      { A.begin('ar_iron'); A.tint(.2, .2, .19); lathe(17.12, 6.45, y + .78, [[.075, 0], [.09, .06], [.08, .12], [.03, .15], [0, .16]], 9); A.rod(17.05, y + .86, 6.45, 16.96, y + .95, 6.45, .012, 4); A.rod(17.12, y + .94, 6.38, 17.12, y + .98, 6.45, .006, 3); A.rod(17.12, y + .98, 6.45, 17.12, y + .94, 6.52, .006, 3);
+        A.tint(.16, .16, .15); lathe(16.6, 6.1, y, [[.12, 0], [.15, .26], [.13, .26], [.12, .2], [0, .2]], 9); A.tint(.08, .08, .08); for (let i = 0; i < 6; i++) A.box(16.53 + (i % 3) * .05, 16.57 + (i % 3) * .05, y + .2, y + .23, 6.04 + (i >> 1 & 1) * .07, 6.08 + (i >> 1 & 1) * .07); A.end(); chk('seau-charbon', 16.45, 16.75, y, y + .26, 5.95, 6.25); }
+      chair(16.42, 5.35, y, 'x+');
+      /* table sous la lanterne : nappe, papiers, broc, flacons, lampe tempête éteinte ; chariot de soins */
+      chk('table-lanterne', 11, 13, y, y + .82, 5.15, 6.05); table(12, 5.6, y, 2.0, .9, r, .82);
+      { const t = y + .82; A.begin('ar_cloth'); A.tint(.9, .89, .85); A.box(11.15, 12.85, t, t + .005, 5.25, 5.95); A.end(); papers(11.55, t + .005, 5.6, 4, 21); A.begin('ar_plaster'); A.tint(.86, .86, .84); lathe(12.35, 5.75, t + .005, [[.07, 0], [.08, .14], [.06, .2], [.07, .24], [0, .24]], 10); A.end();
+        bottle(12.6, t + .005, 5.5, [.36, .22, .1], .2); bottle(12.7, t + .005, 5.62, [.2, .3, .44], .16);
+        A.begin('ar_iron'); A.tint(.3, .3, .28); lathe(12.1, 5.45, t + .005, [[.06, 0], [.07, .05], [.05, .07], [.065, .2], [.03, .24], [0, .25]], 8); A.rod(12.04, t + .25, 5.45, 12.16, t + .25, 5.45, .005, 3); A.end(); }
+      stool(10.62, 5.6, y, r); stool(13.38, 5.6, y, r); trolley(9.4, 1.85, y, 'x+');
+    });
+
+    /* [notes-1205] note 07 — tribune de l'église (plancher 12,6) : orgue positif contre le mur ouest (entre les deux verrières), banc d'organiste ;
+       poste de mitrailleuse derrière les sacs de la balustrade (trépied au sol, munitions, téléphone) ; banc de chantres, lutrin et antiphonaire,
+       coffre et caisses contre le mur sud ; coin du guetteur (couverture roulée, musette, casque). Passage de l'escalier à la galerie sud dégagé. */
+    room('tribune-1205', r => { const y = UP;
+      organ(-10.53, -31, y, 'x+', 2.6);
+      { const x = -7.35, z = -31.25, h = .72; A.begin('ar_iron'); A.tint(.2, .2, .2); for (const [a, b] of [[.32, -.32], [.32, .32], [-.5, 0]]) FR(x, z, 'x+', 0, y + h, 0, a, y, b, .016, 4); A.box(x - .05, x + .05, y + h - .05, y + h, z - .05, z + .05); A.end(); mgun(x, z, y + h - .07, 'x+'); chk('trepied', x - .5, x + .32, y, y + h, z - .32, z + .32); }
+      ammo(-6.55, -28.95, y, 'x+', 2); phone(-6.55, -28.95, y + .4, 'x-'); helmet(-7.3, y, -29.4);
+      bench(-9.6, -27.3, y, 'z', 2.6, r, -1); lectern(-8.75, -27.3, y, 'x-');
+      chk('coffre', -9.45, -8.55, y, y + .5, -25.61, -25.11); chest(-9.0, -25.36, y, 'x', r); crates(-10.45, -25.5, y, r, 2, .7);
+      bedroll(-10.3, y, -33.2, 'x'); kitbag(-9.6, y, -33.25, 0); helmet(-9.05, y, -33.2);
+    });
+
+    /* [notes-1205] note 08 — galeries hautes du cloître (plancher 12,6) : contre les murs pleins seulement (80 cm au plus), portes et angles dégagés.
+       Nord (mur de l'église) : statue de saint sur son socle, banc, sacs de farine, caisses, tonneaux ; ouest (mur de l'aile ouest) : deux paillasses du
+       poste, râtelier et munitions, coin de repos (table, chaises, cartes, quarts) ; est (mur de l'aile est) : munitions et jerricanes, établi d'armurier
+       (étau, outils), râtelier, armoires métalliques ; sud (mur du réfectoire) : séchoir à linge, baquet sur banc et seau, paillasses empilées, tonneaux, capotes. */
+    room('galeries-hautes-1205', r => { const y = UP, q = RS('pierrevive:galeries-hautes-1205:det');
+      statue(1.5, -23.55, y); bench(4.7, -23.76, y, 'x', 2.2, r, -1); sackPile(7.9, -23.58, y, 'z', 5, [.82, .78, .66]); crates(9.55, -23.55, y, r, 2, .8);
+      chk('tonneaux', 11.66, 13.29, y, y + .9, -23.89, -23.21); A.cask(12.0, -23.55, y, .34, .9); A.cask(12.95, -23.55, y, .34, .9);
+      paillasse(-3.52, -18.9, y, 'z', [.36, .38, .26]); paillasse(-3.52, -16.75, y, 'z', [.52, .2, .16]); kitbag(-3.55, y, -15.4, Math.PI / 2); helmet(-3.2, y, -14.95);
+      rack('z', -3.85, -13.9, y, 1.4, r); ammo(-3.72, -12.85, y, 'x+', 2);
+      chk('table-repos', -3.9, -3.0, y, y + .78, -7.95, -6.45); table(-3.45, -7.2, y, .9, 1.5, r); chair(-2.72, -7.6, y, 'x-'); chair(-2.72, -6.8, y, 'x-'); chair(-3.45, -8.3, y, 'z+');
+      { const t = y + .78; cup(-3.62, t, -7.6, [.4, .5, .62]); cup(-3.3, t, -6.72); A.begin('ar_cloth'); for (let i = 0; i < 6; i++) { A.tint(.94, .93, .9); const cx = -3.5 + (i - 2.5) * .08, cz = -7.12 + (i & 1) * .06; A.box(cx - .03, cx + .03, t, t + .003 + i * .0005, cz - .045, cz + .045); } A.tint(.7, .16, .12); A.box(-3.33, -3.27, t, t + .0035, -7.4, -7.31); A.end(); }
+      ammo(17.62, -19.55, y, 'x-', 3); ammo(17.62, -18.95, y, 'x-', 2); jerry(16.95, -19.75, y, 'x-'); jerry(16.95, -19.35, y, 'x-', [.46, .42, .3]);
+      chk('etabli', 17.36, 17.98, y, y + .85, -15.8, -13.4); table(17.67, -14.6, y, .62, 2.4, r, .85); vise(17.67, -15.35, y + .85, 'x-');
+      { const t = y + .85; A.begin('ar_iron'); A.tint(.3, .3, .29); A.rod(17.6, t + .012, -14.6, 17.75, t + .012, -14.2, .012, 4); A.box(17.45, 17.6, t, t + .03, -14.0, -13.8); A.tint(.16, .16, .15); A.rod(17.55, t + .02, -15.0, 17.55, t + .02, -14.75, .02, 6); A.end(); A.begin('ar_wood'); A.tint(.4, .28, .18); A.box(17.4, 17.9, t, t + .05, -13.75, -13.55); A.end(); }
+      rack('z', 17.82, -12.0, y, 1.2, r); steelLocker(17.76, -7.3, y, 'x-'); steelLocker(17.76, -6.65, y, 'x-', [.34, .36, .38]);
+      airer(-2.6, -2.45, y, 'z-', 1.6);
+      bench(1.6, -2.3, y, 'x', 1.4, r, false); { A.begin('ar_wood'); A.tint(.5, .38, .26); lathe(1.25, -2.3, y + .47, [[.17, 0], [.2, .24], [.18, .24], [.17, .19], [0, .19]], 12); A.end(); A.begin('ar_cloth'); A.tint(.9, .9, .86); A.blob(1.25, y + .66, -2.3, .14, .04); A.end();
+        A.begin('ar_iron'); A.tint(.56, .58, .58); lathe(2.62, -2.4, y, [[.1, 0], [.13, .26], [.115, .26], [.105, .19], [0, .19]], 10); A.end(); chk('seau', 2.49, 2.75, y, y + .26, -2.53, -2.27); }
+      { const x = 5.8, z = -2.45; A.begin('ar_cloth'); for (let i = 0; i < 3; i++) { const o = (i - 1) * .03; A.tint(.72 - i * .03, .68 - i * .02, .56); A.box(x - .95 + o, x + .95 + o, y + i * .13, y + i * .13 + .13, z - .4 - o, z + .4 - o, 0, i ? 'y' : ''); } A.tint(.36, .38, .26); A.box(x - .5, x + .1, y + .39, y + .47, z - .28, z + .26); A.tint(.52, .2, .16); A.box(x + .2, x + .7, y + .39, y + .45, z - .25, z + .25); A.end(); chk('paillasses', x - .98, x + .98, y, y + .47, z - .43, z + .43); k.col(x - .98, x + .98, y, y + .39, z - .43, z + .43, 'wood'); }
+      chk('tonneaux', 10.26, 11.74, y, y + .9, -2.79, -2.11); A.cask(10.6, -2.45, y, .34, .9); A.cask(11.4, -2.45, y, .34, .9);
+      for (const x of [14.0, 14.7, 15.4]) coats('x', -2, -1, x, y + 1.8, q);
+      bicycle('x', -2, -1, 8.3, y); chk('tonneau', -3.94, -3.26, y, y + .9, -9.54, -8.86); A.cask(-3.6, -9.2, y, .34, .9);
+      rifle(-.62, -16.9, y, -.31, y + .92, -16.8); helmet(-.72, y, -16.42); ammo(-.6, -11.0, y, 'x-', 1); ammo(14.6, -12.0, y, 'x+', 2);
+      crates(15.6, -23.55, y, r, 2, .7); jerry(16.6, -23.75, y, 'z+'); jerry(17.0, -23.75, y, 'z+', [.46, .42, .3]);
+    });
+
+    /* [notes-1205] note 16 — salle d'état-major (aile ouest, plancher 8,4) : bureaux contre le mur est (machine à écrire, téléphone, papiers), classeur,
+       standard téléphonique, carte d'état-major au mur ; table de planification (carte, épingles, règle, quart) et quatre chaises ; tableau des ordres
+       sur la cloison nord ; capotes à la cloison ; tapis ; munitions et jerricane près du râtelier. Pied de l'escalier, portes nord, est et ouest dégagés. */
+    room('etat-major-1205', r => { const y = P, q = RS('pierrevive:etat-major-1205:det');
+      bureau(-5.15, -8.1, y, 'x-', 1.3, .66); chair(-5.95, -8.1, y, 'x+'); bureau(-5.15, -6.3, y, 'x-', 1.3, .66); chair(-5.95, -6.3, y, 'x+');
+      { const t = y + .76; typewriter(-5.2, -8.25, t, 'x-'); papers(-5.05, t, -7.7, 3, 3); cup(-5.4, t, -7.62); phone(-5.0, -6.65, t, 'x-'); papers(-5.25, t, -6.15, 4, 5); A.begin('ar_plank'); A.tint(.3, .22, .16); A.box(-5.4, -4.98, t, t + .04, -5.95, -5.72); A.end(); }
+      filing(-5.12, -4.85, y, 'x-'); switchboard(-5.04, -3.55, y, 'x-'); chair(-5.85, -3.55, y, 'x+');
+      board('z', -4.8, -1, -7.2, y + 1.25, 2.2, 1.1, [.8, .76, .6]); board('x', -9, 1, -8.5, y + 1.2, 1.2, .9); coats('x', -9, 1, -5.6, y + 1.85, q);
+      { const X0 = -4.848, X1 = -4.842, Y0 = y + 1.3, Z0 = -8.25; A.begin('ar_cloth'); A.tint(.42, .56, .3); for (const [a, b, c, d] of [[.2, .55, .1, .45], [1.2, 1.6, .5, .85], [.7, .95, .7, .95], [1.7, 2.0, .15, .4]]) A.box(X0 + .002, X1, Y0 + c, Y0 + d, Z0 + a, Z0 + b);
+        A.tint(.36, .5, .66); for (let i = 0; i < 6; i++) { const a = .05 + i * .33, c = .3 + .18 * Math.sin(i * 1.3); A.box(X0 + .001, X1, Y0 + c, Y0 + c + .025, Z0 + a, Z0 + a + .34); } A.tint(.7, .66, .56); A.box(X0 + .001, X1, Y0 + .62, Y0 + .64, Z0 + .05, Z0 + 2.05);
+        A.tint(.7, .14, .1); for (const [a, c] of [[.9, .5], [1.1, .58], [1.3, .46]]) A.box(X0, X1, Y0 + c, Y0 + c + .05, Z0 + a, Z0 + a + .08); A.tint(.16, .24, .5); for (const [a, c] of [[.5, .2], [.75, .25], [1.55, .8]]) A.box(X0, X1, Y0 + c, Y0 + c + .05, Z0 + a, Z0 + a + .08);
+        A.tint(.93, .91, .85); for (const [x0, y0] of [[-9.0, .1], [-8.7, .12], [-8.4, .08], [-8.85, .5], [-8.5, .46]]) A.box(x0, x0 + .21, y + 1.2 + y0 + .05, y + 1.2 + y0 + .33, -8.958, -8.954); A.end(true); }
+      chk('table-cartes', -8.6, -6.6, y, y + .8, .4, 1.6); table(-7.6, 1.0, y, 2.0, 1.2, r, .8);
+      { const t = y + .8; A.begin('ar_cloth'); A.tint(.84, .8, .64); A.box(-8.45, -6.75, t, t + .004, .5, 1.5); A.tint(.5, .62, .7); A.box(-8.2, -7.6, t + .004, t + .005, .7, 1.1); A.tint(.42, .56, .3); A.box(-7.4, -6.95, t + .004, t + .005, .9, 1.35); A.end();
+        A.begin('ar_iron'); for (let i = 0; i < 7; i++) { A.tint(...(i & 1 ? [.7, .14, .1] : [.16, .24, .5])); const px = -8.2 + hs1205(i, 3) * 1.2, pz = .65 + hs1205(5, i) * .75; A.box(px - .012, px + .012, t + .005, t + .03, pz - .012, pz + .012); } A.end();
+        A.begin('ar_wood'); A.tint(.7, .6, .4); A.box(-7.3, -6.9, t + .004, t + .012, .52, .56); A.end(); papers(-6.95, t + .005, 1.38, 2, 9); cup(-8.35, t, 1.45); }
+      chair(-8.2, 1.95, y, 'z-'); chair(-7.0, 1.95, y, 'z-'); chair(-8.2, .05, y, 'z+'); chair(-7.0, .05, y, 'z+');
+      rug(-9.0, -6.2, -.45, 2.45, y, [.5, .2, .15]);
+      ammo(-10.8, 3.32, y, 'x+', 2); jerry(-10.35, 3.35, y, 'x+');
+    });
+
+    /* [notes-1205] notes 18, 20, 21 — salles des trois tours du rempart (plancher 11,4) : lit du guetteur le long d'un mur, cantine, capote, poste radio
+       ou téléphone sur table, munitions et jerricanes, râtelier ; portes, meurtrières et passage de la tour du milieu (x 46 à 47,4) dégagés */
+    room('tours-1205', r => { const y = RW, q = RS('pierrevive:tours-1205:det');
+      chk('lit', 42.62, 44.58, y, y + .62, -51.18, -50.34); cot(43.6, -50.76, y, 'x', r, -1); cantine(45.0, -50.76, y, 'z'); coats('x', -51.2, 1, 43.6, y + 1.85, q); kitbag(45.0, y + .37, -50.76, Math.PI / 2);
+      chk('table-radio', 42.8, 44.0, y, y + .78, -45.6, -44.9); table(43.4, -45.25, y, 1.2, .7, r); radio(43.15, -45.3, y + .78, 'z-'); papers(43.72, y + .78, -45.25, 2, 11); cup(43.88, y + .78, -45.45);
+      ammo(46.95, -50.8, y, 'z+', 3); ammo(46.95, -50.2, y, 'z+', 2); jerry(46.2, -50.95, y, 'z+'); jerry(45.8, -50.95, y, 'z+', [.46, .42, .3]); rack('x', 41.7, -45.0, y, 1.2, r);
+      chk('lit', 42.82, 44.78, y, y + .62, -11.18, -10.34); cot(43.8, -10.76, y, 'x', r, -1); cantine(45.2, -10.76, y, 'z'); coats('x', -11.2, 1, 43.8, y + 1.85, q); helmet(45.2, y + .37, -10.76);
+      ammo(44.4, -6.15, y, 'z-', 2); jerry(45.05, -6.12, y, 'z-'); phone(43.3, -7.75, y + .78, 'x+'); papers(43.45, y + .78, -8.05, 2, 13); board('z', 42.8, 1, -6.8, y + 1.25, .9, .7, [.82, .78, .62]);
+      /* croquis du secteur épinglé sur le tableau (lot fin, comme la toile du tableau) : routes, bois, deux feuilles et leurs punaises */
+      { const X0 = 42.842; A.begin('ar_cloth'); A.tint(.42, .3, .2); A.box(X0, X0 + .004, y + 1.52, y + 1.535, -7.15, -6.6); A.box(X0, X0 + .0035, y + 1.32, y + 1.88, -6.92, -6.905);
+        A.tint(.5, .58, .42); A.box(X0, X0 + .0025, y + 1.6, y + 1.8, -7.12, -6.97); A.box(X0, X0 + .0025, y + 1.34, y + 1.47, -7.1, -7.0);
+        A.tint(.92, .9, .84); A.box(X0, X0 + .006, y + 1.36, y + 1.56, -6.62, -6.47); A.box(X0, X0 + .006, y + 1.62, y + 1.84, -6.6, -6.44);
+        A.tint(.7, .14, .1); for (const [yy, zz] of [[1.545, -6.545], [1.825, -6.52], [1.7, -7.05]]) A.box(X0 + .006, X0 + .016, y + yy - .006, y + yy + .006, zz - .006, zz + .006); A.end(true); }
+      chk('lit', 40.82, 42.78, y, y + .62, 10.82, 11.66); cot(41.8, 11.24, y, 'x', r, -1); cantine(43.2, 11.24, y, 'z'); coats('x', 10.8, 1, 41.8, y + 1.85, q); bedroll(43.2, y + .37, 11.24, 'z');
+      chk('table-radio', 44.0, 45.2, y, y + .78, 10.9, 11.6); table(44.6, 11.25, y, 1.2, .7, r); chair(44.6, 12.0, y, 'z-'); radio(44.85, 11.2, y + .78, 'z+'); papers(44.3, y + .78, 11.25, 3, 17); cup(44.15, y + .78, 11.45, [.4, .5, .62]);
+      rack('z', 40.97, 15.4, y, 1.1, r); ammo(46.95, 16.65, y, 'z-', 3);
+    });
   }
   yield;
   /* ---------- 22 quater. roche litée des bords : bancs de calcaire de 0,34 à 0,96 m (les mêmes lits d'une paroi à l'autre), chacun en saillie propre
@@ -1591,7 +2024,7 @@ export const PIERREVIVE_HORIZON = { seed: 97, roll: 2.2, mid: '#8c7d5a', far: '#
 
 /** Branche la carte sur maps.js (import dynamique depuis main.js : un échec ne touche pas les autres cartes). list=false : tests sans entrée de menu. */
 export function install(M, list = true) {
-  import('./map-horizon.js?v=rc10.11').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.pierrevive) h.HORIZON_THEMES.pierrevive = PIERREVIVE_HORIZON; }).catch(() => { });
+  import('./map-horizon.js?v=rc10.12').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.pierrevive) h.HORIZON_THEMES.pierrevive = PIERREVIVE_HORIZON; }).catch(() => { });
   const REG = { id: 'pierrevive', build: () => buildPierrevive(M.Kit), steps: () => { M.registerMap(REG); return pierreviveSteps(M.Kit); }, env: PIERREVIVE_ENV, mats: pvMats, meta: list ? { id: 'pierrevive', name: 'Pierrevive', desc: 'Abbaye fortifiée sur un éperon au-dessus d’une gorge, tenue par l’armée : porte et basse-cour, cloître, église et clocher, réfectoire-hôpital, crypte, citerne, cellier et galerie de la poterne, terrasses de vigne et de lavande.', env: 'pierrevive' } : null };
   /* fabrique de matériaux : les clés ar_pv… sont peintes ici, toutes les autres vont au kit ; réenregistrée au chargement de la carte (une carte installée après celle-ci ne la remplace pas pendant que Pierrevive se construit) */
   M.registerMap(REG);

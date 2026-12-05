@@ -10,7 +10,7 @@
 // page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
 // podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
 // season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.11';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.12';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'pierrevive', 'noirval'];
@@ -81,6 +81,12 @@ function buildGeometry() {
   return { path, edges };
 }
 const GEO = buildGeometry();
+/* [front-air] each territory shows its map seen from the sky (map-shots/air-<id>.webp, made by .handoff/map-shots/aerial.cjs) under the side's
+   colour; the cell's bounding box frames the picture. A missing picture leaves the painted terrain, as before. */
+GEO.box = {};
+for (const id of IDS) { const n = (GEO.path[id].match(/-?\d+(?:\.\d+)?/g) || []).map(Number); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); } GEO.box[id] = [x0, y0, x1, y1]; }
+const AIR_ON = (() => { try { return !/[?&]air=0(?:&|$)/.test(location.search); } catch { return true; } })();       // ?air=0: the painted terrain only (A/B measures)
+const AIR_URL = id => { try { return new URL('map-shots/air-' + encodeURIComponent(id) + '.webp', import.meta.url).href; } catch { return 'map-shots/air-' + encodeURIComponent(id) + '.webp'; } };
 
 /* ---------- [front-direct] the front line: only these territories can be played (same rule as front-war.js playable(); a test compares them) ---------- */
 /** terr: [{id, own, cap?}], side 'A' | 'B' -> { id: 'attack' | 'defend' | null }. Attack: enemy or neutral, touching one of ours, never a capital.
@@ -298,6 +304,10 @@ const CSS = `
 .fzw-fx .fzw-arrow{stroke-dasharray:12 9;stroke-dashoffset:calc(var(--fzC, 0) * -1px)}
 .fzw-fx .fzw-pulse{transform-box:fill-box;transform-origin:center;transform:scale(var(--fzS, 1));opacity:var(--fzO, .7)}
 .fzw-fx .fzw-glowA{opacity:var(--fzG, .8)}
+/* [front-air] the hovered territory lifts a little: scaled from its site, a soft shadow under it; quiet when the motion is reduced */
+.fzw-fx .fzw-hovg{transform-box:view-box;transform-origin:var(--hx, 500px) var(--hy, 300px);transform:scale(1);opacity:0;transition:transform .2s cubic-bezier(.2,.8,.25,1),opacity .14s ease-out}
+.fzw-fx .fzw-hovg.is-on{transform:scale(1.07);opacity:1}
+@media (prefers-reduced-motion:reduce){.fzw-fx .fzw-hovg{transition:none}.fzw-fx .fzw-hovg.is-on{transform:scale(1.03)}}
 .fzw-zz .fzw-fl{stroke-dasharray:16 11;animation:fzwFlow 2s steps(24) infinite}
 .fzw-sweep{animation:fzwSweep 9s linear infinite;transform-origin:500px 300px}
 @keyframes fzwFlow{to{stroke-dashoffset:-54}}
@@ -588,6 +598,7 @@ function seaPath() { const c = COAST; return 'M0 0L' + c.map(p => p[0] + ' ' + p
 /** opts: { compact, sel, names(id)->string, label(k), uid } */
 function theatreSvg(st, opts) {
   const o = opts || {}, compact = !!o.compact, uid = o.uid || 'm', T = {};
+  const air = !compact && o.air !== false;       // [front-air] the war room: aerial pictures under the colours
   for (const t of st.terr) T[t.id] = t;
   const fill = s => (s === 'A' ? 'var(--A)' : s === 'B' ? 'var(--B)' : '#3a3d36');
   let defs = `<defs>
@@ -608,6 +619,8 @@ function theatreSvg(st, opts) {
     <pattern id="${uid}-waves" width="40" height="18" patternUnits="userSpaceOnUse"><path d="M0 9 q10 -6 20 0 t20 0" fill="none" stroke="#5d8aa0" stroke-opacity=".16" stroke-width="1.2"/></pattern>
     <marker id="${uid}-hA" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${FACTIONS.A.main}"/></marker>
     <marker id="${uid}-hB" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${FACTIONS.B.main}"/></marker>
+    ${air ? `<radialGradient id="${uid}-airv" cx=".5" cy=".5" r=".7"><stop offset=".45" stop-color="#050605" stop-opacity="0"/><stop offset="1" stop-color="#050605" stop-opacity=".55"/></radialGradient>`
+      + IDS.map(id => `<clipPath id="${uid}-c-${id}"><path d="${GEO.path[id]}"/></clipPath>`).join('') : ''}
   </defs>`;
   let g = `<rect width="${VW}" height="${VH}" fill="#0b0e0b"/>`;
   // sea, waves, coast
@@ -616,14 +629,18 @@ function theatreSvg(st, opts) {
   let cells = '';
   for (const id of IDS) {
     const t = T[id] || { own: null, v: 0 }, hold = t.own ? clamp((t.own === 'A' ? -t.v : t.v) / 100, 0, 1) : 0;
-    const op = t.own ? (compact ? 0.3 + 0.3 * hold : 0.14 + 0.22 * hold) : 1;
+    const op = t.own ? (compact ? 0.3 + 0.3 * hold : air ? 0.16 + 0.16 * hold : 0.14 + 0.22 * hold) : 1;
     const fl = o.flips && o.flips.has(id);       // [front-classement] just changed hands: the cell flashes
     const ln = o.line ? o.line[id] || null : undefined;       // [front-direct] the viewer's front line: 'attack' | 'defend' | null (locked); undefined: no side, nothing shown
-    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}${fl ? ' is-flip' : ''}${ln === null ? ' is-lk' : ln ? ' is-pl' : ''}" data-t="${id}" data-own="${t.own || ''}"${ln !== undefined ? ` data-pl="${ln || ''}"` : ''}${compact ? '' : ` tabindex="0" role="button" aria-label="${esc((o.names ? o.names(id) : id) + (ln !== undefined ? ' — ' + o.label(ln ? 'fd_' + ln : 'fd_locked') : ''))}"`}>`
+    const bx = air ? GEO.box[id] : null;       // [front-air] the map seen from the sky, framed on the cell, under its colour; a soft dark edge keeps the borders readable
+    cells += `<g class="fzw-t${o.sel === id ? ' is-sel' : ''}${fl ? ' is-flip' : ''}${ln === null ? ' is-lk' : ln ? ' is-pl' : ''}" id="${uid}-cg-${id}" data-t="${id}" data-own="${t.own || ''}"${ln !== undefined ? ` data-pl="${ln || ''}"` : ''}${compact ? '' : ` tabindex="0" role="button" aria-label="${esc((o.names ? o.names(id) : id) + (ln !== undefined ? ' — ' + o.label(ln ? 'fd_' + ln : 'fd_locked') : ''))}"`}>`
+      + (bx ? `<image class="fzw-air" href="${AIR_URL(id)}" x="${bx[0].toFixed(1)}" y="${bx[1].toFixed(1)}" width="${(bx[2] - bx[0]).toFixed(1)}" height="${(bx[3] - bx[1]).toFixed(1)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${uid}-c-${id})" pointer-events="none"/>`
+        + (t.own ? `<path d="${GEO.path[id]}" fill="${fill(t.own)}" fill-opacity="${(0.5 + 0.3 * hold).toFixed(2)}" style="mix-blend-mode:color" pointer-events="none"/>` : '')       // the side's hue on the picture, its light kept
+        + `<path d="${GEO.path[id]}" fill="url(#${uid}-airv)" pointer-events="none"/>` : '')
       + `<path class="fzw-cell" d="${GEO.path[id]}" fill="${t.own ? fill(t.own) : `url(#${uid}-hatch)`}" fill-opacity="${op.toFixed(2)}" style="--fo:${op.toFixed(2)}" stroke="#050605" stroke-opacity=".55" stroke-width="3"/>`
       + `<path d="${GEO.path[id]}" fill="none" stroke="#e9e1c9" stroke-opacity=".16" stroke-width="1" pointer-events="none"/>`;
     if (t.c && !t.cap) { const att = (t.att || []).filter(s => s !== t.own); const s = att.length === 1 ? att[0] : t.own ? (t.own === 'A' ? 'B' : 'A') : null; if (s) cells += `<path d="${GEO.path[id]}" fill="url(#${uid}-s${s})" fill-opacity=".3" pointer-events="none"/>`; }
-    if (ln === null) cells += `<path class="fzw-veil" d="${GEO.path[id]}" fill="#050605" fill-opacity=".6" pointer-events="none"/>`;       // [front-direct] locked: veiled
+    if (ln === null) cells += `<path class="fzw-veil" d="${GEO.path[id]}" fill="#050605" fill-opacity="${air ? '.46' : '.6'}" pointer-events="none"/>`;       // [front-direct] locked: veiled
     else if (ln) { defs = defs.replace('</defs>', `<clipPath id="${uid}-k-${id}"><path d="${GEO.path[id]}"/></clipPath></defs>`); cells += `<path d="${GEO.path[id]}" clip-path="url(#${uid}-k-${id})" fill="#f0ae2e" fill-opacity=".1" stroke="#ffd877" stroke-opacity=".75" stroke-width="12" pointer-events="none"/>`; }       // playable: lit, a glow inside its border
     cells += '</g>';
   }
@@ -675,7 +692,7 @@ function theatreSvg(st, opts) {
   // sites: capitals with their emblem, markers, labels and control bars
   let sites = '';
   for (const id of IDS) {
-    const t = T[id] || {}, [x, y] = SITES[id];
+    const t = T[id] || {}, [x, y] = SITES[id], s0 = sites.length;
     if (t.cap && t.own) {
       fx += `<circle cx="${x}" cy="${y}" r="${compact ? 60 : 54}" fill="url(#${uid}x-g${t.own})" class="fzw-glowA"/>`;
       sites += `<circle cx="${x}" cy="${y}" r="${compact ? 60 : 54}" fill="url(#${uid}-g${t.own})" opacity=".45"/>` + emblemAt(FACTIONS[t.own], x, y, compact ? 58 : 50);
@@ -711,6 +728,7 @@ function theatreSvg(st, opts) {
     if (t.dmg) sites += `<g transform="translate(${x + 30} ${y - 26})" opacity=".9"><circle r="${4 + t.dmg}" cx="0" cy="0" fill="#5b5650"/><circle r="${3 + t.dmg}" cx="5" cy="-6" fill="#46423d"/><circle r="${2 + t.dmg}" cx="-2" cy="-12" fill="#3a3733"/>${t.dmg > 1 ? '<path d="M-3 7q3 -9 6 -2q1 -6 4 -1q2 6 -5 8q-6 -1 -5 -5Z" fill="#ff7a2a"/>' : ''}</g>`;
     const ob = (st.off || []).find(q => q.map === id);
     if (ob) sites += `<g transform="translate(${x - 34} ${y - 50})"><rect width="68" height="22" fill="#f0ae2e"/><text x="34" y="16" text-anchor="middle" font-size="15" font-weight="800" fill="#17140a" letter-spacing="1">×2</text><g transform="translate(4 2)" color="#17140a">${ruleSvg(ob.rule, 18)}</g></g>`;
+    sites = sites.slice(0, s0) + `<g id="${uid}-sg-${id}">` + sites.slice(s0) + '</g>';       // [front-air] the hovered territory lifts with its name and marks (overlay <use>)
   }
   g += `<g pointer-events="none">${sites}</g>`;       // names, markers, bars and tags never take the pointer from the territory under them
   // frame: vignette, graticule ticks, compass, sea name
@@ -728,9 +746,13 @@ function theatreSvg(st, opts) {
   if (o.noFx) return base;
   /* Only this light overlay animates (its own compositor layer, stepped animations): the detailed map under it is painted once. */
   const fdefs = `<defs><clipPath id="${uid}x-land"><path d="${landPath()}"/></clipPath>`
-    + ['O', 'A', 'B'].map(k => { const c = k === 'O' ? '#f0ae2e' : FACTIONS[k].main; return `<radialGradient id="${uid}x-g${k}"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`; }).join('') + '</defs>';
-  const hov = compact ? '' : `<g clip-path="url(#${uid}x-land)"><path class="fzw-hov" d="M0 0" fill="#f7f0dc" fill-opacity=".14" stroke="#fff6dc" stroke-opacity=".8" stroke-width="2.4" stroke-linejoin="round"/></g>`;
-  return `<div class="fzw-mw">${base}<svg class="fzw-fx" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="${par}" aria-hidden="true">${fdefs}${hov}${fx}</svg></div>`;
+    + ['O', 'A', 'B'].map(k => { const c = k === 'O' ? '#f0ae2e' : FACTIONS[k].main; return `<radialGradient id="${uid}x-g${k}"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`; }).join('')
+    + '</defs>';
+  /* [front-air] hover: the territory lifts a little (a copy of its cell and its marks, scaled from its site, with a shadow), above everything; ?air=0 gives the plain map back */
+  const hov = compact ? '' : air
+    ? `<g clip-path="url(#${uid}x-land)"><g class="fzw-hovg"><path class="fzw-hsh" d="M0 0" fill="#000" fill-opacity=".22" transform="translate(0 11)"/><path class="fzw-hsh" d="M0 0" fill="#000" fill-opacity=".3" transform="translate(0 5)"/><use class="fzw-hovu"/><path class="fzw-hov" d="M0 0" fill="#f7f0dc" fill-opacity=".05" stroke="#fff6dc" stroke-opacity=".9" stroke-width="2.4" stroke-linejoin="round"/><use class="fzw-hovs"/></g></g>`
+    : `<g clip-path="url(#${uid}x-land)"><path class="fzw-hov" d="M0 0" fill="#f7f0dc" fill-opacity=".14" stroke="#fff6dc" stroke-opacity=".8" stroke-width="2.4" stroke-linejoin="round"/></g>`;
+  return `<div class="fzw-mw">${base}<svg class="fzw-fx" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="${par}" aria-hidden="true">${fdefs}${air ? fx + hov : hov + fx}</svg></div>`;
 }
 
 /* ---------- the module ---------- */
@@ -754,7 +776,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   let RK = null, rkLoad = null;
   function rankMod() {
     if (RK) return Promise.resolve(RK);
-    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.11').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.12').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
     return rkLoad;
   }
 
@@ -950,7 +972,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc10.11').then(m => {
+  import('./cosmetics.js?v=rc10.12').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -1058,9 +1080,24 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   /** The territory under the pointer gets its outline in the overlay (only that small layer repaints). */
   function hoverAt(t) {
     const c = t && t.closest ? t.closest('.fzw-mapbox .fzw-t') : null, id = c ? c.dataset.t : null;
-    if (id === hovId) return; hovId = id; paintHover();
+    if (id === hovId) return; hovId = id; paintHover(true);
   }
-  function paintHover() { const h = room && room.querySelector('.fzw-mapbox .fzw-hov'); if (h) h.setAttribute('d', hovId && GEO.path[hovId] ? GEO.path[hovId] : 'M0 0'); }
+  /** anim: a new territory under the pointer lifts with a short ease; a rebuilt map (refresh) puts it back up at once, with no bump. */
+  function paintHover(anim) {
+    const box = room && room.querySelector('.fzw-mapbox'), h = box && box.querySelector('.fzw-hov'), id = hovId && GEO.path[hovId] ? hovId : null;
+    if (h) h.setAttribute('d', id ? GEO.path[id] : 'M0 0');
+    const g = box && box.querySelector('.fzw-hovg');       // [front-air]
+    if (!g) return;
+    for (const sh of g.querySelectorAll('.fzw-hsh')) sh.setAttribute('d', id ? GEO.path[id] : 'M0 0');       // its shadow: two offset copies, no filter (cheap on a slow PC)
+    if (!id) { g.classList.remove('is-on'); return; }
+    const u = g.querySelector('.fzw-hovu'), s = g.querySelector('.fzw-hovs'), uid = 'fzr';       // the war room's map (theatreSvg uid)
+    if (u) u.setAttribute('href', `#${uid}-cg-${id}`); if (s) s.setAttribute('href', `#${uid}-sg-${id}`);
+    g.style.setProperty('--hx', SITES[id][0] + 'px'); g.style.setProperty('--hy', SITES[id][1] + 'px');
+    if (anim) { g.style.transition = 'none'; g.classList.remove('is-on'); void g.getBoundingClientRect(); g.style.transition = ''; }
+    else g.style.transition = 'none';
+    g.classList.add('is-on');
+    if (!anim) { void g.getBoundingClientRect(); g.style.transition = ''; }
+  }
   function openRoom(focus, v) {
     if (v === 'map' || v === 'rank') view = v;
     if (!room) {
@@ -1142,7 +1179,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     let info = null; try { info = RK.rewardInfo(place, n, items || null, L, (i18n && i18n.lang) || 'fr'); } catch (e) { console.warn('[front] reward', e); }
     if (!info) return;
     const again = `${el.closest('.fzk-ann') ? '.fzk-ann' : '#fz-front'} [data-act="reward"][data-place="${place}"]`;       // the 20 s refresh may have redrawn the card
-    import('./front-reward-view.js?v=rc10.11').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
+    import('./front-reward-view.js?v=rc10.12').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
       onClose: () => { const c = el.isConnected ? el : document.querySelector(again); if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } } }))
       .catch(e => console.warn('[front] reward viewer unavailable', e));
   }
@@ -1245,7 +1282,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     const feed = (p.ev || []).slice().reverse().slice(0, 8).map(e => `<li>${evIcon(e)}<div>${esc(evText(e))}<small>${e.t ? esc(L('ago', { d: dur(nowS() - e.t) })) : ''}</small></div></li>`).join('');
     room.innerHTML = `<header class="fzw-top"><h2>${esc(L('title'))}</h2>${tabs}<div class="fzw-season"><b>${esc(seasonLine(p))}</b>${p.season && p.season.twist && p.season.twist !== 'none' ? `<span>${esc(L('tw_' + p.season.twist))}</span>` : ''}${status ? `<span style="color:var(--amber)">${esc(status)}</span>` : ''}</div><button type="button" class="fzw-btn ghost noarrow" data-act="close" data-fid="front:close">${esc(L('back'))}</button></header>`
       + `<div class="fzw-body"><div class="fzw-col">${sideHtml(p)}${scoreHtml(p)}${rewardHtml()}</div>`
-      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${flipLine()}${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L, flips: pulsing(), line: fdLine(p) })}${fdSelBar(p)}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span>${fdLegend()}</div></div>`
+      + `<div class="fzw-col"><div class="fzw-mapbox" data-fid="front:map">${flipLine()}${theatreSvg(p, { uid: 'fzr', sel, names: mapName, label: L, flips: pulsing(), line: fdLine(p), air: AIR_ON })}${fdSelBar(p)}<div class="fzw-maplegend"><span><i style="background:var(--A)"></i>${esc(FACTIONS.A.name)}</span><span><i style="background:var(--B)"></i>${esc(FACTIONS.B.name)}</span><span><i style="background:repeating-linear-gradient(135deg,#6b6a60 0 3px,#1b1d18 3px 6px)"></i>${esc(L('neutral'))}</span><span><i style="background:#ffcf6a;height:3px;vertical-align:3px"></i>${esc(L('title'))}</span><span><i style="background:#f0ae2e"></i>${esc(L('offensive'))}</span>${fdLegend()}</div></div>`
       + `<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('how'))}</h3><ul class="fzw-how"><li>${esc(L('how1'))}</li><li>${esc(L('how2'))}</li><li>${esc(L('how3'))}</li><li>${esc(L('how4'))}</li><li>${esc(L('how5'))}</li></ul></section></div>`
       + `<div class="fzw-col">${offBannerHtml(p)}${detailHtml(p)}<section class="fzw-panel fzw-box"><h3 class="fzw-h">${esc(L('news'))}</h3><ul class="fzw-feed">${feed || `<li><span></span><div>${esc(L('waiting'))}</div></li>`}</ul></section></div></div>`;
     if (was !== 'rank') room.querySelectorAll(SC).forEach((x, i) => { x.scrollTop = scrollers[i] || 0; });
@@ -1394,7 +1431,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc10.11').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc10.12').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1610,7 +1647,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   }
 
   /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
-  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.11').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.12').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
 
   const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
   api.fd = { play: playFront, line: () => fdLine(state()), get search() { return fq ? { ...fq } : null; }, get match() { return fm ? { ...fm } : null; } };       // [front-direct] tests and the dev console

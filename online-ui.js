@@ -5,7 +5,7 @@
 // [en-ligne] 5/12: every match is online. JOUER (menu-flow.js) waits for the server as long as it takes (retries by itself), then quick play puts
 // the player straight into a match. The bots look like players: no « BOT » tag, no bot count, no « bots run by »; their lobby picture comes
 // from bot-names.js (lookOf), like a registered player's or a guest's.
-import './bot-names.js?v=rc10.11';
+import './bot-names.js?v=rc10.12';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {
   pubTitle: ['Salons publics', 'Public rooms', 'Salas públicas', 'Öffentliche Räume', 'Salas públicas', 'Stanze pubbliche'],
@@ -282,8 +282,11 @@ export function install({ net, menu, i18n, engine }) {
   /* ---------- the band: status, quick play, list (one element, kept across menu renders) ---------- */
   let band = null, statusEl = null, listEl = null, quickEl = null, headCount = null, statusTimer = 0, invEl = null;
   function quick() {
-    const st = K.st, map = st.map === 'random' ? K.MAPS[Math.floor(Math.random() * K.MAPS.length)].id : st.map;
-    const go = () => { const name = K.pending('join', go); if (name === null) return; st.quickGo = performance.now(); net.quickPlay({ name, mode: st.mode, map }); };       // quickGo [en-ligne]: no lobby between its room and its match (menu.js)
+    const st = K.st;
+    let qm = null; try { qm = typeof K.quickMaps === 'function' ? K.quickMaps(st.mode) : null; } catch { qm = null; }       // [play-picker] the maps chosen for quick play (play-picker.js): [] = any map; null (no picker) = as before
+    const pool = Array.isArray(qm) ? (qm.length ? qm : K.MAPS.map(m => m.id)) : null, mp = pool && qm.length ? qm.slice() : null;
+    const map = pool ? pool[Math.floor(Math.random() * pool.length)] : st.map === 'random' ? K.MAPS[Math.floor(Math.random() * K.MAPS.length)].id : st.map;
+    const go = () => { const name = K.pending('join', go); if (name === null) return; st.quickGo = performance.now(); net.quickPlay({ name, mode: st.mode, map, ...(mp ? { mp } : null) }); };       // quickGo [en-ligne]: no lobby between its room and its match (menu.js)
     quickGoFn = go;
     go();
   }
@@ -642,6 +645,6 @@ export function install({ net, menu, i18n, engine }) {
   K.render();
   ping();       // the menu just loaded: wake the free host now, not when the player clicks
   { const code = readInvite(); if (code !== null) startInvite(code); }       // opened from an invite link
-  simLoad = import('./bots-sim.js?v=rc10.11').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
+  simLoad = import('./bots-sim.js?v=rc10.12').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
   return { ping, wake: W, list: LST, browser, create, invite: INV, inviteUrl };
 }

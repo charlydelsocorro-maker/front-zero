@@ -7,7 +7,7 @@
 // A socket is matched to the hole each glove's fingers wrap (outfit-kit.js HAND_HOLD): the hand bone's frame in gun space follows, once per
 // weapon. soldier.js reaches for these frames with the arm IK. No allocation per frame: everything here runs when a weapon's model is built.
 import * as THREE from 'three';
-import { HAND_HOLD, fingerPath, thumbPath } from './outfit-kit.js?v=rc10.11';
+import { HAND_HOLD, fingerPath, thumbPath } from './outfit-kit.js?v=rc10.12';
 
 const _a = new THREE.Vector3(), _n = new THREE.Vector3(), _b = new THREE.Vector3(), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 

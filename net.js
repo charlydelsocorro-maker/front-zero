@@ -25,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc10.11').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc10.12').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -261,8 +261,9 @@ export function createNet(url) {
     createRoom({ name, mode, map, ...extra } = {}) { withConnection({ t: 'create', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...extra }); },
     joinRoom(code, name, extra) { withConnection({ t: 'join', code, name, zv: 1, z50: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...(extra || null) }); },
     /** Quick play (room-list.js): connects if needed, then asks the server for the best public room of a mode. Only when the server announced it. */
-    quickPlay({ name, mode, map } = {}) {       // connect() resolves inside the 'welcome' event, before onMessage has read its flags: look at them one turn later
-      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
+    quickPlay({ name, mode, map, mp } = {}) {       // connect() resolves inside the 'welcome' event, before onMessage has read its flags: look at them one turn later
+      const pref = Array.isArray(mp) && mp.length ? { mp: mp.slice(0, 32) } : null;       // [play-picker] the maps chosen for quick play (room-list.js); an older server ignores it
+      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...pref }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
     },
     /** Room options, bot reports and measurements (room-list.js, net-bots.js): only on a server that announced them. */
     sendRoomOpts(o) { if (n.pubOk && isOpen() && n.id) raw({ t: 'ro', ...o }); },

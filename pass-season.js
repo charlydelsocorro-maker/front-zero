@@ -22,7 +22,7 @@ export const SEASONS = [{
   tagline: ['Du port au crépuscule jusqu’aux cendres du val, le front s’embrase.', 'From the harbour at dusk to the ashes of the valley, the front catches fire.', 'Del puerto al anochecer a las cenizas del valle, el frente arde.', 'Vom Hafen in der Dämmerung bis zur Asche im Tal: Die Front steht in Flammen.', 'Do porto ao entardecer às cinzas do vale, a frente incendeia-se.', 'Dal porto al tramonto fino alle ceneri della valle, il fronte prende fuoco.'],
   maps: ['port', 'noirval', 'val-cendre'],
   /** The officer's commission (premium track). Credits only for now; a real-money key may be added later, never shown without a server. */
-  premium: { price: { credits: 0, eclats: 800, real: { eur: 7.99 } } },       // [passe-799] owner 2/12/2026: « 800 éclats ou 7.99€ » (was 1 000 É). real.eur: sold directly too, by Stripe Checkout (pay-server.js reads it here); its officer track gives back 500 É, its free track 200 É: a full season gives at most 700 É, less than the next commission
+  premium: { price: { credits: 0, eclats: 800, real: { eur: 7.99 } } },       // [passe-799] owner 2/12/2026: « 800 éclats ou 7.99€ » (was 1 000 É). real.eur: sold directly too, by Stripe Checkout (pay-server.js reads it here); its officer track gives back 300 É ([passe-300], was 500), its free track 200 É: a full season gives at most 500 É, less than the next commission
 }];
 export const seasonById = id => SEASONS.find(s => s.id === id) || null;
 /** The season of this moment: the running one, else the last one that ended, else the first one to come. */
@@ -140,19 +140,21 @@ export const PASS_FINISHES = [
   FIN('s1_noirval', 'veined', 'epic', [0x07080a, 0x121418, 0x23272e, 0x3fb8a8], 0x5fd0c0, ['Nappe de Noirval', 'Noirval Slick', 'Mancha de Noirval', 'Noirval-Ölfilm', 'Mancha de Noirval', 'Chiazza di Noirval'], 25, 'premium'),
   FIN('s1_braise', 'veined', 'legendary', [0x0b0706, 0x1a0f0b, 0x3a1c12, 0xff6a1e], 0xffa040, ['Braise Vive', 'Live Ember', 'Brasa Viva', 'Lebende Glut', 'Brasa Viva', 'Brace Viva'], 50, 'premium'),
 ];
+// [passe-communes] Owner (5/12/2026): « le joueur paie 800 éclats le pass, pourquoi lui donner des tenues qui valent 900 éclats ? il faut donner des tenues
+// communes ou être rentable » -> the 5 officer-track colourways are COMMON (were 3 epic, 2 rare): an epic outfit sells 700 É, a common 1 500 credits.
 // Outfit colourways, registered through outfits.js registerColorways (same geometry and program as their set; a colourway is a palette).
 // Mid-tone cloth on purpose: the readability rule asks them to stay within 20 % of the standard soldier's contrast in Bunker Sigma and Col Blanc.
 const FIT = (id, setId, rarity, colorway, palette, tier) => ({ id, setId, rarity, colorway, palette, source: 'pass', season: 's1', passTier: tier, passTrack: 'premium', price: null });
 export const PASS_COLORWAYS = [
-  FIT('s1-eclipse-braise', 'eclipse', 'epic', ['Braise', 'Ember', 'Brasa', 'Glut', 'Brasa', 'Brace'],
+  FIT('s1-eclipse-braise', 'eclipse', 'common', ['Braise', 'Ember', 'Brasa', 'Glut', 'Brasa', 'Brace'],
     { cloth: 0x4a3d34, cloth2: 0x342b25, plate: 0x5c4c40, plate2: 0x6e5644, rubber: 0x231d19, metal: 0x7a6c60, accent: 0xff6a1e, glow: 0xff8a3a, visor: 0x2a1206, rim: 0x6a5e56, lift: .03 }, 5),
-  FIT('s1-colosse-cendre', 'colosse', 'rare', ['Cendre', 'Ash', 'Ceniza', 'Asche', 'Cinza', 'Cenere'],
+  FIT('s1-colosse-cendre', 'colosse', 'common', ['Cendre', 'Ash', 'Ceniza', 'Asche', 'Cinza', 'Cenere'],
     { cloth: 0x45433e, cloth2: 0x302e2a, plate: 0x64615a, plate2: 0x45423d, rubber: 0x221f1c, metal: 0x8a857b, accent: 0xd8642a, glow: 0xff9a4a, visor: 0x1a0e08, rim: 0x6c6a64, lift: .02, pattern: { type: 5, scale: 20, strength: .3, a: 0x55524c, b: 0x34322e } }, 14),
-  FIT('s1-fantome-couchant', 'fantome', 'epic', ['Couchant', 'Sundown', 'Ocaso', 'Abendrot', 'Poente', 'Tramonto'],
+  FIT('s1-fantome-couchant', 'fantome', 'common', ['Couchant', 'Sundown', 'Ocaso', 'Abendrot', 'Poente', 'Tramonto'],
     { cloth: 0x5e4c52, cloth2: 0x3c3036, plate: 0x7c6052, plate2: 0x4c3c3c, rubber: 0x281f22, metal: 0x524849, accent: 0x9a5a3a, glow: 0xf0a060, visor: 0x140c10, rim: 0x6a5a60, lift: .02, pattern: { type: 2, scale: 9.5, strength: .6, a: 0x7c5c4e, b: 0x3c3036, plates: 1 } }, 23),
-  FIT('s1-as-noirval', 'as', 'rare', ['Noirval', 'Noirval', 'Noirval', 'Noirval', 'Noirval', 'Noirval'],
+  FIT('s1-as-noirval', 'as', 'common', ['Noirval', 'Noirval', 'Noirval', 'Noirval', 'Noirval', 'Noirval'],
     { cloth: 0x3b3631, cloth2: 0x2b2724, plate: 0xb0a898, plate2: 0x34302c, rubber: 0x1f1d1b, metal: 0x8a8a84, accent: 0x3fc0b0, glow: 0x7ff0e0, visor: 0x081414, rim: 0x5c5a56, lift: .02 }, 30),
-  FIT('s1-colosse-braise', 'colosse', 'epic', ['Braise', 'Ember', 'Brasa', 'Glut', 'Brasa', 'Brace'],
+  FIT('s1-colosse-braise', 'colosse', 'common', ['Braise', 'Ember', 'Brasa', 'Glut', 'Brasa', 'Brace'],
     { cloth: 0x4c4038, cloth2: 0x352d27, plate: 0x6e5a48, plate2: 0x4a3c31, rubber: 0x221c18, metal: 0x9a8064, accent: 0xff7a24, glow: 0xffa040, visor: 0x2a1004, rim: 0x6c5e54, lift: .025, pattern: { type: 5, scale: 20, strength: .3, a: 0x5e4c40, b: 0x3a3029 } }, 44),
 ];
 // Emblems and banners: drawn by pass-ui.js (SVG and CSS), cost nothing in a match. glyph/shape and colours are the whole design.
@@ -184,6 +186,8 @@ export const EMBLEMS = [
   EMB('s1-em-oleoduc', 'rare', 'hex', 'bars', ['#181c1e', '#8a939a', '#3fb8a8'], ['Oléoduc', 'Pipeline', 'Oleoducto', 'Ölleitung', 'Oleoduto', 'Oleodotto']),
   EMB('s1-em-escarbille', 'epic', 'roundel', 'ember', ['#1a1716', '#6e6a64', '#e8692c'], ['Escarbille', 'Cinder', 'Pavesa', 'Glutfunke', 'Fagulha', 'Favilla']),
   EMB('s1-em-phare', 'epic', 'tab', 'stack', ['#141a22', '#c9a24a', '#ffd27a'], ['Phare du Couchant', 'Sundown Light', 'Faro del Ocaso', 'Abendrot-Leuchtfeuer', 'Farol do Poente', 'Faro del Tramonto']),
+  /* [passe-300] officer track: replaces the Éclats of its tier 18 (owner 5/12: the commission gives back 300 É, not 500) */
+  EMB('s1-em-signaleur', 'rare', 'diamond', 'crossed', ['#1c1a16', '#9a8a70', '#e9a24a'], ['Signaleur', 'Signaller', 'Señalero', 'Signalgeber', 'Sinaleiro', 'Segnalatore']),
 ];
 const BAN = (id, rarity, bg, n) => ({ id, kind: 'ban', rarity, bg, n });
 export const BANNERS = [
@@ -208,11 +212,13 @@ export const BANNERS = [
   BAN('s1-bn-grues', 'rare', 'linear-gradient(180deg,transparent 70%,rgba(12,14,18,.9) 70%),repeating-linear-gradient(90deg,transparent 0 16%,rgba(12,14,18,.8) 16% 17.5%,transparent 17.5% 24%),linear-gradient(180deg,#24324a,#7a4a5a 58%,#d8763a)', ['Grues du port', 'Harbour Cranes', 'Grúas del puerto', 'Hafenkräne', 'Gruas do porto', 'Gru del porto']),
   BAN('s1-bn-fumees', 'rare', 'radial-gradient(40% 70% at 24% 40%,rgba(130,124,116,.55),transparent 70%),radial-gradient(45% 80% at 68% 30%,rgba(96,90,84,.55),transparent 70%),linear-gradient(180deg,#201e26,#5a3a2e)', ['Fumées', 'Smoke Plumes', 'Humaredas', 'Rauchfahnen', 'Fumaradas', 'Fumate']),
   BAN('s1-bn-tuyaux', 'epic', 'repeating-linear-gradient(0deg,transparent 0 11px,rgba(168,176,184,.38) 11px 14px),linear-gradient(90deg,transparent 0 30%,rgba(10,12,14,.7) 30% 32%,transparent 32% 68%,rgba(10,12,14,.7) 68% 70%,transparent 70%),linear-gradient(180deg,#121416,#2c3236 72%,#3fb8a8)', ['Tuyauteries', 'Pipework', 'Tuberías', 'Rohrleitungen', 'Tubagens', 'Tubature']),
+  /* [passe-300] officer track: replaces the Éclats of its tier 39 */
+  BAN('s1-bn-quai-nuit', 'rare', 'radial-gradient(9% 20% at 24% 57%,rgba(255,206,130,.95),transparent 70%),radial-gradient(7% 16% at 55% 58%,rgba(255,206,130,.8),transparent 70%),radial-gradient(6% 14% at 81% 59%,rgba(255,206,130,.65),transparent 70%),radial-gradient(3.5% 20% at 24% 84%,rgba(255,190,110,.5),transparent 70%),radial-gradient(3% 16% at 55% 84%,rgba(255,190,110,.38),transparent 70%),radial-gradient(2.5% 13% at 81% 84%,rgba(255,190,110,.28),transparent 70%),repeating-linear-gradient(180deg,transparent 0 5px,rgba(150,180,210,.07) 5px 6px),linear-gradient(180deg,#050912 0%,#0f1c32 46%,#2a4460 63%,#05070a 63% 70%,#0a1422 70%,#0e1a28 100%)', ['Quai de nuit', 'Night Quay', 'Muelle nocturno', 'Nachtkai', 'Cais noturno', 'Molo notturno']),
   BAN('s1-bn-cendres', 'epic', 'repeating-radial-gradient(circle at 30% 20%,rgba(255,255,255,.07) 0 1px,transparent 1px 7px),linear-gradient(180deg,#2a2622,#6a5c50 70%,#e8692c)', ['Pluie de cendres', 'Ashfall', 'Lluvia de ceniza', 'Ascheregen', 'Chuva de cinza', 'Pioggia di cenere']),
 ];
 
 /* ---------- reward tracks ----------
-   kind: cr (credits), ec (Éclats, the premium currency: [passe-799] 2 x 100 on the free track, 5 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
+   kind: cr (credits), ec (Éclats, the premium currency: [passe-799] 2 x 100 on the free track, [passe-300] 3 x 100 on the officer track), fin (finish), fit (outfit colourway), emb (emblem), ban (banner).
    [no-p2w] 01/12: the officer track (bought with Éclats) gives NO credits: its 13 credit tiers (9 200 ₡) became 7 emblems and 6 banners, so real money never
    turns into credits. The free track keeps its credits (earned by playing).
    [passe-799] owner 2/12/2026 « fais en sorte qu'on soit gagnant »: a player who completes BOTH tracks gets at most 700 É a season (200 + 500), less than
@@ -220,15 +226,17 @@ export const BANNERS = [
    43, 45 became 4 emblems and 4 banners (never credits). Free track: Éclats kept at tiers 10 and 20 (the hook); tiers 30 and 40 became credits (420, 480 ₡).
    Tiers keep their numbers: a save's claimed tiers stay valid (cleanState gives the emblem or banner of a claimed tier that changed). The server wallet's
    earn route (wallet-server.js) reads REWARDS: an old Éclats tier is now refused there (404, not Éclats).
+   [passe-300] owner 5/12/2026 (« oui, rends 300 »): the officer track gives back 300 É (tiers 9, 27, 47), not 500; its tiers 18 and 39 became an emblem
+   and a banner. A full season now gives at most 500 É (200 + 300) for an 800 É commission. Same rule for a save: a claimed old Éclats tier gets the cosmetic.
    Free track: 25 rewards + 2 credits + 2 Éclats. Officer track: one per tier. */
 const FREE = [[10, 'ec', 100], [20, 'ec', 100], [30, 'cr', 420], [40, 'cr', 480], [1, 'emb', 's1-em-recrue'], [3, 'cr', 180], [5, 'fin', 's1_brulis'], [7, 'cr', 240], [9, 'ban', 's1-bn-cendre'], [11, 'cr', 240], [13, 'emb', 's1-em-quai'], [15, 'fin', 's1_cendre'],       // [eco2] credit tiers of the free track x0.6 (the pass is paid in credits too: retention); other rewards unchanged. [passe-799] 30 and 40: credits (were 100 É)
   [17, 'cr', 300], [19, 'cr', 300], [21, 'emb', 's1-em-cuves'], [23, 'cr', 360], [25, 'ban', 's1-bn-couchant'], [27, 'cr', 360], [29, 'fin', 's1_tole'], [31, 'cr', 420], [33, 'emb', 's1-em-val'],
   [35, 'cr', 420], [37, 'cr', 480], [39, 'ban', 's1-bn-noirval'], [41, 'cr', 480], [43, 'emb', 's1-em-veteran'], [45, 'cr', 540], [47, 'cr', 600], [50, 'ban', 's1-bn-ligne']];
 const PREM = [[1, 'fin', 's1_couchant'], [2, 'emb', 's1-em-officier'], [3, 'emb', 's1-em-amarre'], [4, 'ban', 's1-bn-crepuscule'], [5, 'fit', 's1-eclipse-braise'], [6, 'ban', 's1-bn-grues'], [7, 'emb', 's1-em-grue'],       // [passe-799] 3, 6, 13, 22, 31, 35, 43, 45: were 100 É
   [8, 'fin', 's1_quai'], [9, 'ec', 100], [10, 'ban', 's1-bn-docks'], [11, 'emb', 's1-em-vigie'], [12, 'emb', 's1-em-torche'], [13, 'ban', 's1-bn-fumees'], [14, 'fit', 's1-colosse-cendre'], [15, 'ban', 's1-bn-vigie'],
-  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'ec', 100], [19, 'ban', 's1-bn-cuves'], [20, 'emb', 's1-em-convoi'], [21, 'emb', 's1-em-crepuscule'], [22, 'emb', 's1-em-oleoduc'], [23, 'fit', 's1-fantome-couchant'],
+  [16, 'emb', 's1-em-pont'], [17, 'fin', 's1_signal'], [18, 'emb', 's1-em-signaleur'], [19, 'ban', 's1-bn-cuves'], [20, 'emb', 's1-em-convoi'], [21, 'emb', 's1-em-crepuscule'], [22, 'emb', 's1-em-oleoduc'], [23, 'fit', 's1-fantome-couchant'],
   [24, 'ban', 's1-bn-convoi'], [25, 'fin', 's1_noirval'], [26, 'emb', 's1-em-ecluse'], [27, 'ec', 100], [28, 'ban', 's1-bn-brasier'], [29, 'ban', 's1-bn-ecluse'], [30, 'fit', 's1-as-noirval'], [31, 'emb', 's1-em-escarbille'], [32, 'emb', 's1-em-raffineur'],
-  [33, 'ban', 's1-bn-torchere'], [34, 'emb', 's1-em-fusees'], [35, 'ban', 's1-bn-tuyaux'], [36, 'emb', 's1-em-docker'], [37, 'ban', 's1-bn-marees'], [38, 'ban', 's1-bn-aube'], [39, 'ec', 100], [40, 'emb', 's1-em-ancre-or'], [41, 'emb', 's1-em-soleil-noir'],
+  [33, 'ban', 's1-bn-torchere'], [34, 'emb', 's1-em-fusees'], [35, 'ban', 's1-bn-tuyaux'], [36, 'emb', 's1-em-docker'], [37, 'ban', 's1-bn-marees'], [38, 'ban', 's1-bn-aube'], [39, 'ban', 's1-bn-quai-nuit'], [40, 'emb', 's1-em-ancre-or'], [41, 'emb', 's1-em-soleil-noir'],
   [42, 'emb', 's1-em-galons-or'], [43, 'ban', 's1-bn-cendres'], [44, 'fit', 's1-colosse-braise'], [45, 'emb', 's1-em-phare'], [46, 'ban', 's1-bn-officier'], [47, 'ec', 100], [48, 'emb', 's1-em-braise'], [49, 'ban', 's1-bn-braise-or'], [50, 'fin', 's1_braise']];
 const toReward = track => ([tier, kind, v]) => (kind === 'cr' ? { tier, track, kind, cr: v, id: null } : kind === 'ec' ? { tier, track, kind, ec: v, cr: 0, id: null } : { tier, track, kind, id: v, cr: 0 });
 export const REWARDS = { s1: { free: FREE.map(toReward('free')).sort((a, b) => a.tier - b.tier), premium: PREM.map(toReward('premium')) } };

@@ -6,6 +6,7 @@
    - GET /api/ping: the page wakes the free host with it when the menu opens.
    - {t:'quick', mode, map, name}: [en-ligne] one click, straight into a match: the best public room of that mode with a match running that takes
      late joiners, else a new public room with bots whose match starts at once (never a lobby waiting for a host; Zone: always a new room).
+     [play-picker] optional mp: [map ids]: only rooms on those maps are joined, a new room takes one of them (older pages send none: any map).
    - {t:'ro', pub, bots, bz}: the host's room options (lobby only). {t:'bp'} / {t:'bt'}: see net-bots.js.
    - Join in progress: FFA, TDM, Domination and Zombies at once (spawn protection on the first appearance), Bomb at the next round, Zone never from the list. */
 
@@ -164,9 +165,13 @@ module.exports = function createRoomList(api) {
     const sqm = typeof m.mode === 'string' ? /^zone([234])$/.exec(m.mode) : null, sq = sqm ? +sqm[1] : 0;       // Zone Duo / Trio / Quatuor ('zone2'..'zone4', data.js): a 'zone' room with room.sq
     if (sqm && m.sqv !== 1) return reject(p, 'client_outdated');
     const mode = sqm ? 'zone' : typeof m.mode === 'string' && MODES.has(m.mode) ? m.mode : 'tdm';
+    // [play-picker] mp: the maps this player chose (play-picker.js). Absent or empty = any map, exactly as before. It never blocks a match: no running
+    // match on those maps = a new room on one of them, with bots, started at once (below)
+    const mp = Array.isArray(m.mp) ? [...new Set(m.mp.filter(validMap))].slice(0, 32) : [], want = mp.length ? new Set(mp) : null;
     let pick = null, ps = -Infinity;
     for (const room of rooms.values()) {
       if (!room.pub || room.mode !== mode || (room.sq > 1 ? room.sq : 0) !== sq || !room.players.size || !joinable(room)) continue;
+      if (want && !want.has(room.map)) continue;       // [play-picker]
       if (!room.match || room.paused || room.fx || !humans(room)) continue;       // [en-ligne] only a match being played, with someone in it
       if (room.mode === 'zone' && !m.zv) continue;
       if (bigZone(room) && m.z50 !== 1) continue;       // [cinquante] an older page never lands in a 50-soldier room
@@ -175,7 +180,8 @@ module.exports = function createRoomList(api) {
     }
     const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0, z50: m.z50 === 1 ? 1 : 0 };
     if (pick) { onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps }); return; }       // addToRoom sends the running match ('start', late)
-    onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map: validMap(m.map) ? m.map : 'depot', name: m.name, pub: 1, bots: 1, quick: 1, ...caps, ...(Number.isInteger(m.zs) ? { zs: m.zs } : null) });
+    const map = want ? (want.has(m.map) ? m.map : mp[Math.floor(Math.random() * mp.length)]) : validMap(m.map) ? m.map : 'depot';       // [play-picker] a new room plays one of the chosen maps
+    onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map, name: m.name, pub: 1, bots: 1, quick: 1, ...caps, ...(Number.isInteger(m.zs) ? { zs: m.zs } : null) });
     const room = p.room;
     if (!room || room.match || room.hostId !== p.id) return;       // refused (rate, maintenance, server full): onCreate answered
     room.quick = true;       // [en-ligne] its bots are already in (created): the match starts now, no lobby

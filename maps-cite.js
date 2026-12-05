@@ -5,8 +5,8 @@
    Nord-ouest : tour Prisme (atrium à escalators). Sud-ouest : tour Ondine. Entre les deux : la passerelle effondrée.
    Centre : parvis en creux, fontaine sèche, jardinières. Est : avenue barricadée sur la galerie technique, chantier (fouille, grue, ossature
    échafaudée) au nord-est, galerie marchande au sud-est. Nord : gare routière (équipe 0). Sud : belvédère (équipe 1). */
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.11';
-import * as VM from './vehicle-models.js?v=rc10.11';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.12';
+import * as VM from './vehicle-models.js?v=rc10.12';
 
 const S = 64, G = .5, N = 256, LS = 5.8, RD = 5.65, LN = 7, P1 = 2.9, CP = 5.5, LP = 4.9, F1 = 9, F2 = 12.2, RF = 15.2, TU = 3.8, XP = 3;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -810,6 +810,6 @@ export const CITE_ENV = {
 export const CITE_HORIZON = { seed: 91, roll: .6, mid: '#6b6862', far: '#7e7c78', rock: '#6a665f', haze: 1300, ridges: [{ at: 640, w: 160, h: 34, f: .006 }, { at: 1000, w: 220, h: 80, f: .0036 }], built: { style: 'block', n: 560, from: 34, to: 620, bias: 1.5, h: [12, 42] }, dress: { wall: 10, pole: 18 } };
 export function install(M, list = true) {
   /* horizon : un thème de ville moderne (blocs hauts) sous le nom de l'ambiance ; sans le module, l'horizon prend le thème « urban » */
-  import('./map-horizon.js?v=rc10.11').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.cite) h.HORIZON_THEMES.cite = CITE_HORIZON; }).catch(() => { });
+  import('./map-horizon.js?v=rc10.12').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.cite) h.HORIZON_THEMES.cite = CITE_HORIZON; }).catch(() => { });
   M.registerMap({ id: 'cite', build: () => buildCite(M.Kit), steps: () => citeSteps(M.Kit), env: CITE_ENV, mats: archMaterial, meta: list ? { id: 'cite', name: 'Cité Verrière', desc: 'Quartier d’affaires en ruines : tours de verre à visiter, atrium à escalators, passerelle effondrée, parvis, avenue barricadée, chantier et parking souterrain relié au métro.', env: 'cite' } : null });
 }
