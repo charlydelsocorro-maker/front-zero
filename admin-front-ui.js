@@ -3,7 +3,7 @@
 // be granted now with each place's rewards, « Exclure du classement » / « Rétablir » (any admin, logged), the exclusions, the hall of fame,
 // and on a TEST SERVER only (the server says test: 1) « Clore la saison (test) ». Card: the title shown and the exclusive grants (season,
 // place, « à venir »); owners give or take an exclusive item (POST /api/admin/edit; the server refuses anyone else: owner_only).
-import './exclusive-data.js?v=rc10.9';
+import './exclusive-data.js?v=rc10.10';
 
 const EX = () => globalThis.FZExclusiveData || null;
 const TX = {
@@ -55,7 +55,7 @@ export function create(deps) {
   let data = null, armed = null, busy = false, reason = '', pick = {};       // pick: the item chosen in a card's « Donner » list, per account (kept across redraws)
   /* [reset-lancement] « Remise à zéro pour le lancement » (admin-launch-ui.js, owners only): without it, no such block */
   let launch = null;
-  import('./admin-launch-ui.js?v=rc10.9').then(m => { launch = m.create({ ...deps, reload: () => load() }); if (st.tab === 'front' && data) render(); }).catch(e => console.warn('[admin] launch reset unavailable', e));
+  import('./admin-launch-ui.js?v=rc10.10').then(m => { launch = m.create({ ...deps, reload: () => load() }); if (st.tab === 'front' && data) render(); }).catch(e => console.warn('[admin] launch reset unavailable', e));
   const arm = (key, label, fn, cls) => h('button', { type: 'button', class: (cls || 'fzadm-mini') + (armed === key ? ' is-arm' : ''), 'data-fid': 'admin:front:' + key, disabled: busy || null, text: armed === key ? deps.L('sure') : label,
     onclick: () => { if (armed !== key) { armed = key; render(); setTimeout(() => { if (armed === key) { armed = null; render(); } }, 4000); return; } armed = null; fn(); } });
   const left = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return d ? `${d} j ${hh} h` : `${hh} h ${m} min`; };

@@ -3,8 +3,8 @@
 // emblems are the ones of front-factions.js. No photo, no real person, no character or logo of another game.
 // avatarSvg(id, size) -> an SVG string (decorative: aria-hidden). Gradient ids are unique per drawing, so the same picture can be shown many times.
 // The list and the lock rules live in avatar-data.js (shared with the server).
-import { CANDIDATES, emblem } from './front-factions.js?v=rc10.9';
-import './avatar-data.js?v=rc10.9';
+import { CANDIDATES, emblem } from './front-factions.js?v=rc10.10';
+import './avatar-data.js?v=rc10.10';
 
 let SEQ = 0;
 const f = n => +n.toFixed(2);

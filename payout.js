@@ -16,7 +16,7 @@
 //   closing the tab / losing the connection mid-match leaves live=1: the next beginMatch sees it and resets the streak.
 // No grace for a short disconnect: the netcode has no way back into a running match (no rejoin), so there is nothing to come back to.
 // Pure logic, no DOM. Credits stay local (profile.js); this changes nothing in the account sync.
-import { ECO, state, takeFirstWin } from './economy.js?v=rc10.9';
+import { ECO, state, takeFirstWin } from './economy.js?v=rc10.10';
 
 export const PAY = Object.freeze({
   PART: 40, WIN: 75, DRAW: 25,

@@ -5,7 +5,10 @@
    what SABOTAGE adds: the « solde » of each soldier (inside the match only), the purchases and their window, the kits (what each soldier
    owns, kept by survivors, lost on death), the weapon dropped on death for a teammate, the helmet, and the bots' purchases.
    Messages: client -> server through 'action' ('sab_buy' {id}, 'sab_req'); server -> client 'action' 'sab' (to one player: solde, kit,
-   purchase answer, end-of-round line) and 'sab_bots' (to everyone: what the bots carry, so whichever client simulates them equips them). */
+   purchase answer, end-of-round line) and 'sab_bots' (to everyone: what the bots carry, so whichever client simulates them equips them).
+   The charge (CORRECTIF 1): ONE per round, carried by one Saboteur drawn at the freeze; only he can plant. It falls where he dies (or leaves)
+   and the first Saboteur to walk over it carries it. Every change goes to everyone as 'sab_charge' {by} or {by: null, x, y, z}; the round
+   messages carry it too (ch), for a page still loading. */
 const R = require('./sabotage-rules.js');
 
 module.exports = function createSabotage(api) {
@@ -55,8 +58,42 @@ module.exports = function createSabotage(api) {
     let buy = 0;
     if (m.phase === 'freeze') buy = Math.max(0, m.phaseEnds - now) + T(R.TIME.buyLive);
     else if (m.phase === 'live' && m.sab.liveAt) buy = Math.max(0, m.sab.liveAt + T(R.TIME.buyLive) - now);
-    return { sab: 1, buy: Math.round(buy), win: R.WIN, half: R.HALF };
+    return { sab: 1, buy: Math.round(buy), win: R.WIN, half: R.HALF, ch: chargeView(m) };
   }
+
+  /* ---------- the charge: one per round ---------- */
+  const PICK_R = 1.8;
+  const r2 = v => Math.round(v * 100) / 100;
+  /** {by} while carried, {by: null, x, y, z} on the ground, null once planted (or before the first round). */
+  const chargeView = m => (m && m.sabC ? (m.sabC.by ? { by: m.sabC.by } : { by: null, x: m.sabC.x, y: m.sabC.y, z: m.sabC.z }) : null);
+  function chargeSay(room) { all(room, { t: 'action', type: 'sab_charge', from: null, data: chargeView(room.match) || { by: null, none: 1 } }); }
+  /** Freeze: the charge goes to one living Saboteur, drawn at random (humans and bots alike). */
+  function giveCharge(room) {
+    const m = room.match, list = [];
+    for (const q of room.players.values()) if (q.team === m.attackers && q.status === 'alive') list.push(q);
+    m.sabC = list.length ? { by: list[Math.floor(Math.random() * list.length)].id } : null;
+  }
+  /** Its carrier dies or leaves: the charge falls where he stood (no known place: straight to another Saboteur). */
+  function dropCharge(room, p) {
+    const m = room.match; if (!m || !m.sabC || m.sabC.by !== p.id) return;
+    if (p.hasPos) m.sabC = { by: null, x: r2(p.x), y: r2(p.y), z: r2(p.z) };
+    else { let q = null; for (const o of room.players.values()) if (o !== p && o.team === m.attackers && o.status === 'alive') { q = o; break; } m.sabC = q ? { by: q.id } : null; }
+    chargeSay(room);
+  }
+  /** Each server tick of a live round (server.js tickBomb), only while the charge lies on the ground: the nearest Saboteur within 1.8 m takes it. */
+  function tick(room) {
+    const m = room.match, c = m && m.sabC; if (!c || c.by || m.phase !== 'live') return;
+    let best = null, bd = PICK_R * PICK_R;
+    for (const q of room.players.values()) {
+      if (q.team !== m.attackers || q.status !== 'alive' || !q.hasPos || Math.abs(q.y - c.y) > 2.5) continue;
+      const d = (q.x - c.x) * (q.x - c.x) + (q.z - c.z) * (q.z - c.z); if (d <= bd) { bd = d; best = q; }
+    }
+    if (best) { m.sabC = { by: best.id }; chargeSay(room); }
+  }
+  /** plant_start: only the carrier plants (the one charge of the round). */
+  const mayPlant = (room, p) => !!room.match && !!room.match.sabC && room.match.sabC.by === p.id;
+  /** A soldier leaves the match. */
+  function left(room, p) { dropCharge(room, p); }
 
   /* ---------- purchases ---------- */
   const fullMag = id => { const w = WEAPONS[id]; return w ? w.mag : 1; };
@@ -131,6 +168,7 @@ module.exports = function createSabotage(api) {
   function roundReady(room) {
     botsBuy(room);
     sendBots(room);
+    giveCharge(room);       // the round message that follows carries it (ch)
   }
   /** Freeze -> combat: where each soldier starts (the spawn area for buying in the first seconds). */
   function live(room) {
@@ -152,7 +190,7 @@ module.exports = function createSabotage(api) {
   /** A round is decided (before server.js may end the match): pay, streaks, survivors' kits, the end-of-round line. */
   function roundEnd(room, winner) {
     const m = room.match, sm = m.sab || (m.sab = { streak: { A: 0, B: 0 }, liveAt: 0 }), loser = other(winner);
-    sm.streak[winner] = 0; sm.streak[loser]++;
+    sm.streak[winner] = 0; sm.streak[loser]++; m.sabC = null;
     const lb = R.lossBonus(sm.streak[loser]);
     for (const q of room.players.values()) {
       if (q.team !== 'A' && q.team !== 'B') continue;
@@ -164,10 +202,11 @@ module.exports = function createSabotage(api) {
     }
   }
   function killed(room, victim, killer, self) {
+    dropCharge(room, victim);
     const s = st(victim); s.kit = R.baseKit(); s.alive = false; sendMe(room, victim, null);
     if (!self && killer && killer !== victim && killer.team !== victim.team) { gain(killer, 'kill', R.ECO.kill); sendMe(room, killer, null); }
   }
-  function planted(room, q) { gain(q, 'plant', R.ECO.plant); sendMe(room, q, null); }
+  function planted(room, q) { room.match.sabC = null; gain(q, 'plant', R.ECO.plant); sendMe(room, q, null); }       // the charge is on the site now: none left to carry
   function defused(room, q) { gain(q, 'defuse', R.ECO.defuse); sendMe(room, q, null); }
 
   /* ---------- checks called by server.js ---------- */
@@ -208,5 +247,5 @@ module.exports = function createSabotage(api) {
   function joined(room, p) { resetSoldier(p); }
 
   return { R, RULES, st, view, windowWhy, roundExtra, buy, matchStart, roundStart, roundReady, live, roundEnd, killed, planted, defused, life,
-    filterInv, filterFrag, mayFire, helmet, dropDeath, canTake, took, gearLoad, onAction, joined, sendBots };
+    filterInv, filterFrag, mayFire, helmet, dropDeath, canTake, took, gearLoad, onAction, joined, sendBots, tick, mayPlant, left, chargeView };
 };

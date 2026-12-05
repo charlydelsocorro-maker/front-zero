@@ -1,9 +1,9 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc10.9';
-import { DICTS, LANGS } from './i18n.js?v=rc10.9';
-import { matchPay } from './economy.js?v=rc10.9';       // [eco] one place for the pay of every mode (economy.js)
-import './bot-names.js?v=rc10.9';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
+import { WEAPONS } from './data.js?v=rc10.10';
+import { DICTS, LANGS } from './i18n.js?v=rc10.10';
+import { matchPay } from './economy.js?v=rc10.10';       // [eco] one place for the pay of every mode (economy.js)
+import './bot-names.js?v=rc10.10';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -1109,7 +1109,10 @@ function bombOnline(c, opts) {
   function setSites(sites) {
     if (!sites || S.sites) return;
     S.sites = sites;
-    for (const id of ['A', 'B']) c.marker('site_' + id, { x: sites[id].x, y: (sites[id].y || 0) + 1.2, z: sites[id].z, label: id, color: GOLD });
+    // [sabotage] opts.siteText: SABOTAGE writes « SITE A » on the marker (the letter stays for the compass and the minimap) and uses other ids (no
+    // diamond pills under the round timer, read as « two bombs »)
+    const pre = opts && opts.siteText ? 'sabsite_' : 'site_';
+    for (const id of ['A', 'B']) c.marker(pre + id, { x: sites[id].x, y: (sites[id].y || 0) + 1.2, z: sites[id].z, label: id, text: opts && opts.siteText ? opts.siteText(id) : undefined, color: GOLD });
   }
   function hud() {
     const my = B.team(), a = teamLetter(my), b = teamLetter(1 - my);
@@ -1134,15 +1137,17 @@ function bombOnline(c, opts) {
       sHoldPlant = t('bomb.holdPlant', { key: c.key }); sPlanting = t('bomb.planting'); sHoldDefuse = t('bomb.holdDefuse', { key: c.key }); sDefusing = t('bomb.defusing');
       E.rules.frozen = true;
       // attackers start on side 0, defenders on side 1, whatever the team letter (keeps the sites on the defenders' side after the swap)
-      const mine = B.team(), list = E.spawns(mine === S.att ? 0 : 1) || [];
-      let slot = 0;
-      for (const a of B.list) if (a.team === mine && String(a.id) < String(B.me)) slot++;
-      spot = list.length ? list[slot % list.length] : null;
-      if (spot && P.alive) { if (d2(P.pos.x, P.pos.z, spot[0], spot[1]) > 4) E.respawn(P, { at: [spot[0], spot[1]], delay: 0 }); spot = [P.pos.x, P.pos.z]; }
+      // [sabotage] every soldier of the round on his own spot (E.roundSpots: per team by id, humans and bots together, the same on every client),
+      // the remote ones too: they no longer stay where they died until their first position arrives (late or quiet bot simulator)
+      const mine = B.team(), at = E.roundSpots ? E.roundSpots(S.att) : null;
+      if (at) for (const a of B.list) { const s = a.alive ? at.get(String(a.id)) : null; if (s) E.putAt(a, s, a.isRemote); }       // a remote one is held there until the freeze ends
+      spot = at ? at.get(String(P.id)) || null : null;
+      if (spot && P.alive) { const far = d2(P.pos.x, P.pos.z, spot[0], spot[1]); if (far > 4) E.respawn(P, { at: spot, delay: 0 }); else if (far > 0.0004) E.putAt(P, spot); spot = [P.pos.x, P.pos.z]; }
       c.msg(t('round.number', { n: r.round }) + ' · ' + t(mine === S.att ? 'bomb.attackers' : 'bomb.defenders'), 'info');
       if (S.wins.A === MP || S.wins.B === MP) c.msg(t('l.matchPoint'), 'info');       // [sabotage] MP
     } else {
       E.rules.frozen = false;
+      for (const a of B.list) a.pin = null;       // [sabotage] the freeze is over: positions from the network again
       if (r.phase === 'planted' && r.bomb && (!S.bomb || prev !== 'planted')) placeBomb(r.bomb);
       if (r.phase === 'intermission') {
         S.act = null; holding = null; c.prompt(null); c.progress(null); c.marker('bomb', null);
@@ -1212,7 +1217,9 @@ function bombOnline(c, opts) {
       else if (S.phase === 'live' && attacking && P.alive && S.sites) {
         const sa = S.sites.A, sb = S.sites.B, ax = P.pos.x - sa.x, az = P.pos.z - sa.z, bx = P.pos.x - sb.x, bz = P.pos.z - sb.z;
         const id = ax * ax + az * az <= sa.r * sa.r ? 'A' : bx * bx + bz * bz <= sb.r * sb.r ? 'B' : null;
-        if (id) { can = true; if (E.input.held('interact')) hold('plant', id === 'A' ? SITE_A : SITE_B, dt); else { release(); wp = sHoldPlant; } }
+        const no = id && opts && opts.noPlant ? opts.noPlant() : null;       // [sabotage] SABOTAGE: only the carrier of the round's one charge plants
+        if (no) wp = no;
+        else if (id) { can = true; if (E.input.held('interact')) hold('plant', id === 'A' ? SITE_A : SITE_B, dt); else { release(); wp = sHoldPlant; } }
       } else if (S.phase === 'planted') {
         T.pulseT -= dt;
         if (T.pulseT <= 0 && mkHi) { T.pulseT = 0.1 + 0.9 * clamp(B.left / fuse, 0, 1); lit = !lit; c.marker('bomb', lit ? mkHi : mkLo); c.center(lit ? sHi : sLo); }
@@ -1420,14 +1427,14 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc10.9'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc10.10'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));
 
 // [sabotage] SABOTAGE lives in sabotage-mode.js (Bombe's rounds plus the solde, the buy screen and the kits). Without it, a Bombe match.
 let SabMod = null;
-try { SabMod = await import('./sabotage-mode.js?v=rc10.9'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
+try { SabMod = await import('./sabotage-mode.js?v=rc10.10'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
 const sabotageOffline = c => (SabMod ? SabMod.sabotageOffline(c, { bombOffline }) : bombOffline(c));
 const sabotageOnline = c => (SabMod ? SabMod.sabotageOnline(c, { bombOnline }) : bombOnline(c));
 

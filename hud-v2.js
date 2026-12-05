@@ -628,7 +628,7 @@ export function install({ engine: E, settings, i18n, hudRoot, theme }) {
       const sx = (x * 0.5 + 0.5) * w, sy = (-y * 0.5 + 0.5) * h;
       e.on = true; e.small = small; e.dist = dist;
       if (small) { const hw = (typeof m.label === 'string' ? m.label.length : 4) * 3.4 + 5; e.x0 = sx - hw; e.x1 = sx + hw; e.y0 = sy - 24; e.y1 = sy + 3; }
-      else { const lg = typeof m.label === 'string' && m.label.length > 2; e.x0 = sx - 25; e.x1 = sx + 25; e.y0 = sy - (lg ? 44 : 25); e.y1 = sy + 36; }
+      else { const lw = typeof m.text === 'string' ? m.text : m.label, lg = typeof lw === 'string' && lw.length > 2;       /* [sabotage] text: see engine-hud marker */ e.x0 = sx - 25; e.x1 = sx + 25; e.y0 = sy - (lg ? 44 : 25); e.y1 = sy + 36; }
       ORD[n++] = e;
     }
     for (let a = 1; a < n; a++) { const o = ORD[a], k = (o.small ? 1e6 : 0) + o.dist; let b = a - 1; while (b >= 0 && (ORD[b].small ? 1e6 : 0) + ORD[b].dist > k) { ORD[b + 1] = ORD[b]; b--; } ORD[b + 1] = o; }

@@ -1,5 +1,5 @@
 // FRONT ZÉRO — SABOTAGE: the rules, shared by the server (sabotage-referee.js) and the browser (sabotage-mode.js, sabotage-ui.js). [sabotage]
-// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.9'` then reads
+// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.10'` then reads
 // globalThis.FZSabotage. Rounds built on Bombe: Saboteurs plant a charge on one of two sites, la Garde stops them or defuses it.
 // The « solde » exists only inside a match: no link at all with credits, Éclats or real money.
 (function (root) {
@@ -113,6 +113,17 @@
     statPlants: ['Charges posées', 'Charges planted', 'Cargas colocadas', 'Gelegte Ladungen', 'Cargas colocadas', 'Cariche piazzate'],
     statEarned: ['Solde gagnée', 'Pay earned', 'Paga ganada', 'Verdienter Sold', 'Soldo ganho', 'Paga guadagnata'],
     charge: ['Charge', 'Charge', 'Carga', 'Ladung', 'Carga', 'Carica'],
+    // [sabotage] CORRECTIF 1: the two sites read as sites, the one charge of the round has a carrier
+    site: ['SITE {s}', 'SITE {s}', 'ZONA {s}', 'ZIEL {s}', 'LOCAL {s}', 'SITO {s}'],
+    tagCharge: ['CHARGE', 'CHARGE', 'CARGA', 'LADUNG', 'CARGA', 'CARICA'],
+    chargeMk: ['CHARGE AU SOL', 'CHARGE ON THE GROUND', 'CARGA EN EL SUELO', 'LADUNG AM BODEN', 'CARGA NO CHÃO', 'CARICA A TERRA'],
+    carryMe: ['Tu portes la charge : pose-la sur le site A ou B', 'You carry the charge: plant it on site A or B', 'Llevas la carga: colócala en la zona A o B', 'Du trägst die Ladung: leg sie an Ziel A oder B', 'Levas a carga: coloca-a no local A ou B', 'Porti la carica: piazzala sul sito A o B'],
+    carryAlly: ['{name} porte la charge : escorte-le jusqu’à un site', '{name} carries the charge: escort them to a site', '{name} lleva la carga: escóltalo hasta una zona', '{name} trägt die Ladung: begleite ihn zu einem Ziel', '{name} leva a carga: escolta-o até um local', '{name} porta la carica: scortalo fino a un sito'],
+    chargeDown: ['La charge est tombée : ramasse-la', 'The charge was dropped: pick it up', 'La carga ha caído: recógela', 'Die Ladung liegt am Boden: heb sie auf', 'A carga caiu: apanha-a', 'La carica è a terra: raccoglila'],
+    noCharge: ['Seul le porteur de la charge peut la poser', 'Only the charge carrier can plant it', 'Solo quien lleva la carga puede colocarla', 'Nur der Träger der Ladung kann sie legen', 'Só quem leva a carga a pode colocar', 'Solo chi porta la carica può piazzarla'],
+    gotMe: ['Tu as la charge', 'You have the charge', 'Tienes la carga', 'Du hast die Ladung', 'Tens a carga', 'Hai la carica'],
+    gotAlly: ['{name} a la charge', '{name} has the charge', '{name} tiene la carga', '{name} hat die Ladung', '{name} tem a carga', '{name} ha la carica'],
+    dropped: ['La charge est tombée', 'The charge was dropped', 'La carga ha caído', 'Die Ladung ist gefallen', 'A carga caiu', 'La carica è caduta'],
     swap: ['CHANGEMENT DE CAMP', 'SIDES SWAPPED', 'CAMBIO DE BANDO', 'SEITENWECHSEL', 'TROCA DE LADO', 'CAMBIO DI CAMPO'],
     lastRound: ['DERNIÈRE MANCHE AVANT LE CHANGEMENT DE CAMP', 'LAST ROUND BEFORE THE SWAP', 'ÚLTIMA RONDA ANTES DEL CAMBIO', 'LETZTE RUNDE VOR DEM SEITENWECHSEL', 'ÚLTIMA RONDA ANTES DA TROCA', 'ULTIMO ROUND PRIMA DEL CAMBIO'],
   };

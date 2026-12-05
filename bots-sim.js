@@ -4,7 +4,7 @@
 // second, their positions, shots, blasts, hits and objective actions ({t:'bt'}). The server referees each report as it would a player's
 // own message and owns the bots' health: on the simulator they carry `netRef`, so the engine reports damage to them instead of applying it.
 // Every client also reports its smoothed frame time and ping every 2 s ({t:'bp'}) so the server can move the bots to the best machine.
-import { newBotAI } from './engine-ai.js?v=rc10.9';
+import { newBotAI } from './engine-ai.js?v=rc10.10';
 
 const GUNS = [['ar', 5], ['smg', 3], ['sg', 2], ['lmg', 2], ['car', 1], ['akr', 1], ['hsmg', 1], ['dmr', 1], ['pdw', 1], ['sr', 1]];
 const SEND = 0.05, PERF = 2, ORDERS = 1, ACT = 0.2, ACT_RESEND = 0.6;
@@ -93,7 +93,7 @@ export function install({ net, engine }) {
   function reset() { for (const a of S.mine.values()) { a.netRef = false; } S.mine.clear(); S.gunQ.length = 0; S.sim = false; S.plant = S.defuse = S.planter = null; S.acting.clear(); for (const k of Object.keys(out)) out[k].length = 0; }
 
   net.on('room', r => { readRoom(r); queueMicrotask(apply); });       // after the mode's own handler has added the new soldiers
-  net.on('start', r => { readRoom(r); reset(); S.att = 'A'; S.phase = ''; });
+  net.on('start', r => { readRoom(r); reset(); S.att = 'A'; S.phase = ''; S.ch = null; S.chOn = false; });       // [sabotage] ch: the charge of SABOTAGE; chOn: this server has one (else the old rule)
   E.on('matchStart', () => { if (net.room) readRoom(net.room); apply(); });
   E.on('matchEnd', reset); E.on('quit', reset);
   E.on('matchEnd', () => S.kits.clear()); E.on('quit', () => S.kits.clear());       // [sabotage]
@@ -116,6 +116,7 @@ export function install({ net, engine }) {
         queueMicrotask(() => { for (const a of S.mine.values()) { if (!a.ai) continue; const g = gunOf(a.id); if (g !== a.weaponId) E.addRemote({ id: a.id, weaponId: g }); a.speed = 4.7 * ((a.wdef && a.wdef.mob) || 1); kitAI(a); } });
         return;
       }
+      case 'sab_charge': S.ch = d && (d.by || typeof d.x === 'number') ? d : null; S.chOn = true; return;       // [sabotage] the round's one charge: its carrier, or where it fell
       case 'plant_start': S.plant = d.by || null; return;
       case 'plant_cancel': if (S.plant === d.by || d.by == null) S.plant = null; S.acting.delete(d.by); return;
       case 'bomb_planted': S.plant = null; S.acting.clear(); return;
@@ -129,16 +130,17 @@ export function install({ net, engine }) {
     if (!r) return;
     if (r.attackers === 'A' || r.attackers === 'B') S.att = r.attackers;
     S.phase = r.phase || '';
+    if ('ch' in r) { S.ch = r.ch || null; S.chOn = true; }       // [sabotage] SABOTAGE: who carries the charge (only he plants)
     if (r.phase === 'freeze') { S.plant = S.defuse = S.planter = null; S.acting.clear(); S.target = Math.random() < 0.5 ? 'A' : 'B'; queueMicrotask(placeSides); }
   });
-  /** Bomb: each side starts on its own spawns (side 0 attacks), the bots after the humans of their team (same slots as modes.js). */
+  /** Bomb: each side starts on its own spawns (side 0 attacks). [sabotage] The spot of each bot comes from E.roundSpots, the one modes.js gives
+      every soldier on every client (per team by id, humans and bots together): no two soldiers on one spot, even with fewer spawn points than soldiers. */
   function placeSides() {
-    if (!S.sim || !E.cfg || !ROUNDS(E.cfg.mode)) return;       // [sabotage] ROUNDS
-    const att = S.att === 'A' ? 0 : 1, list = [...S.mine.values()].filter(a => a.alive && (a.team === 0 || a.team === 1)).sort((x, y) => (x.id < y.id ? -1 : 1)), k = [0, 0];
-    for (const a of list) {
-      const sp = E.spawns(a.team === att ? 0 : 1) || []; if (!sp.length) continue;
-      const s = sp[k[a.team]++ % sp.length];
-      E.respawn(a, { at: [s[0], s[1]], delay: 0 });
+    if (!S.sim || !E.cfg || !ROUNDS(E.cfg.mode) || !E.roundSpots) return;       // [sabotage] ROUNDS
+    const at = E.roundSpots(S.att === 'A' ? 0 : 1);
+    for (const a of S.mine.values()) {
+      const s = a.alive && (a.team === 0 || a.team === 1) ? at.get(String(a.id)) : null; if (!s) continue;
+      E.respawn(a, { at: s, delay: 0 });
       setOrder(a, 'hold', a.pos.x, a.pos.z, 1);
     }
   }
@@ -206,10 +208,14 @@ export function install({ net, engine }) {
     const B = bombState(); if (!B || S.phase === 'freeze' || S.phase === 'intermission') return;
     const att = S.att === 'A' ? 0 : 1, site = B.sites[S.target] || B.sites.A, bomb = S.phase === 'planted' ? B.bomb : null;
     let ia = 0, id = 0;
+    // [sabotage] SABOTAGE: one charge. Its carrier goes straight to the site; fallen, the nearest of my Saboteurs fetches it; the others cover the site
+    const sab = !!E.cfg && E.cfg.mode === 'sabotage' && S.chOn, ch = sab ? S.ch : null; let fetch = null;
+    if (ch && !ch.by && !bomb) { let bd = Infinity; for (const a of S.mine.values()) { if (!a.alive || !a.ai || a.team !== att) continue; const d = d2(a.pos.x, a.pos.z, ch.x, ch.z); if (d < bd) { bd = d; fetch = a; } } }
     for (const a of S.mine.values()) {
       if (!a.alive || !a.ai || S.acting.has(a.id)) continue;
       if (a.team === att) {
         if (bomb) setOrder(a, 'hold', bomb.x, bomb.z, 7);
+        else if (sab) { if (ch && ch.by === a.id) setOrder(a, 'goto', site.x, site.z, 1.5); else if (a === fetch) setOrder(a, 'goto', ch.x, ch.z, 0.5); else setOrder(a, 'goto', site.x, site.z, SITE_R); }
         else if (ia++ < 2) setOrder(a, 'goto', site.x, site.z, 1.5);       // two go straight to the site to plant, the others cover it
         else setOrder(a, 'goto', site.x, site.z, SITE_R);
       } else if (bomb) setOrder(a, 'goto', bomb.x, bomb.z, 1.2);
@@ -229,8 +235,10 @@ export function install({ net, engine }) {
     if (S.acting.size) return;
     if (S.phase === 'live' && !S.plant) {
       const site = B.sites[S.target] || B.sites.A;
+      const sab = !!E.cfg && E.cfg.mode === 'sabotage' && S.chOn;
       for (const a of S.mine.values()) {
         if (!a.alive || a.team !== att) continue;
+        if (sab && (!S.ch || S.ch.by !== a.id)) continue;       // [sabotage] only the carrier of the charge plants
         if (d2(a.pos.x, a.pos.z, site.x, site.z) > (site.r || SITE_R) * (site.r || SITE_R) * 0.8) continue;
         S.acting.set(a.id, ACT_RESEND); setOrder(a, 'hold', a.pos.x, a.pos.z, 0.6); out.a.push([a.id, 'plant_start', S.target]); S.stats.acts++;
         break;

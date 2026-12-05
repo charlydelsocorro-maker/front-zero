@@ -1,7 +1,7 @@
 // FRONT ZÉRO — the knife's look in ARSENAL: the base Lame K-1 and every melee cosmetic the player owns, one click to wear it (melee-skins.js).
 // A look only: the weapon stays the knife. Built by menu.js on the knife's card; any failure leaves the card as it was.
-import { MELEE_SKINS, meleeName, meleeModel } from './melee-skins.js?v=rc10.9';
-import { rarityOf } from './cosmetics.js?v=rc10.9';
+import { MELEE_SKINS, meleeName, meleeModel } from './melee-skins.js?v=rc10.10';
+import { rarityOf } from './cosmetics.js?v=rc10.10';
 
 const TXT = {
   look: ['Apparence', 'Look', 'Aspecto', 'Aussehen', 'Visual', 'Aspetto'],

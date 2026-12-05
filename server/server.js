@@ -361,6 +361,7 @@ function resetLife(p) {
 }
 function respawn(room, p, extra) {
   resetLife(p);
+  p.snapTill = extra && extra.round ? Date.now() + 1500 : 0;       // [sabotage] round start (Bombe, SABOTAGE): a position sent before the client saw the respawn must not pin him there (see onState)
   all(room, { t: 'respawn', id: p.id, hp: p.hp, armor: p.armor, team: p.team, life: p.life, ...extra });
   guardStart(room, p);
 }
@@ -863,6 +864,7 @@ function checkBombElimination(room) {
 }
 function tickBomb(room) {
   const m = room.match, now = Date.now();
+  if (m.mode === 'sabotage' && Sab) Sab.tick(room);       // [sabotage] a charge on the ground goes to the first Saboteur who walks over it
   if (m.plantAct) {
     const q = room.players.get(m.plantAct.by), site = room.sites && room.sites[m.plantAct.site];
     if (!q || q.status !== 'alive' || !site || dist2d(q, site) > site.r || m.phase !== 'live') {
@@ -1154,7 +1156,7 @@ function onState(p, m) {
   const now = Date.now();
   let x = m.x, y = m.y, z = m.z;
   if (p.zoneTp && Zone) Zone.onState(p, m);
-  if (p.hasPos && !p.snap) {
+  if (p.hasPos && !p.snap && !(p.snapTill > now)) {       // [sabotage] snapTill: the round-start spot is taken as is, even after a late report of the old position
     // Clamp teleports to the fastest legal movement instead of trusting the client.
     const dt = Math.min(1, (now - p.stateAt) / 1000), max = MAX_SPEED * dt + 1;
     const dx = x - p.x, dy = y - p.y, dz = z - p.z, d = Math.hypot(dx, dy, dz);
@@ -1398,6 +1400,7 @@ function onAction(p, msg) {
       if (!room.sites) return reject(p, 'sites_missing');
       if (m.phase !== 'live' || p.status !== 'alive' || p.team !== m.attackers) return reject(p, 'cannot_plant');
       if (m.plantAct) return reject(p, 'plant_in_progress');
+      if (m.mode === 'sabotage' && Sab && !Sab.mayPlant(room, p)) return reject(p, 'no_charge');       // [sabotage] one charge per round: only its carrier plants
       if (!p.hasPos || dist2d(p, room.sites[d.site]) > room.sites[d.site].r) return reject(p, 'not_at_site');
       m.plantAct = { by: p.id, site: d.site, ends: Date.now() + T(RB(m).plant) }; if (p.sgUntil) guardEnd(room, p, 'plant');       // [sabotage] RB
       return notify(room, 'plant_start', { by: p.id, site: d.site, duration: T(RB(m).plant) });
@@ -1608,6 +1611,7 @@ function leaveRoom(p) {
   const m = room.match;
   if (m && m.gx) m.gx.onLeave(p);
   if (m && BOMBISH.has(m.mode)) {       // [sabotage]
+    if (m.mode === 'sabotage' && Sab) Sab.left(room, p);       // [sabotage] its carrier leaves: the charge falls where he stood
     if (m.plantAct && m.plantAct.by === p.id) { m.plantAct = null; notify(room, 'plant_cancel', { by: p.id }); }
     if (m.defuseAct && m.defuseAct.by === p.id) { m.defuseAct = null; notify(room, 'defuse_cancel', { by: p.id }); }
   }

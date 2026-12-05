@@ -5,7 +5,7 @@
    Each model is built once; a colourway is a set of six materials (blade, edge, handle, guard, accent, glow) cloned from the shared ones, so no
    new shader program is linked (the pattern blades use the program the wood already uses; the glow is an emissive colour, a uniform).
    Original designs only. Tool space as the base knife: the hand holds the grip centre C, the tool points along local +s. */
-import { meleeById } from './melee-skins.js?v=rc10.9';
+import { meleeById } from './melee-skins.js?v=rc10.10';
 
 export const MELEE_MATS = ['mBl', 'mEd', 'mHd', 'mGd', 'mAc', 'mGl'];
 let G = null;

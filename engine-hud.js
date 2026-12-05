@@ -1,7 +1,7 @@
 // FRONT ZÉRO — engine helper: in-match HUD. Markup is injected into the hud root; styles live in next.html.
 // Every DOM write is cached: nothing is touched when the value did not change.
 import * as THREE from 'three';
-import { scopeReticle } from './attachments-optics.js?v=rc10.9';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
+import { scopeReticle } from './attachments-optics.js?v=rc10.10';       // [attach2] reticles of the x3 and x6 optics on the scope overlay
 
 /* Strings missing from i18n.js (fr, en, es, de, pt, it). */
 const L = {
@@ -150,7 +150,7 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
   const closeSettings = () => { if (unmount) { try { unmount(); } catch { /* ignore */ } unmount = null; } el.psetbody.textContent = ''; vis(el.pset, false); vis(el.pmain, true); };
   el.resume.addEventListener('click', () => onResume && onResume());
   el.quit.addEventListener('click', () => onQuit && onQuit());
-  el.bug.addEventListener('click', () => { import('./bug-report.js?v=rc10.9').then(m => m.open()).catch(e => console.warn('[hud] bug form unavailable', e)); });       // [bugs] a small link under PARAMÈTRES
+  el.bug.addEventListener('click', () => { import('./bug-report.js?v=rc10.10').then(m => m.open()).catch(e => console.warn('[hud] bug form unavailable', e)); });       // [bugs] a small link under PARAMÈTRES
   el.psetbody.classList.add('fzh-settings');
   el.opts.addEventListener('click', () => { vis(el.pmain, false); vis(el.pset, true); try { unmount = settings.mount(el.psetbody); } catch (e) { console.error('[hud] settings.mount', e); } });
   el.psetback.addEventListener('click', closeSettings);
@@ -200,7 +200,7 @@ export function createHud(root, { settings, i18n, onResume, onQuit }) {
       let k = markers.get(id);
       if (!m) { if (k) { k.d.remove(); markers.delete(id); } return; }
       if (!k) { const d = document.createElement('div'); d.className = 'mk'; d.innerHTML = '<b></b><span></span><small></small>'; el.markers.appendChild(d); k = { d, lab: d.querySelector('span'), dist: d.querySelector('small'), dot: d.querySelector('b'), m: null }; markers.set(id, k); }
-      k.m = m; tx(k.lab, m.label ?? ''); const col = m.color || '#e8a628'; if (k.col !== col) { k.col = col; k.d.style.color = col; } const sm = !!m.small; if (k.sm !== sm) { k.sm = sm; k.d.classList.toggle('sm', sm); }
+      k.m = m; tx(k.lab, m.text ?? m.label ?? '');       /* [sabotage] text: a longer word on the marker itself (« SITE A »), label stays the letter of the compass and minimap */ const col = m.color || '#e8a628'; if (k.col !== col) { k.col = col; k.d.style.color = col; } const sm = !!m.small; if (k.sm !== sm) { k.sm = sm; k.d.classList.toggle('sm', sm); }
     },
     scoreboard(data) { board = data || null; if (boardOn) drawBoard(); },
   };

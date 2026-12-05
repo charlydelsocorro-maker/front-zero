@@ -3,10 +3,12 @@
 // This module adds the solde, the field armoury (sabotage-ui.js) and the kit: what the server says this soldier owns (E.setKit).
 // The server decides everything (prices, window, solde, kit): this side only shows it and asks ('sab_req', 'sab_buy').
 // Per frame: nothing. The open buy screen has its own 4 Hz timer, gone as soon as it closes.
-import './sabotage-rules.js?v=rc10.9';
-import './gear-data.js?v=rc10.9';
-import { WEAPONS, byId } from './data.js?v=rc10.9';
-import { createSabUI } from './sabotage-ui.js?v=rc10.9';
+// The charge (CORRECTIF 1): one per round, one carrier (the server draws him). The sites read « SITE A » / « SITE B »; the Saboteurs see who
+// carries it (a gold word on his name, their objective line) or where it fell (a marker); only the carrier gets the plant prompt.
+import './sabotage-rules.js?v=rc10.10';
+import './gear-data.js?v=rc10.10';
+import { WEAPONS, byId } from './data.js?v=rc10.10';
+import { createSabUI } from './sabotage-ui.js?v=rc10.10';
 
 const R = globalThis.FZSabotage;
 /** Bombe's words this mode replaces with its own (TEXT keys of sabotage-rules.js). */
@@ -42,7 +44,7 @@ export function sabotageOffline(c, H) { sabWords(c); return H.bombOffline(c); }
 
 export function sabotageOnline(c, H) {
   const E = c.E, P = E.player, rawT = sabWords(c);
-  const impl = H.bombOnline(c, { matchPoint: R.WIN - 1 });
+  const impl = H.bombOnline(c, { matchPoint: R.WIN - 1, siteText: id => L('site', { s: id }), noPlant: () => noPlant() });       // [sabotage] siteText, noPlant: CORRECTIF 1
   const B = impl.base, S = impl.state;
   const L = (k, p) => R.t(k, langOf(E), p);
   const M = { cash: R.ECO.start, kit: R.baseKit(), phase: '', round: 0, buyEnd: 0, sx: 0, sz: 0, spawnSet: false, want: false, timer: 0, chipT: 0, keyOn: false };
@@ -139,6 +141,34 @@ export function sabotageOnline(c, H) {
       clearTimeout(M.chipT); M.chipT = setTimeout(chip, Math.max(0, M.buyEnd - performance.now()) + 60);       // the « B · ACHATS » button goes when buying ends
     } else { M.want = false; closeBuy(); }
     ui.refresh(view); chip();
+    if ('ch' in r) {       // [sabotage] the charge of this round (CORRECTIF 1)
+      chargeSet(r.ch);
+      if (M.phase === 'freeze' && prev !== 'freeze' && attacking() && CH.by) E.hud.feed(CH.by === B.me ? L('gotMe') : L('gotAlly', { name: B.name(CH.by) }));
+    }
+  }
+
+  /* ---------- the charge: one per round, one carrier ---------- */
+  const CH = { on: false, by: null, down: false, x: 0, y: 0, z: 0, tagged: null };
+  /** ch from the server: {by} carried, {by: null, x, y, z} on the ground, null (none: planted, round over). */
+  function chargeSet(ch) {
+    CH.on = !!ch && (!!ch.by || typeof ch.x === 'number'); CH.by = CH.on && ch.by ? ch.by : null; CH.down = CH.on && !CH.by;
+    if (CH.down) { CH.x = ch.x; CH.y = ch.y || 0; CH.z = ch.z; }
+    chargeView();
+  }
+  function chargeView() {
+    const att = attacking(), who = att && CH.by && CH.by !== B.me ? B.actor(CH.by) : null;
+    if (E.tagNote) { if (CH.tagged && CH.tagged !== who) { E.tagNote(CH.tagged, null); CH.tagged = null; } if (who && CH.tagged !== who) { E.tagNote(who, L('tagCharge')); CH.tagged = who; } }
+    c.marker('sab_charge', att && CH.down && M.phase === 'live' ? { x: CH.x, y: CH.y + 0.3, z: CH.z, label: '◆', text: L('chargeMk'), color: '#e8a628' } : null);
+    if (att && M.phase === 'live' && S.phase === 'live' && CH.on) c.objective(CH.by === B.me ? L('carryMe') : CH.by ? L('carryAlly', { name: B.name(CH.by) }) : L('chargeDown'));
+  }
+  /** bombOnline asks, on a site: null lets this soldier plant; otherwise what the prompt says instead. */
+  function noPlant() { return CH.on && CH.by !== B.me ? L('noCharge') : null; }
+  function onCharge(d) {
+    const was = CH.by; chargeSet(d);
+    if (!attacking() || !CH.on || M.phase !== 'live') return;
+    if (CH.by === B.me && was !== B.me) c.msg(L('gotMe'), 'good');
+    else if (CH.by && CH.by !== was) E.hud.feed(L('gotAlly', { name: B.name(CH.by) }));
+    else if (CH.down) c.msg(L('dropped'), 'bad');
   }
 
   /* ---------- keys: B opens / closes; while open, 1-7 then 1-n, Backspace, Escape ---------- */
@@ -161,7 +191,7 @@ export function sabotageOnline(c, H) {
       ui.mount();
       E.setKit({ p: null, s: 'p9', g: 0, a: 0, hp: R.BASE_HP, maxArmor: R.VEST, label: '' });       // the free kit until the server's answer
       impl.start();
-      c.netOn('action', a => { if (c.ended || !a) return; if (a.type === 'sab') onMe(a.data); });
+      c.netOn('action', a => { if (c.ended || !a) return; if (a.type === 'sab') onMe(a.data); else if (a.type === 'sab_charge') onCharge(a.data); });       // [sabotage] sab_charge: CORRECTIF 1
       c.netOn('round', r => { if (!c.ended) onRound(r); });
       c.netOn('end', () => { M.want = false; closeBuy(true); stopTimer(); ui.hideEarn(); });
       addEventListener('keydown', onKey, true); M.keyOn = true;
@@ -173,6 +203,7 @@ export function sabotageOnline(c, H) {
       if (M.keyOn) { removeEventListener('keydown', onKey, true); M.keyOn = false; }
       stopTimer(); clearTimeout(M.chipT);
       if (ui.isOpen()) { ui.close(); E.holdInput(false, true); }
+      if (CH.tagged && E.tagNote) { E.tagNote(CH.tagged, null); CH.tagged = null; }       // [sabotage] CORRECTIF 1
       ui.unmount();
       if (impl.stop) impl.stop();
     },

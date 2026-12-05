@@ -1,8 +1,8 @@
 // FRONT ZÉRO — weapon attachments: catalogue, trade-offs, level unlocks, low-poly models for soldiers and drops, pooled laser.
 // No import of three here: this file also loads in Node (tests). Whatever needs three receives it as an argument.
 // Attachments NEVER change damage, pellets, range, headshot factor or rate of fire: the sniper's one-shot kill cannot be affected.
-import { ALL_WEAPONS, WEAPON_LEVELS, TEST_UNLOCK_ALL } from './data.js?v=rc10.9';
-import { EXTRA_ATT } from './weapons-extra.js?v=rc10.9';
+import { ALL_WEAPONS, WEAPON_LEVELS, TEST_UNLOCK_ALL } from './data.js?v=rc10.10';
+import { EXTRA_ATT } from './weapons-extra.js?v=rc10.10';
 
 export const ATT_SLOTS = ['optic', 'muzzle', 'mag', 'under', 'rail'];
 export const XP_PER_LEVEL = 1000;

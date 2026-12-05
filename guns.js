@@ -2,13 +2,13 @@
    Gun space: u = forward (world -Z), v = up (+Y), x = right (+X). Bore is near v = 0. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { registerExtraGuns, extraMaterials, MOULD } from './guns-extra.js?v=rc10.9';
-import { createSkinner } from './weapon-skins.js?v=rc10.9';
-import { ATTACHMENTS, slotsOf } from './attachments.js?v=rc10.9';       // which weapons take the long magazine, the slot of each accessory
-import { createShots, aim, dip, studios, createReadback } from './preview-shots.js?v=rc10.9';       // [vitrine] cinematic camera of the arsenal / shop preview
-import { registerMeleeGuns, meleeMats, meleeGlow, disposeMeleeMats } from './guns-melee.js?v=rc10.9';       // [armes-1p] melee cosmetics: models only (the weapon stays 'knife')
-import { meleeBuilder, MELEE_BASE } from './melee-skins.js?v=rc10.9';
-import { FINGER_FIT } from './guns-fit.js?v=rc10.9';       // [armes-1p] measured finger curls that keep the fingers on the grip and the handguard, not in them
+import { registerExtraGuns, extraMaterials, MOULD } from './guns-extra.js?v=rc10.10';
+import { createSkinner } from './weapon-skins.js?v=rc10.10';
+import { ATTACHMENTS, slotsOf } from './attachments.js?v=rc10.10';       // which weapons take the long magazine, the slot of each accessory
+import { createShots, aim, dip, studios, createReadback } from './preview-shots.js?v=rc10.10';       // [vitrine] cinematic camera of the arsenal / shop preview
+import { registerMeleeGuns, meleeMats, meleeGlow, disposeMeleeMats } from './guns-melee.js?v=rc10.10';       // [armes-1p] melee cosmetics: models only (the weapon stays 'knife')
+import { meleeBuilder, MELEE_BASE } from './melee-skins.js?v=rc10.10';
+import { FINGER_FIT } from './guns-fit.js?v=rc10.10';       // [armes-1p] measured finger curls that keep the fingers on the grip and the handguard, not in them
 
 /* ---------- math ---------- */
 const sat = t => t < 0 ? 0 : t > 1 ? 1 : t;
