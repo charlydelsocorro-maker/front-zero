@@ -4,8 +4,8 @@
 // coiled across the body; softshell trousers with articulated knees, gaiters over stiff mountaineering boots; a slim alpine pack with an ice axe and a
 // pair of crampons strapped to it. No insignia, name, number or text anywhere. Colourways stay darker than snow, so the player reads on the pass.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.7';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, beltPin, hipSkin, shoulderSkin } from './outfit-maps-lib.js?v=rc10.7';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.8';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, beltRing, beltMap, blouseRows, blouseDisp, beltPin, hipSkin, shoulderSkin } from './outfit-maps-lib.js?v=rc10.8';
 
 export const MAP_ID = 'col-blanc', MAP_NAME = 'Col Blanc';
 // ---------------------------------------------------------------- colourways (the map's own palette first)

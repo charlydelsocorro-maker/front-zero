@@ -30,17 +30,18 @@ export const OUTFIT_PRICE = { common: 1500, uncommon: 2000, rare: 3500 };       
    Prices sit just above a pack size on purpose (packs: 500 / 1 100 / 2 800 / 6 000): an epic finish (600) needs the 1 100 pack, a legendary finish (1 200)
    or an epic outfit (1 200) too, a legendary outfit (2 000) leaves the 2 800 pack with change; a set is its Éclats parts less SET_DISCOUNT, rounded down to 50.
    Whatever a player already owns stays owned: ownership never depends on the price. */
-export const FINISH_ECLATS = { epic: 600, legendary: 1200 };
-/* Owner decision (1/12/2026): legendary outfits lowered from 2 000 to 1 500 Éclats (« oui baisse les légendaires à 1500 ») so that Prestige (2 000) stays the top
-   price; 1 500 = the 1 100 pack plus a small top-up, or the 2 800 pack with change. */
-export const OUTFIT_ECLATS = { epic: 1200, legendary: 1500, prestige: 2000 };       // [premium] prestige: the floor; each Prestige outfit carries its own price, set from its measured detail
-/* Owner decision (1/12/2026): « pour les tenues premium ce sera 2000 éclats max ». Every Prestige outfit sells for at most 2 000 Éclats, whatever its module's PRICE
-   (the PRICE lines stay as the measured detail value). With the floor above at 2 000 too, every Prestige outfit costs exactly 2 000 today. */
-export const PRESTIGE_MAX = 2000;
+/* [prix-1200] Owner decision (5/12/2026): « baisse le prix max de tenue à 1200 éclats sinon c'est trop abusé », « 1200 éclats c'est vraiment pour les tenues
+   ultra détaillées, ensuite tu vois ». The whole Éclats ladder comes down with it (about ×0.6): Prestige 1 200 (the top), legendary 900, epic 700 for outfits
+   and melee skins; finishes epic 400, legendary 700. Was: finishes 600 / 1 200, outfits 1 200 / 1 500 / 2 000, melee 1 200 / 1 500 / 2 000. */
+export const FINISH_ECLATS = { epic: 400, legendary: 700 };
+export const OUTFIT_ECLATS = { epic: 700, legendary: 900, prestige: 1200 };       // [premium] prestige: the floor; each Prestige outfit carries its own price, set from its measured detail
+/* Every Prestige outfit sells for at most PRESTIGE_MAX, whatever its module's PRICE (the PRICE lines stay as the measured detail value). With the floor above
+   equal to it, every Prestige outfit costs exactly 1 200 today. */
+export const PRESTIGE_MAX = 1200;
 /* [armes-1p] MELEE COSMETICS (melee-skins.js): knives, axes and blades that only change the look of the base knife (same damage, speed, reach
    and timing, client and server). Owner (1/12/2026): « on fait payer aussi les couteaux ». Same ladder as the outfits: common in credits
-   (1 500, like a common outfit), epic 1 200 Éclats, legendary 1 500 Éclats, Prestige 2 000 Éclats (PRESTIGE_MAX). */
-export const MELEE_PRICE = { common: { credits: 1500 }, epic: { credits: 0, eclats: 1200 }, legendary: { credits: 0, eclats: 1500 }, prestige: { credits: 0, eclats: PRESTIGE_MAX } };
+   (1 500, like a common outfit), epic 700 Éclats, legendary 900 Éclats, Prestige 1 200 Éclats (PRESTIGE_MAX). */
+export const MELEE_PRICE = { common: { credits: 1500 }, epic: { credits: 0, eclats: 700 }, legendary: { credits: 0, eclats: 900 }, prestige: { credits: 0, eclats: PRESTIGE_MAX } };
 /** Melee cosmetic ids: their own namespace, so a save, an account and the server can tell them from finishes. */
 export const MELEE_ID = /^mel_[a-z0-9_]{2,30}$/;
 /** Set price: the sum of its parts, less this share, rounded down to 50 credits. */
@@ -258,6 +259,21 @@ export function registerFinishes(list) {
 }
 /** Not for sale: a price of null, a season-pass item, or an exclusive reward ([champion-s1]). */
 export const notSold = f => !!f && (f.price === null || f.source === 'pass' || isExclusive(f));
+
+/* ---------- [3-couleurs] a Prestige outfit is ONE item with all its colourways ----------
+   Owner decision (5/12/2026): buying any colourway of a Prestige outfit (rarity 'prestige', sold for Éclats, not a pass or exclusive colourway)
+   gives every colourway of that outfit (same setId), at the outfit's own price (outfitPrice, unchanged). Owning one colourway = owning them all:
+   the server wallet (wallet-server.js) grants the others, free, and refuses a second purchase as « owned »; the page (shop-ledger.js) does the same
+   for a guest's local balance. Epic and legendary outfits keep one colourway per purchase. */
+/** True for a colourway sold inside its Prestige outfit's bundle. */
+export const isColorBundle = o => !!o && typeof o.setId === 'string' && !!o.setId && outfitRarity(o) === 'prestige' && !notSold(o) && currencyOf(outfitPrice(o)) === 'eclats';
+/** The ids of every colourway sold with this one (itself included, in list order), or null when it is not a Prestige bundle. list: the outfit entries. */
+export function bundleIds(o, list) {
+  if (!isColorBundle(o)) return null;
+  const ids = []; for (const x of Array.isArray(list) ? list : []) if (x && x.setId === o.setId && isColorBundle(x) && !ids.includes(x.id)) ids.push(x.id);
+  if (!ids.includes(o.id)) ids.unshift(o.id);
+  return ids;
+}
 
 /* ---------- weekly rotation: same selection for everyone, without a server ----------
    Changes every Monday at 00:00 local time. Seeded by the week number, so two players on the same version and time zone see the same shop. */

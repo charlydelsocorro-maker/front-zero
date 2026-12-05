@@ -24,7 +24,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const DAY = 864e5, RAW_DAYS = 14, KEEP_MONTHS = 25, MAX_BODY = 1024, LIVE_MS = 5 * 60e3, STATE_MS = 6 * 3600e3, MAX_STATES = 50000, MAX_SEEN = 400000, T_MAX = 4 * 3600;
 const STEPS = [['solo', 1], ['online', 2], ['acct', 4], ['new', 8], ['shop', 16], ['pay', 32]], BIT = Object.fromEntries(STEPS);
-const FUNNEL = ['solo', 'online', 'acct', 'shop', 'pay'];       // in this order; « kept »: reached this step AND the one before (the visit for the first)
+const FUNNEL = ['online', 'acct', 'shop', 'pay'];       // in this order; « kept »: reached this step AND the one before (the visit for the first). [en-ligne] no 'solo' step any more: every match is online (the bit stays readable in old days)
 const DEVS = new Set(['phone', 'tablet', 'computer']);
 const DUR = [[10, '0'], [30, '10'], [60, '30'], [180, '60'], [600, '180'], [1800, '600'], [Infinity, '1800']];
 const durKey = s => DUR.find(([lim]) => s < lim)[1];

@@ -1,15 +1,16 @@
-// FRONT ZÉRO — menu flow (rc8). The JOUER tab opens on a home hub with three clear entries: PARTIE RAPIDE (online, one click, bots fill the
-// teams), JOUER ENTRE AMIS (create a room or join with a code or a link) and SOLO · ENTRAÎNEMENT (offline against bots). Each sub-screen has
+// FRONT ZÉRO — menu flow (rc8). [en-ligne] 5/12: the JOUER tab opens on a home hub with two entries: JOUER (online: the mode chips, the last mode
+// kept, one big button: one click and the player is in a match; the search card with Annuler, a waiting card that retries by itself when the
+// server sleeps or is down) and JOUER ENTRE AMIS (create a room or join with a code or a link). No offline play any more. Each sub-screen has
 // a visible RETOUR and says where you are (JOUER › …). An ÉQUIPEMENT screen gathers class, weapons, gear and outfit. Light first-visit hints
 // (stored locally, never blocking). The Front band sits on the hub as an invitation.
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
-// pieces (menu.kit), so every data-fid of rc7 is kept: playmode:solo / playmode:multi are the SOLO and ENTRE AMIS entries of the hub.
+// pieces (menu.kit): hub:quick is JOUER (hub:mode:<id> its mode chips), playmode:multi the ENTRE AMIS entry ([en-ligne] playmode:solo is gone).
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.7';
-import './gear-data.js?v=rc10.7';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.7'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.8';
+import './gear-data.js?v=rc10.8';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.8'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.7'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.8'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -24,25 +25,27 @@ const TX = {       // fr, en, es, de, pt, it
   fsClose: ['Masquer ce conseil', 'Hide this tip', 'Ocultar este consejo', 'Diesen Tipp ausblenden', 'Ocultar esta dica', 'Nascondi questo consiglio'],
   hubTitle: ['Choisis ta partie', 'Pick your game', 'Elige tu partida', 'Wähle dein Spiel', 'Escolhe a tua partida', 'Scegli la tua partita'],
   quickK: ['En ligne', 'Online', 'En línea', 'Online', 'Online', 'Online'],
-  quickT: ['Partie rapide', 'Quick play', 'Partida rápida', 'Schnelles Spiel', 'Partida rápida', 'Partita rapida'],
-  quickD: ['Un clic et tu joues : des bots complètent les équipes.', 'One click and you are in: bots fill the teams.', 'Un clic y a jugar: los bots completan los equipos.', 'Ein Klick und du spielst: Bots füllen die Teams auf.', 'Um clique e estás a jogar: os bots completam as equipas.', 'Un clic e giochi: i bot completano le squadre.'],
+  quickT: ['Partie rapide', 'Quick match', 'Partida rápida', 'Schnelles Match', 'Partida rápida', 'Partita rapida'],       // [en-ligne] the main entry (not « Jouer »: the lit tab already says it, menus-0112 t-dupes)
+  quickD: ['Choisis ton mode : un clic et tu es en partie.', 'Pick your mode: one click and you are in a match.', 'Elige tu modo: un clic y estás en partida.', 'Wähle deinen Modus: Ein Klick und du bist im Match.', 'Escolhe o teu modo: um clique e estás em partida.', 'Scegli la modalità: un clic e sei in partita.'],
   quickGo: ['Jouer maintenant', 'Play now', 'Jugar ahora', 'Jetzt spielen', 'Jogar agora', 'Gioca ora'],
-  quickMore: ['Mode et salons', 'Mode and rooms', 'Modo y salas', 'Modus und Räume', 'Modo e salas', 'Modalità e stanze'],
+  quickMore: ['Salons publics', 'Public rooms', 'Salas públicas', 'Öffentliche Räume', 'Salas públicas', 'Stanze pubbliche'],
+  quickCrumb: ['Partie en ligne', 'Online match', 'Partida en línea', 'Online-Match', 'Partida online', 'Partita online'],
+  pubT: ['Salons publics', 'Public rooms', 'Salas públicas', 'Öffentliche Räume', 'Salas públicas', 'Stanze pubbliche'],
+  pubSub: ['Les parties en cours, ouvertes à tous : rejoins celle que tu veux, ou lance une partie rapide.', 'Matches being played, open to all: join the one you like, or start a quick play.', 'Partidas en curso, abiertas a todos: únete a la que quieras o lanza una partida rápida.', 'Laufende Spiele, offen für alle: Tritt einem bei oder starte ein schnelles Spiel.', 'Partidas a decorrer, abertas a todos: entra na que quiseres ou lança uma partida rápida.', 'Partite in corso, aperte a tutti: entra in quella che vuoi o avvia una partita rapida.'],
+  down: ['Serveur injoignable', 'Server unreachable', 'Servidor inaccesible', 'Server nicht erreichbar', 'Servidor inacessível', 'Server irraggiungibile'],
+  downD: ['FRONT ZÉRO se joue en ligne : la partie démarre dès que le serveur répond.', 'FRONT ZÉRO is played online: the match starts as soon as the server answers.', 'FRONT ZÉRO se juega en línea: la partida empieza en cuanto responda el servidor.', 'FRONT ZÉRO wird online gespielt: Das Match startet, sobald der Server antwortet.', 'FRONT ZÉRO joga-se online: a partida começa assim que o servidor responder.', 'FRONT ZÉRO si gioca online: la partita inizia appena il server risponde.'],
+  downIn: ['Nouvel essai automatique dans {s} s', 'Retrying by itself in {s} s', 'Nuevo intento automático en {s} s', 'Neuer Versuch in {s} s', 'Nova tentativa automática em {s} s', 'Nuovo tentativo automatico tra {s} s'],
+  downNow: ['Nouvel essai en cours…', 'Retrying…', 'Reintentando…', 'Neuer Versuch…', 'A tentar de novo…', 'Nuovo tentativo…'],
+  retry: ['Réessayer', 'Retry', 'Reintentar', 'Erneut versuchen', 'Tentar de novo', 'Riprova'],
   modeIs: ['Mode : {m}', 'Mode: {m}', 'Modo: {m}', 'Modus: {m}', 'Modo: {m}', 'Modalità: {m}'],
   friendsK: ['Avec tes amis', 'With your friends', 'Con tus amigos', 'Mit deinen Freunden', 'Com os teus amigos', 'Con i tuoi amici'],
   friendsT: ['Jouer entre amis', 'Play with friends', 'Jugar con amigos', 'Mit Freunden spielen', 'Jogar com amigos', 'Gioca con gli amici'],
   friendsD: ['Crée un salon et envoie le lien, ou rejoins avec un code.', 'Create a room and send the link, or join with a code.', 'Crea una sala y envía el enlace, o únete con un código.', 'Erstelle einen Raum und schick den Link oder tritt mit einem Code bei.', 'Cria uma sala e envia a ligação, ou entra com um código.', 'Crea una stanza e invia il link, o entra con un codice.'],
   friendsGo: ['Créer ou rejoindre', 'Create or join', 'Crear o unirse', 'Erstellen oder beitreten', 'Criar ou entrar', 'Crea o entra'],
-  soloK: ['Hors ligne', 'Offline', 'Sin conexión', 'Offline', 'Offline', 'Offline'],
-  soloT: ['Solo · Entraînement', 'Solo · Training', 'Solo · Entrenamiento', 'Solo · Training', 'Solo · Treino', 'Solo · Allenamento'],
-  soloD: ['Contre des bots, à ton rythme.', 'Against bots, at your own pace.', 'Contra bots, a tu ritmo.', 'Gegen Bots, in deinem Tempo.', 'Contra bots, ao teu ritmo.', 'Contro i bot, al tuo ritmo.'],
-  soloGo: ['S’entraîner', 'Train', 'Entrenar', 'Trainieren', 'Treinar', 'Allenati'],
-  soloMeta: ['{mode} · {map} · {n} bots', '{mode} · {map} · {n} bots', '{mode} · {map} · {n} bots', '{mode} · {map} · {n} Bots', '{mode} · {map} · {n} bots', '{mode} · {map} · {n} bot'],
   gearT: ['Équipement', 'Loadout', 'Equipamiento', 'Ausrüstung', 'Equipamento', 'Equipaggiamento'],
   gearBtn: ['Équipement', 'Loadout', 'Equipamiento', 'Ausrüstung', 'Equipamento', 'Equipaggiamento'],
   back: ['Retour', 'Back', 'Volver', 'Zurück', 'Voltar', 'Indietro'],
   crumbLabel: ['Tu es ici','You are here', 'Estás aquí', 'Du bist hier', 'Estás aqui', 'Sei qui'],
-  soloSub: ['Choisis le mode, la carte et les bots, puis déploie-toi.', 'Pick the mode, the map and the bots, then deploy.', 'Elige el modo, el mapa y los bots, y despliégate.', 'Wähle Modus, Karte und Bots, dann geht es los.', 'Escolhe o modo, o mapa e os bots, e entra em ação.', 'Scegli modalità, mappa e bot, poi schierati.'],
   friendsTitle: ['Entre amis', 'With friends', 'Con amigos', 'Mit Freunden', 'Com amigos', 'Con gli amici'],
   friendsSub: ['Crée ton salon et envoie le lien à tes amis, ou entre le code qu’on t’a donné.', 'Create your room and send the link to your friends, or enter the code you were given.', 'Crea tu sala y envía el enlace a tus amigos, o introduce el código que te han dado.', 'Erstelle deinen Raum und schick den Link an deine Freunde, oder gib den Code ein, den du bekommen hast.', 'Cria a tua sala e envia a ligação aos teus amigos, ou introduz o código que te deram.', 'Crea la tua stanza e invia il link ai tuoi amici, o inserisci il codice che ti hanno dato.'],
   createT: ['Créer un salon', 'Create a room', 'Crear una sala', 'Raum erstellen', 'Criar uma sala', 'Crea una stanza'],
@@ -50,7 +53,6 @@ const TX = {       // fr, en, es, de, pt, it
   joinT: ['Rejoindre un ami', 'Join a friend', 'Unirse a un amigo', 'Einem Freund beitreten', 'Juntar-se a um amigo', 'Raggiungi un amico'],
   joinD: ['Entre le code de son salon. Avec son lien d’invitation, tu arrives directement ici.', 'Enter their room code. With their invite link you land here directly.', 'Introduce el código de su sala. Con su enlace de invitación llegas aquí directamente.', 'Gib seinen Raumcode ein. Mit seinem Einladungslink landest du direkt hier.', 'Introduz o código da sala. Com a ligação de convite chegas aqui diretamente.', 'Inserisci il codice della sua stanza. Con il suo link d’invito arrivi qui direttamente.'],
   youT: ['Toi', 'You', 'Tú', 'Du', 'Tu', 'Tu'],
-  quickSub: ['Choisis un mode : tu rejoins un salon public, des bots tiennent les places libres.', 'Pick a mode: you join a public room, bots hold the free seats.', 'Elige un modo: entras en una sala pública y los bots ocupan las plazas libres.', 'Wähle einen Modus: Du kommst in einen öffentlichen Raum, Bots halten die freien Plätze.', 'Escolhe um modo: entras numa sala pública e os bots ocupam os lugares livres.', 'Scegli una modalità: entri in una stanza pubblica, i bot tengono i posti liberi.'],
   searching: ['Recherche d’une partie…', 'Finding a match…', 'Buscando partida…', 'Spiel wird gesucht…', 'À procura de uma partida…', 'Ricerca di una partita…'],
   wakingLong: ['Le serveur se réveille, cela peut prendre une minute.', 'The server is waking up, this can take a minute.', 'El servidor se está despertando, puede tardar un minuto.', 'Der Server wird geweckt, das kann eine Minute dauern.', 'O servidor está a acordar, pode demorar um minuto.', 'Il server si sta svegliando, può volerci un minuto.'],
   cancel: ['Annuler', 'Cancel', 'Cancelar', 'Abbrechen', 'Cancelar', 'Annulla'],
@@ -391,6 +393,21 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
 .fzm .fzh-fstip .fzh-fsx:hover,.fzm .fzh-fstip .fzh-fsx:focus-visible{color:#f4ecd8;background:rgba(255,255,255,.08)}
 .fzm .fzh-hub.has-fstip .fzh-legal{justify-content:flex-end}
 @media (pointer:coarse),(hover:none),(max-width:900px){.fzm .fzh-fstip{display:none!important}}
+/* [en-ligne] two entries: JOUER (the mode chips, one big button, the search and waiting states in the card) and Entre amis */
+.fzm .fzh-cards{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.fzm .fzh-chips{display:flex;flex-wrap:wrap;gap:6px;max-width:min(100%,760px);margin:7px 0 3px}
+.fzm .fzh-chips>button{min-height:36px;padding:3px 14px;font-size:16px;font-weight:700;letter-spacing:.06em;line-height:1.1;text-transform:uppercase;color:var(--sand);background:rgba(8,10,7,.76);border:1px solid var(--hair2,var(--line-2));clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);transition:background .12s,border-color .12s,color .12s}
+.fzm .fzh-chips>button:hover{color:var(--white);border-color:var(--amber)}
+.fzm .fzh-chips>button[aria-checked=true]{color:#17140a;background:linear-gradient(180deg,#ffc650,#e5a024);border-color:var(--amber)}
+.fzm .fzh-card--quick .fzh-search{width:min(100%,700px);margin:8px 0 0;background:linear-gradient(90deg,rgba(46,34,10,.94),rgba(16,14,8,.88))}
+.fzm .fzh-card--quick .fzh-search.is-down{border-color:#e0492f;background:linear-gradient(90deg,rgba(52,18,12,.94),rgba(16,12,10,.88))}
+.fzm .fzh-search .fzh-sbtns{display:flex;flex-wrap:wrap;gap:8px}
+.fzm .fzh-card--quick .fzm-alert{width:min(100%,700px);margin-top:6px;pointer-events:auto}
+.fzm .fzh-card--quick.is-off .fzh-go{opacity:.5}
+@media (max-width:899px){.fzm .fzh-cards{grid-template-columns:minmax(0,1fr)}}
+/* [en-ligne] 5/12: up to 940 px high (1440x900, 1536x864, 1600x900 cut the JOUER button otherwise) */
+@media (min-width:1181px) and (min-height:600px) and (max-height:940px){.fzm .fzh-hub .fzh-card--quick .fzh-d{display:none}.fzm .fzh-hub .fzh-chips{margin:4px 0 1px}.fzm .fzh-hub .fzh-chips>button{min-height:32px;padding:2px 11px;font-size:15px}.fzm .fzh-hub .fzh-card--quick .fzh-search{padding:8px 12px;margin-top:4px}.fzm .fzh-hub .fzh-card--quick .fzh-search b{font-size:19px}}
+@media (max-width:760px){.fzm .fzh-chips>button{min-height:40px;padding:3px 11px;font-size:15px}.fzm .fzh-card--quick{min-height:0}.fzm .fzh-card--quick .fzh-search{width:100%}}
 `;
 
 export function create(api, deps = {}) {
@@ -406,13 +423,14 @@ export function create(api, deps = {}) {
   /* ---------- where we are ---------- */
   st.loFrom = st.loFrom || 'hub';
   function setFlow(f, dir) {
+    if (f === 'solo') f = 'hub';       // [en-ligne] no solo screen any more
     const from = st.flow;
     if (from === 'hub' && f !== 'hub' && coachOn && coachOn !== 'none') markSeen(coachOn);
     if (f !== 'hub') coachOn = null;
     if (f === 'loadout' && from !== 'loadout') st.loFrom = st.screen === 'play' ? from : 'hub';
     if (from !== f || dir) K.main.setAttribute('data-fz-dir', dir || (f === 'hub' ? 'back' : 'fwd'));       // menu-anim.js: wipe direction
     st.flow = f; st.screen = 'play';
-    if (f === 'solo') st.playMode = 'solo'; else if (f === 'friends' || f === 'quick') st.playMode = 'multi';
+    st.playMode = 'multi';       // [en-ligne] online only
     K.savePrefs(); K.renderNow();
   }
   function back() {
@@ -440,13 +458,14 @@ export function create(api, deps = {}) {
   }
   const MULTI = new Set(['multi', 'multiplayer', 'multijoueur', 'lobby', 'salon']), FRIENDS = new Set(['friends', 'amis']);
   function shown(asked) {
-    if (asked === 'solo') st.flow = 'solo';
+    if (asked === 'solo') st.flow = 'hub';       // [en-ligne] no solo screen: the home and its JOUER
     else if (asked === 'quick' || asked === 'rapide') st.flow = 'quick';
     else if (FRIENDS.has(asked)) st.flow = 'friends';
-    else if (MULTI.has(asked)) st.flow = st.flow === 'quick' ? 'quick' : 'friends';
+    else if (MULTI.has(asked)) st.flow = st.flow === 'quick' || st.flow === 'friends' ? st.flow : 'hub';       // [en-ligne] back from a match started on the home (JOUER): the home
     else if (asked === 'hub' || asked === 'home' || asked === 'accueil') st.flow = 'hub';
     else if (asked === 'loadout' || asked === 'equipement' || asked === 'équipement') { if (st.flow !== 'loadout') st.loFrom = st.flow; st.flow = 'loadout'; }
-    if (st.flow === 'solo') st.playMode = 'solo'; else if (st.flow === 'friends' || st.flow === 'quick') st.playMode = 'multi';
+    if (st.flow === 'solo') st.flow = 'hub';
+    st.playMode = 'multi';
   }
 
   /* ---------- first-visit hints ---------- */
@@ -470,13 +489,15 @@ export function create(api, deps = {}) {
   /* ---------- hub ---------- */
   function card(o) {
     const pic = K.thumb((K.mapOf(o.pic) || {}).env, o.pic);
-    if (o.acts) {       // PARTIE RAPIDE: two real buttons (play now, mode and rooms); a click anywhere else on the card also plays
+    if (o.acts) {       // JOUER: real buttons (the mode chips, play now, public rooms); a click anywhere else on the card also plays. [en-ligne] o.search: the search / waiting state replaces the chips and the buttons
       const body = h('div', { class: 'fzh-body' },
         h('span', { class: 'fzh-krow' }, h('span', { class: 'fzh-k', text: o.kicker }), o.pill || null),
         h('b', { class: 'fzh-t', text: o.title }),
-        h('span', { class: 'fzh-d', text: o.desc }),
+        o.search ? null : o.chips || null,
+        o.search ? null : h('span', { class: 'fzh-d', text: o.desc }),
         o.meta ? h('span', { class: 'fzh-meta', text: o.meta }) : null,
-        h('span', { class: 'fzh-acts' }, h('button', { type: 'button', class: 'fzh-go is-primary', 'data-fid': o.fid, onclick: o.onclick }, h('span', { text: o.go })), o.acts));
+        o.search || o.alert || null,
+        o.search ? null : h('span', { class: 'fzh-acts' }, h('button', { type: 'button', class: 'fzh-go is-primary', 'data-fid': o.fid, onclick: o.onclick }, h('span', { text: o.go })), o.acts));
       const art = h('article', { class: `fzh-card fzh-card--${o.kind} is-split`, 'data-shot': o.pic }, pic, body);
       art.addEventListener('click', e => { if (!e.target.closest('button, a, input, select')) o.onclick(); });
       return art;
@@ -489,10 +510,48 @@ export function create(api, deps = {}) {
       h('span', { class: 'fzh-go' }, h('span', { text: o.go })));
     return h('article', { class: `fzh-card fzh-card--${o.kind}`, 'data-shot': o.pic }, pic, main, o.top && o.top.some(Boolean) ? h('div', { class: 'fzh-top' }, o.top) : null);
   }
+  /** [en-ligne] JOUER: one click to a match of the chosen mode. Stays on the home (the card shows the search); waits for the server if it sleeps
+      (online-ui.js retries by itself), then joins a running public match or gets a new one with its bots, started at once. */
   function startQuick() {
+    if (!K.net || st.pending || ext('quickWaiting')) return true;
     K.sfx('ui');
-    setFlow('quick');
-    ext('quickNow');       // waits for the server if it sleeps, then joins or creates a public room (online-ui.js)
+    st.netError = null;
+    if (st.flow !== 'hub' || st.screen !== 'play') setFlow('hub');
+    if (!ext('quickNow')) K.render();
+    return true;
+  }
+  /** ANNULER: stops waiting for the server, the search, or the room that just answered (before its match shows). */
+  function cancelQuick() {
+    K.sfx('ui'); ext('quickCancel');
+    if (st.room && st.quickGo) { st.quickGo = 0; try { api.leaveRoom(); } catch (e) { console.warn('[flow] leave', e); } return; }
+    st.quickGo = 0; K.cancelPending();
+  }
+  /** The modes the server plays, as chips (the last one chosen is kept: menu prefs). */
+  function modeChips() {
+    const list = K.modesFor ? K.modesFor(true) : K.MODES;
+    if (!list.some(m => m.id === st.mode)) st.mode = list[0].id;
+    return K.radios('hub:mode', K.T('mode.title'), st.mode, list.map(m => ({ id: m.id, kids: K.modeName(m) || m.id })), id => { st.mode = id; K.savePrefs(); K.render(); }, 'fzh-chips');
+  }
+  /** A text that counts down to the next automatic try (its own 1 s timer, gone with the element). */
+  function countdown(at) {
+    const el = h('small', null);
+    const tick = first => { if (!first && !el.isConnected) return; const s = Math.max(0, Math.ceil((at - Date.now()) / 1000)); el.textContent = at && s ? L('downIn', { s }) : L('downNow'); setTimeout(tick, 1000); };
+    tick(true); return el;
+  }
+  /** The search card: waking the server, finding a room, joining the match; or the server cannot be reached (it retries by itself). ANNULER stops each of them. */
+  function searchBlock() {
+    const srv = ext('serverState') || {}, wanting = !!ext('quickWaiting'), quickIntent = !!st.lastIntent && typeof st.lastIntent.retry === 'function';
+    const finding = st.pending === 'join' && quickIntent, joining = !!st.quickGo && !!st.room;
+    if (!wanting && !finding && !joining) return null;
+    const down = wanting && srv.state === 'down', waking = wanting && !down && srv.state !== 'ok', step = wanting ? 0 : joining ? 2 : 1;
+    const since = waking && srv.quickAt ? Math.max(0, (performance.now() - srv.quickAt) / 1000) : 0;
+    const steps = h('ol', { class: 'fzh-steps', 'aria-hidden': 'true' }, [L('stepWake'), L('stepFind'), L('stepJoin')].map((t, i) => h('li', { class: i < step ? 'is-done' : i === step ? 'is-on' : null, text: t })));
+    const bar = down ? null : h('span', { class: 'fzh-prog' + (waking ? ' is-wake' : ' is-find'), 'aria-hidden': 'true' }, h('i', { style: waking ? `animation-delay:-${since.toFixed(1)}s` : null }));
+    const title = down ? L('down') : waking ? L('stepWake') + '…' : joining ? L('stepJoin') + '…' : L('searching');
+    const sub = down ? h('small', null, h('span', { text: L('downD') + ' ' }), countdown(srv.nextAt || 0)) : h('small', { text: waking ? L('wakingLong') : K.modeName(byId(K.MODES, st.mode)) });
+    return h('div', { class: 'fzh-search' + (down ? ' is-down' : ''), role: 'status', 'aria-live': 'polite', 'data-fid': down ? 'quick:down' : 'quick:searching' }, down ? null : h('i', { class: 'fzm-spin', 'aria-hidden': 'true' }),
+      h('div', null, h('b', { text: title }), sub, steps, bar),
+      h('span', { class: 'fzh-sbtns' }, down ? K.button('fzm-btn--sm fzm-btn--primary', 'quick:retry', L('retry'), () => ext('quickRetry')) : null, K.button('fzm-btn--sm', 'quick:cancel', L('cancel'), cancelQuick)));
   }
   function openLoadout() { K.sfx('ui'); setFlow('loadout'); }
   /** The outfit worn: a 3D outfit (ÉCLIPSE, sets, map colourways: name and outfit-shots picture) or the base camo. */
@@ -525,23 +584,22 @@ export function create(api, deps = {}) {
     try { if (!daily) { daily = Daily.createDaily({ profile, root: K.root, i18n, sfx: K.sfx, toast: K.toast, visible: () => st.screen === 'play' && st.flow === 'hub' }); document.addEventListener('fz-daily', e => { if (e.detail === 'claimed' && st.screen === 'play' && st.flow === 'hub') K.render(); }); } return daily; }
     catch (e) { console.warn('[flow] daily card', e); return null; }
   }
-  const PIC = { quick: 'port', friends: 'col-blanc', solo: 'bunker' };       // three pictures that read apart at a glance: orange dusk, snow, red corridor
+  const PIC = { quick: 'port', friends: 'col-blanc' };       // two pictures that read apart at a glance: orange dusk, snow
   const pic = (k, alt) => (K.mapOf(PIC[k]) ? PIC[k] : alt);
   function hub() {
     const mode = byId(K.MODES, st.mode);
-    const bots = st.mode === 'zombie' ? Math.min(3, Math.max(0, st.bots)) : /^zone/.test(st.mode) && st.zoneN > 1 ? st.zoneN - 1 : Math.min(11, Math.max(1, st.bots));       // [cinquante] Zone: the soldiers of the match, minus you
-    const quick = card({ kind: 'quick', fid: 'hub:quick', pic: pic('quick', 'port'), kicker: L('quickK'), title: L('quickT'), desc: L('quickD'), go: L('quickGo'), onclick: startQuick,
-      meta: mode && mode.online !== false ? L('modeIs', { m: K.modeName(mode) }) : null, pill: ext('statusPill'),
+    // [en-ligne] JOUER: the mode chips, the mode's line, JOUER MAINTENANT and the public rooms; while it looks for a match, the search card instead
+    const search = K.net ? searchBlock() : null, busy = !!search;
+    const quick = card({ kind: 'quick', fid: 'hub:quick', pic: pic('quick', 'port'), kicker: L('quickK'), title: L('quickT'), desc: mode ? K.modeDesc(mode) : L('quickD'), go: L('quickGo'), onclick: startQuick,
+      pill: ext('statusPill'), chips: K.net ? modeChips() : null, search, alert: busy ? null : K.net ? K.alertBox() : h('div', { class: 'fzm-alert', role: 'alert', text: K.L('m.errNoNet') }),
       acts: K.net ? K.button('fzm-btn--sm fzh-more', 'hub:public', L('quickMore'), () => { K.sfx('ui'); setFlow('quick'); }) : h('span') });
     const friends = card({ kind: 'friends', fid: 'playmode:multi', pic: pic('friends', 'vieille-ville'), kicker: L('friendsK'), title: L('friendsT'), desc: L('friendsD'), go: L('friendsGo'), onclick: () => { K.sfx('ui'); setFlow('friends'); } });
-    const solo = card({ kind: 'solo', fid: 'playmode:solo', pic: pic('solo', 'depot'), kicker: L('soloK'), title: L('soloT'), desc: L('soloD'), go: L('soloGo'), onclick: () => { K.sfx('ui'); setFlow('solo'); },
-      meta: L('soloMeta', { mode: K.modeName(mode), map: K.mapName(st.map), n: bots }) });
     if (!K.net) quick.classList.add('is-off');
     const gear = gearBox(), front = h('div', { class: 'fzh-front' }), week = weekTile(), dc = dailyCard();
-    // DOM order = focus order (keyboard Tab, pad): PARTIE RAPIDE first; the title row is drawn above by CSS (order:-1)
+    // DOM order = focus order (keyboard Tab, pad): JOUER first; the title row is drawn above by CSS (order:-1)
     const view = h('div', { class: 'fzm-wrap fzh-view fzh-hub' },
-      h('div', { class: 'fzh-cards', role: 'group', 'aria-label': L('hubTitle') }, quick, friends, solo),
-      h('div', { class: 'fzh-frontrow' }, front),       // [menus-0112] the Front vivant: a large row of its own under the three entries (player, 01/12)
+      h('div', { class: 'fzh-cards', role: 'group', 'aria-label': L('hubTitle') }, quick, friends),
+      h('div', { class: 'fzh-frontrow' }, front),       // [menus-0112] the Front vivant: a large row of its own under the entries (player, 01/12)
       h('div', { class: 'fzh-row2' + (week ? ' has-week' : '') }, gear, week),
       h('div', { class: 'fzm-play-head' }, h('div', { class: 'fzh-hello' }, h('small', K.tx('nav.play')), h('h2', { text: L('hubTitle') }), dc ? dc.chip() : null), h('div', { class: 'fzh-acct' })),       // ui-theme.js adds PASSE and BOUTIQUE on the right; .fzh-acct: account entry (account-ui.js)
       h('footer', { class: 'fzh-legal' }));       // filled by account-ui.js: Confidentialité · Mentions légales
@@ -586,7 +644,7 @@ export function create(api, deps = {}) {
   }
 
   /* ---------- sub-screens ---------- */
-  const TITLES = { solo: ['soloT', 'soloSub'], friends: ['friendsTitle', 'friendsSub'], quick: ['quickT', 'quickSub'], loadout: ['gearT', 'loadoutSub'] };
+  const TITLES = { friends: ['friendsTitle', 'friendsSub'], quick: ['pubT', 'pubSub'], loadout: ['gearT', 'loadoutSub'] };       // [en-ligne] no solo screen; quick = the public rooms
   function crumb(parts) {
     return h('nav', { class: 'fzh-crumb', 'aria-label': L('crumbLabel') }, parts.map((p, i) => [i ? h('i', { 'aria-hidden': 'true', text: '›' }) : null, h('span', { text: p })]), h('i', { 'aria-hidden': 'true', text: '›' }));
   }
@@ -597,13 +655,7 @@ export function create(api, deps = {}) {
     return h('div', { class: 'fzh-head' }, backBtn(), h('div', { class: 'fzh-where' }, crumb(trail), h('h2', { class: 'fzm-title', text: L(t) }), h('p', { class: 'fzh-sub', text: L(s) })));
   }
   function screen(kind, P) {
-    if (kind === 'solo') {
-      return h('div', { class: 'fzm-wrap fzm-play fzh-view fzh-solo' }, head('solo'),
-        h('div', { class: 'fzm-play-grid' },
-          h('section', { class: 'fzm-col' }, K.heading(K.T('mode.title')), P.modePicker),
-          h('section', { class: 'fzm-col' }, K.heading(K.T('lobby.map')), P.mapPicker),
-          h('aside', { class: 'fzm-side' }, K.soloPanel(P.summary), K.soloCta())));
-    }
+    if (kind === 'solo') { st.flow = 'hub'; return hub(); }       // [en-ligne] no offline screen any more
     if (kind === 'friends') return friendsScreen(P);
     if (kind === 'quick') return quickScreen(P);
     return null;
@@ -625,21 +677,10 @@ export function create(api, deps = {}) {
     wrap.append(h('div', { class: 'fzh-fgrid' }, create, h('div', { class: 'fzh-fside' }, join, you)));
     return wrap;
   }
-  function cancelQuick() { K.sfx('ui'); ext('quickCancel'); K.cancelPending(); }
-  function quickScreen(P) {
+  function quickScreen(P) {       // [en-ligne] the public rooms (Salons publics); its quick play shows the same search card as JOUER
     const wrap = h('div', { class: 'fzm-wrap fzm-play fzm-play--multi fzh-view fzh-quick' }, head('quick'));
     if (!K.net) { wrap.append(h('div', { class: 'fzm-alert', role: 'alert', text: K.L('m.errNoNet') })); return wrap; }
-    const srv = ext('serverState') || {}, wanting = !!ext('quickWaiting'), joining = st.pending === 'join' && !!st.lastIntent && typeof st.lastIntent.retry === 'function';
-    if (wanting || joining) {
-      // three steps: wake the server (free host, up to a minute), find a room, join it; ANNULER stops each of them
-      const waking = wanting && srv.state !== 'ok', step = waking ? 0 : 1;
-      const since = waking && srv.quickAt ? Math.max(0, (performance.now() - srv.quickAt) / 1000) : 0;
-      const steps = h('ol', { class: 'fzh-steps', 'aria-hidden': 'true' }, [L('stepWake'), L('stepFind'), L('stepJoin')].map((t, i) => h('li', { class: i < step ? 'is-done' : i === step ? 'is-on' : null, text: t })));
-      const bar = h('span', { class: 'fzh-prog' + (waking ? ' is-wake' : ' is-find'), 'aria-hidden': 'true' }, h('i', { style: waking ? `animation-delay:-${since.toFixed(1)}s` : null }));
-      wrap.append(h('div', { class: 'fzh-search', role: 'status', 'aria-live': 'polite', 'data-fid': 'quick:searching' }, h('i', { class: 'fzm-spin', 'aria-hidden': 'true' }),
-        h('div', null, h('b', { text: waking ? L('stepWake') + '…' : L('searching') }), h('small', { text: waking ? L('wakingLong') : K.modeName(byId(K.MODES, st.mode)) }), steps, bar),
-        K.button('fzm-btn--sm', 'quick:cancel', L('cancel'), cancelQuick)));
-    }
+    const search = searchBlock(); if (search) wrap.append(search);
     wrap.append(h('div', { class: 'fzh-qgrid' },
       h('section', { class: 'fzh-qmodes' }, K.heading(K.T('mode.title')), P.modePicker),
       h('div', { class: 'fzh-qmain' }, K.alertBox(), ext('browser')),
@@ -701,7 +742,7 @@ export function create(api, deps = {}) {
     return view;
   }
   /* ---------- lobby ---------- */
-  function lobbyCrumb(room) { void room; return crumb([K.T('nav.play'), L(st.flow === 'quick' ? 'quickT' : 'friendsTitle')]); }
+  function lobbyCrumb(room) { return crumb([K.T('nav.play'), L(room && room.qk ? 'quickCrumb' : st.flow === 'quick' ? 'pubT' : 'friendsTitle')]); }       // [en-ligne] qk: a quick-play room
   function lobbyAside(room, playing) { void room; return playing ? h('div') : h('div', { class: 'fzh-lobbyside' }, loadoutBtn()); }
 
   return { hub, screen, loadout, loadoutBtn, tab, tabClick, escape, shown, lobbyCrumb, lobbyAside, back, setFlow, startQuick, get seen() { return seen; } };

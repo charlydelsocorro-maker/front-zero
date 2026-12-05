@@ -4,7 +4,8 @@
    Without this file the server keeps private rooms only, exactly as before.
    - Private room (default): code only, never listed. Public room: listed by GET /api/rooms (CORS, cached 1 s, capped, rate-limited per address).
    - GET /api/ping: the page wakes the free host with it when the menu opens.
-   - {t:'quick', mode, map, name}: joins the best public room of that mode, or creates a public one with bots that starts by itself.
+   - {t:'quick', mode, map, name}: [en-ligne] one click, straight into a match: the best public room of that mode with a match running that takes
+     late joiners, else a new public room with bots whose match starts at once (never a lobby waiting for a host; Zone: always a new room).
    - {t:'ro', pub, bots, bz}: the host's room options (lobby only). {t:'bp'} / {t:'bt'}: see net-bots.js.
    - Join in progress: FFA, TDM, Domination and Zombies at once (spawn protection on the first appearance), Bomb at the next round, Zone never from the list. */
 
@@ -43,7 +44,7 @@ module.exports = function createRoomList(api) {
   const joinable = room => humans(room) < capOf(room) && (!room.match || LATE[room.mode] !== false);
   function item(room, z50) {
     const n = humans(room), h = room.players.get(room.hostId), m = room.match;
-    const o = { c: room.code, m: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, n, b: room.players.size - n, max: capOf(room), st: m ? 'playing' : room.flow ? 'flow' : 'lobby',
+    const o = { c: room.code, m: room.mode === 'zone' && room.sq > 1 ? 'zone' + room.sq : room.mode, map: room.map, n, b: room.players.size - n, nt: room.players.size, max: capOf(room), st: m ? 'playing' : room.flow ? 'flow' : 'lobby',       // nt [en-ligne]: every soldier, the bots counted as players (n, b: older pages)
       bo: room.botsOn ? 1 : 0, bz: Bots ? Bots.sizeOf(room) : 0, j: joinable(room) ? 1 : 0, h: h && !isBot(h) ? h.name : '' };
     if (room.mode === 'zone' && room.zs) o.zs = room.zs;
     if (!z50 && bigZone(room)) { o.j = 0; o.max = n; }       // [cinquante] a page without z50 (no ?z=1) sees a 50-soldier room full
@@ -104,7 +105,7 @@ module.exports = function createRoomList(api) {
     room.pub = m.pub === 1; room.pubIp = p.ip;
     room.botsOn = !!Bots && (m.bots === 1 || (room.pub && m.bots !== 0));
     if (Number.isInteger(m.bz) && m.bz >= 2 && m.bz <= MAX_PLAYERS) room.botSize = m.bz;
-    void QUICK_START_MS;       // [no-auto] quick play never starts a match by itself any more (player, 1/12): the host launches it; joiners arrive ready
+    void QUICK_START_MS;       // [en-ligne] a quick-play room starts its match at once (onQuick), and again by itself if it ever falls back to its lobby (tick below)
   }
   /** onCreate, once the creator is in its room: the bots fill it. */
   function created(room) {
@@ -133,7 +134,7 @@ module.exports = function createRoomList(api) {
   function onConfig(room) { if (Bots) Bots.fit(room); cache.at = 0; }
   /** What the room messages carry for this feature (older clients ignore it). */
   function view(room) {
-    return { pub: room.pub ? 1 : 0, bo: room.botsOn ? 1 : 0, bz: Bots ? Bots.sizeOf(room) : 0, bs: Bots ? Bots.simOf(room) : null, bm: Bots ? Object.keys(Bots.SIZE) : [], ...botFits(room) };
+    return { pub: room.pub ? 1 : 0, bo: room.botsOn ? 1 : 0, bz: Bots ? Bots.sizeOf(room) : 0, bs: Bots ? Bots.simOf(room) : null, bm: Bots ? Object.keys(Bots.SIZE) : [], ...(room.quick ? { qk: 1 } : null), ...botFits(room) };       // qk [en-ligne]: a quick-play room (no « back to the lobby »)
   }
 
   /* ---------- messages ---------- */
@@ -156,7 +157,8 @@ module.exports = function createRoomList(api) {
     cache.at = 0;
     sendRoom(room);
   }
-  /** Quick play: the best public room of that mode (most humans, a seat a bot can give up), else a new public room with bots. */
+  /** [en-ligne] Quick play, one click to a match: the best public room of that mode whose match is running and takes late joiners (most humans,
+      a seat a bot can give up), else a new public room with bots whose match starts now. A lobby, a vote or a paused match is never picked. */
   function onQuick(p, m) {
     if (p.room) return reject(p, 'already_in_room');
     const sqm = typeof m.mode === 'string' ? /^zone([234])$/.exec(m.mode) : null, sq = sqm ? +sqm[1] : 0;       // Zone Duo / Trio / Quatuor ('zone2'..'zone4', data.js): a 'zone' room with room.sq
@@ -165,18 +167,20 @@ module.exports = function createRoomList(api) {
     let pick = null, ps = -Infinity;
     for (const room of rooms.values()) {
       if (!room.pub || room.mode !== mode || (room.sq > 1 ? room.sq : 0) !== sq || !room.players.size || !joinable(room)) continue;
+      if (!room.match || room.paused || room.fx || !humans(room)) continue;       // [en-ligne] only a match being played, with someone in it
       if (room.mode === 'zone' && !m.zv) continue;
       if (bigZone(room) && m.z50 !== 1) continue;       // [cinquante] an older page never lands in a 50-soldier room
-      const n = humans(room), s = n * 10 + (room.match ? 0 : 4) + (room.players.size - n > 0 ? 2 : 0) - (room.flow ? 1 : 0);
+      const n = humans(room), s = n * 10 + (room.players.size - n > 0 ? 2 : 0);
       if (s > ps) { ps = s; pick = room; }
     }
     const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0, z50: m.z50 === 1 ? 1 : 0 };
-    if (pick) {
-      onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps });
-      if (p.room === pick && !pick.match) { p.ready = true; sendRoom(pick); }      // came to play: ready at once
-      return;
-    }
+    if (pick) { onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps }); return; }       // addToRoom sends the running match ('start', late)
     onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map: validMap(m.map) ? m.map : 'depot', name: m.name, pub: 1, bots: 1, quick: 1, ...caps, ...(Number.isInteger(m.zs) ? { zs: m.zs } : null) });
+    const room = p.room;
+    if (!room || room.match || room.hostId !== p.id) return;       // refused (rate, maintenance, server full): onCreate answered
+    room.quick = true;       // [en-ligne] its bots are already in (created): the match starts now, no lobby
+    startMatch(room);
+    cache.at = 0;
   }
 
   /* ---------- 4 Hz: late joiners' protection, quick-play start, simulator health ---------- */
@@ -189,6 +193,8 @@ module.exports = function createRoomList(api) {
         if (room.match) {
           for (const q of room.players.values()) if (q.lateSg && q.hasPos) { q.lateSg = false; if (q.status === 'alive') guardStart(room, q); }
           if (checkSim && Bots) Bots.check(room, now);
+        } else if (room.quick && !room.autoAt && !room.flow && room.state === 'lobby' && humans(room) > 0) {
+          room.autoAt = now + 3000;       // [en-ligne] a quick-play room sent back to its lobby (too few players for the vote, an older page, maintenance): it starts again by itself
         } else if (room.autoAt && now >= room.autoAt) {
           room.autoAt = 0;
           const host = room.players.get(room.hostId);

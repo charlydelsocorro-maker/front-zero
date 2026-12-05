@@ -6,7 +6,7 @@
 // Materials: the props' Lambert (vertex colours) and two copies of the pane glass with the same parameters: no shader program of its own.
 // Every mesh is instanced and built at attach (behind the loading screen, warmed with the map); fixed pools, no allocation in play.
 import * as THREE from 'three';
-import { seeded } from './map-props.js?v=rc10.7';
+import { seeded } from './map-props.js?v=rc10.8';
 
 const POOL = 240, GRAV = 9.8, VARS = 3, CRACK_MAX = 128, SPAWN_FRAME = 150, REST = 6, REST_RND = 4, FADE = 0.6, CRACK_R = 0.36, WEB_R = 0.32;
 

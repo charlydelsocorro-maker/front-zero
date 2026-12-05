@@ -5,9 +5,9 @@
 // bought with Éclats, reached in the season pass, or given by the server). Level pictures need no entry: the level is enough.
 // Season pass pictures: once the tier is reached in that season (pass.js save 'frontzero.pass'), the picture is added to avOwned for good.
 // Lobby: the room list only carries names, so the pictures of registered players come from GET /api/avatars?p=… (public, cached 5 minutes).
-import { avatarSvg, avatarEl } from './avatar-art.js?v=rc10.7';
-import * as PS from './pass-season.js?v=rc10.7';
-import './avatar-data.js?v=rc10.7';
+import { avatarSvg, avatarEl } from './avatar-art.js?v=rc10.8';
+import * as PS from './pass-season.js?v=rc10.8';
+import './avatar-data.js?v=rc10.8';
 
 const AD = globalThis.FZAvatarData;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
@@ -212,7 +212,8 @@ export function install(deps) {
     const root = menuRoot && menuRoot.querySelector('.fzm'); if (!root) return;
     for (const n of root.querySelectorAll('.fzm-player:not(.is-bot) .fzm-player-name')) {
       const row = n.closest('.fzm-player'), name = String(n.textContent || '').trim(), you = row.classList.contains('is-you');
-      const id = you && deps.signedIn && deps.signedIn() ? current(profile) : you ? AD.DEFAULT : want(name);
+      const preset = n.getAttribute('data-av');       // [en-ligne] a soldier the game added: its picture comes with its row (bot-names.js lookOf; '' = a guest's helmet), no lookup
+      const id = preset !== null ? (preset && AD.isAvatar(preset) ? preset : null) : you && deps.signedIn && deps.signedIn() ? current(profile) : you ? AD.DEFAULT : want(name);
       const show = id === null ? AD.DEFAULT : id === undefined ? null : id;
       let ic = n.previousElementSibling && n.previousElementSibling.classList.contains('fzav-lob') ? n.previousElementSibling : null;
       if (!show) { if (ic) ic.remove(); continue; }

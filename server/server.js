@@ -921,10 +921,12 @@ function tickZombie(room) {
   else if (m.phase === 'live' && now >= m.phaseEnds) endMatch(room, null, 'time');
 }
 
+/** [en-ligne] Is this name an account's pseudo? (the bots never take one: bot-names.js through net-bots.js and zone-referee.js). Memory lookup, called at runtime only. */
+function pseudoTaken(n) { try { return !!(Accounts && Accounts.store && Accounts.store.pseudoTaken(n)); } catch { return false; } }
 /* zone (battle royale): its own module at the game root. If it is missing the server still runs, without this mode. */
 let Zone = null;
 try {
-  Zone = require('../zone-referee.js')({ all, send, WEAPONS, CLASSES, T, applyDamage, killPlayer, addDrops, endMatch, strike, r2, num, isObj, canFight, sendScore, scale: SCALE });
+  Zone = require('../zone-referee.js')({ all, send, WEAPONS, CLASSES, T, applyDamage, killPlayer, addDrops, endMatch, strike, r2, num, isObj, canFight, sendScore, scale: SCALE, pseudoTaken });
   MODES.add('zone');
 } catch (e) { console.warn('zone mode unavailable:', e.message); }
 /** Zone Duo / Trio / Quatuor arrive as 'zone2'..'zone4' (data.js MODES): the room plays 'zone' with room.sq = 2..4 (squad-referee.js, loaded by zone-referee.js). */
@@ -1515,7 +1517,7 @@ const HANDLERS = {
 let Online = null;
 try {
   Online = require('../room-list.js')({ rooms, MODES, TEAM_MODES, MAX_PLAYERS, LIMITS, ORIGINS, TRUST_PROXY, WEAPONS, send, reject, strike, notify, sendRoom, sendScore, onCreate, onJoin, startMatch: room => { if (!maintStops(room)) startMatch(room); },
-    guardStart, validMap, isObj, num, onState, onShot, onHit, onBoom, onAction, resetLife, checkBombElimination, FIT_IDS, capOf, bigZone, zoneSize, ZONE_MAX, ZONE_HUMANS });
+    guardStart, validMap, isObj, num, onState, onShot, onHit, onBoom, onAction, resetLife, checkBombElimination, FIT_IDS, capOf, bigZone, zoneSize, ZONE_MAX, ZONE_HUMANS, pseudoTaken });       // pseudoTaken [en-ligne]
   Object.assign(HANDLERS, Online.handlers);
 } catch (e) { Online = null; console.warn('public rooms and online bots unavailable:', e.message); }
 /* ---------- living front (front-war.js and front-store.js at the root): sides, territories, weekly offensive, seasons. Without them: no front. ---------- */

@@ -3,13 +3,13 @@
 // outfit-shots/ picture (no live model per card), one large 3D preview: the shop's studio (pedestal, neon, tilted spotlight, cinematic shots: preview-shots.js),
 // created while the screen is open and disposed when it is left. Wearing goes through the profile like the shop (profile.wearOutfit; online the
 // server checks the id). Not owned: its price and VOIR EN BOUTIQUE, which opens the shop on it. Loaded by menu.js on the first visit of TENUES.
-import { OUTFITS } from './data.js?v=rc10.7';
-import { rarityOf, outfitRarity, notSold, pickLang, isExclusive, exclusiveLabel, EXCLUSIVE_TEXT } from './cosmetics.js?v=rc10.7';
+import { OUTFITS } from './data.js?v=rc10.8';
+import { rarityOf, outfitRarity, notSold, pickLang, isExclusive, exclusiveLabel, EXCLUSIVE_TEXT } from './cosmetics.js?v=rc10.8';
 /* [champion-s1] an exclusive reward of the living front: a lock and « Exclusif — récompense du Front vivant, saison N » until owned; never « Voir en boutique » */
 const LOCK_SVG = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
 const lockEl = () => { const s = document.createElement('span'); s.innerHTML = LOCK_SVG; return s.firstChild; };
-import * as EC from './eclats.js?v=rc10.7';       // [eclats] epic and legendary outfits are priced in Éclats
-import { fitCanvas, watchShape } from './preview-shots.js?v=rc10.7';       // [menus-0112] the preview keeps its box's shape
+import * as EC from './eclats.js?v=rc10.8';       // [eclats] epic and legendary outfits are priced in Éclats
+import { fitCanvas, watchShape } from './preview-shots.js?v=rc10.8';       // [menus-0112] the preview keeps its box's shape
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -44,6 +44,7 @@ const CSS = `
 .fzm .fzr-rar{justify-self:start;padding:1px 8px;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--r,#cfc8b0);border:1px solid var(--r,#cfc8b0)}
 .fzm .fzr-det h3{font-size:clamp(26px,2vw,34px);font-weight:800;letter-spacing:.03em;line-height:1;text-transform:uppercase;color:var(--white)}
 .fzm .fzr-det p{font-size:17px;line-height:1.25;color:var(--dim)}
+.fzm .fzr-det p.fzr-bundle{padding:6px 10px;font-size:16px;font-weight:600;color:#dcefff;border-left:3px solid #8fd0ff;background:linear-gradient(90deg,rgba(143,208,255,.14),rgba(143,208,255,0))}
 .fzm .fzr-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:4px}
 .fzm .fzr-price{font-size:24px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
 .fzm .fzr-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -209,6 +210,7 @@ export function createWardrobe(deps) {
       el('p', { text: o.colorway ? (typeof o.map === 'string' ? L('mapOf', { m: o.mapName || o.map }) : o.name) : L('base') }),
       isExclusive(o) ? el('p', { class: 'fzr-excl', 'data-fid': 'wardrobe:exclusive-label' }, s.q.owned ? null : lockEl(), el('span', { text: exclusiveLabel(o, lang()) + (s.q.owned ? '' : '. ' + pickLang(EXCLUSIVE_TEXT.locked, lang())) })) : s.q.notSold && !s.q.owned ? el('p', { text: L('passOnly') }) : null,
       s.q.test && s.q.cost > 0 && !s.q.notSold && !mine(s.q) ? el('p', { text: `${T('store.testMark')} · ${T('store.testPrice')}` }) : null,
+      Array.isArray(s.q.bundle) && s.q.bundle.length > 1 ? el('p', { class: 'fzr-bundle', 'data-fid': 'wardrobe:bundle', text: T(mine(s.q) ? 'store.bundleOwned' : 'store.bundleWhat', { n: s.q.bundle.length }) }) : null,       // [3-couleurs] a Prestige outfit: one purchase, every colourway
       el('div', { class: 'fzr-acts' }, acts)].filter(Boolean));
   }
   function wear() {
@@ -253,7 +255,7 @@ export function createWardrobe(deps) {
   }
   if (glCanvas) { glCanvas.addEventListener('webglcontextlost', () => { tok++; drop(); }); glCanvas.addEventListener('webglcontextrestored', () => { if (shown) preview(); }); }
   async function load() {
-    const [fits, shop, soldier, skins, groups] = await Promise.all([import('./outfits.js?v=rc10.7'), import('./shop-ui.js?v=rc10.7'), import('./soldier.js?v=rc10.7'), import('./weapon-skins.js?v=rc10.7'), import('./shop-groups.js?v=rc10.7').catch(e => { console.warn('[wardrobe] models unavailable', e); return null; })]);
+    const [fits, shop, soldier, skins, groups] = await Promise.all([import('./outfits.js?v=rc10.8'), import('./shop-ui.js?v=rc10.8'), import('./soldier.js?v=rc10.8'), import('./weapon-skins.js?v=rc10.8'), import('./shop-groups.js?v=rc10.8').catch(e => { console.warn('[wardrobe] models unavailable', e); return null; })]);
     M = { fits, shop, soldier, skins, groups };       // groups: [shop-groups] the shop's models (null: the rows of before)
     if (!soldier.outfitHook.attach && fits.attachOutfit) soldier.outfitHook.attach = fits.attachOutfit;
     // season-pass colourways register when the menu is idle: wait until the registry stops growing (2 s at most)

@@ -4,19 +4,19 @@
 // [no-p2w] NO PAY-TO-WIN (owner, 01/12): the shop sells cosmetics only (finishes, outfits, their sets). The weapons and equipment tabs are gone: every weapon is
 // free for everyone, equipment and accessories are earned by level (ARSENAL in the menu). The legend says so on every tab.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.7';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.7';
-import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.7';       // [armes-1p] the « Mêlée » tab: looks for the base knife
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.8';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.8';
+import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.8';       // [armes-1p] the « Mêlée » tab: looks for the base knife
 /* [champion-s1] exclusive rewards of the living front (never sold): a lock and « Exclusif — récompense du Front vivant, saison N » until owned */
 const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
 const lockEl = () => { const s = document.createElement('span'); s.style.display = 'inline-flex'; s.innerHTML = LOCK_SVG; return s.firstChild; };
-import * as EC from './eclats.js?v=rc10.7';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.7';
-import { createWeaponPreview } from './guns.js?v=rc10.7';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.7';
-import { createSoldier, outfitHook } from './soldier.js?v=rc10.7';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.7';
-import './gear-data.js?v=rc10.7';
+import * as EC from './eclats.js?v=rc10.8';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.8';
+import { createWeaponPreview } from './guns.js?v=rc10.8';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.8';
+import { createSoldier, outfitHook } from './soldier.js?v=rc10.8';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.8';
+import './gear-data.js?v=rc10.8';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -162,13 +162,39 @@ html.fzm-bar .fzs:not(.is-sub) .fzs-back{display:none!important}
 @media (min-width:821px) and (max-height:820px){.fzs-view{max-height:30vh}.fzs-wband{padding-top:8px;padding-bottom:8px}.fzs-wl h3{font-size:21px}.fzs-clock b{font-size:25px}.fzs-wl>p:not(.fzs-legend){display:none}}
 @media (max-width:820px){.fzs-wband{padding:10px 16px}.fzs-wr{justify-items:start}.fzs-clock b{font-size:24px}.fzs-wl h3{font-size:19px}.fzs-dwhat{grid-template-columns:96px minmax(0,1fr)}.fzs-btn.fzs-buy{flex-basis:100%}}
 `;
+/* [3-couleurs] a Prestige outfit sold with all its colourways: the « 3 coloris inclus » mark (its colourways' dots), the detail's block and colourway picker */
+const CSS3 = `
+.fzs-incl{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;justify-self:start;max-width:100%;margin-top:4px;padding:2px 8px 2px 4px;overflow:hidden;font-size:12.5px;font-weight:800;line-height:1.35;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis;color:#dcefff;background:linear-gradient(90deg,rgba(143,208,255,.22),rgba(214,230,245,.04));border:1px solid rgba(143,208,255,.55)}
+.fzs-incl-dots{display:inline-flex;flex:none;padding-left:1px}
+.fzs-incl-dots i{width:11px;height:11px;border-radius:50%;border:1px solid rgba(244,236,216,.75);background:linear-gradient(135deg,var(--a) 0 52%,var(--b) 52% 100%);box-shadow:0 1px 2px rgba(0,0,0,.6)}
+.fzs-incl-dots i+i{margin-left:-3px}
+.fzs-card .fzs-incl{font-size:11.5px;letter-spacing:.05em}
+.fzs-bundle{display:grid;gap:8px;margin:0;padding:10px 12px 12px;border:1px solid rgba(143,208,255,.3);border-left:3px solid #8fd0ff;background:linear-gradient(90deg,rgba(143,208,255,.1),rgba(143,208,255,.015))}
+.fzs-bundle .fzs-incl{margin-top:0;font-size:14px}
+.fzs-bundle>p{margin:0;font-size:15.5px;line-height:1.3;color:var(--sand)}
+.fzs-cwl{font-size:12.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.fzs-cways{display:flex;flex-wrap:wrap;gap:8px}
+.fzs-cw{flex:1 1 128px;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:2px 9px;min-width:0;min-height:50px;padding:6px 10px 6px 8px;text-align:left;background:var(--pan);border:1px solid var(--line);cursor:pointer;transition:border-color .12s,background .12s}
+.fzs-cw:hover{border-color:var(--line2);background:var(--pan2)}
+.fzs-cw[aria-pressed=true]{border-color:var(--amber);background:rgba(232,166,40,.13);box-shadow:inset 0 0 0 1px rgba(232,166,40,.4)}
+.fzs-cw>i{width:30px;height:30px;border-radius:50%;border:2px solid rgba(244,236,216,.55);background:conic-gradient(from 200deg,var(--a) 0 120deg,var(--b) 120deg 240deg,var(--c) 240deg 360deg);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.fzs-cw[aria-pressed=true]>i{border-color:var(--amber)}
+.fzs-cw>span{display:grid;min-width:0}
+.fzs-cw b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:700;line-height:1.12;overflow-wrap:anywhere;color:var(--white)}
+.fzs-cw small{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.fzs-cw small.own{color:var(--green)}
+.fzs-dwhat .fzs-incl{margin-top:6px}
+.fzs-dlg{z-index:7}
+@media (pointer:coarse){.fzs-cw{min-height:52px}}
+@media (max-width:820px){.fzs-cw{flex:1 1 0;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;padding:7px 4px 6px;text-align:center}.fzs-cw>span{justify-items:center}.fzs-cw>i{width:26px;height:26px}.fzs-cw b{font-size:13.5px}.fzs-card .fzs-incl{font-size:10.5px;letter-spacing:.03em;gap:4px;padding-right:5px}}
+`;
 let cssDone = false;
 /* [menus-0112] Every rule is kept to the shop's own root, with no added weight (:where): settings.js uses the same .fzs-* names (tabs, body, head...)
    and the two sheets bent each other (the shop opened after the settings had its tabs in a column; the settings opened after the shop covered the top bar). */
 const splitSel = s => { const out = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d--; if (ch === ',' && !d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
 const scopeOne = (x, rootTail, under) => { const m = /^(html\S*)\s+(.+)$/.exec(x); if (m) return m[1] + ' ' + scopeOne(m[2], rootTail, under); return /^\.fzs(?![\w-])/.test(x) ? '.fzs' + rootTail + x.slice(4) : under + ' ' + x; };       // html.x .fzs-y: the page state first, then the shop
 export const scopeCss = (css, rootTail, under) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[{}])(\s*)([^{}@]+)\{/g, (m, b, ws, sel) => b + ws + splitSel(sel).map(x => { x = x.trim(); if (!x || /^(from|to|[\d.]+%)$/.test(x)) return x; return scopeOne(x, rootTail, under); }).join(',') + '{');
-const injectCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.id = 'fzs-shop-style'; s.textContent = scopeCss(CSS + CSS2, ':where([data-fid="shop:screen"])', ':where(.fzs[data-fid="shop:screen"])'); document.head.append(s); };
+const injectCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.id = 'fzs-shop-style'; s.textContent = scopeCss(CSS + CSS2 + CSS3, ':where([data-fid="shop:screen"])', ':where(.fzs[data-fid="shop:screen"])'); document.head.append(s); };
 function el(tag, props, ...kids) {
   const n = document.createElement(tag);
   if (props) for (const k of Object.keys(props)) { const v = props[k]; if (v === null || v === undefined || v === false) continue; if (k === 'text') n.textContent = v; else if (k === 'style') n.style.cssText = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); }
@@ -347,7 +373,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.7'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.8'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -388,14 +414,20 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js?v=rc10.7'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc10.8'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
   let gvMod = null, gv = null;       // [shop-groups] TENUES and REVÊTEMENTS: one card per model, its page with every variant (shop-groups-ui.js); without it, the flat list
-  try { gvMod = await import('./shop-groups-ui.js?v=rc10.7'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
+  try { gvMod = await import('./shop-groups-ui.js?v=rc10.8'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
   const gvSafe = (fn, fb) => { try { return fn(); } catch (e) { console.warn('[shop] models', e); return fb; } };
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;
   const outLabel = o => (o.colorway ? (T('outfit.' + o.id) !== 'outfit.' + o.id ? T('outfit.' + o.id) : `${o.name} ${o.colorway}`) : outfitName(o));       // a colourway with its own i18n label uses it
+  /* [3-couleurs] a Prestige outfit is sold with all its colourways (profile.quote(...).bundle: their ids): « 3 coloris inclus » on its cards, in its
+     detail (with a colourway picker that previews each one) and in the confirmation; one purchase gives them all. */
+  const cwColors = o => { const p = (o && o.palette) || {}; return [p.cloth ?? 0x4c5238, p.plate ?? p.cloth2 ?? 0x2a2e22, p.accent ?? p.plate2 ?? p.plate ?? 0x7c7a5c, p.glow ?? p.accent ?? 0x7c7a5c]; };
+  const bundleText = n => { const s = T('store.bundle', { n }); return s === 'store.bundle' ? `${n} ×` : s; };
+  const bundleTag = (ids, fid) => el('span', { class: 'fzs-incl', 'data-fid': fid || 'shop:bundle-tag', title: bundleText(ids.length) },
+    el('span', { class: 'fzs-incl-dots', 'aria-hidden': 'true' }, ids.slice(0, 4).map(id => { const c = cwColors(outfitById(id)); return el('i', { style: `--a:${hex(c[1])};--b:${hex(c[2])}` }); })), bundleText(ids.length));
   const gearIds = GX ? SLOT_ORDER.flatMap(s => GX.listFor(s)) : [];
   // weekly rotation: everything sold for credits, the same for everyone; "new" = not in last week's selection
   const pool = weeklyPool(allOutfits());
@@ -498,7 +530,7 @@ export async function openShop(deps) {
   const mine = q => (q.mine === undefined ? q.owned && !q.test : !!q.mine);
   const buyable = q => !mine(q) && !q.notSold && q.known !== false && q.levelOk && q.missing === 0;
   const inCat = () => { const all = tabIds().map(id => itemOf(st.tab, id)).filter(Boolean), f = filters().find(x => x[0] === st.filter); return f ? all.filter(it => f[2](it)) : all; };
-  const visible = () => inCat().filter(it => st.status === 'owned' ? mine(it.q) : st.status === 'buy' ? buyable(it.q) : true).filter(it => !gv || gvSafe(() => gv.match(it), true));       // [shop-groups] the search
+  const visible = () => inCat().filter(it => !frontHidden(it)).filter(it => st.status === 'owned' ? mine(it.q) : st.status === 'buy' ? buyable(it.q) : true).filter(it => !gv || gvSafe(() => gv.match(it), true));       // [shop-groups] the search
   /** Why the list is empty, and the way out (Tout afficher). */
   function emptyWhy() {
     const items = inCat();
@@ -518,9 +550,15 @@ export async function openShop(deps) {
   const swatchJobs = [];
   let swatchRun = false;
   const pumpSwatches = () => { if (swatchRun) return; swatchRun = true; const step = () => { if (closed || !swatchJobs.length) { swatchRun = false; return; } const j = swatchJobs.shift(); if (j.c.isConnected) { try { drawSwatch(j.c, j.id); } catch { /* the card keeps its colour */ } } setTimeout(step, 0); }; setTimeout(step, 0); };
+  /* [boutique-doublons] the living front registers its camp camos for seasons 1 to 6 (front-ui.js), all alike: the shop showed 12 « Passe · palier — » look-alikes.
+     Now: the current season's two only (plus any the player owns), in their own section, read « Front vivant · saison N ». */
+  const frontItem = q => !!q && q.kind === 'finish' && !q.exclusive && (finishById(q.id) || {}).source === 'front';
+  const frontSeason = q => { const s = String((finishById(q.id) || {}).season || ''); return /^s\d+$/.test(s) ? +s.slice(1) : 1; };
+  const frontNow = () => { try { const s = globalThis.FZFront && globalThis.FZFront.state && globalThis.FZFront.state.season; return s && Number.isInteger(s.n) && s.n > 0 ? s.n : 1; } catch { return 1; } };
+  const frontHidden = it => frontItem(it.q) && !mine(it.q) && frontSeason(it.q) !== frontNow();
   const plusItem = q => !!q && q.kind === 'finish' && (finishById(q.id) || {}).source === 'plus';       // [front-plus] a FRONT+ monthly camo (plus-camo.js): « FRONT+ », never « Passe · palier — »
   const PLUS_ONLY = ['Offert aux abonnés FRONT+ : le camouflage de chaque mois payé, gardé pour toujours.', 'Given to FRONT+ subscribers: the camo of each month paid, kept forever.', 'Para los suscriptores FRONT+: el camuflaje de cada mes pagado, para siempre.', 'Für FRONT+-Abonnenten: die Tarnung jedes bezahlten Monats, für immer.', 'Oferecido aos subscritores FRONT+: a camuflagem de cada mês pago, para sempre.', 'Per gli abbonati FRONT+: la mimetica di ogni mese pagato, per sempre.'];
-  const priceText = q => (q.exclusive ? pickLang(EXCLUSIVE_TEXT.mark, lang()) : q.notSold && plusItem(q) ? 'FRONT+' : q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
+  const priceText = q => (q.exclusive ? pickLang(EXCLUSIVE_TEXT.mark, lang()) : q.notSold && plusItem(q) ? 'FRONT+' : q.notSold && frontItem(q) ? T('store.frontItem', { n: frontSeason(q) }) : q.notSold ? T('store.passItem', { n: q.passTier ?? '—' }) : q.cost === 0 ? T('store.free') : EC.amountText(q.cur, q.cost, lang()));
   const priceNode = q => (q.notSold || q.cost === 0 ? priceText(q) : EC.amountEl(q.cur, q.cost, lang()));       // [eclats] Éclats: number + shard icon, credits: number + ₡
   const premium = q => q.cur === 'eclats' && !q.notSold;
   const limitedText = () => { const ms = Math.max(0, week.end - Date.now()), h = Math.floor(ms / 36e5); return h >= 24 ? EC.tx('limited', lang(), { d: Math.floor(h / 24) }) : EC.tx('limitedH', lang(), { h: Math.max(1, h) }); };       // « Part dans 3 j »
@@ -547,17 +585,19 @@ export async function openShop(deps) {
     return box;
   }
   function card(it) {
-    const q = it.q, on = isOn(it), key = st.tab === 'weekly' ? it.key : it.id, selectedNow = st.sel[st.tab] === key, r = it.rarity ? rarityOf(it.rarity).color : null, feat = st.tab === 'weekly' && key === week.featured;
+    const q = it.q, on = isOn(it), key = st.tab === 'weekly' ? it.key : it.id, r = it.rarity ? rarityOf(it.rarity).color : null, feat = st.tab === 'weekly' && key === week.featured;
+    const selectedNow = st.sel[st.tab] === key || (st.tab === 'weekly' && it.kind === 'outfit' && !!q.bundle && q.bundle.some(x => st.sel.weekly === 'outfit:' + x));       // [3-couleurs] the week's Prestige card stays picked while another of its colourways is previewed
     const stateEl = on ? el('span', { class: 'fzs-state on', text: T('store.equipped') }) : mine(q) ? el('span', { class: 'fzs-state own', text: T('store.owned') }) : !q.levelOk ? el('span', { class: 'fzs-state lock', text: T('store.lvlShort', { n: q.level }) }) : q.level > 1 ? el('span', { class: 'fzs-state', text: T('store.lvlShort', { n: q.level }) }) : null;
     const pic = picture(it); if (st.tab === 'weekly' && fresh.has(key)) pic.append(el('span', { class: 'fzs-new', text: T('store.new') }));
     if (st.tab === 'weekly' && premium(q) && !mine(q)) pic.append(el('span', { class: 'fzs-lim', 'data-fid': 'shop:limited', text: limitedText() }));       // [eclats] limited time: the countdown of the week
     if (q.exclusive && !mine(q)) pic.append(el('span', { class: 'fzs-exclmark', 'data-fid': 'shop:exclusive' }, lockEl(), pickLang(EXCLUSIVE_TEXT.mark, lang())));       // [champion-s1] locked until owned
-    else if (q.notSold && !q.exclusive) pic.append(el('span', { class: 'fzs-passmark', text: plusItem(q) ? 'FRONT+' : T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
+    else if (q.notSold && !q.exclusive) pic.append(el('span', { class: 'fzs-passmark', text: plusItem(q) ? 'FRONT+' : frontItem(q) ? 'FRONT' : T('store.passMark') }));       // [menus-0112] a pass item reads apart at a glance
     else if (mine(q)) pic.append(el('span', { class: 'fzs-ownmark', 'aria-hidden': 'true', text: '✓' }));
     const sub = st.tab === 'weekly' ? `${kindName(it)} · ${it.sub}` : it.sub;       // [menus-0112] the week mixes kinds: say what each one is
     return el('button', { type: 'button', class: `fzs-card${feat ? ' feat' : ''}${q.exclusive ? ' is-excl' + (mine(q) ? '' : ' is-locked') : q.notSold ? ' is-pass' : premium(q) ? ' is-ec' : ''}`, style: r ? `--r:${r}` : null, 'aria-pressed': selectedNow ? 'true' : 'false', 'data-fid': `shop:item:${it.kind}:${it.id}`, onclick: () => pick(key) },
       feat ? el('span', { class: 'fzs-flag', text: T('store.featured') }) : null, q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('span', { class: 'fzs-mark', text: T('store.testMark') }) : null, pic,
       el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: it.name }), el('span', { class: 'fzs-sub', text: sub }),
+        it.kind === 'outfit' && q.bundle ? bundleTag(q.bundle) : null,       // [3-couleurs]
         el('span', { class: 'fzs-row' }, el('span', { class: `fzs-price${q.exclusive ? ' fzs-excl' : q.notSold ? ' fzs-pass' : !mine(q) && q.missing > 0 ? ' is-short' : ''}` }, q.notSold ? priceText(q) : mine(q) ? '' : priceNode(q)), stateEl)));
   }
   /* [menus-0112] what an item is, its currency in words, the week's end as a date */
@@ -611,8 +651,9 @@ export async function openShop(deps) {
       body = [feat.length ? section(T('store.featured'), feat, 'shop:sec:featured', 'is-feat') : null,
         ...['outfit', 'finish', 'set'].map(k => { const l = rest.filter(it => it.kind === k); return l.length ? section(T('store.tab.' + (k === 'finish' ? 'finishes' : k + 's')), l, 'shop:sec:' + k) : null; })].filter(Boolean);
     } else {
-      const sale = items.filter(it => !it.q.notSold), pass = items.filter(it => it.q.notSold && !it.q.exclusive), excl = items.filter(it => it.q.exclusive);       // [champion-s1] exclusives: their own section, last
-      body = pass.length || excl.length ? [sale.length ? saleOf(T('store.secSale'), sale) : null, pass.length ? section(T('store.secPass'), pass, 'shop:sec:pass', 'is-pass') : null, excl.length ? section(pickLang(EXCLUSIVE_TEXT.group, lang()), excl, 'shop:sec:exclusive', 'is-excl') : null].filter(Boolean) : [saleOf(null, items)];
+      const sale = items.filter(it => !it.q.notSold), pass = items.filter(it => it.q.notSold && !it.q.exclusive && !frontItem(it.q)), excl = items.filter(it => it.q.exclusive);       // [champion-s1] exclusives: their own section, last
+      const front = items.filter(it => it.q.notSold && frontItem(it.q));       // [boutique-doublons] the front's camp camos: their own section, after the pass
+      body = pass.length || excl.length || front.length ? [sale.length ? saleOf(T('store.secSale'), sale) : null, pass.length ? section(T('store.secPass'), pass, 'shop:sec:pass', 'is-pass') : null, front.length ? section(T('store.secFront'), front, 'shop:sec:front', 'is-pass') : null, excl.length ? section(pickLang(EXCLUSIVE_TEXT.group, lang()), excl, 'shop:sec:exclusive', 'is-excl') : null].filter(Boolean) : [saleOf(null, items)];
     }
     resultsEl.replaceChildren(...body);
     if (countEl) countEl.textContent = !items.length ? '' : grouped ? gvSafe(() => gv.countText(items), '') : items.length === 1 ? T('store.count1') : T('store.count', { n: items.length });
@@ -637,6 +678,8 @@ export async function openShop(deps) {
       out.push(el('p', { class: 'fzs-desc fzs-excl', 'data-fid': 'shop:exclusive-only' }, lockEl(), el('span', { text: `${exclusiveLabel(it.f || it.o, lang())}. ${pickLang(EXCLUSIVE_TEXT.locked, lang())}` })));
     } else if (q.notSold && plusItem(q)) {       // [front-plus] a FRONT+ camo: where it comes from (no pass button)
       out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:plusonly', text: pickLang(PLUS_ONLY, lang()) }));
+    } else if (q.notSold && frontItem(q)) {       // [boutique-doublons] a living-front camo: where it comes from (no pass button)
+      out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:frontonly', text: T('store.frontOnly', { n: frontSeason(q) }) }));
     } else if (q.notSold) {       // [menus-0112] a pass item: where it comes from, and the way to the pass
       out.push(el('p', { class: 'fzs-desc fzs-pass', 'data-fid': 'shop:passonly', text: T('store.passOnly') }));
       const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass')));
@@ -644,8 +687,30 @@ export async function openShop(deps) {
     else if (!q.levelOk) out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, T('store.levelReq', { n: q.level })));
     else if (q.missing > 0) { out.push(el('button', { type: 'button', class: 'fzs-btn', disabled: true, 'data-fid': 'shop:buy' }, q.cur === 'eclats' ? EC.tx('missingShort', lang(), { n: num(q.missing) }) : T('store.missing', { n: num(q.missing) }))); if (q.cur === 'eclats') out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-getec', 'data-fid': 'shop:get-eclats', onclick: getEclats }, EC.tx('get', lang()))); }       // [eclats] not enough: the way to the packs
     else out.push(el('button', { type: 'button', class: 'fzs-btn pri fzs-buy', 'data-fid': 'shop:buy', onclick: () => askBuy(it) }, el('span', { text: T('store.buy') }), el('span', { class: 'fzs-buyp' }, ' · ', priceNode(q))));       // [menus-0112] the price on the button: ACHETER · 3 000 ₡
-    if (owned && q.notSold && !q.exclusive && !mine(q) && !plusItem(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
+    if (owned && q.notSold && !q.exclusive && !mine(q) && !plusItem(q) && !frontItem(q)) { const sp = seePass(); if (sp) out.push(el('button', { type: 'button', class: 'fzs-btn fzs-seepass', 'data-fid': 'shop:see-pass', onclick: () => { sfx('ui'); sp(); } }, T('store.seePass'))); }       // test mode: a pass item equips, and still shows where it really comes from
     return out;
+  }
+  /** [3-couleurs] The detail's block of a Prestige outfit: « 3 coloris inclus », what one purchase gives (or that they are all yours), and one button
+      per colourway that shows it in the 3D preview before buying (it becomes the selected item: once owned, PORTER wears that colourway). */
+  function bundleBlock(it) {
+    const q = it.q, ids = q.bundle, own = mine(q);
+    const cw = id => {
+      const o = outfitById(id); if (!o) return null;
+      const c = cwColors(o), on = id === it.id, qo = profile.quote('outfit', id), has = mine(qo), worn = has && profile.outfitWorn(id);
+      return el('button', { type: 'button', class: 'fzs-cw', 'aria-pressed': on ? 'true' : 'false', 'data-fid': 'shop:cw:' + id, title: outLabel(o), 'aria-label': `${outLabel(o)}${has ? ' · ' + T('store.owned') : ''}`, onclick: () => pickColorway(id) },
+        el('i', { 'aria-hidden': 'true', style: `--a:${hex(c[1])};--b:${hex(c[2])};--c:${hex(c[0])}` }),
+        el('span', null, el('b', { text: o.colorway || outLabel(o) }), el('small', { class: has ? 'own' : '', text: worn ? T('store.equipped') : has ? '✓ ' + T('store.owned') : on ? T('store.preview') : ' ' })));
+    };
+    return el('div', { class: 'fzs-bundle', 'data-fid': 'shop:bundle' }, bundleTag(ids, 'shop:bundle-mark'),
+      el('p', { 'data-fid': 'shop:bundle-what', text: T(own ? 'store.bundleOwned' : 'store.bundleWhat', { n: ids.length }) }),
+      el('small', { class: 'fzs-cwl', id: 'fzs-cwl', text: T('store.bundlePick') }),
+      el('div', { class: 'fzs-cways', role: 'group', 'aria-labelledby': 'fzs-cwl', 'data-fid': 'shop:colorways' }, ids.map(cw)));
+  }
+  function pickColorway(id) {
+    const key = st.tab === 'weekly' ? 'outfit:' + id : id;
+    if (st.sel[st.tab] === key) return;
+    st.sel[st.tab] = key; sfx('ui'); drawList(); drawDetail(); syncPreview();
+    detailEl.querySelector(`[data-fid="shop:cw:${CSS_ESC(id)}"]`)?.focus({ preventScroll: true });
   }
   /** [menus-0112] « Voir le passe »: the menu's pass tab (deps.openPass), or back to the pass this shop was opened from. */
   const seePass = () => (typeof deps.openPass === 'function' ? deps.openPass : document.querySelector('[data-fid="pass:screen"]') ? close : null);
@@ -660,6 +725,7 @@ export async function openShop(deps) {
         q.notSold ? el('span', { class: q.exclusive ? 'fzs-excl' : 'fzs-pass', text: priceText(q) }) : mine(q) ? el('span', { class: 'fzs-mine', text: '✓ ' + T('store.youOwn') }) : priceNode(q),
         !q.notSold && !mine(q) && q.cost > 0 ? el('small', { class: 'fzs-curw', text: curWord(q) }) : null,
         q.test && q.cost > 0 && !q.notSold && !mine(q) ? el('small', { text: T('store.testPrice') }) : null)));
+    if (it.kind === 'outfit' && q.bundle) kids.push(bundleBlock(it));       // [3-couleurs] « 3 coloris inclus » and the colourway picker
     kids.push(el('p', { class: 'fzs-what', 'data-fid': 'shop:what', text: q.exclusive ? exclusiveLabel(it.f || it.o, lang()) : q.notSold && Number.isInteger(q.passTier) ? `${T('store.what.' + it.kind)} ${T('store.passWhere', { n: q.passTier })}` : T('store.what.' + it.kind) }));
     if (st.tab === 'weekly') kids.push(el('p', { class: 'fzs-inweek', 'data-fid': 'shop:inweek' }, el('i', { 'aria-hidden': 'true' }), T('store.inWeek', { date: weekDate() })));
     if (gv) { const vl = gvSafe(() => gv.variantsLink(it), null); if (vl) kids.push(vl); }       // [shop-groups] « Voir les 4 variantes » of its model
@@ -723,7 +789,7 @@ export async function openShop(deps) {
       if (paying) return; paying = true; yes.disabled = true;
       let r; try { r = await profile.purchase({ kind: it.kind, id: it.id, set: it.set, token }); } catch (e) { console.warn('[shop] purchase', e); r = { ok: false, reason: 'error' }; }
       if (closed) return; closeDlg();
-      if (r.ok) { sfx('buy'); toast(T('store.bought', { item: it.name })); }
+      if (r.ok) { sfx('buy'); toast(q.bundle && it.o ? T('store.boughtBundle', { item: it.o.name, n: q.bundle.length }) : T('store.bought', { item: it.name })); }       // [3-couleurs] « DRAGON acheté : les 3 coloris sont à toi »
       else if (r.reason === 'credits') toast(T('store.missing', { n: num(r.missing) }), true);
       else if (r.reason === 'eclats') toast(EC.tx('missing', lang(), { n: num(r.missing) }), true);
       else if (r.reason === 'level') toast(T('store.levelReq', { n: r.level }), true);
@@ -740,7 +806,9 @@ export async function openShop(deps) {
     const bal = q.cur === 'eclats' ? EC.balanceOf(profile) : profile.data.cr, r = it.rarity ? rarityOf(it.rarity) : null, cw = curWord(q);
     const node = el('div', { class: 'fzs-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': T('store.confirmTitle'), 'data-fid': 'shop:dialog', onclick: e => { if (e.target === node) closeDlg(); } },
       el('div', { class: 'fzs-dbox' }, el('h3', { text: T('store.confirmTitle') }),
-        el('div', { class: 'fzs-dwhat' }, picture(it), el('div', null, el('b', { text: it.name }), el('span', { class: 'fzs-kind' }, el('b', { text: kindName(it) }), r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : null))),
+        el('div', { class: 'fzs-dwhat' }, picture(it), el('div', null, el('b', { text: q.bundle && it.o ? it.o.name : it.name }), el('span', { class: 'fzs-kind' }, el('b', { text: kindName(it) }), r ? el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }) : null),
+          q.bundle ? bundleTag(q.bundle, 'shop:confirm-bundle') : null)),       // [3-couleurs] the outfit, with all its colourways
+        q.bundle ? el('p', { class: 'fzs-dnote', 'data-fid': 'shop:confirm-bundle-list', text: `${T('store.bundleWhat', { n: q.bundle.length })} (${q.bundle.map(x => { const o = outfitById(x); return o ? o.colorway || outLabel(o) : x; }).join(' · ')})` }) : null,
         el('div', { class: 'fzs-sum' }, el('span', null, T('store.cost'), ' · ', el('small', { class: 'fzs-curw', text: cw })), el('b', { class: 'tot', text: EC.amountText(q.cur, q.cost, lang()) }),
           el('span', { text: T('store.yourBal') }), el('b', { text: EC.amountText(q.cur, bal, lang()) }),
           el('span', { text: T('store.after') }), el('b', { text: EC.amountText(q.cur, bal - q.cost, lang()) })),
@@ -781,7 +849,7 @@ export async function openShop(deps) {
     quote: (kind, id) => profile.quote(kind, id), mine, isOn, itemOf, card, picture, priceNode, pick, focus: focusOn, sets: () => sets, week: () => week, fresh: () => fresh,
     hasPicture: (kind, x) => (kind === 'outfit' ? outfitShots.has(x.id) : !(x.source && !x.picture)), weapons: () => weaponList().map(w => ({ id: w.id, name: w.name })), weaponPic: shotUrl,
     target: () => st.target, primary: () => profile.data.primary, secondary: () => profile.data.secondary, setTarget: id => { st.target = id; drawList(); drawDetail(); syncPreview(); },
-    drawList, drawDetail, syncPreview, redrawResults: fillResults }), null);
+    drawList, drawDetail, syncPreview, redrawResults: fillResults, bundleTag }), null);       // [3-couleurs] bundleTag: « 3 coloris inclus » on a Prestige model's card and page
   if (deps.focus && KIND[deps.focus.tab] && itemOf(deps.focus.tab, deps.focus.id) && (deps.focus.tab !== 'weekly' || week.keys.includes(deps.focus.id))) { st.tab = deps.focus.tab; st.sel[deps.focus.tab] = deps.focus.id; if (gv) gvSafe(() => gv.reveal(st.tab, deps.focus.id)); }
   document.body.append(root); draw();
   { const b = root.querySelector('[data-fid="shop:close"]'); if (b && b.offsetParent !== null) b.focus({ preventScroll: true }); else root.querySelector('.fzs-tab[aria-selected=true]')?.focus({ preventScroll: true }); }       // [menus-0112] RETOUR is hidden under the menu's bar: the open tab gets the focus

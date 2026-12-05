@@ -33,6 +33,11 @@
    'pass:<season>' once per Checkout Session (a bought entry with item, ec 0). Its refund or chargeback takes the commission back (with it the
    officer-track items, which need it) and the Éclats its officer track paid (balance, then debt); a dispute won gives both back. A commission paid
    for while already owned is logged (k: 'pay', already: true) for the owner to refund by hand; its refund then takes nothing.
+   [3-couleurs] A PRESTIGE outfit is one item with all its colourways (owner, 5/12/2026; cosmetics.js bundleIds over wallet-outfits.js): buying any of
+   its colourways grants them all at the outfit's one price, and a purchase while any of them is owned is refused « owned » (nothing charged). The
+   accounts that owned one colourway before get the others free at their next wallet touch (ensure -> fillBundles, idempotent): ledger k 'gift', d 0,
+   i 'bundle:<set>'; wallet-log.jsonl k 'bundle'. An import never counts a colourway of an outfit already owned in the cap; an admin who takes one
+   colourway takes the outfit (all its colourways). Epic and legendary outfits: one colourway per purchase, as before.
    Record (rec.wallet, v: 2): { v, ec, bought: [{ sid, pack, ec, cents, test, at, pi?, cgv?, cons?, rev?, item?, had? }], own: [ids], led: [{ at, k, d, b, r?, i? }]
    (last 120), rq: [{ q, at, r }] (last 48), earn: { key: at }, cons: [{ sid, at, cgv, pack }] (last 20), debt, mig, plus? }.
    Log: <data dir>/wallet-log.jsonl, append only, one line per change: { t, at, acc, k, ... } (never in pay-log.jsonl: stats-server.js counts that
@@ -73,13 +78,18 @@ function createWallet(api) {
       const p = COS.outfitPrice(o); if (COS.currencyOf(p) === 'eclats') item.set(o.id, { k: 'outfit', price: COS.eclatsOf(p), base: DATA.OUTFITS.includes(o) });
     }
     const sets = new Map(COS.buildSets(DATA.OUTFITS, raw).map(s => [s.id, s]));
+    /* [3-couleurs] a Prestige colourway -> every colourway of its outfit (sold together, cosmetics.js bundleIds). Empty with an older cosmetics.js. */
+    const bundle = new Map();
+    if (typeof COS.bundleIds === 'function') for (const o of raw) { const ids = item.has(o.id) ? (COS.bundleIds(o, raw) || []).filter(x => item.has(x)) : []; if (ids.length > 1) bundle.set(o.id, ids); }
     for (const s of PS.SEASONS) {
       const ec = PS.eclatsOf(s.premium && s.premium.price);
       if (ec > 0) { item.set('pass:' + s.id, { k: 'pass', price: ec, season: s.id }); kind.set('pass:' + s.id, 'pass'); }
       for (const r of (PS.REWARDS[s.id] || {}).premium || []) if ((r.kind === 'fin' || r.kind === 'fit') && r.id) { passReq.set(r.id, 'pass:' + s.id); if (!kind.has(r.id)) kind.set(r.id, r.kind === 'fin' ? 'finish' : 'outfit'); }
     }
-    return { COS, MEL, DATA, PS, ECO, OF, raw, outfitOf, item, kind, sets, passReq, TEST: DATA.TEST_UNLOCK_ALL === true, gen: RAW.gen || null };
+    return { COS, MEL, DATA, PS, ECO, OF, raw, outfitOf, item, kind, sets, passReq, bundle, TEST: DATA.TEST_UNLOCK_ALL === true, gen: RAW.gen || null };
   }
+  /** [3-couleurs] The colourways sold with this id (itself included), or null (not a Prestige colourway). */
+  const sibsOf = id => (C && C.bundle && typeof id === 'string' ? C.bundle.get(id) || null : null);
   /** The wallet entry an id needs to be owned: itself (sold for Éclats), the commission (officer-track item), or null (not premium). */
   const need = id => (!C || typeof id !== 'string' ? null : C.item.has(id) ? id : C.passReq.get(id) || (PX && PX.isCamo(id) ? id : null));       // [front-plus] a FRONT+ monthly camo: owned only once granted
   /* [front-plus] plus-server.js (the FRONT+ subscription) plugs in here: its view of w.plus, the daily claim, its camo ids. null: the old behaviour. */
@@ -112,15 +122,32 @@ function createWallet(api) {
     const got = [];
     for (const id of [...new Set(ids)]) {
       const it = C.item.get(id); if (!it || w.own.includes(id)) continue;
+      const sib = sibsOf(id); if (sib && sib.some(x => w.own.includes(x))) continue;       // [3-couleurs] its Prestige outfit is owned already: this colourway comes with it (fillBundles), never counted in the cap
       if (m.cap !== null && m.val + m.ec + it.price > m.cap) { if (!m.dropped.includes(id) && m.dropped.length < 200) m.dropped.push(id); continue; }
       w.own.push(id); m.val += it.price; got.push(id); if (m.items.length < 300) m.items.push(id);
     }
     return got;
   }
+  /** [3-couleurs] Every Prestige outfit this wallet owns in part gets its other colourways, free, once: the ledger (k 'gift', d 0, i 'bundle:<set>')
+      and wallet-log.jsonl (k 'bundle') say so. Idempotent: a complete outfit gives nothing. Run at every wallet touch (ensure), after an import or an
+      admin change, so the accounts that bought one colourway before 5/12/2026 get the others the first time they come back. -> the ids given */
+  function fillBundles(w, rec, why) {
+    if (!C || !C.bundle || !C.bundle.size || !Array.isArray(w.own)) return [];
+    const own = new Set(w.own), given = [], seen = new Set();
+    for (const id of w.own.slice()) {
+      const ids = C.bundle.get(id); if (!ids || seen.has(ids[0])) continue; seen.add(ids[0]);
+      const miss = ids.filter(x => !own.has(x)); if (!miss.length) continue;
+      for (const x of miss) { w.own.push(x); own.add(x); given.push(x); }
+      const o = C.raw.find(x => x.id === id);
+      led(w, 'gift', 0, { r: '3-couleurs', i: 'bundle:' + String(o && o.setId || id).slice(0, 40) });
+    }
+    if (given.length && rec) log({ acc: rec.id, k: 'bundle', why: why || null, given, ec: 0, b: w.ec });       // rec null: the caller logs it (a new account's id is not known yet)
+    return given;
+  }
   /** Brings an account to the server wallet (once). opts.rep: the device report of the PUT that triggered it (fresher than the stored one). -> changed */
   function ensure(rec, opts) {
     if (!C) return false;
-    const w = norm(rec); if (w.v === 2) return false;
+    const w = norm(rec); if (w.v === 2) return fillBundles(w, rec, 'touch').length > 0;       // [3-couleurs] an account that owned one Prestige colourway gets the others
     const t = now(), p = isObj(rec.profile) ? rec.profile : {}, rep = isObj(opts && opts.rep) ? opts.rep : isObj(p.rep) ? p.rep : null;
     const S = w.ec, admin = !!isAdmin(rec.id);
     w.v = 2; w.own = []; w.led = []; w.rq = []; w.cons = []; w.earn = {}; w.debt = 0;
@@ -129,6 +156,7 @@ function createWallet(api) {
     importItems(w, m, cand);
     const bal = m.cap === null ? int(m.claim) : Math.min(int(m.claim), Math.max(0, m.cap - m.val)); w.ec = bal; m.ec = bal;
     w.mig = m; led(w, 'mig', bal, { r: 'S' + S });
+    fillBundles(w, rec, 'mig');       // [3-couleurs] a Prestige colourway kept: its other colourways with it, free
     if (isObj(rec.profile)) rec.profile = strip(w, rec.profile);       // the stored profile agrees with the wallet at once (GET /api/me)
     log({ at: t, acc: rec.id, k: 'mig', kind: 'old', S, cap: m.cap, claim: m.claim, ec: bal, items: m.items, val: m.val, dropped: m.dropped, admin });
     if (m.dropped.length || (m.claim !== null && bal < m.claim)) console.warn(`[wallet] migration capped for ${rec.id}: ${m.dropped.length} item(s) and ${int(m.claim) - bal} Éclats over ${m.cap} (wallet-log.jsonl)`);
@@ -140,7 +168,8 @@ function createWallet(api) {
     const t = now(), w = { v: 2, ec: 0, bought: [], own: [], led: [], rq: [], cons: [], earn: {}, debt: 0 };
     const m = { at: t, kind: 'guest', cap: CAP.GUEST, S: 0, claim: null, pp: false, val: 0, ec: 0, items: [], dropped: [], imp: 0 };
     importItems(w, m, profIds(profile)); w.mig = m; led(w, 'mig', 0, { r: 'guest' });
-    return { wallet: w, profile: profile ? strip(w, profile) : profile, log: accId => log({ at: t, acc: accId || id, k: 'mig', kind: 'guest', cap: m.cap, items: m.items, val: m.val, dropped: m.dropped }) };
+    const gift = fillBundles(w, null, 'guest');       // [3-couleurs] logged with the account id below
+    return { wallet: w, profile: profile ? strip(w, profile) : profile, log: accId => { log({ at: t, acc: accId || id, k: 'mig', kind: 'guest', cap: m.cap, items: m.items, val: m.val, dropped: m.dropped }); if (gift.length) log({ at: t, acc: accId || id, k: 'bundle', why: 'guest', given: gift, ec: 0, b: 0 }); } };
   }
   /** The profile without the premium ids this wallet does not own. Worn items too, unless TEST_UNLOCK_ALL (then wearing is free for testing). */
   function strip(w, p) {
@@ -207,6 +236,8 @@ function createWallet(api) {
     if (kind === 'pass') { const s = C.PS.seasonById(id); if (!s || C.PS.seasonPhase(s, now()) !== 'live') return { err: 'season' }; }
     const key = kind === 'pass' ? 'pass:' + id : id;
     if (own.has(key)) return { err: 'owned' };
+    const sib = kind === 'outfit' ? sibsOf(key) : null;       // [3-couleurs] a Prestige colourway: the outfit with ALL its colourways, at its one price; never twice
+    if (sib) return sib.some(x => own.has(x)) ? { err: 'owned' } : { price: it.price, grant: sib.slice() };
     return { price: it.price, grant: [key] };
   }
   /** POST /api/pay/buy { kind, id, cost, rq } */
@@ -282,6 +313,7 @@ function createWallet(api) {
       if (extra) { add(w, extra); m.ec += extra; }
       m.imp = (m.imp | 0) + 1;
       if (got.length || extra) led(w, 'imp', extra, { r: b.rq, i: got.length ? got.length + ' item(s)' : undefined });
+      fillBundles(w, rec, 'import');       // [3-couleurs] an imported Prestige colourway brings its others, free (before « dropped » is read)
       const dropped = (b.items || []).filter(x => typeof x === 'string' && isPremium(x) && C.item.has(x) && !w.own.includes(x));
       const res = { ok: true, ec_add: extra, got, capped: dropped.length > 0 || want < int(b.ec) };
       remember(w, b.rq, res);
@@ -427,13 +459,14 @@ function createWallet(api) {
       if (u.profile !== undefined) {
         const a = new Set(profIds(before).filter(x => C.item.has(x))), b = new Set(profIds(u.profile).filter(x => C.item.has(x)));
         for (const x of b) if (!a.has(x) && !w.own.includes(x)) { w.own.push(x); given.push(x); }
-        for (const x of a) if (!b.has(x) && w.own.includes(x)) { w.own = w.own.filter(y => y !== x); taken.push(x); }
+        for (const x of a) if (!b.has(x) && w.own.includes(x)) { for (const y of sibsOf(x) || [x]) if (w.own.includes(y)) { w.own = w.own.filter(z => z !== y); taken.push(y); } }       // [3-couleurs] a Prestige colourway taken: the outfit (all its colourways) goes
       }
       for (const a of Array.isArray(u.adj) ? u.adj : []) if (isObj(a) && a.field === 'pass.prem') {
         const k = 'pass:' + seasonNow().id;
         if (a.value === true && !w.own.includes(k)) { w.own.push(k); given.push(k); } else if (a.value !== true && w.own.includes(k)) { w.own = w.own.filter(y => y !== k); taken.push(k); }
       }
       if (given.length || taken.length) log({ acc: rec.id, k: 'admin_items', given, taken });
+      fillBundles(w, rec, 'admin');       // [3-couleurs] a Prestige colourway given: its others with it
     },
   };
   if (store && typeof store.setWalletHooks === 'function') store.setWalletHooks(hooks);
@@ -452,6 +485,7 @@ function createWallet(api) {
     const n = need(id); if (!n) return true;
     if (!p || typeof p.acct !== 'string') return true;       // a guest: local progress, as before (no account, no wallet)
     const o = typeof store.ownsPremium === 'function' ? store.ownsPremium(p.acct, n) : null;
+    if (o === false) { const sib = sibsOf(n); if (sib && sib.some(x => x !== n && store.ownsPremium(p.acct, x) === true)) return true; }       // [3-couleurs] another colourway of the same Prestige outfit is owned (not touched since 5/12)
     return o === null ? true : o;       // null: not migrated yet (an old page): as before
   }
 

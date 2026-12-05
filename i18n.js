@@ -1,5 +1,5 @@
 /* FRONT ZÉRO - traductions. Chaque ligne : clé: [fr, en, es, de, pt, it]. */
-import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.7';
+import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.8';
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const FALLBACK_LANG = 'fr';
 
@@ -552,6 +552,10 @@ const TABLE = {
   'store.unitS': ['s', 's', 's', 'Sek.', 's', 's'],
   'store.secSale': ['En vente', 'On sale', 'En venta', 'Im Verkauf', 'À venda', 'In vendita'],
   'store.secPass': ['Dans le passe de saison · ne s’achète pas', 'In the season pass · not for sale', 'En el pase de temporada · no se vende', 'Im Saisonpass · nicht käuflich', 'No passe de temporada · não está à venda', 'Nel pass stagionale · non in vendita'],
+  /* [boutique-doublons] the living front's season rewards (front-ui.js): their own section, the current season only (plus the ones owned) */
+  'store.secFront': ['Récompenses du Front vivant · ne s’achètent pas', 'Living front rewards · not for sale', 'Recompensas del Frente vivo · no se venden', 'Belohnungen der lebendigen Front · nicht käuflich', 'Recompensas da Frente viva · não estão à venda', 'Ricompense del Fronte vivo · non in vendita'],
+  'store.frontItem': ['Front vivant · saison {n}', 'Living front · season {n}', 'Frente vivo · temporada {n}', 'Lebendige Front · Saison {n}', 'Frente viva · temporada {n}', 'Fronte vivo · stagione {n}'],
+  'store.frontOnly': ['Récompense du Front vivant : les joueurs du camp vainqueur de la saison {n} la reçoivent. Elle ne s’achète pas.', 'Living front reward: the players of the camp that wins season {n} get it. Not for sale.', 'Recompensa del Frente vivo: la reciben los jugadores del bando que gane la temporada {n}. No se vende.', 'Belohnung der lebendigen Front: Die Spieler des Lagers, das Saison {n} gewinnt, erhalten sie. Nicht käuflich.', 'Recompensa da Frente viva: recebem-na os jogadores do campo que vencer a temporada {n}. Não está à venda.', 'Ricompensa del Fronte vivo: la ricevono i giocatori del campo che vince la stagione {n}. Non in vendita.'],
   'store.kind.finish': ['Revêtement d’arme', 'Weapon finish', 'Acabado de arma', 'Waffenlackierung', 'Acabamento de arma', 'Finitura per arma'],
   'store.kind.outfit': ['Tenue', 'Outfit', 'Uniforme', 'Outfit', 'Uniforme', 'Divisa'],
   'store.kind.set': ['Ensemble', 'Set', 'Conjunto', 'Set', 'Conjunto', 'Set'],
@@ -574,6 +578,12 @@ const TABLE = {
   'store.buyNote': ['Achat définitif : l’objet reste à toi, tu l’équipes quand tu veux.', 'Final purchase: the item stays yours, equip it whenever you like.', 'Compra definitiva: el objeto es tuyo, equípalo cuando quieras.', 'Endgültiger Kauf: Der Gegenstand gehört dir, rüste ihn aus, wann du willst.', 'Compra definitiva: o objeto fica teu, equipa-o quando quiseres.', 'Acquisto definitivo: l’oggetto resta tuo, equipaggialo quando vuoi.'],
   'store.yourBal': ['Ton solde', 'Your balance', 'Tu saldo', 'Dein Guthaben', 'O teu saldo', 'Il tuo saldo'],
   'store.youOwn': ['Tu le possèdes', 'You own it', 'Ya lo tienes', 'Gehört dir', 'Já é teu', 'Ce l’hai già'],
+  /* [3-couleurs] a Prestige outfit: one purchase, every colourway */
+  'store.bundle': ['{n} coloris inclus', '{n} colours included', '{n} colores incluidos', '{n} Farben inklusive', '{n} cores incluídas', '{n} colori inclusi'],
+  'store.bundleWhat': ['Un seul achat : la tenue avec ses {n} coloris. Tu portes celui que tu veux, quand tu veux.', 'One purchase: the outfit in all {n} colours. Wear whichever you like, whenever you like.', 'Una sola compra: el atuendo con sus {n} colores. Lleva el que quieras, cuando quieras.', 'Ein Kauf: das Outfit in allen {n} Farben. Trag, welche du willst, wann du willst.', 'Uma só compra: a farda com as {n} cores. Usa a que quiseres, quando quiseres.', 'Un solo acquisto: la tenuta in tutti i {n} colori. Indossa quello che vuoi, quando vuoi.'],
+  'store.bundleOwned': ['Les {n} coloris sont à toi', 'All {n} colours are yours', 'Los {n} colores son tuyos', 'Alle {n} Farben gehören dir', 'As {n} cores são tuas', 'Tutti i {n} colori sono tuoi'],
+  'store.bundlePick': ['Coloris · aperçu', 'Colours · preview', 'Colores · vista previa', 'Farben · Vorschau', 'Cores · pré-visualização', 'Colori · anteprima'],
+  'store.boughtBundle': ['{item} acheté : les {n} coloris sont à toi', '{item} bought: all {n} colours are yours', '{item} comprado: los {n} colores son tuyos', '{item} gekauft: alle {n} Farben gehören dir', '{item} comprado: as {n} cores são tuas', '{item} acquistato: tutti i {n} colori sono tuoi'],
   'store.inWeek': ['Dans la sélection de la semaine jusqu’au {date}', 'In this week’s selection until {date}', 'En la selección de la semana hasta el {date}', 'In der Auswahl der Woche bis {date}', 'Na seleção da semana até {date}', 'Nella selezione della settimana fino a {date}'],
   'store.seePass': ['Voir le passe', 'See the pass', 'Ver el pase', 'Pass ansehen', 'Ver o passe', 'Vedi il pass'],
   'store.passWhere': ['Passe de saison, palier {n} : il se gagne en jouant, il ne s’achète pas.', 'Season pass, tier {n}: earned by playing, not for sale.', 'Pase de temporada, nivel {n}: se gana jugando, no se compra.', 'Saisonpass, Stufe {n}: wird erspielt, nicht gekauft.', 'Passe de temporada, nível {n}: ganha-se a jogar, não se compra.', 'Pass stagionale, livello {n}: si ottiene giocando, non si compra.'],

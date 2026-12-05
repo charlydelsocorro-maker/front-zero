@@ -1,10 +1,10 @@
 // [eco] FRONT ZÉRO — the 7-day login streak card of the home hub. A small closable card (never a blocking dialog: no backdrop, the menu
 // stays usable behind it), opened by itself once a day, and a chip on the hub to open it again while today's reward is not taken.
 // Logic and state: economy.js (profile.data.eco). Keyboard: the button is focused, Échap closes, Tab walks the two buttons. Touch: 44 px targets.
-import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.7';
-import * as EC from './eclats.js?v=rc10.7';       // [eclats] day 7 also gives Éclats
-import { boostLeft, PAY } from './payout.js?v=rc10.7';       // [eco2] new-recruit boost
-import * as OF from './eclats-offers.js?v=rc10.7';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
+import { loginStatus, claimLogin, markShown, ECO } from './economy.js?v=rc10.8';
+import * as EC from './eclats.js?v=rc10.8';       // [eclats] day 7 also gives Éclats
+import { boostLeft, PAY } from './payout.js?v=rc10.8';       // [eco2] new-recruit boost
+import * as OF from './eclats-offers.js?v=rc10.8';       // [eclats] FRONT+ daily claim, shown here too while it is waiting
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {       // fr, en, es, de, pt, it
@@ -17,7 +17,7 @@ const TX = {       // fr, en, es, de, pt, it
   close: ['Fermer', 'Close', 'Cerrar', 'Schließen', 'Fechar', 'Chiudi'],
   chip: ['Série {n}/7 · Récupérer', 'Streak {n}/7 · Claim', 'Racha {n}/7 · Recoger', 'Serie {n}/7 · Abholen', 'Sequência {n}/7 · Receber', 'Serie {n}/7 · Ritira'],
   taken: ['récupéré', 'claimed', 'recogido', 'abgeholt', 'recebido', 'ritirato'],
-  boost: ['Nouvelle recrue : tes {n} prochaines parties paient ×2 (×1 hors ligne).', 'New recruit: your next {n} matches pay ×2 (×1 offline).', 'Recluta nueva: tus próximas {n} partidas pagan ×2 (×1 sin conexión).', 'Neuer Rekrut: deine nächsten {n} Matches zahlen ×2 (×1 offline).', 'Recruta novo: as tuas próximas {n} partidas pagam ×2 (×1 offline).', 'Nuova recluta: le prossime {n} partite pagano ×2 (×1 offline).'],
+  boost: ['Nouvelle recrue : tes {n} prochaines parties paient ×2.', 'New recruit: your next {n} matches pay ×2.', 'Recluta nueva: tus próximas {n} partidas pagan ×2.', 'Neuer Rekrut: deine nächsten {n} Matches zahlen ×2.', 'Recruta novo: as tuas próximas {n} partidas pagam ×2.', 'Nuova recluta: le prossime {n} partite pagano ×2.'],       // [en-ligne] every match is online: no offline rate to mention
   today: ['aujourd’hui', 'today', 'hoy', 'heute', 'hoje', 'oggi'],
 };
 const CSS = `

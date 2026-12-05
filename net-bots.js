@@ -4,10 +4,12 @@
    The server has no map, so one client (the "simulator", chosen by measured frame time and ping) runs the solo AI for the bots and reports
    what they do ('bt', 20 Hz). Each report goes through the very same referee code as a human's own messages (onState, onShot, onHit, onBoom,
    onAction): speed clamp, fire-rate bucket, hit credits, range, friendly fire, damage caps, spawn protection. The server owns their health,
-   deaths, respawns, scores and objectives. Older clients see them as ordinary players named "[BOT] ...". */
+   deaths, respawns, scores and objectives. [en-ligne] Their names look like players' pseudos (bot-names.js): never twice in a room, never a
+   human's name in that room, never an account pseudo (api.pseudoTaken). Only the internal flag (bot: true, room view bot: 1) tells them apart. */
 
-const TAG = '[BOT] ';
-const NAMES = ['Renard', 'Vautour', 'Lynx', 'Corbeau', 'Mistral', 'Granit', 'Sirocco', 'Fauve', 'Orage', 'Brume', 'Silex', 'Cobalt'];
+let BotNames = null;       // [en-ligne] the shared list of pseudos (bot-names.js at the root); without it, a short built-in list
+try { BotNames = require('./bot-names.js'); } catch (e) { BotNames = null; console.warn('bot names unavailable:', e.message); }
+const NAMES = ['Kevin_13', 'xNoctis', 'Mathou', 'Raptor06', 'Nono44', 'Ptit_Lu', 'Shadow77', 'Yanis_fr', 'Dr4ko', 'Lucas_31', 'Clem38', 'Jojo_75'];
 const SIZE = { ffa: 8, tdm: 8, dom: 10, bomb: 8 };       // modes with bots, and the default size of the match they fill to (Zombies and Zone have their own NPCs); same table in online-ui.js
 const CLS = 'eclaireur';                                  // 90 hp, 15 armour: the closest class to a solo bot (100 hp, no armour)
 const STUB = Object.freeze({ readyState: 3, bufferedAmount: 0, send() {}, close() {}, terminate() {}, ping() {} });
@@ -20,13 +22,23 @@ module.exports = function createBots(api) {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const isBot = q => !!q && q.bot === true;
   const sizeOf = room => clamp(Number.isInteger(room.botSize) ? room.botSize : SIZE[room.mode] || 8, 2, MAX_PLAYERS);
+  /* [en-ligne] names: the lower-case names in the room, a free pseudo, a clash with a human (a guest may pick a bot's name) */
+  const lowName = q => String((q && q.name) || '').toLowerCase();
+  const pseudoTaken = n => { try { return typeof api.pseudoTaken === 'function' && !!api.pseudoTaken(n); } catch { return false; } };
+  function freeName(room) {
+    const taken = new Set(); for (const q of room.players.values()) taken.add(lowName(q));
+    if (BotNames) return BotNames.pick(taken, pseudoTaken);
+    for (let k = 0; k < 99; k++) { const s = NAMES[k % NAMES.length] + (k >= NAMES.length ? String(k) : ''); if (!taken.has(s.toLowerCase()) && !pseudoTaken(s)) return s; }
+    return 'Soldat' + (room.players.size + 1);
+  }
+  const clashes = (room, b) => { const n = lowName(b); for (const q of room.players.values()) if (q !== b && !isBot(q) && lowName(q) === n) return true; return false; };
 
   /* ---------- roster ---------- */
   function makeBot(room, team) {
     let n = 1; while (room.players.has('nb' + n)) n++;
     const now = Date.now(), id = 'nb' + n;
     const b = {
-      id, bot: true, ws: STUB, ip: '', room, name: TAG + NAMES[(n - 1) % NAMES.length], team: team || null, cls: CLS, status: 'lobby',
+      id, bot: true, ws: STUB, ip: '', room, name: freeName(room), team: team || null, cls: CLS, status: 'lobby',
       hp: 90, maxHp: 90, armor: 15, kills: 0, deaths: 0, assists: 0, score: 0,
       x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, weapon: 'ar', crouch: false, hasPos: false, snap: true, stateAt: 0, dirty: false,
       respawnAt: 0, bleedAt: 0, regenAt: 0, hpSent: 0, revive: null, damageBy: new Map(), credits: [], fire: {}, limits: {}, used: {}, live: [], booms: [],
@@ -93,6 +105,12 @@ module.exports = function createBots(api) {
       if (have > want) { for (const v of bots.slice().sort(deadFirst).slice(0, have - want)) dropBot(room, v); have = want; changed = true; }
       while (have < want) { makeBot(room, null); have++; changed = true; }
       for (const b of room.players.values()) if (isBot(b) && b.team !== null) { b.team = null; changed = true; }
+    }
+    // [en-ligne] a human who arrived with a bot's name: in the lobby the bot takes another name, in a match another soldier takes its seat
+    for (const b of [...room.players.values()]) {
+      if (!isBot(b) || !clashes(room, b)) continue;
+      if (room.match) { const t = b.team; dropBot(room, b); makeBot(room, t); } else b.name = freeName(room);
+      changed = true;
     }
     reorder(room);
     const simP = room.players.get(room.botSim) || null;

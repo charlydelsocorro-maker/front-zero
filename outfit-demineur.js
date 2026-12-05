@@ -5,7 +5,7 @@
 // a radio and cable runs, a tool roll, thigh cargo pockets.
 // Bulk stays inside the soldier's hitbox (0.34 m around the body axis below the neck, 0.2 m around the head, under 1.82 m).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, coilCable, defineOutfitSet, strapAlong } from './outfit-kit.js?v=rc10.7';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildPouch, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, panel, coilCable, defineOutfitSet, strapAlong } from './outfit-kit.js?v=rc10.8';
 
 const TAU = Math.PI * 2;
 const pbr = { cloth: [.9, 0, 0, .9], cloth2: [.86, 0, 0, .8], plate: [.5, .08, 0, 0], plate2: [.55, .06, 0, 0], visor: [.08, .5, .02, 0] };

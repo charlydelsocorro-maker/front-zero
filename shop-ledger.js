@@ -4,9 +4,9 @@
 // [no-p2w] NO PAY-TO-WIN: the shop never sells a weapon or equipment (every weapon is free; equipment and accessories are free at their level or bought
 // earlier with CREDITS in ARSENAL, profile.gxBuy / attBuy). Only cosmetics are sold here. quote() says notSold / free for a weapon or a piece of equipment
 // and purchase() refuses them first.
-import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc10.7';
-import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId } from './cosmetics.js?v=rc10.7';
-import { isMelee, meleeById } from './melee-skins.js?v=rc10.7';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
+import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc10.8';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId, bundleIds } from './cosmetics.js?v=rc10.8';       // [3-couleurs] bundleIds: a Prestige outfit's colourways, sold together
+import { isMelee, meleeById } from './melee-skins.js?v=rc10.8';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));
@@ -54,8 +54,20 @@ export function attachLedger(p, ctx) {
   /* ---------- ownership ---------- */
   // [champion-s1] an exclusive reward is never unlocked by the test mode: only the player who really owns it (granted) can wear or apply it
   const freeTest = id => TEST && !isExclusiveId(id);
+  /* [3-couleurs] a Prestige outfit is one item with all its colourways (cosmetics.js bundleIds): owning one colourway owns them all (a save that
+     bought one before 5/12/2026 included, guest or not), a purchase grants them all, and none is sold again. Cached per outfit list. */
+  let bc = { src: null, n: -1, map: null };
+  const sibsOf = id => {
+    if (typeof id !== 'string' || isBase(id)) return null;
+    const list = extra(); if (bc.src !== list || bc.n !== list.length) bc = { src: list, n: list.length, map: new Map() };
+    if (bc.map.has(id)) return bc.map.get(id);
+    const o = outfitOf(id), ids = o ? bundleIds(o, list) : null, v = ids && ids.length > 1 ? ids : null;
+    if (o) bc.map.set(id, v);       // an id whose module is not loaded yet is asked again later
+    return v;
+  };
+  const outHas = id => { if (d.cos.out.includes(id)) return true; const s = sibsOf(id); return !!s && s.some(x => d.cos.out.includes(x)); };
   const ownsFin = id => isFinish(id) && (freeTest(id) || d.cos.fin.includes(id));
-  const ownsOutfit = id => (isBase(id) ? p.owns('outfit', id) : !!outfitOf(id) && (freeTest(id) || d.cos.out.includes(id)));
+  const ownsOutfit = id => (isBase(id) ? p.owns('outfit', id) : !!outfitOf(id) && (freeTest(id) || outHas(id)));
   const ownsMelee = id => isMelee(id) && (freeTest(id) || d.cos.fin.includes(id));       // [armes-1p]
   const ownsGear = id => { const it = gearItem(id); return !!it && it.live === true && (TEST || it.price === 0 || ctx.level() >= (it.level || 1) || (d.gxOwned || []).includes(id)); };       // [no-p2w] earned at its level, or bought earlier with credits (ARSENAL)
   const levelNeed = (kind, id) => {
@@ -68,7 +80,7 @@ export function attachLedger(p, ctx) {
   const levelOkFor = (kind, id) => TEST || ctx.level() >= levelNeed(kind, id);
   // rc8: what the player really owns (bought, earned, given at start, free), TEST_UNLOCK_ALL aside: the shop's « Possédé » label and filter
   const realList = k => (real && Array.isArray(real[k]) ? real[k] : []);
-  const realOut = id => (isBase(id) ? realList('outfits').includes(id) : d.cos.out.includes(id)), realFin = id => d.cos.fin.includes(id);
+  const realOut = id => (isBase(id) ? realList('outfits').includes(id) : outHas(id)), realFin = id => d.cos.fin.includes(id);       // [3-couleurs] outHas
   const mineOf = (kind, id, set) => {
     if (kind === 'weapon') return WEAPONS.some(w => w.id === id);       // [no-p2w] everyone's
     if (kind === 'gear') { const it = gearItem(id); return !!it && it.live === true && (it.price === 0 || ctx.level() >= (it.level || 1) || (d.gxOwned || []).includes(id)); }
@@ -91,19 +103,21 @@ export function attachLedger(p, ctx) {
     const lvlNeed = kind === 'set' && set ? Math.max(levelNeed('outfit', set.outfit), ...set.finishes.map(f => levelNeed('finish', f))) : levelNeed(kind, id);
     const levelOk = TEST || ctx.level() >= lvlNeed, missing = Math.max(0, cost - (cur === 'eclats' ? d.ec : d.cr));
     const free = kind === 'weapon' || kind === 'gear';       // [no-p2w]
-    return { kind, id, known, cost, cur, free, price: cur === 'eclats' ? { credits: 0, eclats: cost } : { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier, exclusive: isExclusiveId(id) };
+    return { kind, id, known, cost, cur, free, price: cur === 'eclats' ? { credits: 0, eclats: cost } : { credits: cost }, owned, mine: TEST ? mineOf(kind, id, set) : owned, levelOk, level: lvlNeed, missing, can: known && !ns && !owned && levelOk && missing === 0 && !TEST, test: TEST, set: setInfo, notSold: ns, passTier, exclusive: isExclusiveId(id), bundle: kind === 'outfit' ? sibsOf(id) : null };       // [3-couleurs] bundle: the colourways one purchase gives (null: this one alone)
   }
   function grant(kind, id, set) {
     if (kind === 'finish' || kind === 'melee') { if (!d.cos.fin.includes(id)) d.cos.fin.push(id); }       // [armes-1p] melee cosmetics share the finishes' list (synced the same way)
     else if (kind === 'outfit') {
       if (isBase(id)) { if (!d.outfits.includes(id)) d.outfits.push(id); if (!real.outfits.includes(id)) real.outfits.push(id); }
-      else if (!d.cos.out.includes(id)) d.cos.out.push(id);
+      else for (const x of [id, ...(sibsOf(id) || [])]) if (!d.cos.out.includes(x)) d.cos.out.push(x);       // [3-couleurs] a Prestige outfit: every colourway
     } else if (kind === 'set') { const q = setQuote(set, ownsOutfit, ownsFin, outfitOf); if (q.missing.outfit) grant('outfit', q.missing.outfit); for (const f of q.missing.finishes) grant('finish', f); }
   }
 
   let busy = false, seq = 0;
   Object.assign(p, {
     sync, quote, ownsFin, ownsOutfit, ownsGear, levelNeed, levelOkFor, outfitOf,
+    /** [3-couleurs] The colourways sold with this outfit in one purchase (itself included), or null (sold alone). */
+    bundleOf: id => sibsOf(id),
     /** Gives an item without credits: the season pass's rewards. kind 'finish' | 'outfit'; source is a label ('pass'). Same lock as purchases,
         after re-reading the save, then saved. A finish may be a season id not registered yet (PASS_ID): it stays inert until registered.
         Resolves { ok, already?, reason? }. Owned items stay owned when TEST_UNLOCK_ALL is turned off. */
@@ -210,6 +224,7 @@ export function attachLedger(p, ctx) {
     wearOutfit(id) {
       if (!ownsOutfit(id)) return false;
       sync();
+      if (!isBase(id) && !d.cos.out.includes(id) && outHas(id)) for (const x of sibsOf(id) || []) if (!d.cos.out.includes(x)) d.cos.out.push(x);       // [3-couleurs] owned through another colourway: written in the save (worn after a reload, before the modules load)
       if (isBase(id)) { d.cos.outfit = null; d.outfit = id; } else d.cos.outfit = id;
       ctx.save(); return true;
     },

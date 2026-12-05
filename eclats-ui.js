@@ -10,10 +10,10 @@
 // [paiement-reel] Before Stripe: an unticked, required box « J’accepte les CGV et je demande l’accès immédiat aux Éclats ; je renonce ainsi à mon droit
 // de rétractation » (link to cgv.html); a Pay button pressed without it shows why and focuses the box; the server refuses checkout without it too.
 // The CGV link also sits next to « Prix TTC ». Signed in, the balance shown is the server wallet's (eclats-wallet.js mirrors it into the save).
-import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc10.7';
-import { SPRITE, art } from './eclats-art.js?v=rc10.7';
-import * as O from './eclats-offers.js?v=rc10.7';
-import { payInfo, startCheckout, payText, cgvHref, startPlus, isSignedIn } from './eclats-pay.js?v=rc10.7';
+import { PACKS, tx, fmtNum, fmtEuro, iconEl, amountEl, balanceOf } from './eclats.js?v=rc10.8';
+import { SPRITE, art } from './eclats-art.js?v=rc10.8';
+import * as O from './eclats-offers.js?v=rc10.8';
+import { payInfo, startCheckout, payText, cgvHref, startPlus, isSignedIn } from './eclats-pay.js?v=rc10.8';
 
 const CSS = `
 .fz-ecs{--bg:#0c0e0a;--pan:#151812;--pan2:#1c2018;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a8a48d;--white:#f4ecd8;--amber:#f0ae2e;--green:#9fd26a;

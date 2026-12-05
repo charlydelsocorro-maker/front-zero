@@ -4,8 +4,8 @@
 // (also Escape, the pad's B and the phone's back gesture) back to the same scroll position. Sort (Rareté / Prix / Nom / Nouveautés) and search.
 // The grouping is shop-groups.js (pure data). Loaded by shop-ui.js, which keeps its flat list if this module fails. Prices, the ledger, the weekly
 // selection, the pass and exclusive sections are shop-ui.js's, unchanged.
-import { notSold, isExclusive } from './cosmetics.js?v=rc10.7';
-import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.7';
+import { notSold, isExclusive } from './cosmetics.js?v=rc10.8';
+import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.8';
 
 const CSS = `
 .fzg-tools .fzs-chips{gap:8px 10px}
@@ -139,6 +139,8 @@ export function createGroupView(ctx) {
     const head = X('from', { p: '' }).trim();
     return el('span', { class: 'fzs-price' }, i.varied ? head + ' ' : null, ...i.curs.flatMap((c, k) => [k ? ' · ' : null, ctx.EC.amountEl(c, Math.min(...i.per[c]), lang())]));
   }
+  /** [3-couleurs] A Prestige model sold with all its colourways: its mark « 3 coloris inclus » (shop-ui.js bundleTag), or null. */
+  const bundleMark = (g, fid) => { if (g.kind !== 'outfit' || typeof ctx.bundleTag !== 'function') return null; for (const x of g.items) { const b = quote(g, x).bundle; if (Array.isArray(b) && b.length > 1) return ctx.bundleTag(b, fid); } return null; };
   const ownBadge = (i, extra) => el('span', { class: `fzg-own${i.owned ? (i.owned >= i.n ? ' all' : ' some') : ''}`, 'data-fid': 'shop:model-owned', title: X('owned', { x: i.owned, n: i.n }), 'aria-label': X('owned', { x: i.owned, n: i.n }) }, i.owned ? icon(CHECK) : null, extra ? X('owned', { x: i.owned, n: i.n }) : `${i.owned}/${i.n}`);
   const coverFor = g => coverOf(g, { featured: (ctx.week().featured || '').startsWith(g.kind + ':') ? ctx.week().featured.slice(g.kind.length + 1) : null, week: weekIds(g.kind), picture: x => ctx.hasPicture(g.kind, x), sold, rarity: rarityFn(g.kind) });
   const dot = (g, x, selId, inert) => { const c = swatchOf(x), pass = !sold(x) && !excl(x);
@@ -157,6 +159,7 @@ export function createGroupView(ctx) {
       pic,
       el('span', { class: 'fzs-info' }, el('span', { class: 'fzs-name', text: i.name }),
         el('span', { class: 'fzg-sub' }, el('b', { text: pickLang(r.n, lang()) }), ' · ', X('variants', { n: i.n }), i.mapName ? ' · ' + i.mapName : null),
+        bundleMark(g, 'shop:model-bundle'),       // [3-couleurs]
         el('span', { class: 'fzs-row' }, priceEl(i), el('span', { class: 'fzg-go', 'aria-hidden': 'true' }, icon(CHEV)))));
   }
 
@@ -263,7 +266,7 @@ export function createGroupView(ctx) {
         el('div', { class: 'fzg-ptitle' }, el('small', { text: `${kindWord} · ${X('variants', { n: i.n })}` }), el('h3', { text: i.name })),
         ownBadge(i, !phone())),
       el('div', { class: 'fzg-pmeta', 'data-fid': 'shop:model-meta' }, el('span', { class: 'fzs-rar', style: `--r:${r.color}`, text: pickLang(r.n, lang()) }), i.mapName ? el('span', { text: X('mapOf', { m: i.mapName }) }) : null,
-        i.soldN ? priceEl(i) : null, i.passN ? el('span', { class: 'fzs-pass', text: X('passIn', { n: i.passN }) }) : null),
+        i.soldN ? priceEl(i) : null, bundleMark(g, 'shop:page-bundle'), i.passN ? el('span', { class: 'fzs-pass', text: X('passIn', { n: i.passN }) }) : null),       // [3-couleurs] bundleMark
       kind === 'finish' ? weaponPicker() : null,
       el('section', { class: 'fzs-sec', 'data-fid': 'shop:model-variants' }, el('h4', { class: 'fzs-sech' }, el('span', { text: X('variantsHead') }), el('small', { text: String(cards.length) })), el('div', { class: 'fzs-grid fzg-vgrid' }, cards)),
       sets.length ? el('section', { class: 'fzs-sec', 'data-fid': 'shop:model-sets' }, el('h4', { class: 'fzs-sech' }, el('span', { text: X('setsHead') }), el('small', { text: String(sets.length) })), el('div', { class: 'fzg-sets' }, sets.map(setRow))) : null);

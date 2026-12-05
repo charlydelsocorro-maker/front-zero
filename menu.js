@@ -1,16 +1,16 @@
 /* FRONT ZÉRO - menus : accueil, salon multijoueur, arsenal, tenues, classes, paramètres, fin de partie.
    createMenu(rootEl, deps) -> { show(screen?), hide(), showEnd(result), destroy() }
    Le module ne dessine que dans rootEl, injecte son propre CSS (préfixe .fzm) et ne touche ni au canvas ni au HUD. */
-import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc10.7';
-import { attText, rewardName, slotsOf } from './attachments.js?v=rc10.7';
-import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc10.7';
-import { gearPanel } from './gear-ui.js?v=rc10.7';
-import { payoutBlock, againHint } from './payout-ui.js?v=rc10.7';       // [eco2] itemised end-of-match payout, next goals, streak
-import * as EC from './eclats.js?v=rc10.7';       // [eclats] premium currency: balance chip, packs screen
+import { WEAPONS, WEAPON_CATS, OUTFITS, CLASSES, MODES as DATA_MODES, byId } from './data.js?v=rc10.8';
+import { attText, rewardName, slotsOf } from './attachments.js?v=rc10.8';
+import { openCustomizer, rewardLines, rewardBlock, rewardToast } from './attachments-ui.js?v=rc10.8';
+import { gearPanel } from './gear-ui.js?v=rc10.8';
+import { payoutBlock, againHint } from './payout-ui.js?v=rc10.8';       // [eco2] itemised end-of-match payout, next goals, streak
+import * as EC from './eclats.js?v=rc10.8';       // [eclats] premium currency: balance chip, packs screen
 /* rc8 menu flow (menu-flow.js): home hub with three entries, RETOUR + breadcrumb on every sub-screen, Équipement screen, first-visit hints.
    Loaded before the first render; if it fails, the menu keeps the rc7 layout below. */
 let Flow = null;
-try { Flow = await import('./menu-flow.js?v=rc10.7'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
+try { Flow = await import('./menu-flow.js?v=rc10.8'); } catch (e) { console.warn('[menu] menu-flow.js unavailable, rc7 layout:', e && e.message); }
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const PREFS_KEY = 'frontzero.menu';
@@ -77,18 +77,8 @@ const LOCAL = {
   'm.randomTag': ['Surprise', 'Surprise', 'Sorpresa', 'Überraschung', 'Surpresa', 'Sorpresa'],
   'm.randomDesc': ['Une carte tirée au sort à chaque déploiement.', 'A map drawn at random on every deployment.', 'Un mapa elegido al azar en cada despliegue.', 'Bei jedem Einsatz wird eine Karte ausgelost.', 'Um mapa sorteado em cada mobilização.', 'Una mappa estratta a sorte a ogni schieramento.'],
   'm.brief': ['Ordre de mission', 'Mission brief', 'Orden de misión', 'Einsatzbefehl', 'Ordem de missão', 'Ordine di missione'],
-  'm.bots': ['Bots', 'Bots', 'Bots', 'Bots', 'Bots', 'Bot'],
-  /* [cinquante] Zone : taille de la partie, toi compris (jusqu’à 50) */
-  'm.soldiers': ['Soldats (toi compris)', 'Soldiers (you included)', 'Soldados (tú incluido)', 'Soldaten (du inklusive)', 'Soldados (tu incluído)', 'Soldati (tu compreso)'],
   'm.errMaint': ['Une mise à jour du jeu est annoncée ou en cours : aucune nouvelle partie ne peut commencer pour l’instant.', 'A game update is announced or running: no new match can start for now.', 'Hay una actualización anunciada o en curso: no puede empezar ninguna partida nueva por ahora.', 'Ein Update ist angekündigt oder läuft: Gerade kann kein neues Spiel starten.', 'Há uma atualização anunciada ou em curso: nenhuma partida nova pode começar por agora.', 'Un aggiornamento è annunciato o in corso: per ora nessuna nuova partita può iniziare.'],
   'm.errOutdated': ['Cette partie demande la dernière version du jeu : rechargez la page (Ctrl+F5) sur chaque écran.', 'This match needs the latest version of the game: reload the page (Ctrl+F5) on every screen.', 'Esta partida necesita la última versión del juego: recarga la página (Ctrl+F5) en cada pantalla.', 'Dieses Match braucht die neueste Spielversion: Seite auf jedem Bildschirm neu laden (Strg+F5).', 'Esta partida precisa da versão mais recente do jogo: recarrega a página (Ctrl+F5) em cada ecrã.', 'Questa partita richiede l’ultima versione del gioco: ricarica la pagina (Ctrl+F5) su ogni schermo.'],
-  'm.allies': ['Alliés (bots)', 'Allies (bots)', 'Aliados (bots)', 'Verbündete (Bots)', 'Aliados (bots)', 'Alleati (bot)'],
-  'm.less': ['Moins de bots', 'Fewer bots', 'Menos bots', 'Weniger Bots', 'Menos bots', 'Meno bot'],
-  'm.more': ['Plus de bots', 'More bots', 'Más bots', 'Mehr Bots', 'Mais bots', 'Più bot'],
-  'm.difficulty': ['Difficulté', 'Difficulty', 'Dificultad', 'Schwierigkeit', 'Dificuldade', 'Difficoltà'],
-  'm.diff.easy': ['Facile', 'Easy', 'Fácil', 'Leicht', 'Fácil', 'Facile'],
-  'm.diff.normal': ['Normale', 'Normal', 'Normal', 'Normal', 'Normal', 'Normale'],
-  'm.diff.hard': ['Difficile', 'Hard', 'Difícil', 'Schwer', 'Difícil', 'Difficile'],
   'm.loadout': ['Équipement', 'Loadout', 'Equipamiento', 'Ausrüstung', 'Equipamento', 'Equipaggiamento'],
   'm.edit': ['Modifier', 'Change', 'Cambiar', 'Ändern', 'Alterar', 'Modifica'],
   'm.deploying': ['Déploiement…', 'Deploying…', 'Desplegando…', 'Einsatz läuft…', 'A mobilizar…', 'Schieramento…'],
@@ -116,7 +106,6 @@ const LOCAL = {
   /* [menus-0112] the lobby's launch bar */
   'm.youHost': ['Tu es l’hôte', 'You are the host', 'Eres el anfitrión', 'Du bist der Host', 'És o anfitrião', 'Sei l’host'],
   'm.hostGo': ['C’est toi qui lances la partie', 'You start the match', 'Tú inicias la partida', 'Du startest das Spiel', 'És tu quem inicia a partida', 'Sei tu ad avviare la partita'],
-  'm.hostBots': ['Les bots tiennent les places libres : lance quand tu veux, les joueurs qui arrivent prendront leur place.', 'Bots hold the free seats: start whenever you like, players who arrive will take their place.', 'Los bots ocupan las plazas libres: inicia cuando quieras, los jugadores que lleguen ocuparán su lugar.', 'Bots halten die freien Plätze: Starte, wann du willst, neue Spieler übernehmen ihren Platz.', 'Os bots ocupam os lugares livres: inicia quando quiseres, os jogadores que chegarem ficam com o lugar deles.', 'I bot tengono i posti liberi: avvia quando vuoi, i giocatori che arrivano prenderanno il loro posto.'],
   'm.hostAll': ['Tout le monde est prêt : lance quand tu veux.', 'Everyone is ready: start whenever you like.', 'Todos están listos: inicia cuando quieras.', 'Alle sind bereit: Starte, wann du willst.', 'Estão todos prontos: inicia quando quiseres.', 'Sono tutti pronti: avvia quando vuoi.'],
   'm.hostWait': ['Le bouton s’allume dès que c’est possible.', 'The button lights up as soon as it is possible.', 'El botón se activa en cuanto sea posible.', 'Der Knopf wird aktiv, sobald es geht.', 'O botão acende assim que for possível.', 'Il pulsante si accende appena è possibile.'],
   'm.waitT': ['En attente de l’hôte', 'Waiting for the host', 'Esperando al anfitrión', 'Warten auf den Host', 'À espera do anfitrião', 'In attesa dell’host'],
@@ -124,7 +113,7 @@ const LOCAL = {
   'm.waitReady': ['Tu es prêt : reste dans le salon, la partie démarre dès que l’hôte la lance.', 'You are ready: stay in the room, the match starts as soon as the host launches it.', 'Estás listo: quédate en la sala, la partida empieza en cuanto el anfitrión la inicie.', 'Du bist bereit: Bleib im Raum, das Spiel beginnt, sobald der Host es startet.', 'Estás pronto: fica na sala, a partida começa assim que o anfitrião a iniciar.', 'Sei pronto: resta nella stanza, la partita inizia appena l’host la avvia.'],
   'm.waitNotReady': ['Indique que tu es prêt : l’hôte attend que tout le monde le soit.', 'Say you are ready: the host waits until everyone is.', 'Indica que estás listo: el anfitrión espera a que todos lo estén.', 'Sag, dass du bereit bist: Der Host wartet, bis alle bereit sind.', 'Indica que estás pronto: o anfitrião espera que todos estejam.', 'Indica che sei pronto: l’host aspetta che lo siano tutti.'],
   'm.inProgressD': ['La partie a commencé : rejoins-la quand tu veux.', 'The match has started: join it whenever you like.', 'La partida ha empezado: únete cuando quieras.', 'Das Spiel läuft: Steig ein, wann du willst.', 'A partida começou: entra quando quiseres.', 'La partita è iniziata: entra quando vuoi.'],
-  'm.who': ['Joueurs : {n} · bots : {b}', 'Players: {n} · bots: {b}', 'Jugadores: {n} · bots: {b}', 'Spieler: {n} · Bots: {b}', 'Jogadores: {n} · bots: {b}', 'Giocatori: {n} · bot: {b}'],
+  'm.who': ['Joueurs : {n}', 'Players: {n}', 'Jugadores: {n}', 'Spieler: {n}', 'Jogadores: {n}', 'Giocatori: {n}'],       // [en-ligne] every soldier counts as a player
   'm.reconnect': ['Reconnecter', 'Reconnect', 'Reconectar', 'Neu verbinden', 'Religar', 'Riconnetti'],
   'm.retry': ['Réessayer', 'Retry', 'Reintentar', 'Erneut versuchen', 'Tentar de novo', 'Riprova'],
   'm.inRoom': ['Salon {code}', 'Room {code}', 'Sala {code}', 'Raum {code}', 'Sala {code}', 'Stanza {code}'],
@@ -854,9 +843,10 @@ export function createMenu(rootEl, deps = {}) {
 
   /* ---------- état ---------- */
   const st = {
-    screen: 'play', playMode: 'solo', mode: MODES[0].id, map: MAPS[0].id, bots: 7, difficulty: 'normal', zoneN: zonePref(),       // zoneN [cinquante]: soldiers of a Zone match (frontzero.zoneN, shared with the online rooms)
+    screen: 'play', playMode: 'multi', mode: MODES[0].id,       // [en-ligne] 5/12: no offline play any more, every match is online (bots, difficulty: kept for old saved prefs only)
+    map: MAPS[0].id, bots: 7, difficulty: 'normal', zoneN: zonePref(),       // zoneN [cinquante]: soldiers of a Zone match (frontzero.zoneN, shared with the online rooms)
     room: null, pending: null, netError: null, joinCode: '', lastCode: null, lastIntent: null, leaving: false,
-    deploying: false, lastCfg: null, end: null,
+    deploying: false, lastCfg: null, end: null, quickGo: 0,
     flow: 'hub', back: null,       // menu-flow.js: hub | solo | friends | quick | loadout; back = where RETOUR leads from a top tab
   };
   try {
@@ -866,7 +856,7 @@ export function createMenu(rootEl, deps = {}) {
       if (raw.map === 'random' || mapOf(raw.map)) st.map = raw.map;
       if (Number.isFinite(raw.bots)) st.bots = clamp(Math.round(raw.bots), 0, 11);
       if (DIFFICULTIES.includes(raw.difficulty)) st.difficulty = raw.difficulty;
-      if (raw.playMode === 'multi' || raw.playMode === 'solo') st.playMode = raw.playMode;
+      /* [en-ligne] a saved playMode 'solo' is ignored: online only */
     }
   } catch { /* préférences illisibles : valeurs par défaut */ }
   const savePrefs = () => {
@@ -875,6 +865,9 @@ export function createMenu(rootEl, deps = {}) {
 
   let visible = false, destroyed = false, shownKey = null, settingsOff = null, dialog = null, flow = null, wardrobe = null, wardrobeLoad = null;       // wardrobe-ui.js: the TENUES screen (rc8)
   let pointerDown = false, renderPending = false, toastTimer = 0, deployTimer = 0, connTimer = 0, endGuardUntil = 0, sentLoadout = '', xpAtHide = null, muteProfile = false;
+  /* [en-ligne] st.quickGo: when this page sent a quick play (online-ui.js); its room shows no lobby while its match is on the way (the server starts it at once) */
+  let quickTimer = 0; const QUICK_JOIN_MS = 10000;
+  const quickJoining = () => !!st.quickGo && performance.now() - st.quickGo < QUICK_JOIN_MS && !!st.room && st.room.state !== 'flow';
   const endTimers = [];
   const offs = [];
 
@@ -1006,7 +999,7 @@ export function createMenu(rootEl, deps = {}) {
     ok.focus();
   }
 
-  let melUi = null; import('./melee-ui.js?v=rc10.7').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
+  let melUi = null; import('./melee-ui.js?v=rc10.8').then(m => { melUi = m; scheduleRender(); }).catch(e => console.warn('[menu] melee look unavailable', e && e.message));       // [armes-1p]
   /* ---------- rendu ---------- */
   function scheduleRender() {
     if (!visible || destroyed) return;
@@ -1090,7 +1083,7 @@ export function createMenu(rootEl, deps = {}) {
   let passBusy = false;
   async function openSeasonPass() {
     if (passBusy) return; passBusy = true;
-    try { const m = await import('./pass.js?v=rc10.7'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
+    try { const m = await import('./pass.js?v=rc10.8'); const s = await m.openPass({ onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { passBusy = false; scheduleRender(); } }); if (!s) passBusy = false; }
     catch (err) { passBusy = false; console.error('[menu] pass', err); }
   }
   /* Boutique : son propre écran (shop-ui.js), chargé au premier clic. Une erreur ici ne touche jamais le menu. */
@@ -1109,7 +1102,7 @@ export function createMenu(rootEl, deps = {}) {
   async function openStore(focus) {       // focus (rc8, wardrobe VOIR EN BOUTIQUE): { tab: 'outfits', id }
     if (shopBusy) return; shopBusy = true;
     if (wardrobe) wardrobe.leave();       // one 3D studio at a time
-    try { const m = await import('./shop-ui.js?v=rc10.7'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
+    try { const m = await import('./shop-ui.js?v=rc10.8'); await m.openShop({ engine, profile, i18n, settings, sfx, weaponType, outfitName, focus: focus || undefined, openPass: () => navTo('pass'), openWardrobe: id => openWardrobeOn(id), onChange: () => { if (st.room) syncLoadout(st.room); scheduleRender(); }, onClose: () => { shopBusy = false; scheduleRender(); } }); }
     catch (err) { shopBusy = false; console.error('[menu] shop', err); }
   }
   /* [menus-0112] The top bar stays on screen over the screens drawn by other modules (shop, pass, Éclats packs, Arsenal customizer, Front war room):
@@ -1205,8 +1198,6 @@ export function createMenu(rootEl, deps = {}) {
 
   /* ---------- accueil / jouer ---------- */
   const modesFor = multi => { const list = MODES.filter(m => (multi ? m.online !== false && !(m.id === 'zone' && net && net.connected && net.zoneOk === false) && !(m.squad && net && net.connected && !net.sqOk) : m.solo !== false)); return list.length ? list : MODES; };       // squads: only on a server that has them       // an older server does not know the Zone mode
-  const botRange = () => (st.mode === 'zombie' ? { min: 0, max: 3 } : { min: 1, max: 11 });
-  const botCount = () => { const r = botRange(); return clamp(st.bots, r.min, r.max); };
   const randomMap = () => MAPS[Math.floor(Math.random() * MAPS.length)].id;
 
   function loadoutLine() {
@@ -1222,10 +1213,11 @@ export function createMenu(rootEl, deps = {}) {
   }
 
   function viewPlay() {
-    const multi = st.playMode === 'multi';
+    st.playMode = 'multi';       // [en-ligne] online only: the solo screen, its bots and difficulty are gone
+    const multi = true;
     if (multi && st.room && !flow) return viewLobby();
     if (flow && st.flow === 'loadout') { const v = flowPart('loadout'); if (v) return v; }       // also from the room
-    if (flow && st.room) return viewLobby();       // in a room, JOUER is the room
+    if (flow && st.room && !quickJoining()) return viewLobby();       // in a room, JOUER is the room ([en-ligne] except the instant between a quick play's room and its match: the search card stays)
     if (flow && st.flow === 'hub') { const v = flowPart('hub'); if (v) return v; }
     const modes = modesFor(multi);
     if (!modes.some(m => m.id === st.mode)) st.mode = modes[0].id;
@@ -1249,62 +1241,26 @@ export function createMenu(rootEl, deps = {}) {
       h('div', null, h('span', { class: 'fzm-sum-map', text: mapName(st.map) }), h('span', { class: 'fzm-sum-mode', text: `${modeName(mode)} · ${tagText}` })),
       h('p', { class: 'fzm-sum-desc', text: mapDesc(st.map) }));
 
-    if (flow) { const v = flowPart('screen', st.flow, { modePicker, mapPicker, summary, multi }); if (v) return v; }       // Solo / Entre amis / Partie rapide
-    return h('div', { class: multi ? 'fzm-wrap fzm-play fzm-play--multi' : 'fzm-wrap fzm-play' },
-      h('div', { class: 'fzm-play-head' },
-        radios('playmode', `${T('mode.solo')} / ${T('mode.multiplayer')}`, st.playMode, [
-          { id: 'solo', kids: h('span', tx('mode.solo')) }, { id: 'multi', kids: h('span', tx('mode.multiplayer')) },
-        ], id => { st.playMode = id; savePrefs(); render(); }, 'fzm-seg fzm-seg--big')),
+    if (flow) { const v = flowPart('screen', st.flow, { modePicker, mapPicker, summary, multi }); if (v) return v; }       // Entre amis / Salons publics
+    return h('div', { class: 'fzm-wrap fzm-play fzm-play--multi' },       // [en-ligne] the rc7 layout (?flow=0): online only, no Solo / Multijoueur switch
       h('div', { class: 'fzm-play-grid' },
-        multi ? extPart('browser') : null,       // public rooms and quick play (online-ui.js): above the mode and map columns, the side panel keeps its place
+        extPart('browser'),       // public rooms and quick play (online-ui.js): above the mode and map columns, the side panel keeps its place
         h('section', { class: 'fzm-col' }, heading(T('mode.title')), modePicker),
         h('section', { class: 'fzm-col' }, heading(T('lobby.map')), mapPicker),
-        h('aside', { class: 'fzm-side' }, multi ? multiPanel(summary) : soloPanel(summary), multi ? multiCta() : soloCta())));
+        h('aside', { class: 'fzm-side' }, multiPanel(summary), multiCta())));
   }
 
-  function soloPanel(summary) {
-    const range = botRange(), value = botCount();
-    const out = h('b', { text: String(value) });
-    const slider = h('input', { type: 'range', min: String(range.min), max: String(range.max), step: '1', value: String(value), 'data-fid': 'play:bots', 'aria-label': L('m.bots') });
-    const setBots = v => { st.bots = clamp(v, range.min, range.max); slider.value = String(st.bots); out.textContent = String(st.bots); savePrefs(); };
-    slider.addEventListener('input', () => setBots(Number(slider.value)));
-    // [cinquante] Zone (and its squads): the number of soldiers, you included, 4 to 50 (squads round it to whole squads)
-    const zOut = h('b', { text: String(st.zoneN) });
-    const zSlider = h('input', { type: 'range', min: String(ZONE_MIN), max: String(ZONE_MAX), step: '1', value: String(st.zoneN), 'data-fid': 'play:zoneN', 'aria-label': L('m.soldiers') });
-    const setZone = v => { st.zoneN = clamp(Math.round(v), ZONE_MIN, ZONE_MAX); zSlider.value = String(st.zoneN); zOut.textContent = String(st.zoneN); try { localStorage.setItem(ZONE_KEY, String(st.zoneN)); } catch { /* stockage indisponible */ } };
-    zSlider.addEventListener('input', () => setZone(Number(zSlider.value)));
-    const zoneField = h('div', { class: 'fzm-field' },
-      h('div', { class: 'fzm-label' }, h('span', { text: L('m.soldiers') }), zOut),
-      h('div', { class: 'fzm-step' },
-        h('button', { type: 'button', 'data-fid': 'play:zoneN-', 'aria-label': L('m.less'), onclick: () => { sfx('ui'); setZone(st.zoneN - 1); } }, '−'),
-        zSlider,
-        h('button', { type: 'button', 'data-fid': 'play:zoneN+', 'aria-label': L('m.more'), onclick: () => { sfx('ui'); setZone(st.zoneN + 1); } }, '+')));
-    return h('div', { class: 'fzm-panel' },
-      heading(L('m.brief')), summary,
-      /^zone/.test(st.mode) ? zoneField : h('div', { class: 'fzm-field' },       // Zone (and its squads): soldiers instead of bots
-        h('div', { class: 'fzm-label' }, h('span', { text: st.mode === 'zombie' ? L('m.allies') : L('m.bots') }), out),
-        h('div', { class: 'fzm-step' },
-          h('button', { type: 'button', 'data-fid': 'play:bots-', 'aria-label': L('m.less'), onclick: () => { sfx('ui'); setBots(st.bots - 1); } }, '−'),
-          slider,
-          h('button', { type: 'button', 'data-fid': 'play:bots+', 'aria-label': L('m.more'), onclick: () => { sfx('ui'); setBots(st.bots + 1); } }, '+'))),
-      h('div', { class: 'fzm-field' },
-        h('div', { class: 'fzm-label' }, h('span', { text: L('m.difficulty') })),
-        radios('diff', L('m.difficulty'), st.difficulty, DIFFICULTIES.map(d => ({ id: d, kids: L('m.diff.' + d) })),
-          id => { st.difficulty = id; savePrefs(); render(); }, 'fzm-seg fzm-seg--block')),
-      loadoutLine());
-  }
-
-  function soloCta() {
-    return h('div', { class: 'fzm-cta-wrap' },
-      button('fzm-btn--primary fzm-btn--block fzm-cta', 'play:deploy', st.deploying ? L('m.deploying') : h('span', tx('menu.deploy')), deploySolo, { disabled: st.deploying }));
-  }
-
+  /** [en-ligne] What used to deploy an offline match: every match is online now, so it is the one-click quick play (JOUER on the hub, menu-flow.js;
+      the public band's quick play in the rc7 layout, online-ui.js) in the current mode. */
   function deploySolo() {
-    if (st.deploying) return;
-    launch({ mode: st.mode, map: st.map === 'random' ? randomMap() : st.map, online: false, bots: botCount(), difficulty: st.difficulty, ...(/^zone/.test(st.mode) ? { zoneN: st.zoneN } : null) });
+    if (st.deploying || st.pending) return;
+    st.screen = 'play'; st.playMode = 'multi';
+    if (flow) { flowPart('startQuick'); return; }
+    if (!extPart('quickNow')) render();
   }
 
   function launch(cfg) {
+    if (!cfg || !cfg.online) { console.warn('[menu] offline match refused: every match is online'); return; }       // [en-ligne] the menu never starts an offline match (the map inspector and the tests call the engine directly)
     st.lastCfg = cfg;
     st.deploying = true;
     sfx('ui');
@@ -1360,7 +1316,7 @@ export function createMenu(rootEl, deps = {}) {
   function leaveRoom() {
     if (!net) return;
     st.leaving = !!net.connected;
-    st.room = null; st.pending = null; st.netError = null; st.lastCode = null; sentLoadout = '';
+    st.room = null; st.pending = null; st.netError = null; st.lastCode = null; sentLoadout = ''; st.quickGo = 0;
     clearTimeout(connTimer);
     try { net.disconnect(); } catch { /* déjà fermé */ }
     sfx('ui');
@@ -1492,9 +1448,9 @@ export function createMenu(rootEl, deps = {}) {
     const needPlayers = room.mode !== 'zombie' && !/^zone/.test(room.mode) && players.length < 2, notReady = others.some(p => !p.ready);       // zone2-4: squads, bots fill
     const env = (mapOf(room.map) || {}).env;
 
-    const row = p => (p.bot ? extPart('botRow', p) : null) || h('div', { class: `fzm-player${p.ready || p.id === room.hostId ? ' is-ready' : ''}${self && p.id === self.id ? ' is-you' : ''}` },       // an online bot: its own row (online-ui.js)
+    const row = p => h('div', { class: `fzm-player${p.ready || p.id === room.hostId ? ' is-ready' : ''}${self && p.id === self.id ? ' is-you' : ''}` },       // [en-ligne] an online bot: the same row as anyone (no tag, no colour)
       h('i', { class: 'fzm-dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'fzm-player-name', text: p.name || '' }),
+      h('span', { class: 'fzm-player-name', text: p.name || '', ...(p.bot ? extPart('botLook', p) : null) }),       // its lobby picture (online-ui.js -> avatars.js)
       self && p.id === self.id ? h('span', { class: 'fzm-tag fzm-tag--you', ...tx('hud.you') }) : null,
       p.id === room.hostId ? h('span', { class: 'fzm-tag fzm-tag--host', ...tx('lobby.host') }) : null,
       p.id === room.hostId ? null : h('span', { class: 'fzm-state', ...tx(p.ready ? 'lobby.ready' : 'lobby.notReady') }));
@@ -1531,7 +1487,7 @@ export function createMenu(rootEl, deps = {}) {
     /* [menus-0112] The launch bar, at the top of the room (player, 01/12: the server no longer starts a quick play by itself, the host does).
        Host: a large LANCER LA PARTIE and what it waits for. Others: who they wait for, with their ready switch. A running match: REJOINDRE. */
     const hostP = players.find(p => p.id === room.hostId), hostName = (hostP && hostP.name) || T('lobby.host');
-    const nBots = players.filter(p => p.bot).length, who = h('span', { class: 'fzm-launch-who', text: L('m.who', { n: players.length - nBots, b: nBots }) });
+    const who = h('span', { class: 'fzm-launch-who', text: L('m.who', { n: players.length }) });       // [en-ligne] every soldier counts as a player
     let launch;
     if (playing) {
       launch = h('section', { class: 'fzm-launch is-playing', 'data-fid': 'lobby:launchbar' },
@@ -1542,7 +1498,7 @@ export function createMenu(rootEl, deps = {}) {
       launch = h('section', { class: `fzm-launch is-host${blocked ? ' is-blocked' : ''}`, 'data-fid': 'lobby:launchbar' },
         h('div', { class: 'fzm-launch-text' }, h('small', null, h('i', { class: 'fzm-launch-mark', 'aria-hidden': 'true' }), h('span', { text: L('m.youHost') })),
           h('b', { text: needPlayers ? L('m.needPlayers') : notReady ? L('m.needReady') : L('m.hostGo') }),
-          h('span', { id: `${uid}-why`, role: 'status' }, h('span', { text: blocked ? L('m.hostWait') : nBots ? L('m.hostBots') : L('m.hostAll') }), ' ', who)),
+          h('span', { id: `${uid}-why`, role: 'status' }, h('span', { text: blocked ? L('m.hostWait') : L('m.hostAll') }), ' ', who)),
         button('fzm-btn--primary fzm-cta fzm-launch-btn', 'lobby:start', h('span', tx('lobby.start')), () => { sfx('ui'); net.startMatch(); }, { disabled: blocked, 'aria-describedby': `${uid}-why` }));
     } else {
       const ready = !!(self && self.ready);
@@ -1560,9 +1516,7 @@ export function createMenu(rootEl, deps = {}) {
     return h('div', { class: 'fzm-wrap fzm-lobby' },
       h('div', { class: 'fzm-lobby-head' },
         h('div', null, flow ? flowPart('lobbyCrumb', room) : null, h('h2', { class: 'fzm-title', ...tx('lobby.title') }), h('p', { class: 'fzm-lobby-sub', text: `${modeName(mode) || room.mode} · ${mapName(room.map)}` })),
-        (flow && flowPart('lobbyAside', room, playing)) || radios('playmode', `${T('mode.solo')} / ${T('mode.multiplayer')}`, st.playMode, [
-          { id: 'solo', kids: h('span', tx('mode.solo')) }, { id: 'multi', kids: h('span', tx('mode.multiplayer')) },
-        ], id => { st.playMode = id; savePrefs(); render(); }, 'fzm-seg')),
+        (flow && flowPart('lobbyAside', room, playing)) || null),       // [en-ligne] no Solo / Multijoueur switch any more (rc7 layout)
       launch,
       h('div', { class: 'fzm-lobby-grid' },
         h('section', { class: 'fzm-panel' },
@@ -1695,7 +1649,7 @@ export function createMenu(rootEl, deps = {}) {
      below stay as the fallback while it loads or if it fails */
   function wardrobeView() {
     if (wardrobe) { try { return wardrobe.view(); } catch (err) { console.warn('[menu] wardrobe', err); return null; } }
-    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc10.7').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
+    if (!wardrobeLoad) wardrobeLoad = import('./wardrobe-ui.js?v=rc10.8').then(m => { wardrobe = m.createWardrobe({ engine, profile, i18n, settings, sfx, outfitName, openStore: id => openStore({ tab: 'outfits', id }), onChange: () => { if (st.room) syncLoadout(st.room); } }); scheduleRender(); }).catch(err => console.warn('[menu] wardrobe unavailable', err));
     return null;
   }
   function viewOutfits() {
@@ -1766,7 +1720,7 @@ export function createMenu(rootEl, deps = {}) {
       (() => { try { return globalThis.FZPass && globalThis.FZPass.endBlock ? globalThis.FZPass.endBlock('menu') : null; } catch { return null; } })(),       // passe de saison (pass.js)
       (() => { try { return globalThis.FZReplay && globalThis.FZReplay.endBlock ? globalThis.FZReplay.endBlock('menu') : null; } catch { return null; } })(),       // meilleur moment (replay-rec.js)
       h('div', { class: 'fzm-end-actions' },
-        button('fzm-btn--primary', 'end:again', online ? L('m.backLobby') : h('span', null, h('span', tx('end.again')), h('span', { text: againHint(profile, attLang()) })), guard(endAgain)),       // [eco2] REJOUER keeps the session streak (10-minute window) and says what it carries
+        button('fzm-btn--primary', 'end:again', online && st.room ? L('m.backLobby') : h('span', null, h('span', tx('end.again')), h('span', { text: againHint(profile, attLang()) })), guard(endAgain)),       // [eco2] REJOUER keeps the session streak (10-minute window) and says what it carries; [en-ligne] out of a room it is a new online match of the same mode
         button('', 'end:back', h('span', tx('end.back')), guard(endBack)),
         online && st.room ? extPart('endInvite', st.room) : null));       // the room goes on: invite friends (online-ui.js)
   }
@@ -1818,15 +1772,15 @@ export function createMenu(rootEl, deps = {}) {
     }
   }
 
+  /** [en-ligne] REJOUER: in a room that goes on, back to it; otherwise one click to a new online match of the same mode (quick play, deploySolo). */
   function endAgain() {
     const cfg = st.end && st.end.cfg;
     clearEndTimers();
-    if (cfg && cfg.online) { st.screen = 'play'; st.playMode = 'multi'; render(); return; }
-    st.screen = 'play';
-    st.playMode = 'solo';
+    st.screen = 'play'; st.playMode = 'multi';
+    if (st.room) { render(); return; }
     const mode = cfg && cfg.mode === 'zone' && cfg.squad >= 2 && cfg.squad <= 4 ? 'zone' + cfg.squad : cfg && cfg.mode;       // [quatuor] the engine's cfg says 'zone' + squad: REJOUER keeps Duo / Trio / Quatuor
-    if (cfg) launch({ mode, map: cfg.map, online: false, bots: cfg.bots, difficulty: cfg.difficulty, ...(cfg.zoneN ? { zoneN: cfg.zoneN } : null) });
-    else deploySolo();
+    if (mode && modesFor(true).some(m => m.id === mode)) { st.mode = mode; savePrefs(); }
+    deploySolo();
   }
   function endBack() {
     clearEndTimers();
@@ -1874,11 +1828,13 @@ export function createMenu(rootEl, deps = {}) {
       clearTimeout(connTimer);
       st.room = room; st.pending = null; st.netError = null; st.lastCode = room.code; st.leaving = false;
       syncLoadout(room);
+      if (st.quickGo) { clearTimeout(quickTimer); quickTimer = setTimeout(() => { if (st.quickGo) { st.quickGo = 0; scheduleRender(); } }, QUICK_JOIN_MS + 50); }       // [en-ligne] its match did not come: the room after all
       scheduleRender();
     });
     safeOn(net, 'start', room => {
       clearTimeout(connTimer);
       st.room = room; st.pending = null; st.netError = null; st.lastCode = room.code;
+      st.quickGo = 0; clearTimeout(quickTimer);       // [en-ligne]
       playOnline(room);
     });
     safeOn(net, 'error', err => {
@@ -1886,14 +1842,14 @@ export function createMenu(rootEl, deps = {}) {
       if (!LOBBY_ERRORS.has(code)) return;
       if (!visible && !st.pending) return;
       clearTimeout(connTimer);
-      st.pending = null;
+      st.pending = null; st.quickGo = 0;
       st.netError = { code };
       scheduleRender();
     });
     safeOn(net, 'close', () => {
       const had = st.room || st.pending;
       clearTimeout(connTimer);
-      st.room = null; st.pending = null; sentLoadout = '';
+      st.room = null; st.pending = null; sentLoadout = ''; st.quickGo = 0;
       if (st.leaving) st.leaving = false;
       else if (had) st.netError = { code: 'lost' };
       scheduleRender();
@@ -1929,7 +1885,7 @@ export function createMenu(rootEl, deps = {}) {
       const asked = String(screen || '').toLowerCase(), target = SCREEN_ALIASES[asked];
       if (target === 'multi') { st.screen = 'play'; st.playMode = 'multi'; }
       else if (target === 'end') st.screen = st.end ? 'end' : 'play';
-      else if (target) { st.screen = target; if (asked === 'solo') st.playMode = 'solo'; }
+      else if (target) { st.screen = target; st.playMode = 'multi'; }       // [en-ligne] show('solo') lands on the home (online only)
       else if (st.screen === 'end') st.screen = 'play';
       if (flow) flowPart('shown', asked, target);       // which sub-screen a show('multi'), show('solo')... lands on
       st.deploying = false;
@@ -1966,10 +1922,11 @@ export function createMenu(rootEl, deps = {}) {
       pending(kind, retry) { if (!net || st.pending) return null; commitName(); st.netError = null; st.pending = kind; st.lastIntent = { type: kind, retry }; expectReply(); sfx('ui'); render(); return playerName(); },
       /* menu-flow.js (rc8): the menu's own pieces, placed by the hub and the sub-screens */
       root, main, profile, net, engine, camo, gun, stat, go, renderNow: () => render(), modeTag, modeDesc, mapDesc, className, classDesc, outfitName, weaponType, slotName, rankName, num,
-      soloPanel, soloCta, multiCta, nameField, joinField, busyLine, alertBox, loadoutLine, extPart, deploySolo, playerName, commitName, savePrefs,
+      modesFor, multiCta, nameField,       // modesFor [en-ligne]: the modes the server plays (JOUER's mode chips, menu-flow.js)
+      joinField, busyLine, alertBox, loadoutLine, extPart, deploySolo, playerName, commitName, savePrefs,
       syncLoadout: () => { if (st.room) syncLoadout(st.room); },
       openStore: focus => openStore(focus),       // [vitrine] the hub's « Sortie de la semaine » opens the shop on its item
-      cancelPending() { if (!st.pending) return; st.pending = null; st.lastIntent = null; clearTimeout(connTimer); if (net && !st.room) { st.leaving = !!net.connected; try { net.disconnect(); } catch { /* already closed */ } } render(); },
+      cancelPending() { st.quickGo = 0; if (!st.pending) { render(); return; } st.pending = null; st.lastIntent = null; clearTimeout(connTimer); if (net && !st.room) { st.leaving = !!net.connected; try { net.disconnect(); } catch { /* already closed */ } } render(); },
     },
     showEnd(result) {
       if (destroyed) return;

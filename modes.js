@@ -1,8 +1,9 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc10.7';
-import { DICTS, LANGS } from './i18n.js?v=rc10.7';
-import { matchPay } from './economy.js?v=rc10.7';       // [eco] one place for the pay of every mode (economy.js)
+import { WEAPONS } from './data.js?v=rc10.8';
+import { DICTS, LANGS } from './i18n.js?v=rc10.8';
+import { matchPay } from './economy.js?v=rc10.8';       // [eco] one place for the pay of every mode (economy.js)
+import './bot-names.js?v=rc10.8';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -48,7 +49,7 @@ const LOCAL = {
 /* ---------- constants ---------- */
 const BLUE = '#4aa3ff', RED = '#ff5a4a', NEUTRAL = '#d9d4c4', GOLD = '#e8a628', BOMB_HI = '#ff3b30', BOMB_LO = '#8a1c14';
 const MSG_INFO = { kind: 'info', dur: 2.6 }, MSG_GOOD = { kind: 'good', dur: 3 }, MSG_BAD = { kind: 'bad', dur: 3 };
-const BOT_NAMES = ['Renard', 'Vautour', 'Lynx', 'Corbeau', 'Mistral', 'Granit', 'Sirocco', 'Fauve', 'Orage', 'Brume', 'Silex', 'Cobalt', 'Loutre', 'Ronce', 'Tison', 'Givre', 'Écho', 'Rafale', 'Basalte', 'Faucille'];
+const BOT_NAMES = (globalThis.FZBotNames && globalThis.FZBotNames.NAMES) || ['Renard', 'Vautour', 'Lynx', 'Corbeau', 'Mistral', 'Granit', 'Sirocco', 'Fauve', 'Orage', 'Brume', 'Silex', 'Cobalt', 'Loutre', 'Ronce', 'Tison', 'Givre', 'Écho', 'Rafale', 'Basalte', 'Faucille'];       // [en-ligne] bot-names.js first
 const BOT_GUNS = WEAPONS.filter(w => w.slot === 0).map(w => w.id);
 const BOT_GUN_WEIGHT = { ar: 5, smg: 3, sg: 2, lmg: 2, sr: 1, rl: 0.6, gl: 0.6 };      // every other weapon of the arsenal weighs 1
 const ZONE_IDS = ['A', 'B', 'C'];
@@ -1419,7 +1420,7 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc10.7'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc10.8'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));

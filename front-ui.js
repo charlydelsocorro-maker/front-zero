@@ -10,7 +10,7 @@
 // page switches to it; signed out, it goes back to its own guest identity). War room: CARTE | CLASSEMENT (front-rank-ui.js, loaded on demand:
 // podium and rewards, top 100, my rank, countdown, hall of fame, my title); a « Classement » button in the home band's action slot; the
 // season-end announcement (everyone) and the personal one (the top 3). Titles next to the names: front-titles.js.
-import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.7';
+import { FACTIONS, emblem, motto, LANGS } from './front-factions.js?v=rc10.8';
 
 /* ---------- the theatre (same graph as front-war.js; a test compares them) ---------- */
 const IDS = ['port', 'valferrade', 'marais', 'vieille-ville', 'depot', 'col-blanc', 'cite', 'sept-vents', 'barrage', 'bunker', 'val-cendre', 'pierrevive', 'noirval'];
@@ -125,7 +125,7 @@ const TX = {
   later: ['Plus tard', 'Later', 'Más tarde', 'Später', 'Mais tarde', 'Più tardi'],
   holdsW: ['Tient l’ouest : la côte, le marais, les mines du nord-ouest.', 'Holds the west: the coast, the marsh, the north-west mines.', 'Domina el oeste: la costa, el pantano, las minas del noroeste.', 'Hält den Westen: Küste, Sumpf, Minen im Nordwesten.', 'Domina o oeste: a costa, o pântano, as minas do noroeste.', 'Tiene l’ovest: la costa, la palude, le miniere a nord-ovest.'],
   holdsE: ['Tient l’est : la raffinerie, les collines sèches, la vallée du sud-est.', 'Holds the east: the refinery, the dry hills, the south-east valley.', 'Domina el este: la refinería, las colinas secas, el valle del sureste.', 'Hält den Osten: Raffinerie, trockene Hügel, das Tal im Südosten.', 'Domina o leste: a refinaria, as colinas secas, o vale do sudeste.', 'Tiene l’est: la raffineria, le colline aride, la valle a sud-est.'],
-  switchRule: ['Changement de camp : une fois par saison, 48 h après ton choix. Les parties solo ne comptent pas.', 'Switching sides: once per season, 48 h after your choice. Solo matches do not count.', 'Cambio de bando: una vez por temporada, 48 h después de elegir. Las partidas en solitario no cuentan.', 'Seitenwechsel: einmal pro Saison, 48 Std nach deiner Wahl. Solo-Matches zählen nicht.', 'Mudança de lado: uma vez por temporada, 48 h após a escolha. As partidas a solo não contam.', 'Cambio di parte: una volta per stagione, 48 h dopo la scelta. Le partite in solitaria non contano.'],
+  switchRule: ['Changement de camp : une fois par saison, 48 h après ton choix.', 'Switching sides: once per season, 48 h after your choice.', 'Cambio de bando: una vez por temporada, 48 h después de elegir.', 'Seitenwechsel: einmal pro Saison, 48 Std nach deiner Wahl.', 'Mudança de lado: uma vez por temporada, 48 h após a escolha.', 'Cambio di parte: una volta per stagione, 48 h dopo la scelta.'],       // [en-ligne] no solo match any more
   yourSide: ['Ton camp', 'Your side', 'Tu bando', 'Deine Seite', 'O teu lado', 'La tua parte'],
   noSide: ['Aucun camp choisi', 'No side chosen', 'Sin bando', 'Keine Seite gewählt', 'Nenhum lado escolhido', 'Nessuna parte scelta'],
   pickNow: ['Choisir un camp', 'Choose a side', 'Elegir bando', 'Seite wählen', 'Escolher lado', 'Scegli una parte'],
@@ -161,9 +161,9 @@ const TX = {
   ev_season: ['Saison {n} : le front se met en place', 'Season {n}: the front takes shape', 'Temporada {n}: el frente se forma', 'Saison {n}: Die Front formiert sich', 'Temporada {n}: a frente forma-se', 'Stagione {n}: il fronte prende forma'],
   ago: ['il y a {d}', '{d} ago', 'hace {d}', 'vor {d}', 'há {d}', '{d} fa'],
   how: ['Comment ça marche', 'How it works', 'Cómo funciona', 'So funktioniert’s', 'Como funciona', 'Come funziona'],
-  how1: ['Clique un territoire de ta ligne de front : bataille en ligne aussitôt, 6 contre 6, bots en renfort. Victoire, éliminations et objectifs y donnent des points de front à ton camp.', 'Click a territory on your front line: an online battle at once, 6 v 6, bots fill in. Wins, eliminations and objectives there give front points to your side.', 'Pulsa un territorio de tu línea del frente: batalla en línea al instante, 6 contra 6, bots de refuerzo. Victorias, eliminaciones y objetivos dan puntos de frente a tu bando.', 'Klicke ein Gebiet deiner Frontlinie: sofort eine Online-Schlacht, 6 gegen 6, Bots füllen auf. Siege, Eliminierungen und Ziele geben deiner Seite dort Frontpunkte.', 'Clica num território da tua linha da frente: batalha online de imediato, 6 contra 6, bots de reforço. Vitórias, eliminações e objetivos dão pontos de frente ao teu lado.', 'Clicca un territorio della tua linea del fronte: battaglia online subito, 6 contro 6, bot di rinforzo. Vittorie, eliminazioni e obiettivi danno punti fronte alla tua parte.'],       // [front-direct]
+  how1: ['Clique un territoire de ta ligne de front : bataille en ligne aussitôt, 6 contre 6. Victoire, éliminations et objectifs y donnent des points de front à ton camp.', 'Click a territory on your front line: an online battle at once, 6 v 6. Wins, eliminations and objectives there give front points to your side.', 'Pulsa un territorio de tu línea del frente: batalla en línea al instante, 6 contra 6. Victorias, eliminaciones y objetivos dan puntos de frente a tu bando.', 'Klicke ein Gebiet deiner Frontlinie: sofort eine Online-Schlacht, 6 gegen 6. Siege, Eliminierungen und Ziele geben deiner Seite dort Frontpunkte.', 'Clica num território da tua linha da frente: batalha online de imediato, 6 contra 6. Vitórias, eliminações e objetivos dão pontos de frente ao teu lado.', 'Clicca un territorio della tua linea del fronte: battaglia online subito, 6 contro 6. Vittorie, eliminazioni e obiettivi danno punti fronte alla tua parte.'],       // [front-direct]
   how2: ['Seule la ligne de front se joue : les territoires ennemis ou neutres au contact de ton camp (attaque), les tiens au contact de l’ennemi (défense). Le reste est verrouillé. À 75 % de contrôle, un territoire change de mains.', 'Only the front line can be played: enemy or neutral territories touching your side (attack), yours touching the enemy (defence). The rest is locked. At 75 % control a territory changes hands.', 'Solo se juega la línea del frente: territorios enemigos o neutrales en contacto con tu bando (ataque), los tuyos en contacto con el enemigo (defensa). El resto está bloqueado. Con el 75 % de control cambia de manos.', 'Gespielt wird nur an der Frontlinie: feindliche oder neutrale Gebiete an deiner Seite (Angriff), deine an der feindlichen (Verteidigung). Der Rest ist gesperrt. Bei 75 % Kontrolle wechselt ein Gebiet den Besitzer.', 'Só se joga a linha da frente: territórios inimigos ou neutros em contacto com o teu lado (ataque), os teus em contacto com o inimigo (defesa). O resto está bloqueado. Com 75 % de controlo muda de mãos.', 'Si gioca solo la linea del fronte: territori nemici o neutrali a contatto con la tua parte (attacco), i tuoi a contatto con il nemico (difesa). Il resto è bloccato. Al 75 % di controllo un territorio cambia mano.'],       // [front-direct]
-  how3: ['Contre des bots, les points comptent moitié. Les parties solo ne comptent jamais.', 'Against bots, points count half. Solo matches never count.', 'Contra bots, los puntos valen la mitad. Las partidas en solitario nunca cuentan.', 'Gegen Bots zählen die Punkte halb. Solo-Matches zählen nie.', 'Contra bots, os pontos contam metade. As partidas a solo nunca contam.', 'Contro i bot i punti valgono metà. Le partite in solitaria non contano mai.'],
+  how3: ['Quand la partie manque de joueurs, les points comptent moitié.', 'When the match is short of players, points count half.', 'Si a la partida le faltan jugadores, los puntos valen la mitad.', 'Fehlen dem Match Spieler, zählen die Punkte halb.', 'Quando faltam jogadores na partida, os pontos contam metade.', 'Se alla partita mancano giocatori, i punti valgono metà.'],       // [textes-0512] owner: never name the bots       // [en-ligne] no solo match any more
   how4: ['Saison de 20 jours, trois offensives. À la fin, le camp qui tient le plus de territoires gagne un revêtement exclusif, jamais vendu.', '20-day season, three offensives. At the end, the side holding more territory wins an exclusive finish, never sold.', 'Temporada de 20 días, tres ofensivas. Al final, el bando con más territorios gana un acabado exclusivo, nunca a la venta.', '20-tägige Saison, drei Offensiven. Am Ende gewinnt die Seite mit mehr Gebieten ein exklusives Finish, nie im Verkauf.', 'Temporada de 20 dias, três ofensivas. No fim, o lado com mais territórios ganha um acabamento exclusivo, nunca vendido.', 'Stagione di 20 giorni, tre offensive. Alla fine la parte con più territori vince una finitura esclusiva, mai in vendita.'],
   how5: ['Classement des comptes : les 3 premiers gagnent une tenue, un camouflage ou 2 000 Éclats, un titre et le laurier, uniques.', 'Account ranking: the top 3 win a uniform, a camo or 2,000 Éclats, a title and the laurel, all unique.', 'Clasificación de cuentas: los 3 primeros ganan un uniforme, un camuflaje o 2.000 Éclats, un título y el laurel, únicos.', 'Kontenrangliste: Die ersten 3 gewinnen eine Uniform, eine Tarnung oder 2.000 Éclats, einen Titel und den Lorbeer, einzigartig.', 'Classificação das contas: os 3 primeiros ganham um uniforme, uma camuflagem ou 2 000 Éclats, um título e o louro, únicos.', 'Classifica degli account: i primi 3 vincono un’uniforme, una mimetica o 2.000 Éclats, un titolo e l’alloro, unici.'],
   captured: ['{map} capturé par {f}', '{map} taken by {f}', '{map} tomado por {f}', '{map} von {f} erobert', '{map} tomado por {f}', '{map} conquistato da {f}'],
@@ -179,7 +179,7 @@ const TX = {
   w_opposition: ['Pas assez d’adversaires : ne compte pas.', 'Not enough opponents: does not count.', 'Pocos adversarios: no cuenta.', 'Zu wenige Gegner: zählt nicht.', 'Adversários insuficientes: não conta.', 'Avversari insufficienti: non conta.'],
   w_idle: ['Aucune action dans la partie : ne compte pas.', 'No action in the match: does not count.', 'Ninguna acción en la partida: no cuenta.', 'Keine Aktion im Match: zählt nicht.', 'Nenhuma ação na partida: não conta.', 'Nessuna azione in partita: non conta.'],
   w_reason: ['Partie interrompue : ne compte pas.', 'Match interrupted: does not count.', 'Partida interrumpida: no cuenta.', 'Match abgebrochen: zählt nicht.', 'Partida interrompida: não conta.', 'Partita interrotta: non conta.'],
-  c_bots: ['Bots ×{w}', 'Bots ×{w}', 'Bots ×{w}', 'Bots ×{w}', 'Bots ×{w}', 'Bot ×{w}'],
+  c_bots: ['Renforts ×{w}', 'Reinforcements ×{w}', 'Refuerzos ×{w}', 'Verstärkung ×{w}', 'Reforços ×{w}', 'Rinforzi ×{w}'],       // [textes-0512]
   c_obj: ['Objectif ×2', 'Objective ×2', 'Objetivo ×2', 'Ziel ×2', 'Objetivo ×2', 'Obiettivo ×2'],
   c_under: ['Renfort ×{m}', 'Underdog ×{m}', 'Refuerzo ×{m}', 'Verstärkung ×{m}', 'Reforço ×{m}', 'Rinforzo ×{m}'],
   c_cap: ['Plafond horaire atteint', 'Hourly cap reached', 'Límite por hora alcanzado', 'Stundenlimit erreicht', 'Limite horário atingido', 'Limite orario raggiunto'],
@@ -225,7 +225,7 @@ const TX = {
   fd_line: ['Ligne de front', 'Front line', 'Línea del frente', 'Frontlinie', 'Linha da frente', 'Linea del fronte'],
   fd_locked: ['Verrouillé', 'Locked', 'Bloqueado', 'Gesperrt', 'Bloqueado', 'Bloccato'],
   fd_hint: ['Clique un territoire en surbrillance : tu entres aussitôt dans la bataille.', 'Click a highlighted territory: you go straight into the battle.', 'Pulsa un territorio resaltado: entras directamente en la batalla.', 'Klicke ein hervorgehobenes Gebiet: Du gehst direkt in die Schlacht.', 'Clica num território em destaque: entras logo na batalha.', 'Clicca un territorio evidenziato: entri subito in battaglia.'],
-  fd_battle: ['Bataille en ligne immédiate · {n} contre {n}, bots en renfort · {m} min', 'Instant online battle · {n} v {n}, bots fill in · {m} min', 'Batalla en línea inmediata · {n} contra {n}, bots de refuerzo · {m} min', 'Sofortige Online-Schlacht · {n} gegen {n}, Bots füllen auf · {m} Min', 'Batalha online imediata · {n} contra {n}, bots de reforço · {m} min', 'Battaglia online immediata · {n} contro {n}, bot di rinforzo · {m} min'],
+  fd_battle: ['Bataille en ligne immédiate · {n} contre {n} · {m} min', 'Instant online battle · {n} v {n} · {m} min', 'Batalla en línea inmediata · {n} contra {n} · {m} min', 'Sofortige Online-Schlacht · {n} gegen {n} · {m} Min', 'Batalha online imediata · {n} contra {n} · {m} min', 'Battaglia online immediata · {n} contro {n} · {m} min'],
   fd_or: [' ou ', ' or ', ' o ', ' oder ', ' ou ', ' o '],
   fd_lk_hq: ['QG de {f} : il ne tombe jamais, aucune bataille ici.', '{f} headquarters: it never falls, no battle here.', 'Cuartel general de {f}: nunca cae, aquí no hay batalla.', 'Hauptquartier von {f}: Es fällt nie, hier gibt es keine Schlacht.', 'Quartel-general de {f}: nunca cai, aqui não há batalha.', 'Quartier generale di {f}: non cade mai, qui nessuna battaglia.'],
   fd_lk_hqFoe: ['QG de {f} : imprenable.', '{f} headquarters: it cannot be taken.', 'Cuartel general de {f}: inexpugnable.', 'Hauptquartier von {f}: uneinnehmbar.', 'Quartel-general de {f}: inexpugnável.', 'Quartier generale di {f}: inespugnabile.'],
@@ -238,7 +238,7 @@ const TX = {
   fd_search: ['Recherche d’une bataille…', 'Looking for a battle…', 'Buscando una batalla…', 'Suche nach einer Schlacht…', 'À procura de uma batalha…', 'Ricerca di una battaglia…'],
   fd_found: ['Bataille trouvée · déploiement…', 'Battle found · deploying…', 'Batalla encontrada · despliegue…', 'Schlacht gefunden · Einsatz…', 'Batalha encontrada · a destacar…', 'Battaglia trovata · schieramento…'],
   fd_joinRun: ['Tu rejoins la bataille en cours', 'You join the battle in progress', 'Te unes a la batalla en curso', 'Du trittst der laufenden Schlacht bei', 'Juntas-te à batalha em curso', 'Ti unisci alla battaglia in corso'],
-  fd_humans: ['{a} {fa} · {b} {fb} · bots en renfort', '{a} {fa} · {b} {fb} · bots fill in', '{a} {fa} · {b} {fb} · bots de refuerzo', '{a} {fa} · {b} {fb} · Bots füllen auf', '{a} {fa} · {b} {fb} · bots de reforço', '{a} {fa} · {b} {fb} · bot di rinforzo'],
+  fd_humans: ['{a} {fa} · {b} {fb}', '{a} {fa} · {b} {fb}', '{a} {fa} · {b} {fb}', '{a} {fa} · {b} {fb}', '{a} {fa} · {b} {fb}', '{a} {fa} · {b} {fb}'],       // [textes-0512]
   fd_tdm: ['Match à mort par équipes', 'Team deathmatch', 'Duelo por equipos', 'Team-Deathmatch', 'Combate por equipas', 'Deathmatch a squadre'],
   fd_err: ['Impossible d’entrer dans la bataille.', 'Could not enter the battle.', 'No se pudo entrar en la batalla.', 'Die Schlacht konnte nicht betreten werden.', 'Não foi possível entrar na batalha.', 'Impossibile entrare in battaglia.'],
   fd_e_front_locked: ['Ce territoire n’est plus sur ta ligne de front (le front a bougé).', 'This territory is no longer on your front line (the front moved).', 'Este territorio ya no está en tu línea del frente (el frente se movió).', 'Dieses Gebiet liegt nicht mehr an deiner Frontlinie (die Front hat sich bewegt).', 'Este território já não está na tua linha da frente (a frente mudou).', 'Questo territorio non è più sulla tua linea del fronte (il fronte si è spostato).'],
@@ -754,7 +754,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   let RK = null, rkLoad = null;
   function rankMod() {
     if (RK) return Promise.resolve(RK);
-    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.7').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
+    if (!rkLoad) rkLoad = import('./front-rank-ui.js?v=rc10.8').then(m => { RK = m; Object.assign(TX, m.TX); if (!document.getElementById('fzk-style')) { const s = document.createElement('style'); s.id = 'fzk-style'; s.textContent = m.CSS; document.head.append(s); } return m; }).catch(e => { rkLoad = null; console.warn('[front] ranking view unavailable', e); return null; });
     return rkLoad;
   }
 
@@ -950,7 +950,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   };
   const finId = (season, s) => `${season}_front_${s.toLowerCase()}`;
   let COS = null;
-  import('./cosmetics.js?v=rc10.7').then(m => {
+  import('./cosmetics.js?v=rc10.8').then(m => {
     COS = m;
     const defs = [];
     for (let n = 1; n <= 6; n++) for (const s of ['A', 'B']) defs.push({ id: finId('s' + n, s), pattern: REWARD[s].pattern, rarity: 'legendary', c: REWARD[s].c, accent: REWARD[s].accent, n: REWARD[s].n.map(x => `${x} · S${n}`), level: 1, source: 'front', season: 's' + n, price: null, picture: n === 1 });       // weapon-shots/fin-s1_front_*.webp
@@ -1142,7 +1142,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
     let info = null; try { info = RK.rewardInfo(place, n, items || null, L, (i18n && i18n.lang) || 'fr'); } catch (e) { console.warn('[front] reward', e); }
     if (!info) return;
     const again = `${el.closest('.fzk-ann') ? '.fzk-ann' : '#fz-front'} [data-act="reward"][data-place="${place}"]`;       // the 20 s refresh may have redrawn the card
-    import('./front-reward-view.js?v=rc10.7').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
+    import('./front-reward-view.js?v=rc10.8').then(m => m.openRewardView({ info, engine, profile, settings, L, sfx,
       onClose: () => { const c = el.isConnected ? el : document.querySelector(again); if (c) try { c.focus({ preventScroll: true }); } catch { /* optional */ } } }))
       .catch(e => console.warn('[front] reward viewer unavailable', e));
   }
@@ -1394,7 +1394,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
       if (R && R.rule) note(R);
     } catch (e) { console.warn('[front] rule', e); }
     if (dmgLevel > 0 && cfg && cfg.map) {
-      import('./map-damage.js?v=rc10.7').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
+      import('./map-damage.js?v=rc10.8').then(m => { if (!applied || applied.map !== cfg.map) return; damage = m.applyDamage({ engine, level: dmgLevel, map: cfg.map, settings }); }).catch(e => console.warn('[front] damage', e));
     }
   }
   function scarce() {       // after each own spawn: a third of the reserve (at least one magazine)
@@ -1610,7 +1610,7 @@ export function install({ net, engine, menu, i18n, profile, settings, menuRoot, 
   }
 
   /* [front-classement] titles next to the names (lobby, scoreboard, « Mon compte »): front-titles.js, a few seconds after start */
-  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.7').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
+  setTimeout(() => { if (!base) return; import('./front-titles.js?v=rc10.8').then(m => m.install({ menuRoot, base, account, engine, i18n })).catch(e => console.warn('[front] titles unavailable', e)); }, 2600);
 
   const api = { openRoom, openPick, side: () => side(), rank: () => rankData, linkAccount, flips: () => [...flips.keys()], get state() { return state(); }, get me() { return mem; }, fetch: () => fetchFront(true).then(refresh), get applied() { return applied; }, get damage() { return damage; }, theatreSvg: (p, o) => theatreSvg(p || state(), { label: L, names: mapName, ...o }) };
   api.fd = { play: playFront, line: () => fdLine(state()), get search() { return fq ? { ...fq } : null; }, get match() { return fm ? { ...fm } : null; } };       // [front-direct] tests and the dev console

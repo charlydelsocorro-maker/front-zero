@@ -6,7 +6,9 @@
 const crypto = require('crypto');
 const R = require('./zone-rules.js');
 const OPEN_R = 3.4, OPEN_Y = 2.8, BOT_OPEN_R = 6, USE_R = 3.2, LOAD_WAIT = 15000, DEPLOY = 4000, SIM_WAIT = 8000, NO_SETUP = 45000;
-const BOT_NAMES = ['Renard', 'Vautour', 'Corbeau', 'Mistral', 'Granit', 'Sirocco', 'Fauve', 'Orage', 'Brume', 'Silex', 'Cobalt', 'Ronce'];
+const BOT_NAMES = ['Renard', 'Vautour', 'Corbeau', 'Mistral', 'Granit', 'Sirocco', 'Fauve', 'Orage', 'Brume', 'Silex', 'Cobalt', 'Ronce'];       // only without bot-names.js
+let BotNames = null;       // [en-ligne] names that read like players' pseudos (bot-names.js at the root, shared with net-bots.js)
+try { BotNames = require('./bot-names.js'); } catch (e) { BotNames = null; console.warn('zone: bot names unavailable:', e.message); }
 
 module.exports = function createZoneReferee(api) {
   const { all, send, WEAPONS, CLASSES, T, applyDamage, killPlayer, addDrops, endMatch, strike, r2, num, isObj, canFight, scale } = api;
@@ -67,11 +69,15 @@ module.exports = function createZoneReferee(api) {
     const sp = d.spawns.slice(0, Math.max(1, sq ? Math.ceil((humans.length + nBots) / room.sq) : humans.length + nBots)).map(s => [r2(s[0]), r2(s[1])]);
     for (let i = sp.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = sp[i]; sp[i] = sp[j]; sp[j] = t; }
     const dealt = sq ? SQ.deal(room, z, humans, Array.from({ length: nBots }, (x, i) => 'b' + (i + 1)), sp) : null;       // a squad lands together around its spawn
+    // [en-ligne] no two soldiers with the same name, none with the name of a human of the room, none with an account's pseudo
+    const taken = new Set(); for (const q of room.players.values()) taken.add(String(q.name || '').toLowerCase());
+    const pseudoTaken = n => { try { return typeof api.pseudoTaken === 'function' && !!api.pseudoTaken(n); } catch { return false; } };
+    const names = BotNames ? BotNames.deal(nBots, taken, pseudoTaken, () => rnd()) : null;
     let k = 0;
     for (const q of humans) { const s = dealt ? dealt.get(q.id) : sp[k++ % sp.length]; z.spawns.set(q.id, s); q.zoneTp = s; }
     for (let i = 0; i < nBots; i++) {
       const id = 'b' + (i + 1), s = dealt ? dealt.get(id) : sp[k++ % sp.length];
-      z.bots.set(id, { id, isBot: true, name: i < BOT_NAMES.length ? BOT_NAMES[i] : R.moreName(i - BOT_NAMES.length, BOT_NAMES), status: 'alive', hp: 100, armor: 0, x: s[0], y: 0, z: s[1], yaw: 0, pitch: 0, vx: 0, vz: 0, weapon: 'p9', crouch: false, kills: 0, deaths: 0, assists: 0, score: 0, hasPos: true, dirty: true, damageBy: new Map() });
+      z.bots.set(id, { id, isBot: true, name: names ? names[i] : i < BOT_NAMES.length ? BOT_NAMES[i] : R.moreName(i - BOT_NAMES.length, BOT_NAMES), status: 'alive', hp: 100, armor: 0, x: s[0], y: 0, z: s[1], yaw: 0, pitch: 0, vx: 0, vz: 0, weapon: 'p9', crouch: false, kills: 0, deaths: 0, assists: 0, score: 0, hasPos: true, dirty: true, damageBy: new Map() });
       z.spawns.set(id, s);
     }
     z.total = humans.length + nBots;

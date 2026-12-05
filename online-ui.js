@@ -2,6 +2,10 @@
 // quick play, the "create" dialog (private or public, fill with bots) and the room options in the lobby. Loaded by main.js; the menu
 // calls in through menu.ext and lends its own building blocks (menu.kit), so everything keeps the menus v2 look (ui-theme.js).
 // A failure here leaves the menu as it was: private rooms by code. The online bots themselves run in bots-sim.js (loaded from here).
+// [en-ligne] 5/12: every match is online. JOUER (menu-flow.js) waits for the server as long as it takes (retries by itself), then quick play puts
+// the player straight into a match. The bots look like players: no « BOT » tag, no bot count, no « bots run by »; their lobby picture comes
+// from bot-names.js (lookOf), like a registered player's or a guest's.
+import './bot-names.js?v=rc10.8';
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const TX = {
   pubTitle: ['Salons publics', 'Public rooms', 'Salas públicas', 'Öffentliche Räume', 'Salas públicas', 'Stanze pubbliche'],
@@ -16,7 +20,7 @@ const TX = {
   downStop: ['Serveur injoignable', 'Server unreachable', 'Servidor inaccesible', 'Server nicht erreichbar', 'Servidor inacessível', 'Server irraggiungibile'],
   retry: ['Réessayer', 'Retry', 'Reintentar', 'Erneut versuchen', 'Tentar de novo', 'Riprova'],
   old: ['Ce serveur ne liste pas encore les salons', 'This server does not list rooms yet', 'Este servidor aún no lista salas', 'Dieser Server listet noch keine Räume', 'Este servidor ainda não lista salas', 'Questo server non elenca ancora le stanze'],
-  empty: ['Aucun salon public pour l’instant. Lance une partie rapide : des bots t’attendent, et les joueurs qui arrivent prennent leur place.', 'No public room right now. Start a quick play: bots are waiting, and players who arrive take their seats.', 'Ninguna sala pública por ahora. Lanza una partida rápida: los bots te esperan y los jugadores que llegan ocupan su lugar.', 'Gerade kein öffentlicher Raum. Starte ein schnelles Spiel: Bots warten, und neue Spieler übernehmen ihre Plätze.', 'Nenhuma sala pública por agora. Lança uma partida rápida: os bots esperam por ti e os jogadores que chegam ocupam o lugar deles.', 'Nessuna stanza pubblica per ora. Avvia una partita rapida: i bot ti aspettano e chi arriva prende il loro posto.'],
+  empty: ['Aucune partie publique pour l’instant. Lance une partie rapide : elle démarre aussitôt.', 'No public match right now. Start a quick play: it begins at once.', 'Ninguna partida pública por ahora. Lanza una partida rápida: empieza al instante.', 'Gerade kein öffentliches Spiel. Starte ein schnelles Spiel: Es beginnt sofort.', 'Nenhuma partida pública por agora. Lança uma partida rápida: começa logo.', 'Nessuna partita pubblica per ora. Avvia una partita rapida: inizia subito.'],       // [en-ligne]
   loading: ['Recherche des salons…', 'Looking for rooms…', 'Buscando salas…', 'Räume werden gesucht…', 'À procura de salas…', 'Ricerca delle stanze…'],
   join: ['Rejoindre', 'Join', 'Unirse', 'Beitreten', 'Entrar', 'Entra'],
   full: ['Complet', 'Full', 'Llena', 'Voll', 'Cheia', 'Piena'],
@@ -25,7 +29,6 @@ const TX = {
   stPlay: ['En partie', 'In match', 'En partida', 'Im Spiel', 'Em jogo', 'In partita'],
   stRound: ['Manche {n}', 'Round {n}', 'Ronda {n}', 'Runde {n}', 'Ronda {n}', 'Round {n}'],
   stVote: ['Vote', 'Vote', 'Votación', 'Abstimmung', 'Votação', 'Voto'],
-  bots: ['+{n} bots', '+{n} bots', '+{n} bots', '+{n} Bots', '+{n} bots', '+{n} bot'],
   host: ['Hôte : {name}', 'Host: {name}', 'Anfitrión: {name}', 'Host: {name}', 'Anfitrião: {name}', 'Host: {name}'],
   createTitle: ['Créer un salon', 'Create a room', 'Crear una sala', 'Raum erstellen', 'Criar uma sala', 'Crea una stanza'],
   visibility: ['Visibilité', 'Visibility', 'Visibilidad', 'Sichtbarkeit', 'Visibilidade', 'Visibilità'],
@@ -33,24 +36,22 @@ const TX = {
   privateDesc: ['Code uniquement, jamais listée.', 'Code only, never listed.', 'Solo con código, nunca listada.', 'Nur per Code, nie gelistet.', 'Só com código, nunca listada.', 'Solo con codice, mai elencata.'],
   public: ['Publique', 'Public', 'Pública', 'Öffentlich', 'Pública', 'Pubblica'],
   publicDesc: ['Affichée dans la liste : tout le monde peut la voir et la rejoindre.', 'Shown in the list: anyone can see and join it.', 'Aparece en la lista: cualquiera puede verla y unirse.', 'In der Liste sichtbar: alle können sie sehen und beitreten.', 'Aparece na lista: qualquer pessoa pode vê-la e entrar.', 'Mostrata nella lista: chiunque può vederla e unirsi.'],
-  fill: ['Compléter avec des bots', 'Fill with bots', 'Completar con bots', 'Mit Bots auffüllen', 'Completar com bots', 'Completa con bot'],
-  fillDesc: ['Les bots prennent les places libres et en cèdent une à chaque joueur qui arrive.', 'Bots take the empty seats and give one up whenever a player arrives.', 'Los bots ocupan las plazas libres y ceden una a cada jugador que llega.', 'Bots belegen freie Plätze und machen für jeden neuen Spieler einen frei.', 'Os bots ocupam os lugares livres e cedem um a cada jogador que chega.', 'I bot occupano i posti liberi e ne cedono uno a ogni giocatore che arriva.'],
+  /* [en-ligne] the host's own choice, worded without « bot » (nothing in a lobby names them) */
+  fill: ['Compléter les places libres', 'Fill the empty seats', 'Completar las plazas libres', 'Freie Plätze auffüllen', 'Completar os lugares livres', 'Completa i posti liberi'],
+  fillDesc: ['Des soldats prennent les places libres et en cèdent une à chaque joueur qui arrive.', 'Soldiers take the empty seats and give one up whenever a player arrives.', 'Unos soldados ocupan las plazas libres y ceden una a cada jugador que llega.', 'Soldaten belegen freie Plätze und machen für jeden neuen Spieler einen frei.', 'Soldados ocupam os lugares livres e cedem um a cada jogador que chega.', 'Dei soldati occupano i posti liberi e ne cedono uno a ogni giocatore che arriva.'],
   size: ['Taille visée', 'Target size', 'Tamaño objetivo', 'Zielgröße', 'Tamanho alvo', 'Dimensione obiettivo'],
   /* [cinquante] Zone : soldats de la partie, bots compris */
-  zsize: ['Soldats (bots compris)', 'Soldiers (bots included)', 'Soldados (bots incluidos)', 'Soldaten (inkl. Bots)', 'Soldados (bots incluídos)', 'Soldati (bot compresi)'],
-  zsizeD: ['Jusqu’à {h} joueurs, les bots complètent.', 'Up to {h} players, bots fill the rest.', 'Hasta {h} jugadores, los bots completan.', 'Bis zu {h} Spieler, Bots füllen auf.', 'Até {h} jogadores, os bots completam.', 'Fino a {h} giocatori, i bot completano.'],
+  zsize: ['Soldats', 'Soldiers', 'Soldados', 'Soldaten', 'Soldados', 'Soldati'],       // [en-ligne] also read by the other players of the room
+  zsizeD: ['Jusqu’à {h} joueurs, des soldats complètent.', 'Up to {h} players, soldiers fill the rest.', 'Hasta {h} jugadores, unos soldados completan.', 'Bis zu {h} Spieler, Soldaten füllen auf.', 'Até {h} jogadores, soldados completam.', 'Fino a {h} giocatori, dei soldati completano.'],
   zsMap: ['selon la carte', 'set by the map', 'según el mapa', 'je nach Karte', 'conforme o mapa', 'secondo la mappa'],
   players: ['{n} joueurs', '{n} players', '{n} jugadores', '{n} Spieler', '{n} jogadores', '{n} giocatori'],
-  noBots: ['Ce mode a ses propres adversaires : pas de bots.', 'This mode has its own opponents: no bots.', 'Este modo tiene sus propios rivales: sin bots.', 'Dieser Modus hat eigene Gegner: keine Bots.', 'Este modo tem os seus próprios adversários: sem bots.', 'Questa modalità ha i suoi avversari: niente bot.'],
+  noBots: ['Ce mode a ses propres adversaires.', 'This mode has its own opponents.', 'Este modo tiene sus propios rivales.', 'Dieser Modus hat eigene Gegner.', 'Este modo tem os seus próprios adversários.', 'Questa modalità ha i suoi avversari.'],
   createBtn: ['Créer le salon', 'Create room', 'Crear sala', 'Raum erstellen', 'Criar sala', 'Crea stanza'],
   cancel: ['Annuler', 'Cancel', 'Cancelar', 'Abbrechen', 'Cancelar', 'Annulla'],
   share: ['Partage ce code avec tes amis.', 'Share this code with your friends.', 'Comparte este código con tus amigos.', 'Teile diesen Code mit deinen Freunden.', 'Partilha este código com os teus amigos.', 'Condividi questo codice con i tuoi amici.'],
   sharePub: ['Le salon est aussi dans la liste des salons publics.', 'The room is also in the public room list.', 'La sala también aparece en la lista de salas públicas.', 'Der Raum steht auch in der Liste der öffentlichen Räume.', 'A sala também aparece na lista de salas públicas.', 'La stanza è anche nella lista delle stanze pubbliche.'],
   roomOpts: ['Options du salon','Room options', 'Opciones de la sala', 'Raumoptionen', 'Opções da sala', 'Opzioni della stanza'],
-  botsOn: ['{n} bots · cible {t} joueurs', '{n} bots · target {t} players', '{n} bots · objetivo {t} jugadores', '{n} Bots · Ziel {t} Spieler', '{n} bots · alvo {t} jogadores', '{n} bot · obiettivo {t} giocatori'],
-  botsOff: ['Pas de bots', 'No bots', 'Sin bots', 'Keine Bots', 'Sem bots', 'Nessun bot'],
-  simBy: ['Bots pilotés par {name}', 'Bots run by {name}', 'Bots controlados por {name}', 'Bots gesteuert von {name}', 'Bots controlados por {name}', 'Bot gestiti da {name}'],
-  noSim: ['Aucun joueur ne peut piloter les bots (version trop ancienne).', 'No player can run the bots (outdated version).', 'Ningún jugador puede controlar los bots (versión antigua).', 'Kein Spieler kann die Bots steuern (veraltete Version).', 'Nenhum jogador pode controlar os bots (versão antiga).', 'Nessun giocatore può gestire i bot (versione vecchia).'],
+  botsOn: ['Cible : {t} joueurs', 'Target: {t} players', 'Objetivo: {t} jugadores', 'Ziel: {t} Spieler', 'Alvo: {t} jogadores', 'Obiettivo: {t} giocatori'],       // [en-ligne] the host's own setting, no bot count
   errTooMany: ['Trop de salons publics ouverts depuis cette adresse. Ferme-en un d’abord.', 'Too many public rooms open from this address. Close one first.', 'Demasiadas salas públicas abiertas desde esta dirección. Cierra una primero.', 'Zu viele öffentliche Räume von dieser Adresse aus. Schließe zuerst einen.', 'Demasiadas salas públicas abertas a partir deste endereço. Fecha uma primeiro.', 'Troppe stanze pubbliche aperte da questo indirizzo. Chiudine prima una.'],
   errInProgress: ['Cette partie a commencé et n’accepte plus de joueurs.', 'This match has started and no longer takes players.', 'Esta partida ha empezado y ya no admite jugadores.', 'Dieses Spiel hat begonnen und nimmt keine Spieler mehr auf.', 'Esta partida já começou e não aceita mais jogadores.', 'Questa partita è iniziata e non accetta più giocatori.'],
   errNoPublic: ['Ce serveur ne connaît pas encore les salons publics : crée un salon et partage son code.', 'This server does not support public rooms yet: create a room and share its code.', 'Este servidor aún no admite salas públicas: crea una sala y comparte su código.', 'Dieser Server kennt noch keine öffentlichen Räume: erstelle einen Raum und teile den Code.', 'Este servidor ainda não suporta salas públicas: cria uma sala e partilha o código.', 'Questo server non supporta ancora le stanze pubbliche: crea una stanza e condividi il codice.'],
@@ -166,10 +167,6 @@ const CSS = `
 .fzm .fzo-badge.is-private{color:var(--sand)}
 .fzm .fzo-state{font-size:16px;color:var(--sand)}
 .fzm .fzo-sim{font-size:14px;color:var(--dim)}
-/* bot rows in the roster */
-.fzm .fzm-player.is-bot .fzm-player-name{color:#c9d6e2;font-weight:500}
-.fzm .fzm-player.is-bot .fzm-dot{background:#7fa9d6}
-.fzm .fzo-bot{color:#9fc0e0;border-color:rgba(159,192,224,.6)}
 /* invite links */
 .fzm .fzo-invite{width:100%;gap:10px}
 .fzm .fzo-invite svg,.fzo-flow-inv svg{flex:none;width:18px;height:18px}
@@ -218,7 +215,8 @@ export function install({ net, menu, i18n, engine }) {
       rtt(); return;
     }
     W.state = 'down';
-    const wait = BACKOFF[W.tries++];
+    let wait = BACKOFF[W.tries++];
+    if (wait === undefined && (quickWant || awaitQ.length)) wait = BACKOFF[BACKOFF.length - 1];       // [en-ligne] a player is waiting for a match: retry by itself, as long as it takes
     if (wait === undefined) { W.nextAt = 0; paintStatus(); return; }       // stops here: the multiplayer tab or the retry button starts again
     W.nextAt = Date.now() + wait; paintStatus();
     W.timer = setTimeout(ping, wait);
@@ -285,9 +283,26 @@ export function install({ net, menu, i18n, engine }) {
   let band = null, statusEl = null, listEl = null, quickEl = null, headCount = null, statusTimer = 0, invEl = null;
   function quick() {
     const st = K.st, map = st.map === 'random' ? K.MAPS[Math.floor(Math.random() * K.MAPS.length)].id : st.map;
-    const go = () => { const name = K.pending('join', go); if (name === null) return; net.quickPlay({ name, mode: st.mode, map }); };
+    const go = () => { const name = K.pending('join', go); if (name === null) return; st.quickGo = performance.now(); net.quickPlay({ name, mode: st.mode, map }); };       // quickGo [en-ligne]: no lobby between its room and its match (menu.js)
+    quickGoFn = go;
     go();
   }
+  /* [en-ligne] the game socket could not open after the ping said yes (the server just went down): back to the waiting card, which retries by
+     itself; after 3 such failures in a row, the menu's own message with its Réessayer button stays */
+  let quickGoFn = null, quickFails = 0;
+  try {
+    net.on('error', e => {
+      if (!e || e.code !== 'connect_failed' || !quickGoFn || !K.st.lastIntent || K.st.lastIntent.retry !== quickGoFn) return;
+      if (++quickFails > 3) { quickFails = 0; return; }
+      setTimeout(() => {
+        if (K.st.pending || K.st.room) return;
+        K.st.netError = null; K.st.quickGo = 0;
+        W.state = 'down'; W.tries = 0; W.nextAt = 0; clearTimeout(W.timer); W.timer = 0;
+        if (!quickNow()) K.render();
+      }, 0);
+    });
+    net.on('start', () => { quickFails = 0; });
+  } catch { /* optional */ }
   function buildBand() {
     statusEl = h('span', { class: 'fzo-srv', role: 'status', 'aria-live': 'polite' });
     headCount = h('span', { text: '' });
@@ -297,7 +312,9 @@ export function install({ net, menu, i18n, engine }) {
     invEl = h('div', { class: 'fzo-inv-wait', role: 'status', 'data-fid': 'online:invite-wait', hidden: true });
     band = h('section', { class: 'fzm-panel fzo-band', 'data-fid': 'online:browser' }, h('div', { class: 'fzo-head' }, head, statusEl, quickEl), invEl, listEl);
   }
+  let quickSeen = '';
   function paintStatus() {
+    { const q = quickWant ? W.state + ':' + W.nextAt : ''; if (q !== quickSeen) { const was = quickSeen; quickSeen = q; if (q && was) setTimeout(() => K.render(), 0); } }       // [en-ligne] JOUER's waiting card follows the server: waking, unreachable (next try), back
     if (!statusEl) { paintPill(); return; }       // the band was never shown: only the home card's pill
     clearTimeout(statusTimer); statusTimer = 0;
     statusEl.textContent = '';
@@ -335,12 +352,14 @@ export function install({ net, menu, i18n, engine }) {
   function quickNow() {
     if (busy() || W.old || quickWant) return false;
     quickWant = true; quickAt = performance.now(); paintStatus(); K.render();
-    whenAwake(() => { if (!quickWant) return; quickWant = false; paintStatus(); quick(); });
+    // [en-ligne] the match starts as soon as the room exists: this page must already announce the bot simulator (bots-sim.js sets joinCaps.bc), or the room would get no bot
+    const fire = () => { if (!quickWant) return; quickWant = false; paintStatus(); quick(); };
+    whenAwake(() => { if (!quickWant) return; const t0 = performance.now(), ready = () => !!(net.joinCaps && net.joinCaps.bc) || performance.now() - t0 > 4000; const step = () => { if (!quickWant) return; if (!ready()) { setTimeout(step, 100); return; } fire(); }; Promise.resolve(simLoad).then(step, step); });
     return true;
   }
   function quickCancel() { if (!quickWant) return false; quickWant = false; paintStatus(); K.render(); return true; }
   function roomCard(r) {
-    const mine = r.m === K.st.mode, can = r.j === 1 && r.n < r.max;
+    const mine = r.m === K.st.mode, can = r.j === 1 && r.n < r.max, total = Number.isInteger(r.nt) ? r.nt : r.n + (r.b | 0);       // [en-ligne] nt: every soldier counts as a player
     const state = r.st === 'playing' ? (r.r ? L('stRound', { n: r.r }) : L('stPlay')) : r.st === 'flow' ? L('stVote') : L('stLobby');
     const label = can ? L('join') : r.n >= r.max ? L('full') : L('locked');
     return h('div', { class: 'fzo-room' + (mine ? ' is-mode' : ''), role: 'listitem', 'data-fid': 'online:room:' + r.c },
@@ -348,8 +367,7 @@ export function install({ net, menu, i18n, engine }) {
       h('div', { class: 'fzo-info' }, h('b', { text: K.mapName(r.map) })),
       h('div', { class: 'fzo-meta' },
         h('span', { class: 'fzo-m', text: modeName(r.m) }),
-        h('span', { class: 'fzo-n', text: `${r.n} / ${r.max}` }),
-        r.b > 0 ? h('span', { class: 'fzo-b', text: L('bots', { n: r.b }) }) : null),
+        h('span', { class: 'fzo-n', text: `${Math.min(total, r.max)} / ${r.max}` })),
       h('div', { class: 'fzo-sub' },
         h('span', { class: 'fzm-tag' + (r.st === 'playing' ? ' is-live' : ''), text: state }),
         r.h ? h('span', { class: 'fzo-h', text: L('host', { name: r.h }) }) : null),
@@ -455,7 +473,6 @@ export function install({ net, menu, i18n, engine }) {
   function lobby(room, isHost, playing) {
     if (!room || room.pub === undefined) return null;       // an older server: nothing to show
     const canEdit = isHost && !playing && net.pubOk, botsHere = Array.isArray(room.bm) && room.bm.includes(room.mode);
-    const players = Array.isArray(room.players) ? room.players : [], nBots = players.filter(p => p.bot).length;
     const vis = canEdit ? K.radios('online:rvis', L('visibility'), room.pub ? 'public' : 'private', [{ id: 'private', kids: L('private') }, { id: 'public', kids: L('public') }],
       id => net.sendRoomOpts({ pub: id === 'public' }), 'fzm-seg')
       : h('span', { class: 'fzo-badge' + (room.pub ? '' : ' is-private'), text: room.pub ? L('public') : L('private') });
@@ -472,25 +489,17 @@ export function install({ net, menu, i18n, engine }) {
       if (canEdit) {
         const sw = h('input', { type: 'checkbox', role: 'switch', 'data-fid': 'lobby:bots' }); sw.checked = room.bo === 1;
         sw.addEventListener('change', () => { K.sfx('ui'); net.sendRoomOpts({ bots: sw.checked }); });
-        kids.push(h('label', { class: 'fzo-sw' }, sw, h('i', { 'aria-hidden': 'true' }), h('b', { text: L('fill') }), h('small', { text: room.bo === 1 ? L('botsOn', { n: nBots, t: room.bz }) : L('fillDesc') })));
+        kids.push(h('label', { class: 'fzo-sw' }, sw, h('i', { 'aria-hidden': 'true' }), h('b', { text: L('fill') }), h('small', { text: room.bo === 1 ? L('botsOn', { t: room.bz }) : L('fillDesc') })));
         const set = d => { const v = Math.min(12, Math.max(2, (room.bz | 0) + d)); if (v !== room.bz) { K.sfx('ui'); try { localStorage.setItem(sizeKey(room.mode), String(v)); } catch { /* storage unavailable */ } net.sendRoomOpts({ bz: v }); } };
         kids.push(h('div', { class: 'fzo-size' + (room.bo === 1 ? '' : ' is-off') }, h('div', { class: 'fzm-label' }, h('span', { text: L('size') })),
           h('div', { class: 'fzm-step' }, h('button', { type: 'button', 'data-fid': 'lobby:bz-', 'aria-label': L('size') + ' −', onclick: () => set(-1) }, '−'), h('output', { text: String(room.bz) }),
             h('button', { type: 'button', 'data-fid': 'lobby:bz+', 'aria-label': L('size') + ' +', onclick: () => set(1) }, '+'))));
-      } else kids.push(h('div', { class: 'fzo-row' }, h('span', { text: L('fill') }), h('b', { class: 'fzo-state', text: room.bo === 1 ? L('botsOn', { n: nBots, t: room.bz }) : L('botsOff') })));
-      if (room.bo === 1) {
-        const sim = players.find(p => p.id === room.bs);
-        kids.push(h('small', { class: 'fzo-sim', text: sim ? L('simBy', { name: sim.name }) : L('noSim') }));
-      }
+      }       // [en-ligne] the other players read nothing about the bots (no state line, no « bots run by »)
     }
     return h('div', { class: 'fzo-opts', 'data-fid': 'lobby:options' }, kids);
   }
-  function botRow(p) {
-    return h('div', { class: 'fzm-player is-ready is-bot' },
-      h('i', { class: 'fzm-dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'fzm-player-name', text: String(p.name || '').replace(/^\[BOT\]\s*/, '') }),
-      h('span', { class: 'fzm-tag fzo-bot', text: 'BOT' }));
-  }
+  /** [en-ligne] A bot's row is drawn by the menu like anyone's; this only gives the picture it shows (avatars.js reads data-av: '' = a guest's helmet). */
+  function botLook(p) { const BN = globalThis.FZBotNames; return BN && p && p.name ? { 'data-av': BN.lookOf(p.name) } : null; }
   /** Host's hint in the lobby. The menu's own one (this page's address, for players on the same network) only makes sense for a local or LAN
    *  server; on the published site (game server elsewhere: <meta name="fz-server">) or any public address, the code is what friends need. */
   function share() {
@@ -599,7 +608,7 @@ export function install({ net, menu, i18n, engine }) {
     root.append(layer); input.focus();
   }
   function startInvite(code) {
-    try { menu.show('multi'); } catch { /* the menu shows itself */ }
+    try { menu.show('friends'); } catch { /* the menu shows itself */ }       // [en-ligne] « Entre amis » (show('multi') now lands on the home when no room screen was open)
     if (!/^[A-Z]{6}$/.test(code)) { K.st.netError = { code: 'bad_invite' }; K.render(); return; }
     INV.code = code; INV.state = 'name';
     setTimeout(() => {
@@ -626,13 +635,13 @@ export function install({ net, menu, i18n, engine }) {
     });
   } catch { /* optional */ }
 
-  menu.ext = { browser, create, lobby, botRow, errorText, share, invite, endInvite, siteUrl,       // siteUrl: also the address on the best-moment videos (replay-export.js)
+  menu.ext = { browser, create, lobby, botLook, errorText, share, invite, endInvite, siteUrl, quickRetry: () => { K.sfx('ui'); retryNow(); },       // botLook, quickRetry [en-ligne]       // siteUrl: also the address on the best-moment videos (replay-export.js)
     statusPill, quickNow, quickCancel, quickWaiting: () => quickWant, serverState: () => ({ state: W.state, ms: W.ms, old: W.old, t0: W.t0, inflight: W.inflight, nextAt: W.nextAt, quickAt }),       // rc8 menu flow (menu-flow.js)
     inviteStatus: () => { if (!band) buildBand(); paintInvite(); return invEl; } };
   if (net.on) { try { net.on('room', () => { if (dlg) closeDlg(); }); } catch { /* optional */ } }
   K.render();
   ping();       // the menu just loaded: wake the free host now, not when the player clicks
   { const code = readInvite(); if (code !== null) startInvite(code); }       // opened from an invite link
-  simLoad = import('./bots-sim.js?v=rc10.7').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
+  simLoad = import('./bots-sim.js?v=rc10.8').then(m => { const b = m.install({ net, engine }); try { if (window.__fz) window.__fz.bots = b; } catch { /* dev only */ } }).catch(e => console.warn('[online] bots unavailable', e));
   return { ping, wake: W, list: LST, browser, create, invite: INV, inviteUrl };
 }
