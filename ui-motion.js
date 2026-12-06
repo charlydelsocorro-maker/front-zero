@@ -274,6 +274,6 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
   setInterval(() => { if (shown()) bgRefresh(); }, 2000);       // the quality ladder may have moved
   flags(); after(); boot();
   // rc8 menu animations (screen changes, cards, ripple, shimmer, lists, count-ups, toasts); purely visual, a failure changes nothing else
-  import('./menu-anim.js?v=rc10.12').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
+  import('./menu-anim.js?v=rc10.13').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
   return { refresh: bgRefresh, get live() { return live; } };
 }

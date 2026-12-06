@@ -4,7 +4,7 @@
 // second, their positions, shots, blasts, hits and objective actions ({t:'bt'}). The server referees each report as it would a player's
 // own message and owns the bots' health: on the simulator they carry `netRef`, so the engine reports damage to them instead of applying it.
 // Every client also reports its smoothed frame time and ping every 2 s ({t:'bp'}) so the server can move the bots to the best machine.
-import { newBotAI } from './engine-ai.js?v=rc10.12';
+import { newBotAI } from './engine-ai.js?v=rc10.13';
 
 const GUNS = [['ar', 5], ['smg', 3], ['sg', 2], ['lmg', 2], ['car', 1], ['akr', 1], ['hsmg', 1], ['dmr', 1], ['pdw', 1], ['sr', 1]];
 const SEND = 0.05, PERF = 2, ORDERS = 1, ACT = 0.2, ACT_RESEND = 0.6;

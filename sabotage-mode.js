@@ -7,11 +7,11 @@
 // carries it (a gold word on his name, their objective line) or where it fell (a marker); only the carrier gets the plant prompt.
 // CORRECTIF 2: the charge is a thing (sabotage-charge.js): on the ground where it fell (blinking light) and on its carrier's back, for everyone.
 // The Saboteurs also get it on their minimap (the marker's pack icon, a badge on the carrier); the carrier gets « TU PORTES LA CHARGE ».
-import './sabotage-rules.js?v=rc10.12';
-import './gear-data.js?v=rc10.12';
-import { WEAPONS, byId } from './data.js?v=rc10.12';
-import { createSabUI } from './sabotage-ui.js?v=rc10.12';
-import { createChargeThings } from './sabotage-charge.js?v=rc10.12';
+import './sabotage-rules.js?v=rc10.13';
+import './gear-data.js?v=rc10.13';
+import { WEAPONS, byId } from './data.js?v=rc10.13';
+import { createSabUI } from './sabotage-ui.js?v=rc10.13';
+import { createChargeThings } from './sabotage-charge.js?v=rc10.13';
 
 const R = globalThis.FZSabotage;
 /** Bombe's words this mode replaces with its own (TEXT keys of sabotage-rules.js). */

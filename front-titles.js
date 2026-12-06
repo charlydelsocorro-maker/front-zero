@@ -2,11 +2,11 @@
 // a few seconds after start (guarded: without it, no tag and nothing else changes). The titles are exclusive-data.js ids, granted and chosen
 // on the server (front-rank.js): the player's own one comes from GET /api/me/titles (session), the others' from GET /api/titles?p=… (public,
 // cached 5 minutes, 24 names per request, like the lobby pictures of avatars.js). Nothing runs during a match (the observer is off).
-import './exclusive-data.js?v=rc10.12';
+import './exclusive-data.js?v=rc10.13';
 
 const EX = () => globalThis.FZExclusiveData || null;
 let TD = null;       // titles-data.js (the badges of the season titles): used when present, else the words of exclusive-data.js
-import('./titles-data.js?v=rc10.12').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; if (inst) inst.paint(); }).catch(() => { TD = null; });
+import('./titles-data.js?v=rc10.13').then(m => { TD = m && typeof m.titleBadgeHtml === 'function' ? m : null; if (inst) inst.paint(); }).catch(() => { TD = null; });
 const tdKnows = id => !!(TD && TD.titleById && TD.titleById(id));
 const CSS = `
 .fzt-tag{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:48%;margin-left:2px;padding:1px 8px;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;color:var(--tc,#f2c14e);border:1px solid currentColor;background:rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}

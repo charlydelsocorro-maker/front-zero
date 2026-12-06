@@ -1634,6 +1634,7 @@ function leaveRoom(p) {
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD, perMessageDeflate: false });
+try { require('../mem-watch.js')({ rooms, sockets: () => wss.clients, server, trustProxy: TRUST_PROXY }); } catch (e) { console.log('memory watch not available:', e.message); }       // [mem-watch] the memory in the log every 10 min and at once over 300 / 380 / 440 MB (Render restarted the service over its 512 MB on 6/12)
 server.on('upgrade', (req, socket, head) => {
   let pathname = '';
   try { pathname = new URL(req.url, 'http://x').pathname; } catch { /* rejected below */ }

@@ -3,8 +3,8 @@
 // breach-referee.js (the server's copy online, a local copy in solo) and gear-referee.js (the charge itself). Hooks in game.js, engine-gear.js.
 // A failure here must never break a match: every hook is guarded by its caller and this module stays inert when anything is missing.
 import * as THREE from 'three';
-import './map-breach-data.js?v=rc10.12';
-import './breach-referee.js?v=rc10.12';
+import './map-breach-data.js?v=rc10.13';
+import './breach-referee.js?v=rc10.13';
 
 const D = globalThis.FZBreachData, R = globalThis.FZBreachReferee;
 const AWAY = -60, DEBRIS_N = 24, LIFE = 10, LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
