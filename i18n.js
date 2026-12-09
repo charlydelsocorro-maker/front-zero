@@ -1,5 +1,5 @@
 /* FRONT ZÉRO - traductions. Chaque ligne : clé: [fr, en, es, de, pt, it]. */
-import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.13';
+import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.14';
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const FALLBACK_LANG = 'fr';
 

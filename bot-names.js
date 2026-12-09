@@ -2,7 +2,7 @@
 // own bots for the map inspector and the tests). They read like the pseudos real players pick (same format as an account pseudo,
 // account-store.js PSEUDO_RE): first names with a number, xX…Xx, words, underscores, a few English ones. No real person, no streamer, no brand,
 // no character from a film, a series or a game, nothing offensive, sexual, political or religious.
-// No import/export on purpose (like zone-rules.js): the server loads it with require(), the browser with `import './bot-names.js?v=rc10.13'` (globalThis.FZBotNames).
+// No import/export on purpose (like zone-rules.js): the server loads it with require(), the browser with `import './bot-names.js?v=rc10.14'` (globalThis.FZBotNames).
 (function (root) {
   'use strict';
   const RE = /^[A-Za-z0-9_-]{3,16}$/;

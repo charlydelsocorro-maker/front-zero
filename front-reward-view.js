@@ -91,7 +91,7 @@ export function openRewardView(o) {
     const R = renderer(); if (!R) return;
     const my = ++gen;
     try {
-      const [shop, data, shots] = await Promise.all([import('./shop-ui.js?v=rc10.13'), import('./data.js?v=rc10.13'), import('./preview-shots.js?v=rc10.13')]);
+      const [shop, data, shots] = await Promise.all([import('./shop-ui.js?v=rc10.14'), import('./data.js?v=rc10.14'), import('./preview-shots.js?v=rc10.14')]);
       if (dead || my !== gen || busy() || !renderer()) return;
       ps = shots;
       if (!shapeOff && ps.watchShape) { shapeOff = ps.watchShape(stage, () => (prev ? [cv] : []), () => { if (dead || !prev) return; drop(); build(); }); }       // a phone turned: made again at the new ratio

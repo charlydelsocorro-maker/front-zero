@@ -1,5 +1,6 @@
 // FRONT ZÉRO — SABOTAGE: the rules, shared by the server (sabotage-referee.js) and the browser (sabotage-mode.js, sabotage-ui.js). [sabotage]
-// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.13'` then reads
+// [bombe-eco] Also Bombe's: the same solde, prices, list and kits, with Bombe's own numbers (MODES.bomb) and words (TEXT_BOMB).
+// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.14'` then reads
 // globalThis.FZSabotage. Rounds built on Bombe: Saboteurs plant a charge on one of two sites, la Garde stops them or defuses it.
 // The « solde » exists only inside a match: no link at all with credits, Éclats or real money.
 (function (root) {
@@ -9,6 +10,16 @@
   const TIME = { freeze: 15000, round: 100000, fuse: 40000, plant: 3000, defuse: 5000, gap: 6000, buyLive: 20000 };
   /** First team to WIN rounds; sides swap after HALF rounds (13 rounds at most). */
   const WIN = 7, HALF = 6, TEAM = 5;
+  /** [bombe-eco] The modes played with a solde. SABOTAGE: its numbers above. Bombe: its own (first to 9, swap after 8, 100 s rounds, 40 s fuse,
+      5 s between rounds: server.js BOMB), only its freeze becomes SABOTAGE's 15 s so there is time to buy. Economy, prices, list and kits: shared. */
+  const MODES = {
+    sabotage: { TIME, WIN, HALF },
+    bomb: { TIME: { freeze: 15000, round: 100000, fuse: 40000, plant: 3000, defuse: 5000, gap: 5000, buyLive: 20000 }, WIN: 9, HALF: 8 },
+  };
+  const of = mode => MODES[mode] || MODES.sabotage;
+  /** [bombe-eco] Planting and defusing: the soldier must stand on the site's floor (or the bomb's), not on a floor above or below it.
+      Height of the feet above or below that floor, in m (measured on every map's sites: .handoff/bombe-eco/t-sites.cjs). */
+  const SITE_DY = 1.8;
   /** The spawn area for buying during combat: this far (m) from where the soldier started the round. */
   const BUY_R = 12;
   /** Economy of the solde. */
@@ -130,10 +141,41 @@
     carryBadge: ['TU PORTES LA CHARGE', 'YOU CARRY THE CHARGE', 'LLEVAS LA CARGA', 'DU TRÄGST DIE LADUNG', 'LEVAS A CARGA', 'PORTI LA CARICA'],
     swap: ['CHANGEMENT DE CAMP', 'SIDES SWAPPED', 'CAMBIO DE BANDO', 'SEITENWECHSEL', 'TROCA DE LADO', 'CAMBIO DI CAMPO'],
     lastRound: ['DERNIÈRE MANCHE AVANT LE CHANGEMENT DE CAMP', 'LAST ROUND BEFORE THE SWAP', 'ÚLTIMA RONDA ANTES DEL CAMBIO', 'LETZTE RUNDE VOR DEM SEITENWECHSEL', 'ÚLTIMA RONDA ANTES DA TROCA', 'ULTIMO ROUND PRIMA DEL CAMBIO'],
+    // [bombe-eco] the carrier is told the key from the start; the others on a site are told who carries it
+    carryKey: ['Tu portes la charge : sur le site A ou B, maintiens {key}', 'You carry the charge: on site A or B, hold {key}', 'Llevas la carga: en la zona A o B, mantén {key}', 'Du trägst die Ladung: an Ziel A oder B {key} halten', 'Levas a carga: no local A ou B, mantém {key}', 'Porti la carica: sul sito A o B, tieni premuto {key}'],
+    noChargeBy: ['{name} porte la charge : lui seul peut la poser', '{name} carries the charge: only they can plant it', '{name} lleva la carga: solo él puede colocarla', '{name} trägt die Ladung: nur er kann sie legen', '{name} leva a carga: só ele a pode colocar', '{name} porta la carica: solo lui può piazzarla'],
+    wrongFloor: ['Le site est à un autre étage', 'The site is on another floor', 'La zona está en otro piso', 'Das Ziel ist auf einer anderen Ebene', 'O local está noutro piso', 'Il sito è a un altro piano'],
   };
+  /** [bombe-eco] Bombe's own words where SABOTAGE says « charge », « Saboteurs », « la Garde ». Same keys as TEXT; any key missing here is TEXT's. */
+  const TEXT_BOMB = {
+    mode: ['Bombe', 'Bomb', 'Bomba', 'Bombe', 'Bomba', 'Bomba'],
+    att: ['Attaquants', 'Attackers', 'Atacantes', 'Angreifer', 'Atacantes', 'Attaccanti'],
+    def: ['Défenseurs', 'Defenders', 'Defensores', 'Verteidiger', 'Defensores', 'Difensori'],
+    attShort: ['ATTAQUANTS', 'ATTACKERS', 'ATACANTES', 'ANGREIFER', 'ATACANTES', 'ATTACCANTI'],
+    defShort: ['DÉFENSEURS', 'DEFENDERS', 'DEFENSORES', 'VERTEIDIGER', 'DEFENSORES', 'DIFENSORI'],
+    ePlant: ['bombe posée', 'bomb planted', 'bomba colocada', 'Bombe gelegt', 'bomba plantada', 'bomba piazzata'],
+    eDefuse: ['bombe désamorcée', 'bomb defused', 'bomba desactivada', 'Bombe entschärft', 'bomba desarmada', 'bomba disinnescata'],
+    charge: ['Bombe', 'Bomb', 'Bomba', 'Bombe', 'Bomba', 'Bomba'],
+    tagCharge: ['BOMBE', 'BOMB', 'BOMBA', 'BOMBE', 'BOMBA', 'BOMBA'],
+    chargeMk: ['BOMBE AU SOL', 'BOMB ON THE GROUND', 'BOMBA EN EL SUELO', 'BOMBE AM BODEN', 'BOMBA NO CHÃO', 'BOMBA A TERRA'],
+    carryMe: ['Tu portes la bombe : pose-la sur le site A ou B', 'You carry the bomb: plant it on site A or B', 'Llevas la bomba: colócala en la zona A o B', 'Du trägst die Bombe: leg sie an Ziel A oder B', 'Levas a bomba: planta-a no local A ou B', 'Porti la bomba: piazzala sul sito A o B'],
+    carryKey: ['Tu portes la bombe : sur le site A ou B, maintiens {key}', 'You carry the bomb: on site A or B, hold {key}', 'Llevas la bomba: en la zona A o B, mantén {key}', 'Du trägst die Bombe: an Ziel A oder B {key} halten', 'Levas a bomba: no local A ou B, mantém {key}', 'Porti la bomba: sul sito A o B, tieni premuto {key}'],
+    carryAlly: ['{name} porte la bombe : escorte-le jusqu’à un site', '{name} carries the bomb: escort them to a site', '{name} lleva la bomba: escóltalo hasta una zona', '{name} trägt die Bombe: begleite ihn zu einem Ziel', '{name} leva a bomba: escolta-o até um local', '{name} porta la bomba: scortalo fino a un sito'],
+    chargeDown: ['La bombe est tombée : ramasse-la', 'The bomb was dropped: pick it up', 'La bomba ha caído: recógela', 'Die Bombe liegt am Boden: heb sie auf', 'A bomba caiu: apanha-a', 'La bomba è a terra: raccoglila'],
+    noCharge: ['Seul le porteur de la bombe peut la poser', 'Only the bomb carrier can plant it', 'Solo quien lleva la bomba puede colocarla', 'Nur der Träger der Bombe kann sie legen', 'Só quem leva a bomba a pode plantar', 'Solo chi porta la bomba può piazzarla'],
+    noChargeBy: ['{name} porte la bombe : lui seul peut la poser', '{name} carries the bomb: only they can plant it', '{name} lleva la bomba: solo él puede colocarla', '{name} trägt die Bombe: nur er kann sie legen', '{name} leva a bomba: só ele a pode plantar', '{name} porta la bomba: solo lui può piazzarla'],
+    gotMe: ['Tu as la bombe', 'You have the bomb', 'Tienes la bomba', 'Du hast die Bombe', 'Tens a bomba', 'Hai la bomba'],
+    gotAlly: ['{name} a la bombe', '{name} has the bomb', '{name} tiene la bomba', '{name} hat die Bombe', '{name} tem a bomba', '{name} ha la bomba'],
+    dropped: ['La bombe est tombée', 'The bomb was dropped', 'La bomba ha caído', 'Die Bombe ist gefallen', 'A bomba caiu', 'La bomba è caduta'],
+    pickMe: ['Tu as ramassé la bombe', 'You picked up the bomb', 'Has recogido la bomba', 'Du hast die Bombe aufgehoben', 'Apanhaste a bomba', 'Hai raccolto la bomba'],
+    pickAlly: ['{name} a ramassé la bombe', '{name} picked up the bomb', '{name} ha recogido la bomba', '{name} hat die Bombe aufgehoben', '{name} apanhou a bomba', '{name} ha raccolto la bomba'],
+    carryBadge: ['TU PORTES LA BOMBE', 'YOU CARRY THE BOMB', 'LLEVAS LA BOMBA', 'DU TRÄGST DIE BOMBE', 'LEVAS A BOMBA', 'PORTI LA BOMBA'],
+  };
+  const MODE_TEXT = { bomb: TEXT_BOMB };
   const li = lang => { const i = LANGS.indexOf(lang); return i < 0 ? 0 : i; };
   const fmt = (s, p) => (p ? String(s).replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(p, k) ? String(p[k]) : m)) : String(s));
-  const t = (key, lang, params) => { const a = TEXT[key]; if (!a) return key; const s = a[li(lang)]; return fmt(s === undefined ? a[0] : s, params); };
+  /** mode [bombe-eco]: 'bomb' takes Bombe's words first (TEXT_BOMB); none or 'sabotage': SABOTAGE's. */
+  const t = (key, lang, params, mode) => { const own = mode && MODE_TEXT[mode], a = (own && own[key]) || TEXT[key]; if (!a) return key; const s = a[li(lang)]; return fmt(s === undefined ? a[0] : s, params); };
   /** 12 345 with a no-break space, whatever the language (numbers read the same everywhere in the HUD; the narrow one has no glyph in the HUD font). */
   const money = n => String(Math.max(0, Math.round(n) | 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -222,6 +264,7 @@
   }
 
   const api = { LANGS, TIME, WIN, HALF, TEAM, BUY_R, ECO, BASE_HP, VEST, HELMET_PRICE, HELMET_KEEP, WEAPON_PRICE, BANNED, PISTOLS, GEAR, CATS, TEXT,
-    t, money, lossBonus, credit, baseKit, cloneKit, isWeapon, isPistol, isGear, sold, price, check, apply, owns, helmet, botPlan };
+    t, money, lossBonus, credit, baseKit, cloneKit, isWeapon, isPistol, isGear, sold, price, check, apply, owns, helmet, botPlan,
+    MODES, of, SITE_DY, TEXT_BOMB };       // [bombe-eco]
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FZSabotage = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

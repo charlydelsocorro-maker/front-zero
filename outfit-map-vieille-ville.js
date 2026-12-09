@@ -4,8 +4,8 @@
 // cuff straps, back vent; its skirt follows the thighs), a cloth armband in the team colour, a canvas satchel on a strap across the chest,
 // leather magazine pouches on the belt, straight trousers and high lace-up boots. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.13';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, shoulderSkin } from './outfit-maps-lib.js?v=rc10.13';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.14';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, shoulderSkin } from './outfit-maps-lib.js?v=rc10.14';
 
 export const MAP_ID = 'vieille-ville', MAP_NAME = 'Vieille Ville';
 // ---------------------------------------------------------------- colourways (the map's own palette first; a dark rim and a low lift: on the old town's

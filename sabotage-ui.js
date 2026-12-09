@@ -1,7 +1,7 @@
 // FRONT ZÉRO — SABOTAGE, the screens: the field armoury (buy screen), the solde chip above the vitals, the end-of-round line. [sabotage]
 // Built with the DOM once per match (sabotage-mode.js mounts and removes it). Nothing here runs per frame: the open screen refreshes on the
 // server's answers and on a 4 Hz countdown that only exists while it is open.
-import './sabotage-rules.js?v=rc10.13';
+import './sabotage-rules.js?v=rc10.14';
 
 const R = globalThis.FZSabotage;
 const CSS = `
@@ -72,6 +72,11 @@ const CSS = `
  .sab-it{min-height:54px}.sab-it kbd{display:none}.sab-it{grid-template-columns:1fr}.sab-it .pic{height:30px;max-width:44%}.sab-f{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}}
 @media (max-height:560px) and (min-width:521px){.sab-it{min-height:42px;padding-top:3px;padding-bottom:3px}.sab-it .n{font-size:15px}.sab-it .p{font-size:13px}.sab-col h3{padding:4px 2px 3px;font-size:13px}.sab-f{padding-top:5px;padding-bottom:7px}}
 html.fzt-rm .sab-it.is-flash{animation:none}
+/* [bombe-eco] the objective prompt on a site (plant, defuse, who carries it): bigger than a pickup line, gold edge, a bigger key cap */
+html.fz2 #hud [data-h="prompt"].sab-act,#hud [data-h="prompt"].sab-act{font-size:clamp(16px,2.5vh,21px)!important;padding:7px 20px 7px 8px!important;box-shadow:inset 0 -3px 0 #f0ae2e,0 0 0 1px rgba(240,174,46,.5),0 4px 18px rgba(0,0,0,.45)!important;letter-spacing:.03em}
+#hud [data-h="prompt"].sab-act kbd{min-width:1.8em!important;height:1.8em!important;font-size:.95em!important;color:#121410!important;background:linear-gradient(180deg,#ffe3a0,#f0ae2e)!important}
+/* a phone held sideways (under 480 px of height the solde row, 144 px above the bottom, would cover it): the prompt goes just above the sight */
+@media (max-height:480px){html.fz2 #hud [data-h="prompt"].sab-act,html body #hud [data-h="prompt"].sab-act{font-size:16px!important;padding:4px 14px 4px 5px!important;top:auto!important;bottom:calc(50% + 18px)!important}}
 .sab-chip{position:absolute;left:0;top:0;display:flex;align-items:stretch;gap:0;pointer-events:none;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;white-space:nowrap}
 .sab-chip .sab-ct{display:flex;flex-direction:column;justify-content:center;padding:3px 11px 4px 10px;background:linear-gradient(90deg,rgba(8,10,9,.72),rgba(8,10,9,.42));border-left:3px solid #f0ae2e}
 .sab-chip .sab-ct small{font-size:11px;font-weight:700;letter-spacing:.2em;color:#c4bca5;text-transform:uppercase;line-height:1.1}
@@ -101,7 +106,7 @@ html.fzin-touch .sab-chip button kbd{display:none}
  */
 export function createSabUI(o) {
   let root = null, style = null, chipEl = null, earnEl = null, earnT = 0, sel = -1, st = null, sayT = 0;
-  const L = (k, p) => R.t(k, o.lang(), p);
+  const L = (k, p) => R.t(k, o.lang(), p, o.mode);       // [bombe-eco] o.mode 'bomb': Bombe's own words (title, sides, « bombe »)
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const money = n => R.money(n);
   const nameOf = id => (R.isWeapon(id) ? o.weaponName(id) : id === 'vest' || id === 'vesthelm' ? L(id) : o.gearName(id));

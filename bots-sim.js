@@ -4,11 +4,11 @@
 // second, their positions, shots, blasts, hits and objective actions ({t:'bt'}). The server referees each report as it would a player's
 // own message and owns the bots' health: on the simulator they carry `netRef`, so the engine reports damage to them instead of applying it.
 // Every client also reports its smoothed frame time and ping every 2 s ({t:'bp'}) so the server can move the bots to the best machine.
-import { newBotAI } from './engine-ai.js?v=rc10.13';
+import { newBotAI } from './engine-ai.js?v=rc10.14';
 
 const GUNS = [['ar', 5], ['smg', 3], ['sg', 2], ['lmg', 2], ['car', 1], ['akr', 1], ['hsmg', 1], ['dmr', 1], ['pdw', 1], ['sr', 1]];
 const SEND = 0.05, PERF = 2, ORDERS = 1, ACT = 0.2, ACT_RESEND = 0.6;
-const DOM_R = 6, SITE_R = 5, DEFUSE_R = 3.2;
+const DOM_R = 6, SITE_R = 5, DEFUSE_R = 3.2, SITE_DY = 1.6;       // [bombe-eco] SITE_DY: a little under the server's 1.8 (the bot asks only where the server will say yes)
 const r2 = v => Math.round(v * 100) / 100;
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 const hash = s => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; };
@@ -57,10 +57,11 @@ export function install({ net, engine }) {
   const actorById = id => (id && id === net.id ? E.player : E.actors.find(a => a.id === id) || null);
   const teamLetter = t => (t === 0 ? 'A' : t === 1 ? 'B' : null);
   const d2 = (ax, az, bx, bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
-  function setOrder(a, type, x, z, radius) {
+  /** y [bombe-eco]: the floor of the place (a site, the bomb): the AI walks to that floor, not to the ground under an upper floor (engine-ai o.y). */
+  function setOrder(a, type, x, z, radius, y) {
     const ai = a.ai; if (!ai) return; const o = ai.order;
-    if (o && o.type === type && (type === 'hunt' || (o.x === x && o.z === z && o.radius === radius))) return;
-    ai.order = type === 'hunt' ? { type } : { type, x, z, radius };
+    if (o && o.type === type && (type === 'hunt' || (o.x === x && o.z === z && o.radius === radius && o.y === y))) return;
+    ai.order = type === 'hunt' ? { type } : y === undefined ? { type, x, z, radius } : { type, x, z, radius, y };
   }
 
   /* ---------- who is a bot, who simulates ---------- */
@@ -209,16 +210,16 @@ export function install({ net, engine }) {
     const att = S.att === 'A' ? 0 : 1, site = B.sites[S.target] || B.sites.A, bomb = S.phase === 'planted' ? B.bomb : null;
     let ia = 0, id = 0;
     // [sabotage] SABOTAGE: one charge. Its carrier goes straight to the site; fallen, the nearest of my Saboteurs fetches it; the others cover the site
-    const sab = !!E.cfg && E.cfg.mode === 'sabotage' && S.chOn, ch = sab ? S.ch : null; let fetch = null;
+    const sab = !!E.cfg && ROUNDS(E.cfg.mode) && S.chOn, ch = sab ? S.ch : null; let fetch = null;       // [bombe-eco] Bombe with the solde has the one carried bomb too (the server sends ch)
     if (ch && !ch.by && !bomb) { let bd = Infinity; for (const a of S.mine.values()) { if (!a.alive || !a.ai || a.team !== att) continue; const d = d2(a.pos.x, a.pos.z, ch.x, ch.z); if (d < bd) { bd = d; fetch = a; } } }
     for (const a of S.mine.values()) {
       if (!a.alive || !a.ai || S.acting.has(a.id)) continue;
       if (a.team === att) {
         if (bomb) setOrder(a, 'hold', bomb.x, bomb.z, 7);
-        else if (sab) { if (ch && ch.by === a.id) setOrder(a, 'goto', site.x, site.z, 1.5); else if (a === fetch) setOrder(a, 'goto', ch.x, ch.z, 0.5); else setOrder(a, 'goto', site.x, site.z, SITE_R); }
-        else if (ia++ < 2) setOrder(a, 'goto', site.x, site.z, 1.5);       // two go straight to the site to plant, the others cover it
+        else if (sab) { if (ch && ch.by === a.id) setOrder(a, 'goto', site.x, site.z, 1.5, site.y); else if (a === fetch) setOrder(a, 'goto', ch.x, ch.z, 0.5, ch.y); else setOrder(a, 'goto', site.x, site.z, SITE_R); }       // [bombe-eco] y: the site's floor, the bomb's
+        else if (ia++ < 2) setOrder(a, 'goto', site.x, site.z, 1.5, site.y);       // two go straight to the site to plant, the others cover it
         else setOrder(a, 'goto', site.x, site.z, SITE_R);
-      } else if (bomb) setOrder(a, 'goto', bomb.x, bomb.z, 1.2);
+      } else if (bomb) setOrder(a, 'goto', bomb.x, bomb.z, 1.2, bomb.y);
       else { const s = B.sites[id++ & 1 ? 'B' : 'A']; setOrder(a, 'hold', s.x, s.z, SITE_R + 2); }
     }
   }
@@ -235,18 +236,18 @@ export function install({ net, engine }) {
     if (S.acting.size) return;
     if (S.phase === 'live' && !S.plant) {
       const site = B.sites[S.target] || B.sites.A;
-      const sab = !!E.cfg && E.cfg.mode === 'sabotage' && S.chOn;
+      const sab = !!E.cfg && ROUNDS(E.cfg.mode) && S.chOn;       // [bombe-eco] Bombe too
       for (const a of S.mine.values()) {
         if (!a.alive || a.team !== att) continue;
         if (sab && (!S.ch || S.ch.by !== a.id)) continue;       // [sabotage] only the carrier of the charge plants
-        if (d2(a.pos.x, a.pos.z, site.x, site.z) > (site.r || SITE_R) * (site.r || SITE_R) * 0.8) continue;
+        if (d2(a.pos.x, a.pos.z, site.x, site.z) > (site.r || SITE_R) * (site.r || SITE_R) * 0.8 || Math.abs(a.pos.y - (site.y || 0)) > SITE_DY) continue;       // [bombe-eco] SITE_DY: on the site's floor
         S.acting.set(a.id, ACT_RESEND); setOrder(a, 'hold', a.pos.x, a.pos.z, 0.6); out.a.push([a.id, 'plant_start', S.target]); S.stats.acts++;
         break;
       }
     } else if (S.phase === 'planted' && B.bomb && !S.defuse) {
       for (const a of S.mine.values()) {
         if (!a.alive || a.team === att) continue;
-        if (d2(a.pos.x, a.pos.z, B.bomb.x, B.bomb.z) > DEFUSE_R * DEFUSE_R) continue;
+        if (d2(a.pos.x, a.pos.z, B.bomb.x, B.bomb.z) > DEFUSE_R * DEFUSE_R || Math.abs(a.pos.y - (B.bomb.y || 0)) > SITE_DY) continue;       // [bombe-eco] not through a floor
         S.acting.set(a.id, ACT_RESEND); setOrder(a, 'hold', a.pos.x, a.pos.z, 0.6); out.a.push([a.id, 'defuse_start']); S.stats.acts++;
         break;
       }

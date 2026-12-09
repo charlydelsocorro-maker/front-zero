@@ -175,10 +175,11 @@ module.exports = function createRoomList(api) {
       if (!room.match || room.paused || room.fx || !humans(room)) continue;       // [en-ligne] only a match being played, with someone in it
       if (room.mode === 'zone' && !m.zv) continue;
       if (bigZone(room) && m.z50 !== 1) continue;       // [cinquante] an older page never lands in a 50-soldier room
+      if (room.mode === 'bomb' && room.match.eco && m.be !== 1) continue;       // [bombe-eco] nor in a Bombe match played with the solde
       const n = humans(room), s = n * 10 + (room.players.size - n > 0 ? 2 : 0);
       if (s > ps) { ps = s; pick = room; }
     }
-    const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0, z50: m.z50 === 1 ? 1 : 0 };
+    const caps = { zv: m.zv === 1 ? 1 : 0, mf: m.mf === 1 ? 1 : 0, bc: m.bc === 1 ? 1 : 0, sqv: m.sqv === 1 ? 1 : 0, z50: m.z50 === 1 ? 1 : 0, be: m.be === 1 ? 1 : 0 };       // [bombe-eco] be
     if (pick) { onJoin(p, { t: 'join', code: pick.code, name: m.name, ls: 1, ...caps }); return; }       // addToRoom sends the running match ('start', late)
     const map = want ? (want.has(m.map) ? m.map : mp[Math.floor(Math.random() * mp.length)]) : validMap(m.map) ? m.map : 'depot';       // [play-picker] a new room plays one of the chosen maps
     onCreate(p, { t: 'create', mode: sqm ? m.mode : mode, map, name: m.name, pub: 1, bots: 1, quick: 1, ...caps, ...(Number.isInteger(m.zs) ? { zs: m.zs } : null) });

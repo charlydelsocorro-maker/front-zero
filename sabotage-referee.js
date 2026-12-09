@@ -8,7 +8,8 @@
    purchase answer, end-of-round line) and 'sab_bots' (to everyone: what the bots carry, so whichever client simulates them equips them).
    The charge (CORRECTIF 1): ONE per round, carried by one Saboteur drawn at the freeze; only he can plant. It falls where he dies (or leaves)
    and the first Saboteur to walk over it carries it. Every change goes to everyone as 'sab_charge' {by} or {by: null, x, y, z}; the round
-   messages carry it too (ch), for a page still loading. */
+   messages carry it too (ch), for a page still loading.
+   [bombe-eco] Bombe plays all of it too (solde, purchases, kits, one carried bomb), with its own numbers: rulesOf(mode), ecoFor(room), ecoM(m). */
 const R = require('./sabotage-rules.js');
 
 module.exports = function createSabotage(api) {
@@ -16,6 +17,22 @@ module.exports = function createSabotage(api) {
   const isBot = q => !!q && q.bot === true;
   const other = t => (t === 'A' ? 'B' : 'A');
   const RULES = { freeze: R.TIME.freeze, round: R.TIME.round, fuse: R.TIME.fuse, plant: R.TIME.plant, defuse: R.TIME.defuse, gap: R.TIME.gap, win: R.WIN, half: R.HALF, defuseR: 3.5 };
+  /* [bombe-eco] Bombe has the solde too (the « economy » modes): its own numbers (R.MODES.bomb), everything else shared. A Bombe match plays it
+     when every human in it announced it (be: 1 at create / join): a room with an older page plays the old Bombe (no solde, every attacker plants). */
+  const rulesFor = M => ({ freeze: M.TIME.freeze, round: M.TIME.round, fuse: M.TIME.fuse, plant: M.TIME.plant, defuse: M.TIME.defuse, gap: M.TIME.gap, win: M.WIN, half: M.HALF, defuseR: 3.5 });
+  const RULES_OF = { sabotage: RULES, bomb: rulesFor(R.MODES.bomb) };
+  /** The round numbers of an economy match (server.js RB). */
+  const rulesOf = mode => RULES_OF[mode] || RULES;
+  /** Is this match played with the solde? server.js sets m.eco at the start; a match without the flag (tests of this module) is SABOTAGE's. */
+  const ecoM = m => !!m && (m.eco === true || (m.eco === undefined && m.mode === 'sabotage'));
+  /** At a match start: does this room play with the solde? */
+  function ecoFor(room) {
+    if (room.mode === 'sabotage') return true;
+    if (room.mode !== 'bomb') return false;
+    for (const q of room.players.values()) if (!isBot(q) && !q.be) return false;
+    return true;
+  }
+  const numsOf = m => R.of(m && m.mode);
   const blankEarn = () => ({ kill: 0, kills: 0, plant: 0, defuse: 0, win: 0, loss: 0, streak: 0, cap: 0 });
   /** The SABOTAGE state of a soldier (created on first use: a late joiner or a new bot starts with the starting solde). */
   const st = p => p.sab || (p.sab = { cash: R.ECO.start, kit: R.baseKit(), earn: blankEarn(), alive: false, sx: 0, sz: 0, spawnOk: false });
@@ -42,10 +59,10 @@ module.exports = function createSabotage(api) {
   /** null when this soldier may buy now, otherwise why not: closed | dead | outside. */
   function windowWhy(room, p, now) {
     const m = room.match;
-    if (!m || m.mode !== 'sabotage' || !m.sab) return 'closed';
+    if (!ecoM(m) || !m.sab) return 'closed';       // [bombe-eco] ecoM: SABOTAGE, or a Bombe match with the solde
     if (p.status !== 'alive' || (p.team !== 'A' && p.team !== 'B')) return 'dead';
     if (m.phase === 'freeze') return null;
-    if (m.phase !== 'live' || !m.sab.liveAt || now - m.sab.liveAt >= T(R.TIME.buyLive)) return 'closed';
+    if (m.phase !== 'live' || !m.sab.liveAt || now - m.sab.liveAt >= T(numsOf(m).TIME.buyLive)) return 'closed';
     const s = st(p);
     if (!s.spawnOk) { if (!p.hasPos) return null; s.spawnOk = true; s.sx = p.x; s.sz = p.z; }       // its first position since the round began is its start
     if (!p.hasPos) return null;
@@ -55,10 +72,10 @@ module.exports = function createSabotage(api) {
   function roundExtra(room) {
     const m = room.match, now = Date.now();
     if (!m || !m.sab) return { sab: 1 };
-    let buy = 0;
-    if (m.phase === 'freeze') buy = Math.max(0, m.phaseEnds - now) + T(R.TIME.buyLive);
-    else if (m.phase === 'live' && m.sab.liveAt) buy = Math.max(0, m.sab.liveAt + T(R.TIME.buyLive) - now);
-    return { sab: 1, buy: Math.round(buy), win: R.WIN, half: R.HALF, ch: chargeView(m) };
+    let buy = 0; const N = numsOf(m);       // [bombe-eco] the mode's own numbers
+    if (m.phase === 'freeze') buy = Math.max(0, m.phaseEnds - now) + T(N.TIME.buyLive);
+    else if (m.phase === 'live' && m.sab.liveAt) buy = Math.max(0, m.sab.liveAt + T(N.TIME.buyLive) - now);
+    return { sab: 1, buy: Math.round(buy), win: N.WIN, half: N.HALF, ch: chargeView(m) };
   }
 
   /* ---------- the charge: one per round ---------- */
@@ -134,7 +151,8 @@ module.exports = function createSabotage(api) {
   function botsBuy(room) {
     const m = room.match, sum = { A: 0, B: 0 }, n = { A: 0, B: 0 };
     for (const q of room.players.values()) if (q.team === 'A' || q.team === 'B') { sum[q.team] += st(q).cash; n[q.team]++; }
-    const ctx = { round: m.round, pistolRound: m.round === 1 || m.round === R.HALF + 1, lastBeforeSwap: m.round === R.HALF, matchPoint: m.teamScore.A >= R.WIN - 1 || m.teamScore.B >= R.WIN - 1, teamAvg: 0, rnd: Math.random };
+    const N = numsOf(m);       // [bombe-eco] Bombe: swap after 8, first to 9
+    const ctx = { round: m.round, pistolRound: m.round === 1 || m.round === N.HALF + 1, lastBeforeSwap: m.round === N.HALF, matchPoint: m.teamScore.A >= N.WIN - 1 || m.teamScore.B >= N.WIN - 1, teamAvg: 0, rnd: Math.random };
     for (const q of room.players.values()) {
       if (!isBot(q) || (q.team !== 'A' && q.team !== 'B') || q.status !== 'alive') continue;
       ctx.teamAvg = n[q.team] ? sum[q.team] / n[q.team] : 0;
@@ -247,5 +265,6 @@ module.exports = function createSabotage(api) {
   function joined(room, p) { resetSoldier(p); }
 
   return { R, RULES, st, view, windowWhy, roundExtra, buy, matchStart, roundStart, roundReady, live, roundEnd, killed, planted, defused, life,
-    filterInv, filterFrag, mayFire, helmet, dropDeath, canTake, took, gearLoad, onAction, joined, sendBots, tick, mayPlant, left, chargeView };
+    filterInv, filterFrag, mayFire, helmet, dropDeath, canTake, took, gearLoad, onAction, joined, sendBots, tick, mayPlant, left, chargeView,
+    rulesOf, ecoFor, ecoM };       // [bombe-eco]
 };

@@ -6,8 +6,8 @@
 // No police or brand marking, no insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildBootDetail, stitchLine, panel, strapAlong, planeMap, defineOutfitSet } from './outfit-kit.js?v=rc10.13';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, softPouch, radio } from './outfit-maps-lib.js?v=rc10.13';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildBootDetail, stitchLine, panel, strapAlong, planeMap, defineOutfitSet } from './outfit-kit.js?v=rc10.14';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, softPouch, radio } from './outfit-maps-lib.js?v=rc10.14';
 
 export const MAP_ID = 'cite', MAP_NAME = 'Cité Verrière';
 // ---------------------------------------------------------------- colourways (the map's own palette first: concrete dust, smoked glass, steel; the

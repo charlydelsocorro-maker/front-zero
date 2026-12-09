@@ -1,9 +1,9 @@
 // FRONT ZÉRO — game modes: rules, scoring, bot orders, HUD and the online mirror of server/server.js.
 // createMode(id, E, cfg) -> { start(), update(dt), stop() }. Coded against CONTRACT.md (Engine API) only.
-import { WEAPONS } from './data.js?v=rc10.13';
-import { DICTS, LANGS } from './i18n.js?v=rc10.13';
-import { matchPay } from './economy.js?v=rc10.13';       // [eco] one place for the pay of every mode (economy.js)
-import './bot-names.js?v=rc10.13';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
+import { WEAPONS } from './data.js?v=rc10.14';
+import { DICTS, LANGS } from './i18n.js?v=rc10.14';
+import { matchPay } from './economy.js?v=rc10.14';       // [eco] one place for the pay of every mode (economy.js)
+import './bot-names.js?v=rc10.14';       // [en-ligne] globalThis.FZBotNames: the names of the engine's own bots (map inspector, tests), like the online ones
 
 /* ---------- local dictionary: [fr, en, es, de, pt, it] (only keys missing from i18n.js) ---------- */
 const LOCAL = {
@@ -55,6 +55,7 @@ const BOT_GUN_WEIGHT = { ar: 5, smg: 3, sg: 2, lmg: 2, sr: 1, rl: 0.6, gl: 0.6 }
 const ZONE_IDS = ['A', 'B', 'C'];
 const ONLINE_LIMIT = { ffa: 60, tdm: 150, dom: 400 };        // display only: mirrors MODE_RULES in server/server.js ([bots] 29/11: doubled, matches twice as long)
 const NET_DEFUSE_R = 3.5, NET_REVIVE_R = 3, SITE_A = { site: 'A' }, SITE_B = { site: 'B' }, NO_DATA = {};                 // mirrors BOMB.defuseR / ZOMBIE.reviveR (prompts only)
+const NET_SITE_DY = 1.8;       // [bombe-eco] mirrors server.js SITE_DY: plant and defuse only on the site's (the bomb's) floor, never from below or above
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const d2 = (ax, az, bx, bz) => { const x = ax - bx, z = az - bz; return x * x + z * z; };
@@ -272,8 +273,11 @@ function pickSites(E) { const fixedS = E.world && E.world.objectives && E.world.
   const nearDef = p => Math.hypot(p[0] - g.c1[0], p[1] - g.c1[1]) < Math.hypot(p[0] - g.c0[0], p[1] - g.c0[1]);
   const minSpawn = clamp(g.len * 0.14, 4, 9), minSep = clamp(off * 1.1, 9, 22), out = [];
   for (const o of [off, -off]) out.push(pickPoint(E, g, g.c0[0] + g.ux * g.len * 0.7 + px * o, g.c0[1] + g.uz * g.len * 0.7 + pz * o, g.team, minSpawn, out, minSep, from, nearDef));
+  for (const p of out) if (p.length < 3) p.push(E.nav.levelY(p[0], p[1]));       // [bombe-eco] the ground level under the site (the server checks the planter's height against it)
   return { sites: out, g };
 }
+/** [bombe-eco] The two bomb sites of the loaded map, [x, z, y] each (the map checks: .handoff/bombe-eco/t-sites.cjs). */
+export const bombSites = E => pickSites(E).sites;
 
 /* ====================================================================== */
 /* OFFLINE: the mode is the referee                                       */
@@ -1216,15 +1220,17 @@ function bombOnline(c, opts) {
       if (S.phase === 'freeze') { if (spot && P.alive && (Math.abs(P.pos.x - spot[0]) > 0.02 || Math.abs(P.pos.z - spot[1]) > 0.02)) { P.pos.x = spot[0]; P.pos.z = spot[1]; } }
       else if (S.phase === 'live' && attacking && P.alive && S.sites) {
         const sa = S.sites.A, sb = S.sites.B, ax = P.pos.x - sa.x, az = P.pos.z - sa.z, bx = P.pos.x - sb.x, bz = P.pos.z - sb.z;
-        const id = ax * ax + az * az <= sa.r * sa.r ? 'A' : bx * bx + bz * bz <= sb.r * sb.r ? 'B' : null;
-        const no = id && opts && opts.noPlant ? opts.noPlant() : null;       // [sabotage] SABOTAGE: only the carrier of the round's one charge plants
-        if (no) wp = no;
+        const in2 = ax * ax + az * az <= sa.r * sa.r ? 'A' : bx * bx + bz * bz <= sb.r * sb.r ? 'B' : null;
+        const id = in2 && Math.abs(P.pos.y - (S.sites[in2].y || 0)) <= NET_SITE_DY ? in2 : null;       // [bombe-eco] ON the site: its floor, not a floor below or above it
+        const no = in2 && opts && opts.noPlant ? opts.noPlant() : null;       // [sabotage] SABOTAGE: only the carrier of the round's one charge plants
+        if (no) { if (id) wp = no; }
         else if (id) { can = true; if (E.input.held('interact')) hold('plant', id === 'A' ? SITE_A : SITE_B, dt); else { release(); wp = sHoldPlant; } }
+        else if (in2 && opts && opts.floorText) wp = opts.floorText();       // [bombe-eco] under or above the site: it says so
       } else if (S.phase === 'planted') {
         T.pulseT -= dt;
         if (T.pulseT <= 0 && mkHi) { T.pulseT = 0.1 + 0.9 * clamp(B.left / fuse, 0, 1); lit = !lit; c.marker('bomb', lit ? mkHi : mkLo); c.center(lit ? sHi : sLo); }
         const bm = S.bomb, dx = bm ? P.pos.x - bm.x : 99, dz = bm ? P.pos.z - bm.z : 99;
-        if (!attacking && P.alive && dx * dx + dz * dz <= NET_DEFUSE_R * NET_DEFUSE_R) {
+        if (!attacking && P.alive && dx * dx + dz * dz <= NET_DEFUSE_R * NET_DEFUSE_R && Math.abs(P.pos.y - (bm.y || 0)) <= NET_SITE_DY) {       // [bombe-eco] not through a floor
           can = true;
           if (E.input.held('interact')) hold('defuse', NO_DATA, dt); else { release(); wp = sHoldDefuse; }
         }
@@ -1427,19 +1433,23 @@ function zombieOnline(c) {
 
 // Zone (battle royale) lives in engine-zone.js. If that module fails to load, the mode falls back to a plain deathmatch instead of breaking the match.
 let ZoneMod = null;
-try { ZoneMod = await import('./engine-zone.js?v=rc10.13'); } catch (e) { console.error('[modes] zone module unavailable', e); }
+try { ZoneMod = await import('./engine-zone.js?v=rc10.14'); } catch (e) { console.error('[modes] zone module unavailable', e); }
 const ZONE_HELP = { WEAPONS, onlineBase, setRules, ensureData, setOrder, pickZones, pickSites, botName: i => (i >= BOT_NAMES.length && globalThis.FZZoneRules ? globalThis.FZZoneRules.moreName(i - BOT_NAMES.length, BOT_NAMES) : BOT_NAMES[i % BOT_NAMES.length]) };       // [cinquante] 49 bots, no twins
 const zoneOffline = c => (ZoneMod ? ZoneMod.zoneOffline(c, ZONE_HELP) : ffaOffline(c));
 const zoneOnline = c => (ZoneMod ? ZoneMod.zoneOnline(c, ZONE_HELP) : scoreOnline(c));
 
 // [sabotage] SABOTAGE lives in sabotage-mode.js (Bombe's rounds plus the solde, the buy screen and the kits). Without it, a Bombe match.
 let SabMod = null;
-try { SabMod = await import('./sabotage-mode.js?v=rc10.13'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
+try { SabMod = await import('./sabotage-mode.js?v=rc10.14'); } catch (e) { console.error('[modes] sabotage module unavailable', e); }
 const sabotageOffline = c => (SabMod ? SabMod.sabotageOffline(c, { bombOffline }) : bombOffline(c));
 const sabotageOnline = c => (SabMod ? SabMod.sabotageOnline(c, { bombOnline }) : bombOnline(c));
+// [bombe-eco] Bombe with the solde, the purchases and the carried bomb (sabotage-mode.js with Bombe's own numbers and words) when the server says
+// this match is played so (room eco: 1); otherwise (an older server, an older page in the room) the Bombe it always was.
+const ecoMatch = c => { const r = (c.cfg.net && c.cfg.net.room) || c.cfg.room; return !!(r && r.eco === 1); };
+const bombEcoOnline = c => (SabMod && ecoMatch(c) ? SabMod.sabotageOnline(c, { bombOnline }, 'bomb') : bombOnline(c));
 
 const OFFLINE = { ffa: ffaOffline, tdm: tdmOffline, dom: domOffline, bomb: bombOffline, zombie: zombieOffline, zone: zoneOffline, sabotage: sabotageOffline };       // [sabotage]
-const ONLINE = { ffa: scoreOnline, tdm: scoreOnline, dom: domOnline, bomb: bombOnline, zombie: zombieOnline, zone: zoneOnline, sabotage: sabotageOnline };       // [sabotage]
+const ONLINE = { ffa: scoreOnline, tdm: scoreOnline, dom: domOnline, bomb: bombEcoOnline, zombie: zombieOnline, zone: zoneOnline, sabotage: sabotageOnline };       // [sabotage] [bombe-eco] bombEcoOnline
 
 export function createMode(id, E, cfg) {
   cfg = cfg || E.cfg || {};

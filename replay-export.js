@@ -4,7 +4,7 @@
 // title, kill feed, multi-kill counter, end card "Joue gratuitement : <site>") and recorded with MediaRecorder at 30 fps: MP4 (H.264)
 // where the browser can, WebM otherwise. Sound: the game's own mix, tapped from the master bus (audio.js stream()), if available.
 // The file stays on this device: Web Share (files) where available, a download otherwise. No upload, no server, no account.
-import { LANGS } from './replay-rec.js?v=rc10.13';
+import { LANGS } from './replay-rec.js?v=rc10.14';
 
 const XT = {
   making: ['Création de la vidéo…', 'Making the video…', 'Creando el vídeo…', 'Video wird erstellt…', 'A criar o vídeo…', 'Creazione del video…'],

@@ -25,7 +25,7 @@ function defaultUrl() {
   return hostedServer() || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
-const syncModule = import('./net-sync.js?v=rc10.13').catch(() => null);       // compact protocol: without it the game stays in JSON
+const syncModule = import('./net-sync.js?v=rc10.14').catch(() => null);       // compact protocol: without it the game stays in JSON
 
 export function createNet(url) {
   const target = url || defaultUrl();
@@ -258,12 +258,13 @@ export function createNet(url) {
 
     // extra: public room, bots, target size ({pub, bots, bz}) or a join from the public list ({ls}); joinCaps: what this client can do (bots-sim.js sets {bc: 1}). Older servers ignore both.
     // [cinquante] z50: this page runs Zone matches of up to 50 soldiers; zs: the Zone size asked for (menu, frontzero.zoneN). Older servers ignore both.
-    createRoom({ name, mode, map, ...extra } = {}) { withConnection({ t: 'create', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...extra }); },
-    joinRoom(code, name, extra) { withConnection({ t: 'join', code, name, zv: 1, z50: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...(extra || null) }); },
+    // [bombe-eco] be: this page plays Bombe with the solde, the purchases and the carried bomb (server.js: a Bombe match with only such pages). Older servers ignore it.
+    createRoom({ name, mode, map, ...extra } = {}) { withConnection({ t: 'create', name, mode, map, zv: 1, z50: 1, be: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...extra }); },
+    joinRoom(code, name, extra) { withConnection({ t: 'join', code, name, zv: 1, z50: 1, be: 1, ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...(extra || null) }); },
     /** Quick play (room-list.js): connects if needed, then asks the server for the best public room of a mode. Only when the server announced it. */
     quickPlay({ name, mode, map, mp } = {}) {       // connect() resolves inside the 'welcome' event, before onMessage has read its flags: look at them one turn later
       const pref = Array.isArray(mp) && mp.length ? { mp: mp.slice(0, 32) } : null;       // [play-picker] the maps chosen for quick play (room-list.js); an older server ignores it
-      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, z50: 1, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...pref }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
+      n.connect().then(() => setTimeout(() => { if (n.pubOk) raw({ t: 'quick', name, mode, map, zv: 1, z50: 1, be: 1 /* [bombe-eco] */, ...zoneAsk(mode), ...(n.flowClient ? { mf: 1 } : null), ...n.joinCaps, ...pref }); else emit('error', { code: 'no_public' }); }, 0), () => { /* connect() already emitted the error */ });
     },
     /** Room options, bot reports and measurements (room-list.js, net-bots.js): only on a server that announced them. */
     sendRoomOpts(o) { if (n.pubOk && isOpen() && n.id) raw({ t: 'ro', ...o }); },

@@ -7,11 +7,12 @@
 // carries it (a gold word on his name, their objective line) or where it fell (a marker); only the carrier gets the plant prompt.
 // CORRECTIF 2: the charge is a thing (sabotage-charge.js): on the ground where it fell (blinking light) and on its carrier's back, for everyone.
 // The Saboteurs also get it on their minimap (the marker's pack icon, a badge on the carrier); the carrier gets « TU PORTES LA CHARGE ».
-import './sabotage-rules.js?v=rc10.13';
-import './gear-data.js?v=rc10.13';
-import { WEAPONS, byId } from './data.js?v=rc10.13';
-import { createSabUI } from './sabotage-ui.js?v=rc10.13';
-import { createChargeThings } from './sabotage-charge.js?v=rc10.13';
+// [bombe-eco] Bombe uses this module too (sabotageOnline(c, H, 'bomb')): same solde, armoury and carried pack, Bombe's numbers and words.
+import './sabotage-rules.js?v=rc10.14';
+import './gear-data.js?v=rc10.14';
+import { WEAPONS, byId } from './data.js?v=rc10.14';
+import { createSabUI } from './sabotage-ui.js?v=rc10.14';
+import { createChargeThings } from './sabotage-charge.js?v=rc10.14';
 
 const R = globalThis.FZSabotage;
 /** Bombe's words this mode replaces with its own (TEXT keys of sabotage-rules.js). */
@@ -45,11 +46,14 @@ function sabWords(c) {
 /** Offline (never offered by the menus: every match is online): Bombe's solo rounds, with this mode's words. */
 export function sabotageOffline(c, H) { sabWords(c); return H.bombOffline(c); }
 
-export function sabotageOnline(c, H) {
-  const E = c.E, P = E.player, rawT = sabWords(c);
-  const impl = H.bombOnline(c, { matchPoint: R.WIN - 1, siteText: id => L('site', { s: id }), noPlant: () => noPlant() });       // [sabotage] siteText, noPlant: CORRECTIF 1
+/** [bombe-eco] mode 'bomb': Bombe played with the solde, the purchases and one carried bomb (modes.js bombEcoOnline). Bombe keeps its own
+    words (no sabWords: Attaquants, Défenseurs, « bombe ») and numbers (R.MODES.bomb); everything else here is the same code as SABOTAGE. */
+export function sabotageOnline(c, H, mode) {
+  const MODE = mode === 'bomb' ? 'bomb' : 'sabotage', N = R.of(MODE);       // [bombe-eco]
+  const E = c.E, P = E.player, rawT = MODE === 'bomb' ? c.t : sabWords(c);
+  const impl = H.bombOnline(c, { matchPoint: N.WIN - 1, siteText: id => L('site', { s: id }), noPlant: () => noPlant(), floorText: () => L('wrongFloor') });       // [sabotage] siteText, noPlant: CORRECTIF 1; [bombe-eco] N, floorText
   const B = impl.base, S = impl.state;
-  const L = (k, p) => R.t(k, langOf(E), p);
+  const L = (k, p) => R.t(k, langOf(E), p, MODE);       // [bombe-eco] MODE: Bombe's own words first
   const M = { cash: R.ECO.start, kit: R.baseKit(), phase: '', round: 0, buyEnd: 0, sx: 0, sz: 0, spawnSet: false, want: false, timer: 0, chipT: 0, keyOn: false };
   const attacking = () => B.team() === S.att;
   const side = () => L(attacking() ? 'attShort' : 'defShort');
@@ -70,7 +74,7 @@ export function sabotageOnline(c, H) {
   const canAsk = () => !c.ended && P.alive && (M.phase === 'freeze' || (M.phase === 'live' && performance.now() < M.buyEnd));
 
   const ui = createSabUI({
-    lang: () => langOf(E), keyLabel: 'B',
+    lang: () => langOf(E), keyLabel: 'B', mode: MODE,       // [bombe-eco] mode: the screens in Bombe's words
     touch: () => document.documentElement.classList.contains('fzin-touch'),
     weaponName, gearName, catName: k => rawT('weaponCat.' + k),
     onBuy: id => buy(id), onClose: () => closeBuy(), onOpenAsk: () => openBuy(false),
@@ -136,7 +140,7 @@ export function sabotageOnline(c, H) {
     if (M.phase === 'freeze') {
       M.spawnSet = false;
       c.objective(L('prep'));
-      if (M.round === R.HALF) c.msg(L('lastRound'), 'info');
+      if (M.round === N.HALF) c.msg(L('lastRound'), 'info');       // [bombe-eco] N: Bombe swaps after 8
       M.want = true; startTimer();
     } else if (M.phase === 'live') {
       if (prev !== 'live' || !M.spawnSet) { M.sx = P.pos.x; M.sz = P.pos.z; M.spawnSet = true; }
@@ -186,10 +190,10 @@ export function sabotageOnline(c, H) {
     if (E.tagNote) { if (CH.tagged && CH.tagged !== who) { E.tagNote(CH.tagged, null); CH.tagged = null; } if (who && CH.tagged !== who) { E.tagNote(who, L('tagCharge')); CH.tagged = who; } }
     c.marker('sab_charge', att && CH.down && M.phase === 'live' ? { x: CH.x, y: CH.y + 0.3, z: CH.z, label: '◆', text: L('chargeMk'), color: '#e8a628', icon: 'charge' } : null);       // [sabotage] icon: the minimap draws a pack (CORRECTIF 2)
     chargeIcons();
-    if (att && M.phase === 'live' && S.phase === 'live' && CH.on) c.objective(CH.by === B.me ? L('carryMe') : CH.by ? L('carryAlly', { name: B.name(CH.by) }) : L('chargeDown'));
+    if (att && M.phase === 'live' && S.phase === 'live' && CH.on) c.objective(CH.by === B.me ? L('carryKey', { key: c.key }) : CH.by ? L('carryAlly', { name: B.name(CH.by) }) : L('chargeDown'));       // [bombe-eco] carryKey: the carrier knows the key from the start
   }
-  /** bombOnline asks, on a site: null lets this soldier plant; otherwise what the prompt says instead. */
-  function noPlant() { return CH.on && CH.by !== B.me ? L('noCharge') : null; }
+  /** bombOnline asks, on a site: null lets this soldier plant; otherwise what the prompt says instead. [bombe-eco] who carries it, or that it lies on the ground. */
+  function noPlant() { return CH.on && CH.by !== B.me ? (CH.by ? L('noChargeBy', { name: B.name(CH.by) }) : L('chargeDown')) : null; }
   function onCharge(d) {
     const was = CH.by, wasDown = CH.down; CH.fell = was; chargeSet(d);
     if (!attacking() || !CH.on || M.phase !== 'live') return;
@@ -217,6 +221,11 @@ export function sabotageOnline(c, H) {
     state: S, base: B, sab: M, charge: CH, get things() { return TH; },
     start() {
       ui.mount();
+      // [bombe-eco] the mode's prompts (plant, defuse, who carries it, wrong floor) stand out from the pickup lines: a class on the prompt line,
+      // changed only when the text changes (bombOnline asks every frame with the same text)
+      const rawPrompt = c.prompt; let lastP = null, pEl = null;
+      c.prompt = s => { rawPrompt(s); if (s === lastP) return; lastP = s; if (!pEl || !pEl.isConnected) pEl = document.querySelector('#hud [data-h="prompt"]'); if (pEl) pEl.classList.toggle('sab-act', !!s); };
+      M.unPrompt = () => { c.prompt = rawPrompt; if (pEl) pEl.classList.remove('sab-act'); };
       try { TH = createChargeThings(E); } catch (e) { TH = null; console.warn('[sabotage] charge model', e); }       // [sabotage] CORRECTIF 2: in the scene before the load's warm-up
       E.setKit({ p: null, s: 'p9', g: 0, a: 0, hp: R.BASE_HP, maxArmor: R.VEST, label: '' });       // the free kit until the server's answer
       impl.start();
@@ -236,6 +245,7 @@ export function sabotageOnline(c, H) {
       if (CH.iv) { clearInterval(CH.iv); CH.iv = 0; }       // [sabotage] CORRECTIF 2: the charge's things go with the match
       if (CH.icon) { CH.icon.mmIcon = null; CH.icon = null; } P.mmIcon = null;
       if (TH) { try { TH.dispose(); } catch { /* gone with the scene */ } TH = null; }
+      if (M.unPrompt) { M.unPrompt(); M.unPrompt = null; }       // [bombe-eco]
       ui.unmount();
       if (impl.stop) impl.stop();
     },
