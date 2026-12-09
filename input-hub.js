@@ -4,7 +4,7 @@
 // first visit from a phone, fullscreen and orientation, and the "turn your phone" prompt. input-touch.js (on-screen controls, layout editor)
 // and input-pad.js (Gamepad API, menu navigation) are imported only when a touch screen or a gamepad is actually there.
 // Engine hooks used (game.js): E.input.axis (analog move), E.input.set/held, E.on('input') (before the player moves), E.internals.P / camera.
-import { installMobileUi } from './mobile-ui.js?v=rc10.14';
+import { installMobileUi } from './mobile-ui.js?v=rc10.15';
 
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 const KEY = 'frontzero.input';
@@ -112,7 +112,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
   let touchLoad = null;
   function applyTouch() {
     const on = touchWanted();
-    if (on && !ctx.touch && !touchLoad) touchLoad = import('./input-touch.js?v=rc10.14').then(m => { ctx.touch = m.createTouch(ctx); applyTouch(); }).catch(e => { console.warn('[input] touch controls unavailable', e); });
+    if (on && !ctx.touch && !touchLoad) touchLoad = import('./input-touch.js?v=rc10.15').then(m => { ctx.touch = m.createTouch(ctx); applyTouch(); }).catch(e => { console.warn('[input] touch controls unavailable', e); });
     if (ctx.touchOn === on) return;
     ctx.touchOn = on; html.classList.toggle('fzin-touch', on); suppressLock(); glyphsChanged(); changed('touch');
     if (ctx.touch) ctx.touch.refresh();
@@ -125,7 +125,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
   let padLoad = null;
   function loadPad() {
     if (ctx.pad || padLoad) return padLoad;
-    padLoad = import('./input-pad.js?v=rc10.14').then(m => { ctx.pad = m.createPad(ctx); changed('pad'); return ctx.pad; }).catch(e => { console.warn('[input] gamepad unavailable', e); padLoad = null; return null; });
+    padLoad = import('./input-pad.js?v=rc10.15').then(m => { ctx.pad = m.createPad(ctx); changed('pad'); return ctx.pad; }).catch(e => { console.warn('[input] gamepad unavailable', e); padLoad = null; return null; });
     return padLoad;
   }
   ctx.loadPad = loadPad;
@@ -391,7 +391,7 @@ export function install({ engine: E, settings, i18n, profile, menu, menuRoot, hu
     settings.addPart('keys', o => (ctx.touchOn || ctx.padActive ? [] : sections(o)));
   }
   async function openEditor() {
-    try { if (!ctx.touch) { const m = await import('./input-touch.js?v=rc10.14'); ctx.touch = m.createTouch(ctx); } ctx.touch.openEditor(); } catch (e) { console.warn('[input] layout editor', e); }
+    try { if (!ctx.touch) { const m = await import('./input-touch.js?v=rc10.15'); ctx.touch = m.createTouch(ctx); } ctx.touch.openEditor(); } catch (e) { console.warn('[input] layout editor', e); }
   }
   ctx.openEditor = openEditor;
 

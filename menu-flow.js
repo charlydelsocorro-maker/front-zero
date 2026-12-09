@@ -6,12 +6,12 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit): hub:quick is JOUER (hub:mode:<id> its mode chips), playmode:multi the ENTRE AMIS entry ([en-ligne] playmode:solo is gone).
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.14';
-import './gear-data.js?v=rc10.14';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.14'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.15';
+import './gear-data.js?v=rc10.15';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.15'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.14'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
-let Pick = null; try { Pick = await import('./play-picker.js?v=rc10.14'); } catch (e) { console.warn('[flow] play picker unavailable', e && e.message); }       // [play-picker] Partie rapide: choose the mode, then the map (flows 'pick', 'pickmap'); without it, the mode chips
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.15'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Pick = null; try { Pick = await import('./play-picker.js?v=rc10.15'); } catch (e) { console.warn('[flow] play picker unavailable', e && e.message); }       // [play-picker] Partie rapide: choose the mode, then the map (flows 'pick', 'pickmap'); without it, the mode chips
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {

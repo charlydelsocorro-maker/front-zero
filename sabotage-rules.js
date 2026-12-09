@@ -1,6 +1,6 @@
 // FRONT ZÉRO — SABOTAGE: the rules, shared by the server (sabotage-referee.js) and the browser (sabotage-mode.js, sabotage-ui.js). [sabotage]
 // [bombe-eco] Also Bombe's: the same solde, prices, list and kits, with Bombe's own numbers (MODES.bomb) and words (TEXT_BOMB).
-// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.14'` then reads
+// No import/export on purpose (like gear-data.js): the server loads it with require(), the browser with `import './sabotage-rules.js?v=rc10.15'` then reads
 // globalThis.FZSabotage. Rounds built on Bombe: Saboteurs plant a charge on one of two sites, la Garde stops them or defuses it.
 // The « solde » exists only inside a match: no link at all with credits, Éclats or real money.
 (function (root) {

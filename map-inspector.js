@@ -8,8 +8,8 @@
 // every redraw; typed keys never reach the game), then saved with the camera pose and the aimed point. Notes show as pins coloured by status;
 // a pin jumps to its saved view and shows its photo and comment. Escape and the release-mouse key always give the mouse back.
 import * as THREE from 'three';
-import { MAPS } from './maps.js?v=rc10.14';
-import { MODES } from './data.js?v=rc10.14';
+import { MAPS } from './maps.js?v=rc10.15';
+import { MODES } from './data.js?v=rc10.15';
 
 const TX = {
   tab: ['Cartes', 'Maps'], inspect: ['Inspecter', 'Inspect'], open: ['{n} à traiter', '{n} open'], none: ['aucune note', 'no note'],

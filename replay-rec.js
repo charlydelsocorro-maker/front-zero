@@ -7,7 +7,7 @@
 // closes, so later events cannot overwrite them. At the end of the match the end screens (menu.js, match-flow.js) ask
 // globalThis.FZReplay.endBlock(where) for the card; the replay (replay-view.js) and the video (replay-export.js) load only then.
 // Settings: gameplay.replay (on/off, default on) and gameplay.replayFormat (portrait | landscape). A failure here never touches a match.
-import { ALL_WEAPONS, byId } from './data.js?v=rc10.14';
+import { ALL_WEAPONS, byId } from './data.js?v=rc10.15';
 
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const TX = {
@@ -430,7 +430,7 @@ export function install({ engine: E, settings, i18n, profile, audio, menu, net, 
   const L = (k, p) => tr(i18n, k, p);
   const mapName = id => { try { const k = 'map.' + id, s = i18n.t(k); if (s && s !== k) return s; } catch { /* fallback below */ } const m = (MAPS || []).find(x => x.id === id); return m ? m.name : id; };
   let viewMod = null, viewP = null, view = null;
-  const loadView = () => viewP || (viewP = import('./replay-view.js?v=rc10.14').then(m => { viewMod = m; view = m.createView({ engine: E, settings, i18n, profile, audio, menu, net, rec, L, mapName }); return view; }).catch(e => { console.warn('[replay] viewer unavailable', e); viewP = null; return null; }));
+  const loadView = () => viewP || (viewP = import('./replay-view.js?v=rc10.15').then(m => { viewMod = m; view = m.createView({ engine: E, settings, i18n, profile, audio, menu, net, rec, L, mapName }); return view; }).catch(e => { console.warn('[replay] viewer unavailable', e); viewP = null; return null; }));
   if (!document.getElementById('fzr-card-style')) { const s = document.createElement('style'); s.id = 'fzr-card-style'; s.textContent = CSS; document.head.append(s); }
 
   const cards = new Map();       // where -> { el, title, sub, pv, canvas, others }

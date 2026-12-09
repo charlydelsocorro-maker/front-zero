@@ -15,8 +15,8 @@ const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Mat
 export const DIFFICULTY = {
   easy: { react: [0.32, 0.52], spread: 0.03, dmg: 0.65, burst: [3, 5], pause: [0.32, 0.8], turn: 7.5, sense: 0.16, fov: 0.05, range: 70, yaw: 6.5, reactFar: 0.45,
     acq: 0.07, settle: 0.45, lead: 0.5, recoil: 0.65, aimY: 1.2, tact: 0.3, nade: 0.5, coverAt: 0.4, strafe: [0.5, 1.3], still: 0.25, memT: 5, call: 0, tReload: 0.35 },
-  normal: { react: [0.22, 0.36], spread: 0.022, dmg: 0.8, burst: [3, 6], pause: [0.22, 0.55], turn: 11, sense: 0.12, fov: -0.2, range: 85, yaw: 9, reactFar: 0.3,
-    acq: 0.058, settle: 0.32, lead: 0.72, recoil: 0.4, aimY: 1.24, tact: 0.7, nade: 0.8, coverAt: 0.5, strafe: [0.35, 1], still: 0.12, memT: 6.5, call: 18, tReload: 0.5 },
+  normal: { react: [0.35, 0.6], spread: 0.025, dmg: 0.7, burst: [2, 5], pause: [0.35, 0.75], turn: 11, sense: 0.12, fov: -0.2, range: 85, yaw: 9, reactFar: 0.8,
+    acq: 0.085, settle: 0.45, lead: 0.72, recoil: 0.4, aimY: 1.24, tact: 0.7, nade: 0.8, coverAt: 0.5, strafe: [0.35, 1], still: 0.12, memT: 6.5, call: 18, tReload: 0.5 },
   hard: { react: [0.14, 0.22], spread: 0.011, dmg: 1, burst: [4, 8], pause: [0.12, 0.3], turn: 14, sense: 0.08, fov: -0.3, range: 95, yaw: 11, reactFar: 0.2,
     acq: 0.042, settle: 0.18, lead: 0.93, recoil: 0.2, aimY: 1.32, tact: 1, nade: 1, coverAt: 0.55, strafe: [0.25, 0.75], still: 0.05, memT: 8, call: 28, tReload: 0.6 },
 };
@@ -27,6 +27,10 @@ const OLD = {
   normal: { react: [0.32, 0.55], spread: 0.045, dmg: 0.55, burst: [3, 5], pause: [0.35, 0.9], turn: 7.5, sense: 0.17, fov: 0.05, range: 70, yaw: 6.5, reactFar: 0.45, aimY: 1.15 },
   hard: { react: [0.16, 0.3], spread: 0.026, dmg: 0.75, burst: [3, 7], pause: [0.2, 0.55], turn: 11, sense: 0.11, fov: -0.2, range: 85, yaw: 9, reactFar: 0.3, aimY: 1.15 },
 };
+// [bots] 9/12 (owner: « ils one-shot trop vite, même de loin »): FAR = metres past 15 m over which the aim error of a round doubles
+// (was 70 past 25 m); BOT_HIT = most damage one bot round does to the body, BOT_HEAD = to the head: a single bot round never kills
+// (the Longue-Vue did 160 to the body, 320 to the head: one shot from anywhere). Only the Longue-Vue is above either today.
+const FAR = 35, BOT_HIT = 60, BOT_HEAD = 85;
 export const ZONE_DIFF = {};
 for (const k in DIFFICULTY) ZONE_DIFF[k] = Object.assign({}, DIFFICULTY[k], OLD[k], { oldAim: true });
 const RANGE = { p9: 12, ar: 20, smg: 12, sg: 7, lmg: 24, sr: 42, flame: 5, sawn: 4.5 };
@@ -81,6 +85,7 @@ export function createAI(ctx) {
   }
   const inZone = () => !!(E.cfg && typeof E.cfg.mode === 'string' && E.cfg.mode.startsWith('zone'));
   const baseDmg = ai => ai.diff.dmg;
+  const hitK = (a, k) => { const w = a.wdef, d = w && w.dmg; if (!(d > 0)) return k; return Math.min(k, BOT_HIT / d, BOT_HEAD / (d * (w.hs || 1))); };       // [bots] 9/12
   const canReload = a => a.wdef.kind !== 'melee' && !(a.weaponId === a.ai.prim && a.ai.res === 0);
   function swap(a, id) {
     const ai = a.ai; if (a.weaponId === id) return;
@@ -353,10 +358,10 @@ export function createAI(ctx) {
     // [bots] error of this round (rad): what is left of the flick + tracking lag, the recoil climb, and the hand and weapon spread (wider far away)
     const own = Math.hypot(a.vx, a.vz); let eh, ev;
     if (diff.oldAim) { const err = diff.spread * (1 + Math.hypot(t.vx || 0, t.vz || 0) * 0.09 + own * 0.05 + (ai.first ? 0 : 0.25)) * k * (1 + Math.max(0, dist - 25) / 70) + def.spread; eh = (Math.random() + Math.random() - 1) * err; ev = (Math.random() + Math.random() - 1) * err * 0.8; }       // Zone: the rule before 29/11
-    else { const jit = diff.spread * (1 + own * 0.05 + (ai.first ? 0 : 0.15)) * (1 + Math.max(0, dist - 25) / 70) + def.spread; eh = (ai.aox + (Math.random() + Math.random() - 1) * jit + (Math.random() - 0.5) * ai.rec * 0.6) * k; ev = (ai.aoy + ai.rec + (Math.random() + Math.random() - 1) * jit * 0.8) * k; }
+    else { const jit = diff.spread * (1 + own * 0.05 + (ai.first ? 0 : 0.15)) * (1 + Math.max(0, dist - 15) / FAR) + def.spread; eh = (ai.aox + (Math.random() + Math.random() - 1) * jit + (Math.random() - 0.5) * ai.rec * 0.6) * k; ev = (ai.aoy + ai.rec + (Math.random() + Math.random() - 1) * jit * 0.8) * k; }
     const ax = dx + px * eh * dist, ay = (ty - ey) + ev * dist, az = dz + pz * eh * dist;
     const al = Math.sqrt(ax * ax + ay * ay + az * az);
-    ctx.botFire(a, ax / al, ay / al, az / al, baseDmg(ai) * (ai.dmgK || 1));
+    ctx.botFire(a, ax / al, ay / al, az / al, hitK(a, baseDmg(ai) * (ai.dmgK || 1)));
     ai.rec = Math.min(0.09, ai.rec + (def.rec || 0.01) * (diff.recoil ?? 0.5) * (def.auto ? 1 : 0.5));
     ai.first = false; ai.burst--; ai.ammo--;
     ai.fireCd = def.burst ? 60 / def.rpm : def.id === 'sg' ? rnd(0.95, 1.25) : def.id === 'sr' ? rnd(1.5, 1.9) : def.auto ? Math.max(def.spin ? 0.06 : 0.105, 60 / def.rpm) : Math.max(60 / def.rpm * rnd(1.15, 1.5), rnd(0.26, 0.42));

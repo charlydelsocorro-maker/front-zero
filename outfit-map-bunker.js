@@ -4,8 +4,8 @@
 // detector bands on the upper arm and the shin, a dosimeter on the chest, a mask carrier and a decontamination pouch on the belt, laced rubber overboots.
 // No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.14';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, hipSkin } from './outfit-maps-lib.js?v=rc10.14';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.15';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, hipSkin } from './outfit-maps-lib.js?v=rc10.15';
 
 export const MAP_ID = 'bunker', MAP_NAME = 'Bunker Sigma';
 // ---------------------------------------------------------------- colourways (the map's own palette first)

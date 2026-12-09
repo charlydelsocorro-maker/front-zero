@@ -3,7 +3,7 @@
 // small hardware. No material, no state: every outfit keeps the kit's shader program and LODs.
 // Conventions (bind pose, model space, as in outfit-kit.js): feet at y=0, front = -Z, the soldier's left = -X; angle a = 0 at the front, + toward his right.
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, legSkin, panel, stitchLine, chaikin } from './outfit-kit.js?v=rc10.14';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, suitTorsoSkin, legSkin, panel, stitchLine, chaikin } from './outfit-kit.js?v=rc10.15';
 
 export const TAU = Math.PI * 2;
 /** Smooth bump: 1 at c, 0 beyond c ± w. */
