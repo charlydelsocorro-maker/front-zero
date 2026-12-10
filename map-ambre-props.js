@@ -2,7 +2,7 @@
    Palmiers dattiers, acacias en parasol, touffes d'épineux, grès en bancs ; étals du souk (épices, cuivres, poteries, tapis), auvents de toile lestés,
    pergola de palmes ; camp militaire (tentes, sacs de sable, fûts, mât radio haubané, filets de camouflage, groupe électrogène) ; mobilier des pièces
    (lits de camp, table des cartes sans écriture, radios, coussins, coffres, jarres). Tout ce qui arrête un joueur a sa boîte de collision. */
-import { MB, COL, RS, vn, TAU } from './map-ambre-mud.js?v=rc10.19';
+import { MB, COL, RS, vn, TAU } from './map-ambre-mud.js?v=rc10.20';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 

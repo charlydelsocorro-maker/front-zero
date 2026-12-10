@@ -4,8 +4,8 @@
 // (also Escape, the pad's B and the phone's back gesture) back to the same scroll position. Sort (Rareté / Prix / Nom / Nouveautés) and search.
 // The grouping is shop-groups.js (pure data). Loaded by shop-ui.js, which keeps its flat list if this module fails. Prices, the ledger, the weekly
 // selection, the pass and exclusive sections are shop-ui.js's, unchanged.
-import { notSold, isExclusive } from './cosmetics.js?v=rc10.19';
-import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.19';
+import { notSold, isExclusive } from './cosmetics.js?v=rc10.20';
+import { groupOutfits, groupFinishes, groupMelee, groupOf, modelName, variantName, topRarity, swatchOf, norm, matches, sortGroups, coverOf, SORTS, tx } from './shop-groups.js?v=rc10.20';
 
 const CSS = `
 .fzg-tools .fzs-chips{gap:8px 10px}
@@ -92,6 +92,12 @@ const CSS = `
 @media (min-width:821px) and (max-height:500px){.fzs-list .fzs-intro{display:none}.fzs-list .fzs-filters{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px;margin:0 -18px 10px -22px;padding:0 18px 3px 22px;overflow-x:auto;scrollbar-width:none}.fzs-list .fzs-filters::-webkit-scrollbar{display:none}
 .fzs-list .fzs-frow{flex:none}.fzs-list .fzs-chips{flex:none;flex-wrap:nowrap}.fzs-list .fzs-chip{flex:none}.fzs-list .fzs-flabel,.fzs-list .fzs-count{display:none}.fzg-search{flex:none;width:210px;min-width:0}
 .fzg-phead{padding-top:6px;padding-bottom:6px}.fzg-ptitle h3{font-size:22px}.fzg-back{min-height:44px}.fzg-w{min-height:52px}.fzg-w img{height:28px}}
+/* [boutique-paysage] 10/12: phones in landscape (wider than 820, at most 500 tall): the week's band took 170 of 388 px and left 125 px to the items.
+   One compact row (title + clock; the legend and the fair-play line stay in portrait and on computers), purchase buttons on one line. */
+@media (min-width:821px) and (max-height:500px){html.fzm-bar.fz2ui .fzs-top.fzs-top,.fzs-top{min-height:0;padding-top:2px;padding-bottom:2px}
+.fzs-wband{flex-wrap:nowrap;gap:6px 18px;padding:5px 18px 6px 14px}.fzs-wl{gap:1px;flex:1 1 auto}.fzs-wl small{font-size:11px;letter-spacing:.16em}.fzs-wl h3{font-size:17px}.fzs-wl>p{display:none}
+.fzs-wr{gap:2px;justify-items:end}.fzs-wr small{font-size:10.5px}.fzs-clock b{font-size:17px;padding:2px 5px}.fzs-clock i{font-size:12px;margin:0 6px 0 2px}
+.fzs-view{max-height:24vh}.fzs-btn{min-height:44px;padding:0 8px;font-size:14px!important;letter-spacing:.04em}.fzs-acts{padding-top:8px}}
 `;
 const CHEV = '<svg viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
 const CHEV_L = '<svg viewBox="0 0 8 13" aria-hidden="true"><path d="M6.5 1.5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';

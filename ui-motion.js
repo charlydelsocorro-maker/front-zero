@@ -269,12 +269,18 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
   if (settings.on) settings.on('change', p => { if (typeof p === 'string' && (p === 'gameplay.reducedMotion' || p.startsWith('graphics.'))) flags(); });
   if (mq.addEventListener) mq.addEventListener('change', flags);
   addEventListener('resize', () => { barX = -1; if (shown()) moveBar(); });
+  /* [ecran-paysage] 11/12: on the owner's iPhone the tab's underline stayed where the portrait layout had put it (a stray line mid-screen, none
+     under JOUER) after a rotation or a return to the installed app. Measure again after those, once the layout has settled. */
+  const reBar = () => { barX = -1; if (shown()) moveBar(); }, reBarLater = () => [80, 300, 800].forEach(ms => setTimeout(reBar, ms));
+  addEventListener('orientationchange', reBarLater); addEventListener('pageshow', reBarLater);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reBarLater(); });
+  try { matchMedia('(orientation: landscape)').addEventListener('change', reBarLater); } catch { /* old browser */ }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { barX = -1; if (shown()) moveBar(); });
   E.on('matchEnd', () => setTimeout(() => { watch(); after(); }, 0));
   E.on('quit', () => setTimeout(() => { watch(); after(); }, 0));
-  setInterval(() => { if (shown()) bgRefresh(); }, 2000);       // the quality ladder may have moved
+  setInterval(() => { if (shown()) { bgRefresh(); moveBar(); } }, 2000);       // the quality ladder may have moved; the underline is checked too (moveBar does nothing when its tab has not moved)
   flags(); after(); boot();
   // rc8 menu animations (screen changes, cards, ripple, shimmer, lists, count-ups, toasts); purely visual, a failure changes nothing else
-  import('./menu-anim.js?v=rc10.19').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
+  import('./menu-anim.js?v=rc10.20').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
   return { refresh: bgRefresh, get live() { return live; } };
 }

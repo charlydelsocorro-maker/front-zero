@@ -7,8 +7,8 @@
    Chaque pose est vérifiée : sol porteur sous l'objet (toits), rien de solide dans son volume, loin des apparitions, des portes, des escaliers,
    des objectifs et des points de passage des bots ; sinon on essaie à côté, puis on renonce (compté dans k.amFill).
    Pur : ni three ni DOM. Mêmes matériaux que la carte (aucun lot de plus, sauf ce que les lots par cellule ajoutent déjà). */
-import { MB, COL, RS, TAU, lowWall } from './map-ambre-mud.js?v=rc10.19';
-import { crate, drum, jar, sandbags, rug, cushion, cot, chest, pot, pergola } from './map-ambre-props.js?v=rc10.19';
+import { MB, COL, RS, TAU, lowWall } from './map-ambre-mud.js?v=rc10.20';
+import { crate, drum, jar, sandbags, rug, cushion, cot, chest, pot, pergola } from './map-ambre-props.js?v=rc10.20';
 
 /* ---------- charrette à bras : plateau à ridelles, deux roues à rayons, brancards posés au sol, sacs dedans ---------- */
 function cart(ctx, x, z, y, a) {

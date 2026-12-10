@@ -5,6 +5,10 @@
 const CSS = `
 /* ---------- safe areas (page is viewport-fit=cover: it draws under the notch, the Dynamic Island and the home indicator) ---------- */
 :root{--sai-t:env(safe-area-inset-top,0px);--sai-r:env(safe-area-inset-right,0px);--sai-b:env(safe-area-inset-bottom,0px);--sai-l:env(safe-area-inset-left,0px)}
+/* [ecran-paysage] 11/12: a phone on its side has nothing at the top (the notch or the Dynamic Island is on a side), but the installed app on the
+   owner's iPhone still reported a ~54 px top inset there (an empty black band above the menu, his screenshot). In landscape the top inset is 0.
+   html:root beats the plain :root of engine-hud.js whatever the order of the two style sheets. */
+@media (max-height:500px) and (orientation:landscape){html:root{--sai-t:0px}}
 @supports (height:100dvh){html,body{height:100dvh}}
 #menu .fzm{box-sizing:border-box;padding:var(--sai-t) var(--sai-r) var(--sai-b) var(--sai-l)}
 #fzmt-bar{top:calc(76px + var(--sai-t))!important}#fzmt-adm{top:calc(132px + var(--sai-t))!important}

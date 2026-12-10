@@ -6,7 +6,7 @@
    Taille selon la qualité : 1024 / 512 en q0-q1, moitié en q2-q3, quart en q4 (et moitié sur une machine à 4 Go ou moins) ; normales à mi-taille.
    Chaque texture est peinte en une tâche différée (phase « tex » du chargement), pixel par pixel sur des bruits périodiques : raccord exact. */
 import * as THREE from 'three';
-import { archMaterial } from './map-arch.js?v=rc10.19';
+import { archMaterial } from './map-arch.js?v=rc10.20';
 
 const AM_Q = (() => { let q = 0; try { q = parseInt(localStorage.getItem('frontzero.q')) || 0; } catch { /* stockage fermé */ }
   let m = 1; try { if (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4) m = 2; } catch { /* inconnu */ }

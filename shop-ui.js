@@ -4,19 +4,19 @@
 // [no-p2w] NO PAY-TO-WIN (owner, 01/12): the shop sells cosmetics only (finishes, outfits, their sets). The weapons and equipment tabs are gone: every weapon is
 // free for everyone, equipment and accessories are earned by level (ARSENAL in the menu). The legend says so on every tab.
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.19';
-import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.19';
-import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.19';       // [armes-1p] the « Mêlée » tab: looks for the base knife
+import { WEAPONS, WEAPON_CATS, OUTFITS, TEST_UNLOCK_ALL } from './data.js?v=rc10.20';
+import { FINISHES, FINISH_GROUPS, rarityOf, finishById, finishName, pickLang, creditsOf, amountOf, currencyOf, outfitPrice, outfitRarity, buildSets, weeklyRotation, notSold, EXCLUSIVE_TEXT, exclusiveLabel } from './cosmetics.js?v=rc10.20';
+import { MELEE_IDS, MELEE_BASE, meleeById, meleeName, meleeCatalogue } from './melee-skins.js?v=rc10.20';       // [armes-1p] the « Mêlée » tab: looks for the base knife
 /* [champion-s1] exclusive rewards of the living front (never sold): a lock and « Exclusif — récompense du Front vivant, saison N » until owned */
 const LOCK_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 5.2V3.9a2.8 2.8 0 0 1 5.6 0v1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5.2" width="8" height="5.6" rx="1" fill="currentColor"/></svg>';
 const lockEl = () => { const s = document.createElement('span'); s.style.display = 'inline-flex'; s.innerHTML = LOCK_SVG; return s.firstChild; };
-import * as EC from './eclats.js?v=rc10.19';       // [eclats] premium currency: icon, texts, packs screen
-import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.19';
-import { createWeaponPreview } from './guns.js?v=rc10.19';
-import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.19';
-import { createSoldier, outfitHook } from './soldier.js?v=rc10.19';
-import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.19';
-import './gear-data.js?v=rc10.19';
+import * as EC from './eclats.js?v=rc10.20';       // [eclats] premium currency: icon, texts, packs screen
+import { drawSwatch, finishTexture, prepareFinishes, soldierFinish } from './weapon-skins.js?v=rc10.20';
+import { createWeaponPreview } from './guns.js?v=rc10.20';
+import { createShots, aim, dip, studios, attachShotControls, stillWanted, createReadback, fitCanvas, watchShape } from './preview-shots.js?v=rc10.20';
+import { createSoldier, outfitHook } from './soldier.js?v=rc10.20';
+import { gearMaterial, gearModel, GEAR_MODEL_IDS } from './gear-models.js?v=rc10.20';
+import './gear-data.js?v=rc10.20';
 
 const GX = globalThis.FZGearData;
 const CSS = `
@@ -373,7 +373,7 @@ const loadOutfitShots = () => shotsP || (shotsP = fetch(new URL('outfit-shots/in
 const weeklyPool = outfits => [...FINISHES.filter(f => !notSold(f)).map(f => ({ key: 'finish:' + f.id, kind: 'finish', rarity: f.rarity, family: f.family || f.pattern })),
   ...outfits.filter(o => !notSold(o) && amountOf(outfitPrice(o)) > 0).map(o => ({ key: 'outfit:' + o.id, kind: 'outfit', rarity: outfitRarity(o), family: o.setId || 'base' }))];
 let fitsMod = null;
-const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.19'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
+const loadFits = async () => { if (fitsMod) return fitsMod; try { const m = await import('./outfits.js?v=rc10.20'); if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; fitsMod = m; } catch { fitsMod = {}; } return fitsMod; };
 /** [vitrine] This week's selection as the shop shows it, for the home tile « Sortie de la semaine ».
     { week: { featured, keys, start, end }, items: [{ key, kind: 'finish' | 'outfit', id, def, rarity }] } in the shop's order (featured first). */
 export async function weeklyShowcase() {
@@ -414,10 +414,10 @@ export async function openShop(deps) {
   const T = (k, p) => i18n.t(k, p), lang = () => i18n.lang || 'fr', num = n => Number(n).toLocaleString(lang()).replace(/\u202f|\u00a0/g, ' ');
   // premium outfit sets (outfits.js: ÉCLIPSE, COLOSSE...) and their colourways, when that module is there
   let specials = [], fitSets = [{ id: 'eclipse', name: 'ÉCLIPSE' }];
-  try { const m = await import('./outfits.js?v=rc10.19'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
+  try { const m = await import('./outfits.js?v=rc10.20'); specials = m.OUTFIT_SETS || []; if (m.setOf) fitSets = m.setOf(); globalThis.FZOutfitSets = specials; if (!outfitHook.attach && m.attachOutfit) outfitHook.attach = m.attachOutfit; if (m.prepareOutfits) { deps.prepOutfits = m.prepareOutfits; } } catch { /* the shop works without it */ }
   const outfitShots = await loadOutfitShots();
   let gvMod = null, gv = null;       // [shop-groups] TENUES and REVÊTEMENTS: one card per model, its page with every variant (shop-groups-ui.js); without it, the flat list
-  try { gvMod = await import('./shop-groups-ui.js?v=rc10.19'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
+  try { gvMod = await import('./shop-groups-ui.js?v=rc10.20'); } catch (e) { console.warn('[shop] models unavailable, flat list', e); }
   const gvSafe = (fn, fb) => { try { return fn(); } catch (e) { console.warn('[shop] models', e); return fb; } };
   const allOutfits = () => [...OUTFITS, ...specials], sets = buildSets(OUTFITS, specials);
   const outfitById = id => allOutfits().find(o => o.id === id) || null;

@@ -6,8 +6,8 @@
 // Not a wader-wearing cistern man, not a ghillie sniper. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, stitchLine, panel, strapAlong, planeMap, defineOutfitSet } from './outfit-kit.js?v=rc10.19';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, HC, HR, sleeveSkin, elbowLiner, beltRing, beltMap, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc10.19';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, stitchLine, panel, strapAlong, planeMap, defineOutfitSet } from './outfit-kit.js?v=rc10.20';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, HC, HR, sleeveSkin, elbowLiner, beltRing, beltMap, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc10.20';
 
 export const MAP_ID = 'marais', MAP_NAME = 'Marais de Saulnes';
 // ---------------------------------------------------------------- colourways (the map's own palette first: dry reed, peat water, mud, the brown of
