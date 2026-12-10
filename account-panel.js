@@ -335,7 +335,7 @@ export function open(ctx) {
     catch { return L('savedNow'); }
   }
   let avMod = null;
-  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc10.20').then(m => (avMod = m)));
+  const avLoad = () => (avMod ? Promise.resolve(avMod) : import('./avatars.js?v=rc10.21').then(m => (avMod = m)));
   const fmtDate = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
   const fmtShort = t => { try { return new Date(t).toLocaleDateString(LOCALES[li()], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
   const nf = n => { try { return Number(n).toLocaleString(LOCALES[li()]).replace(/[  ]/g, ' '); } catch { return String(n); } };
@@ -379,8 +379,8 @@ export function open(ctx) {
       for (const b of r.j.bought.slice().reverse()) { const row = mk('li'); const w = mk('b', null, b.item ? L('passBuy', { n: String(b.item).replace(/^pass:s/, '') }) : `${nf(b.ec | 0)} Éclats`); /* [passe-799] */ if (b.test) w.append(mk('em', null, L('testTag'))); row.append(w, mk('span', null, `${euro(b.cents | 0)} · ${fmtShort(b.at)}`)); bl.append(row); }
     }, () => { if (!closed) { bl.textContent = ''; bl.append(mk('li', null, L('buysErr'))); } });
     box.append(buys);
-    { const plusSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:plus', hidden: '' }); box.insertBefore(plusSec, buys); import('./plus-ui.js?v=rc10.20').then(m => m.accountSection(plusSec, { sync, i18n })).catch(() => plusSec.remove()); }       // [front-plus] « FRONT+ »: actif jusqu'au …, Résilier / Réactiver, the months paid (the section stays out when the account never had it)
-    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc10.20').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
+    { const plusSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:plus', hidden: '' }); box.insertBefore(plusSec, buys); import('./plus-ui.js?v=rc10.21').then(m => m.accountSection(plusSec, { sync, i18n })).catch(() => plusSec.remove()); }       // [front-plus] « FRONT+ »: actif jusqu'au …, Résilier / Réactiver, the months paid (the section stays out when the account never had it)
+    { const bugs = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:bugs' }); box.append(bugs); import('./bug-report.js?v=rc10.21').then(m => m.mineSection(bugs, { sync, i18n })).catch(() => bugs.remove()); }       // [bugs] « Mes signalements »: status and reply (the section stays out when there is none)
     { const mailSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:mail' }); box.append(mailSec); mailSection(mailSec); }       // [mails] « E-mails » (removed when the server sends no mail)
     const syncSec = mk('section', 'fzacc-sec', null, { 'data-fid': 'acct:synced' }), grid = mk('div', 'fzacc-sync');
     const col = (t, l, cls) => { const d = mk('div', cls); d.append(mk('b', null, t), document.createTextNode(l)); return d; };

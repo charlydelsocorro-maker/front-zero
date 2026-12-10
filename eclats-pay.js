@@ -12,9 +12,9 @@
 // [front-plus] FRONT+ (the 4,99 € monthly subscription, plus-server.js): startPlus(true) asks POST /api/pay/plus/checkout (its own consent box in
 // eclats-ui.js, text consentPlus: subscription wording) and goes to Stripe; the way back (?pay=ok&pk=plus&sid=…) asks POST /api/pay/plus/confirm,
 // then refreshes the server wallet (Éclats, the month's camo, FRONT+ state). payInfo().plus: the server's FRONT+ view (or null).
-import { tx as ecTx, fmtNum } from './eclats.js?v=rc10.20';
-import * as O from './eclats-offers.js?v=rc10.20';
-import * as WALLET from './eclats-wallet.js?v=rc10.20';       // [paiement-reel] the server wallet: balance and premium items mirrored from the server
+import { tx as ecTx, fmtNum } from './eclats.js?v=rc10.21';
+import * as O from './eclats-offers.js?v=rc10.21';
+import * as WALLET from './eclats-wallet.js?v=rc10.21';       // [paiement-reel] the server wallet: balance and premium items mirrored from the server
 
 const DONE_KEY = 'frontzero.pay';
 const ACC_KEY = 'frontzero.account';

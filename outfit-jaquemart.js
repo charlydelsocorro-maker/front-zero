@@ -9,8 +9,8 @@
 // Animated light: the core, seams and optic breathe (one colour per material and slot per frame); the visor glass pulses with them.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
 import * as THREE from 'three';
-import { BONE as B, BIND, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, panel, planeMap, faceTo, mapAt, screw, defineOutfitSet, knuckleGuard, fingerPath, thumbPath, headSurf, noseRelief, HEAD_SHAPES } from './outfit-kit.js?v=rc10.20';
-import { ringPt, hash, sqBlock, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.20';
+import { BONE as B, BIND, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, panel, planeMap, faceTo, mapAt, screw, defineOutfitSet, knuckleGuard, fingerPath, thumbPath, headSurf, noseRelief, HEAD_SHAPES } from './outfit-kit.js?v=rc10.21';
+import { ringPt, hash, sqBlock, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.21';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

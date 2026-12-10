@@ -1,7 +1,7 @@
 // FRONT ZÉRO — SABOTAGE, the screens: the field armoury (buy screen), the solde chip above the vitals, the end-of-round line. [sabotage]
 // Built with the DOM once per match (sabotage-mode.js mounts and removes it). Nothing here runs per frame: the open screen refreshes on the
 // server's answers and on a 4 Hz countdown that only exists while it is open.
-import './sabotage-rules.js?v=rc10.20';
+import './sabotage-rules.js?v=rc10.21';
 
 const R = globalThis.FZSabotage;
 const CSS = `

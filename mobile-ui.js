@@ -104,8 +104,9 @@ html:root.fzin-touch.fz2 #hud :is([data-h="vit"],[data-h="wp"]){scale:calc(var(-
  html #fzacc-panel{padding:16px max(16px,var(--sai-r)) max(16px,var(--sai-b)) max(16px,var(--sai-l))}
  html #fzacc-panel .fzacc-box{max-height:100%}
 }
-/* [plein-ecran] up to 900 px wide (iPhone 13/14/15, SE): the logo is its diamond, still a way home, and the tabs get its room (four in sight instead of two) */
-@media (max-width:900px) and (max-height:500px) and (orientation:landscape){
+/* [plein-ecran] phones on their side (iPhone SE to Pro Max): the logo is its diamond, still a way home, and the tabs get its room (four in sight instead of two).
+   [onglets-promax] 11/12: was up to 900 px wide; on the owner's 16 Pro Max (956 px) « FRONT ZÉRO » beside the diamond cut PASSE to « PAS » (his screenshot). */
+@media (max-width:1180px) and (max-height:500px) and (orientation:landscape){
  #menu .fzm-top .fzm-logo{position:relative;justify-content:center;min-width:44px;min-height:44px}
  #menu .fzm-top .fzm-logo-btn{position:absolute;inset:0;overflow:hidden;font-size:0;color:transparent}
 }

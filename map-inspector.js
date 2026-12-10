@@ -8,11 +8,11 @@
 // every redraw; typed keys never reach the game), then saved with the camera pose and the aimed point. Notes show as pins coloured by status;
 // a pin jumps to its saved view and shows its photo and comment. Escape and the release-mouse key always give the mouse back.
 import * as THREE from 'three';
-import { MAPS } from './maps.js?v=rc10.20';
+import { MAPS } from './maps.js?v=rc10.21';
 // [ambre-admin] maps built but kept out of every player menu until the owner validates them: only this admin inspector lists them.
 const ADMIN_ONLY = ['ambre'];
 const allMaps = () => MAPS.concat(ADMIN_ONLY.filter(id => !MAPS.some(m => m.id === id)).map(id => ({ id, name: id })));
-import { MODES } from './data.js?v=rc10.20';
+import { MODES } from './data.js?v=rc10.21';
 
 const TX = {
   tab: ['Cartes', 'Maps'], inspect: ['Inspecter', 'Inspect'], open: ['{n} à traiter', '{n} open'], none: ['aucune note', 'no note'],

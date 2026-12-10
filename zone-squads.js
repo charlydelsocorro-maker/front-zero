@@ -4,7 +4,7 @@
 // holds the interact key next to it. A squad is out when nobody in it stands; the last squad standing wins.
 // Online the server decides every down, revive, death and the winner (squad-referee.js); this module shows them and drives the bots
 // of the simulating client. Nothing here is allocated per frame except while a path is searched (a downed bot, at most once a second).
-import './squad-rules.js?v=rc10.20';
+import './squad-rules.js?v=rc10.21';
 
 const SR = globalThis.FZSquadRules;
 const AMBER = '#e8a628', DOWN_COL = '#ff5a3c', PING_COL = '#ffd23f';
