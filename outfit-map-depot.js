@@ -4,8 +4,8 @@
 // sheet, a radio), a hydration bladder on the back with its drinking tube over the shoulder; loose cargo trousers bloused into suede desert boots,
 // a rigger belt with a canteen in its cover and a rolled cargo strap with its ratchet. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.16';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, beltRing, beltMap, blouseRows, blouseDisp, softPouch, canteen, radio, clipboard, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc10.16';
+import { BONE as B, SLOT as S, T, torsoSkin, armSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.17';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, lensFrame, beltRing, beltMap, blouseRows, blouseDisp, softPouch, canteen, radio, clipboard, beltPin, legsFromHips } from './outfit-maps-lib.js?v=rc10.17';
 
 export const MAP_ID = 'depot', MAP_NAME = 'Dépôt 7';
 // ---------------------------------------------------------------- colourways (the map's own palette first; dark enough to stand out on sand)

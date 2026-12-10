@@ -3,7 +3,7 @@
 // (abdominal bladder, thigh and calf sleeves, side lacing, inflation hose), a torso harness of yellow webbing with leg loops and metal fittings,
 // a kneeboard strapped to the right thigh. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.16';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.17';
 
 const TAU = Math.PI * 2;
 const pbr = { accent: [.8, 0, .06, .45], plate: [.3, .05, 0, 0], plate2: [.46, .1, 0, 0], rubber: [.6, 0, 0, .12], visor: [.06, .6, .02, 0], glow: [.78, 0, 0, .15] };       // glow: not lit here, it is the black of the boot soles

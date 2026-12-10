@@ -6,11 +6,11 @@
 // consent + Stripe Checkout path as the Éclats packs (eclats-pay.js startCheckout('pass'); the server decides the price and grants the commission once
 // Stripe confirms). Live only when the server sells it to this account (payInfo().pass and open); disabled with the reason when payment is not open yet;
 // a guest sees a one-line note instead (an account is needed); an older server without it: nothing. No card field here: the card is typed on Stripe's page.
-import { WEAPONS } from './data.js?v=rc10.16';
-import * as PS from './pass-season.js?v=rc10.16';
-import { finishById, rarityOf } from './cosmetics.js?v=rc10.16';
-import * as EC from './eclats.js?v=rc10.16';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
-import { payInfo, startCheckout, payText, cgvHref } from './eclats-pay.js?v=rc10.16';       // [passe-799] the commission in euros: the packs' own checkout path
+import { WEAPONS } from './data.js?v=rc10.17';
+import * as PS from './pass-season.js?v=rc10.17';
+import { finishById, rarityOf } from './cosmetics.js?v=rc10.17';
+import * as EC from './eclats.js?v=rc10.17';       // [eclats] Éclats rewards, the commission price, the balance and the way to the packs
+import { payInfo, startCheckout, payText, cgvHref } from './eclats-pay.js?v=rc10.17';       // [passe-799] the commission in euros: the packs' own checkout path
 
 const CSS = `
 .fzp{--bg:#0d0e0b;--pan:#16171280;--pan2:#1d1f19;--line:rgba(201,185,143,.17);--line2:rgba(201,185,143,.36);--sand:#d8c9a3;--dim:#a29e88;--white:#f4ecd8;--amber:#e8a628;--e:#e8692c;--e2:#f2a04a;--dusk:#5a3a6e;--red:#e8664a;--green:#8fc46a;
@@ -164,7 +164,7 @@ export async function openPassScreen(deps) {
   const { pass, engine, profile, i18n, audio, onChange, onClose } = deps;
   const L = () => pass.lang(), T = (k, p) => pass.T(k, p), num = pass.num;
   const sfx = () => { try { if (audio && audio.ui) audio.ui(); } catch { /* optional */ } };
-  let skins = null; try { skins = await import('./weapon-skins.js?v=rc10.16'); } catch { /* 2D colour fallback */ }
+  let skins = null; try { skins = await import('./weapon-skins.js?v=rc10.17'); } catch { /* 2D colour fallback */ }
   const fitShots = await Promise.race([loadOutfitShots(), new Promise(r => setTimeout(() => r(new Set()), 1500))]);
   const wide = () => { try { return matchMedia('(min-width:1280px)').matches; } catch { return true; } };
   const st = { sel: null, view: 'tiers', closed: false, dlg: null, dlgFrom: null, sheet: null, toastT: 0, prev: null, pay: null };       // [passe-799] pay: payInfo() (the commission in euros)
@@ -334,7 +334,7 @@ export async function openPassScreen(deps) {
     if (shopOpen || st.closed || (engine && (engine.running || engine.loading))) return;
     shopOpen = true;
     try {
-      const m = await import('./shop-ui.js?v=rc10.16');
+      const m = await import('./shop-ui.js?v=rc10.17');
       await m.openShop({ engine, profile, i18n, sfx: () => sfx(), focus: { tab, id }, onChange: () => { if (!st.closed) changed(); },
         onClose: () => { shopOpen = false; if (!st.closed) { changed(); root.querySelector('[data-fid="pass:3d-btn"]')?.focus({ preventScroll: true }); } } });
     } catch (e) { shopOpen = false; console.warn('[pass] shop preview', e); toast(T('failed'), true); }

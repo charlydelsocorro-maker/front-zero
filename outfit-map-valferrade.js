@@ -6,8 +6,8 @@
 // work gloves, hobnailed boots. Not a caver, not a bomb-disposal suit. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
 import * as THREE from 'three';
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, panel, defineOutfitSet } from './outfit-kit.js?v=rc10.16';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, legsFromHips, lensFrame } from './outfit-maps-lib.js?v=rc10.16';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, panel, defineOutfitSet } from './outfit-kit.js?v=rc10.17';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, jacketSkirt, skirtMap, jacketSkirtSkin, beltRing, beltMap, blouseRows, blouseDisp, softPouch, beltPin, legsFromHips, lensFrame } from './outfit-maps-lib.js?v=rc10.17';
 
 export const MAP_ID = 'valferrade', MAP_NAME = 'Valferrade';
 // ---------------------------------------------------------------- colourways (the map's own palette first: weathered timber, slate, rust, snow; dark rims

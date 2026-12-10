@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0d0f0b">
 <link rel="icon" type="image/png" sizes="192x192" href="map-shots/icon-192.png">
 <!-- [paiement-reel] Version des CGV : 2026-12-03 ([front-plus] : abonnement FRONT+, article 6 bis) (= CGV_VERSION dans pay-server.js : changer les deux ensemble ; les pages ouvertes redemandent alors l'accord).
-     Les zones [[…]] sont à remplir par l'éditeur avant toute vente en argent réel (liste dans le guide de paiement du propriétaire). -->
+     [legal-1012] Coordonnées du vendeur remplies le 10/12/2026 d'après l'extrait Kbis ; version des CGV inchangée (aucune règle de vente ne change). -->
 <style>
 :root{--bg:#0d0f0b;--panel:#15180f;--line:rgba(201,185,143,.22);--text:#e2d8bd;--dim:#a5a18a;--white:#f4ecd8;--amber:#e8a628;--red:#ff8a72;--green:#9cc264}
 *{box-sizing:border-box}
@@ -27,6 +27,7 @@ section+section{margin-top:48px;padding-top:24px;border-top:2px solid var(--line
 h1{margin:20px 0 4px;font:800 34px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--white)}
 h2{margin:28px 0 8px;font:700 24px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--white)}
 .date{margin:0 0 18px;color:var(--dim);font-size:15px}
+button.adr{min-height:0;padding:1px 10px;font:600 .9em/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-transform:none;color:var(--amber);background:transparent;border:1px solid var(--line);border-radius:4px;cursor:pointer}       /* [legal-1012] */
 address{font-style:normal;padding:10px 14px;border-left:3px solid var(--line);background:var(--panel)}
 .box{padding:12px 16px;border:1px solid var(--line);border-left:4px solid var(--amber);background:var(--panel)}
 .box ul{margin:0;padding-left:20px}
@@ -73,11 +74,11 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 
 <h2 id="fr-2">2. Vendeur</h2>
 <address>
-<span class="ph">[[NOM_OU_RAISON_SOCIALE]]</span>, <span class="ph">[[FORME_JURIDIQUE]]</span><br>
-Adresse : <span class="ph">[[ADRESSE]]</span><br>
-SIREN : <span class="ph">[[SIREN]]</span> · SIRET : <span class="ph">[[SIRET]]</span> · <span class="ph">[[IMMATRICULATION_RCS_OU_RNE]]</span><br>
-TVA : <span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span><br>
-Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
+Charly Del Socorro, entrepreneur individuel (EI)<br>
+Adresse : <button type="button" class="adr" data-adr>Afficher l’adresse</button><br>
+SIREN : 991 896 531 · SIRET : 991 896 531 00027 · RCS Salon-de-Provence 991 896 531<br>
+TVA non applicable, article 293 B du CGI<br>
+Téléphone : 06 22 12 39 63 · E-mail : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
 </address>
 <p>Ci-après « l’éditeur ». Mentions complètes : <a href="mentions-legales.html">mentions légales</a>.</p>
 
@@ -97,7 +98,7 @@ Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:
 <p>Acheter des Éclats, le brevet d’officier ou l’abonnement FRONT+ nécessite un compte FRONT ZÉRO (connexion avec Google). Les joueurs sans compte ne peuvent pas acheter. Le compte est personnel ; tu es responsable de l’accès à ton compte Google.</p>
 
 <h2 id="fr-5">5. Prix</h2>
-<p>Les prix sont indiqués en euros, toutes taxes comprises (<span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span>), sur l’écran « Obtenir des Éclats » (pour le brevet d’officier : sur l’écran du passe de saison) et sur la page de paiement. Le prix applicable est celui affiché au moment de la commande. Les offres (bonus du week-end du vendredi 18 h au dimanche 23 h 59, heure de Paris, et part offerte doublée sur le premier achat d’un compte) sont décrites à l’écran avec leurs conditions ; le nombre d’Éclats annoncé est calculé par le serveur et c’est ce nombre qui est livré.</p>
+<p>Les prix sont indiqués en euros, toutes taxes comprises (TVA non applicable, article 293 B du CGI), sur l’écran « Obtenir des Éclats » (pour le brevet d’officier : sur l’écran du passe de saison) et sur la page de paiement. Le prix applicable est celui affiché au moment de la commande. Les offres (bonus du week-end du vendredi 18 h au dimanche 23 h 59, heure de Paris, et part offerte doublée sur le premier achat d’un compte) sont décrites à l’écran avec leurs conditions ; le nombre d’Éclats annoncé est calculé par le serveur et c’est ce nombre qui est livré.</p>
 
 <h2 id="fr-6">6. Commande</h2>
 <ol>
@@ -166,7 +167,7 @@ Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:
 
 <h2 id="fr-16">16. Réclamations et médiation</h2>
 <p>Pour toute question ou réclamation : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> ou le <a href="mentions-legales.html#contact">formulaire de contact</a>, en indiquant ton pseudo et la date de l’achat.</p>
-<p>Si ta réclamation écrite n’a pas trouvé de solution, tu peux recourir gratuitement au médiateur de la consommation dont relève l’éditeur (articles L612-1 et suivants du Code de la consommation) : <span class="ph">[[MEDIATEUR_NOM]]</span>, <span class="ph">[[MEDIATEUR_ADRESSE]]</span>, <span class="ph">[[MEDIATEUR_SITE]]</span>.</p>
+<p>Si ta réclamation écrite n’a pas trouvé de solution, tu peux recourir gratuitement au médiateur de la consommation dont relève l’éditeur (articles L612-1 et suivants du Code de la consommation) : CM2C (Centre de la médiation de la consommation de conciliateurs de justice), 49 rue de Ponthieu, 75008 Paris, <a href="https://www.cm2c.net" rel="noopener">cm2c.net</a>.</p>
 
 <h2 id="fr-17">17. Droit applicable</h2>
 <p>Les présentes CGV sont soumises au droit français. Si tu résides dans un autre pays de l’Union européenne, tu gardes la protection des règles impératives de ton pays. En cas de litige, tu peux saisir le tribunal du lieu de ton domicile ou celui du siège de l’éditeur.</p>
@@ -196,11 +197,11 @@ Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:
 
 <h2>2. Seller</h2>
 <address>
-<span class="ph">[[NOM_OU_RAISON_SOCIALE]]</span>, <span class="ph">[[FORME_JURIDIQUE]]</span><br>
-Address: <span class="ph">[[ADRESSE]]</span><br>
-SIREN: <span class="ph">[[SIREN]]</span> · SIRET: <span class="ph">[[SIRET]]</span> · <span class="ph">[[IMMATRICULATION_RCS_OU_RNE]]</span><br>
-VAT: <span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span><br>
-Phone: <span class="ph">[[TELEPHONE]]</span> · Email: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
+Charly Del Socorro, sole trader (entrepreneur individuel, EI)<br>
+Address: <button type="button" class="adr" data-adr>Show address</button><br>
+SIREN: 991 896 531 · SIRET: 991 896 531 00027 · Trade and Companies Register (RCS) Salon-de-Provence 991 896 531<br>
+VAT not applicable, article 293 B of the French General Tax Code<br>
+Phone: +33 6 22 12 39 63 · Email: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
 </address>
 
 <h2>3. Products</h2>
@@ -211,7 +212,7 @@ Phone: <span class="ph">[[TELEPHONE]]</span> · Email: <a href="mailto:contact@f
 <p>Buying Éclats, the officer’s commission or the FRONT+ subscription requires a FRONT ZÉRO account (sign-in with Google). Players without an account cannot buy. The account is personal.</p>
 
 <h2>5. Prices</h2>
-<p>Prices are in euros, all taxes included (<span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span>), shown on the “Get Éclats” screen (the officer’s commission: on the season pass screen) and on the payment page. The price that applies is the one shown when you order. Offers (weekend bonus from Friday 6 pm to Sunday 11:59 pm, Paris time; free part doubled on an account’s first purchase) are described on screen; the number of Éclats announced is computed by the server and is what is delivered.</p>
+<p>Prices are in euros, all taxes included (VAT not applicable, article 293 B of the French General Tax Code), shown on the “Get Éclats” screen (the officer’s commission: on the season pass screen) and on the payment page. The price that applies is the one shown when you order. Offers (weekend bonus from Friday 6 pm to Sunday 11:59 pm, Paris time; free part doubled on an account’s first purchase) are described on screen; the number of Éclats announced is computed by the server and is what is delivered.</p>
 
 <h2>6. Order</h2>
 <p>You choose a pack (or the officer’s commission for €7.99 on the season pass screen), tick the box <span class="consent">“I accept the Terms of Sale and ask for immediate access to the Éclats; I thereby waive my right of withdrawal”</span> (for the commission: <span class="consent">“I accept the Terms of Sale and ask for immediate access to the officer’s commission; I thereby waive my right of withdrawal”</span>; no payment is possible without it), then pay on Stripe’s page after checking the amount. The contract is formed when Stripe confirms the payment; the server records the time of your consent and the version of these terms with the order. The confirmation appears in the game and is also emailed to your account’s address; Stripe also emails a receipt to the address you enter on its page. Your purchase history, with your consent, is in the “Download my data” file of the Account panel.</p>
@@ -254,7 +255,7 @@ Phone: <span class="ph">[[TELEPHONE]]</span> · Email: <a href="mailto:contact@f
 <p>The data processed for purchases (purchase history, consent to these terms, balance and items) is described in the <a href="confidentialite.html#en">privacy policy</a>. Payment data is processed by Stripe under its own policy.</p>
 
 <h2>16. Complaints and mediation</h2>
-<p>Questions or complaints: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> or the <a href="mentions-legales.html#contact">contact form</a>, with your nickname and the date of the purchase. If a written complaint is not resolved, you may use, free of charge, the consumer mediator the seller belongs to: <span class="ph">[[MEDIATEUR_NOM]]</span>, <span class="ph">[[MEDIATEUR_ADRESSE]]</span>, <span class="ph">[[MEDIATEUR_SITE]]</span>.</p>
+<p>Questions or complaints: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> or the <a href="mentions-legales.html#contact">contact form</a>, with your nickname and the date of the purchase. If a written complaint is not resolved, you may use, free of charge, the consumer mediator the seller belongs to: CM2C (Centre de la médiation de la consommation de conciliateurs de justice), 49 rue de Ponthieu, 75008 Paris, France, <a href="https://www.cm2c.net" rel="noopener">cm2c.net</a>.</p>
 
 <h2>17. Governing law</h2>
 <p>These terms are governed by French law. If you live in another EU country, you keep the protection of the mandatory rules of your country. In a dispute you may go to the court of your place of residence or of the seller’s registered office.</p>
@@ -264,5 +265,15 @@ Phone: <span class="ph">[[TELEPHONE]]</span> · Email: <a href="mailto:contact@f
 </section>
 </main>
 <footer><a href="mentions-legales.html">Mentions légales · Legal notice</a> · <a href="confidentialite.html">Confidentialité · Privacy</a> · <a href="./">FRONT ZÉRO</a></footer>
+<script>
+// [legal-1012] Adresse de l'éditeur affichée au clic, comme sur mistraloc.fr : les robots qui aspirent les pages ne la récupèrent pas.
+document.querySelectorAll('[data-adr]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var s = document.createElement('span');
+    s.textContent = [[38,34,55,94,122,103,118,100,100,114,55,115,114,55,123,118,55,65,126,112,121,114],[38,36,36,39,39,55,68,118,123,120,121,58,115,114,58,71,101,120,97,114,121,116,114]].map(function (c) { return String.fromCharCode.apply(null, c.map(function (x) { return x ^ 23; })); }).join(', ') + ', France';
+    b.replaceWith(s);
+  });
+});
+</script>
 </body>
 </html>

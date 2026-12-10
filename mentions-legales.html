@@ -31,6 +31,7 @@ label small{font-weight:400;color:var(--dim)}
 input,select,textarea{width:100%;padding:10px 12px;font:inherit;color:var(--white);background:#0b0c09;border:1px solid var(--line);border-radius:0}
 textarea{min-height:150px;resize:vertical}
 button{justify-self:start;min-height:44px;padding:8px 22px;font:700 19px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#181407;background:var(--amber);border:0;cursor:pointer}
+button.adr{min-height:0;padding:1px 10px;font:600 .9em/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-transform:none;color:var(--amber);background:transparent;border:1px solid var(--line);border-radius:4px;cursor:pointer}       /* [legal-1012] */
 button[disabled]{opacity:.5;cursor:default}
 .st{min-height:1.6em;margin:0}
 .st.ok{color:var(--green)}.st.bad{color:var(--red)}
@@ -47,26 +48,26 @@ footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--dim);font-s
 <!-- ===================================================== FRANÇAIS ===================================================== -->
 <section id="fr" lang="fr">
 <h1>Mentions légales</h1>
-<p class="date">Dernière mise à jour : 2 décembre 2026</p>
+<p class="date">Dernière mise à jour : 10 décembre 2026</p>
 
 <h2>Éditeur</h2>
 <!-- [paiement-reel] Le site vend des Éclats : l'éditeur agit à titre professionnel (art. 6, III, 1 de la LCEN ; art. L221-5 et R111-1 du Code de la
-     consommation). Les zones [[…]] sont à remplir par l'éditeur lui-même AVANT la vente en argent réel (liste dans le guide de paiement du propriétaire) ;
-     les mêmes valeurs vont dans cgv.html et dans confidentialite.html. -->
+     consommation). [legal-1012] Coordonnées remplies le 10/12/2026 d'après l'extrait Kbis (activité jeu vidéo ajoutée au RCS le 10/12) ;
+     les mêmes valeurs sont dans cgv.html et dans confidentialite.html. Médiateur : CM2C, celui de Mistraloc (même entrepreneur). -->
 <address>
-<span class="ph">[[NOM_OU_RAISON_SOCIALE]]</span>, <span class="ph">[[FORME_JURIDIQUE]]</span> <span class="ph">[[CAPITAL_SOCIAL_SI_SOCIETE]]</span><br>
-Siège : <span class="ph">[[ADRESSE]]</span><br>
-SIREN : <span class="ph">[[SIREN]]</span> · SIRET : <span class="ph">[[SIRET]]</span><br>
-Immatriculation : <span class="ph">[[IMMATRICULATION_RCS_OU_RNE]]</span><br>
-TVA : <span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span><br>
-Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
+Charly Del Socorro, entrepreneur individuel (EI)<br>
+Adresse : <button type="button" class="adr" data-adr>Afficher l’adresse</button><br>
+SIREN : 991 896 531 · SIRET : 991 896 531 00027<br>
+Immatriculation : RCS Salon-de-Provence 991 896 531<br>
+TVA non applicable, article 293 B du CGI<br>
+Téléphone : 06 22 12 39 63 · E-mail : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
 </address>
-<p>Directeur de la publication : <span class="ph">[[DIRECTEUR_PUBLICATION]]</span>.</p>
+<p>Directeur de la publication : Charly Del Socorro.</p>
 <p>Contact : <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> ou le <a href="#contact">formulaire de contact en bas de cette page</a>.</p>
 
 <h2>Vente</h2>
 <p>Les Éclats (monnaie virtuelle du jeu) sont vendus selon les <a href="cgv.html">conditions générales de vente</a>. Les paiements sont traités par Stripe (Stripe Payments Europe, Ltd., Irlande, <a href="https://stripe.com" rel="noopener">stripe.com</a>) ; l’éditeur ne voit ni ne conserve aucune donnée de carte.</p>
-<p>Médiateur de la consommation : <span class="ph">[[MEDIATEUR_NOM]]</span>, <span class="ph">[[MEDIATEUR_ADRESSE]]</span>, <span class="ph">[[MEDIATEUR_SITE]]</span>.</p>
+<p>Médiateur de la consommation : CM2C (Centre de la médiation de la consommation de conciliateurs de justice), 49 rue de Ponthieu, 75008 Paris, <a href="https://www.cm2c.net" rel="noopener">cm2c.net</a>.</p>
 
 <h2>Hébergement</h2>
 <p>Pages du jeu :</p>
@@ -85,19 +86,19 @@ Téléphone : <span class="ph">[[TELEPHONE]]</span> · E-mail : <a href="mailto:
 <!-- ===================================================== ENGLISH ===================================================== -->
 <section id="en" lang="en">
 <h1>Legal notice</h1>
-<p class="date">Last updated: 2 December 2026</p>
+<p class="date">Last updated: 10 December 2026</p>
 <h2>Publisher</h2>
 <address>
-<span class="ph">[[NOM_OU_RAISON_SOCIALE]]</span>, <span class="ph">[[FORME_JURIDIQUE]]</span> <span class="ph">[[CAPITAL_SOCIAL_SI_SOCIETE]]</span><br>
-Registered office: <span class="ph">[[ADRESSE]]</span><br>
-SIREN: <span class="ph">[[SIREN]]</span> · SIRET: <span class="ph">[[SIRET]]</span> · <span class="ph">[[IMMATRICULATION_RCS_OU_RNE]]</span><br>
-VAT: <span class="ph">[[TVA_INTRACOM_OU_MENTION_293B]]</span><br>
-Phone: <span class="ph">[[TELEPHONE]]</span> · Email: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
+Charly Del Socorro, sole trader (entrepreneur individuel, EI)<br>
+Address: <button type="button" class="adr" data-adr>Show address</button><br>
+SIREN: 991 896 531 · SIRET: 991 896 531 00027 · Trade and Companies Register (RCS) Salon-de-Provence 991 896 531<br>
+VAT not applicable, article 293 B of the French General Tax Code<br>
+Phone: +33 6 22 12 39 63 · Email: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a>
 </address>
-<p>Publication director: <span class="ph">[[DIRECTEUR_PUBLICATION]]</span>.</p>
+<p>Publication director: Charly Del Socorro.</p>
 <p>Contact: <a href="mailto:contact@frontzero.io">contact@frontzero.io</a> or the <a href="#contact">contact form at the bottom of this page</a>.</p>
 <h2>Sales</h2>
-<p>Éclats (the game’s virtual currency) are sold under the <a href="cgv.html#en">Terms of Sale</a>. Payments are processed by Stripe (Stripe Payments Europe, Ltd., Ireland, <a href="https://stripe.com" rel="noopener">stripe.com</a>); the publisher never sees or keeps card data. Consumer mediator: <span class="ph">[[MEDIATEUR_NOM]]</span>, <span class="ph">[[MEDIATEUR_ADRESSE]]</span>, <span class="ph">[[MEDIATEUR_SITE]]</span>.</p>
+<p>Éclats (the game’s virtual currency) are sold under the <a href="cgv.html#en">Terms of Sale</a>. Payments are processed by Stripe (Stripe Payments Europe, Ltd., Ireland, <a href="https://stripe.com" rel="noopener">stripe.com</a>); the publisher never sees or keeps card data. Consumer mediator: CM2C (Centre de la médiation de la consommation de conciliateurs de justice), 49 rue de Ponthieu, 75008 Paris, France, <a href="https://www.cm2c.net" rel="noopener">cm2c.net</a>.</p>
 <h2>Hosting</h2>
 <p>Game pages: GitHub, Inc. (GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, United States.<br>
 Game server and player accounts (European Union region, Frankfurt, Germany): Render Services, Inc., 525 Brannan Street, Suite 300, San Francisco, CA 94107, United States.</p>
@@ -163,6 +164,16 @@ Game server and player accounts (European Union region, Frankfurt, Germany): Ren
       .then(function () { btn.disabled = false; });
   });
 })();
+</script>
+<script>
+// [legal-1012] Adresse de l'éditeur affichée au clic, comme sur mistraloc.fr : les robots qui aspirent les pages ne la récupèrent pas.
+document.querySelectorAll('[data-adr]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var s = document.createElement('span');
+    s.textContent = [[38,34,55,94,122,103,118,100,100,114,55,115,114,55,123,118,55,65,126,112,121,114],[38,36,36,39,39,55,68,118,123,120,121,58,115,114,58,71,101,120,97,114,121,116,114]].map(function (c) { return String.fromCharCode.apply(null, c.map(function (x) { return x ^ 23; })); }).join(', ') + ', France';
+    b.replaceWith(s);
+  });
+});
 </script>
 </body>
 </html>

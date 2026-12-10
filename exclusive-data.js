@@ -1,6 +1,6 @@
 // FRONT ZÉRO — exclusive items: what only the server can give (season podium of the living front, exclusive profile pictures), shared by the
 // browser and the server. No import/export on purpose (like avatar-data.js): the server loads it with require(); the browser does
-// `import './exclusive-data.js?v=rc10.16'` then reads globalThis.FZExclusiveData.
+// `import './exclusive-data.js?v=rc10.17'` then reads globalThis.FZExclusiveData.
 // The server keeps, per account, the authoritative list of exclusive grants (account record `excl`, account-store.js). With it:
 //   - PUT /api/me strips every exclusive id the account was not granted (owned lists, worn outfit, worn finishes, picture);
 //   - the game server shows an exclusive outfit or finish to the other players only for an account that owns it (anybody else: the default);
