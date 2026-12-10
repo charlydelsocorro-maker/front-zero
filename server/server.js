@@ -371,9 +371,9 @@ function respawn(room, p, extra) {
   all(room, { t: 'respawn', id: p.id, hp: p.hp, armor: p.armor, team: p.team, life: p.life, ...extra });
   guardStart(room, p);
 }
-function applyDamage(room, target, amount, attacker, weapon, head) {
+function applyDamage(room, target, amount, attacker, weapon, head, pierce) {       // [chute] pierce: the vest takes no part (a fall)
   if (guarded(target)) { if (attacker && attacker !== target) target.damageBy.delete(attacker.id); return false; }      // spawn protection: no damage of any kind, no assist credit
-  const absorbed = Math.min(target.armor, amount * 0.6);
+  const absorbed = pierce ? 0 : Math.min(target.armor, amount * 0.6);
   target.armor = r2(target.armor - absorbed);
   target.hp = r2(Math.max(0, target.hp - (amount - absorbed)));
   target.regenAt = Date.now() + (CLASSES[target.cls].regen || 5) * 1000;
@@ -1175,6 +1175,7 @@ function onState(p, m) {
   }
   Object.assign(p, { x, y, z, yaw: m.yaw, pitch: m.pitch, vx: m.vx, vz: m.vz, weapon: m.weapon, crouch: m.crouch, hasPos: true, snap: false, stateAt: now, dirty: true });
   if (Relay) Relay.track(p, now);       // sample time + lag-compensation history (net-relay.js); online bots come through here too
+  if (FallRef) FallRef.track(p, now);       // [chute] highest recent positions: the top of a fall the page will report
 }
 function canFight(room) {
   const m = room.match;
@@ -1543,6 +1544,9 @@ function gearDeath(room, v) {
    every hit meanwhile. Every client gets {t:'sg', id, ms} (ms 0 = over); clients that do not know 'sg' (rc5) ignore it and keep playing. */
 let Guard = null;
 try { Guard = require('../spawn-guard.js'); } catch (e) { Guard = null; console.log('spawn protection not available:', e.message); }
+/* [chute] fall damage (fall-referee.js + fall-rules.js at the root): the page reports a landing, this server checks it against the positions it saw. Without them no page ever reports one. */
+let FallRef = null;
+try { FallRef = require('../fall-referee.js')({ send, all, reject, strike, canFight, applyDamage, killPlayer, sendScore, checkWipe, ZOMBIE, T, num, isObj }); } catch (e) { FallRef = null; console.log('fall damage not available:', e.message); }
 function guarded(p) { return !!Guard && !!p.sgUntil && Guard.blocksDamage(p, Date.now()); }
 function guardStart(room, p) { if (!Guard || !room.match) return; const ms = Guard.start(p, room.mode, Date.now()); if (ms > 0) all(room, { t: 'sg', id: p.id, ms }); }
 function guardEnd(room, p, why) { if (Guard && room && Guard.end(p, why, Date.now())) all(room, { t: 'sg', id: p.id, ms: 0, why }); }
@@ -1561,6 +1565,7 @@ const HANDLERS = {
   nc: ['lobby', (p, m) => { if (Relay) Relay.onCaps(p, m); }], ncw: ['loot', (p, m) => { if (Relay) Relay.onWeapon(p, m); }],
   create: ['join', onCreate], join: ['join', onJoin], ready: ['lobby', onReady], team: ['lobby', onTeam], config: ['lobby', onConfig],
   flow: ['flow', (p, m) => { if (Flow) Flow.onMessage(p, m); }], sg: ['flow', onGuard],
+  fl: ['hit', (p, m) => { if (FallRef) FallRef.onFall(p, m); }],       // [chute] a landing that hurts (fall-referee.js)
   start: ['lobby', onStart], state: ['state', onState], shot: ['shot', onShot], hit: ['hit', onHit], boom: ['boom', onBoom], action: ['action', onAction], inv: ['loot', onInv], take: ['loot', onTake], att: ['loot', onAtt], fin: ['loot', onFin], fit: ['loot', onFit], prop: ['prop', onProp], gx: ['gx', onGear], bk: ['prop', onBreach],
   ping: ['ping', (p, m) => { if (num(m.c, 0, 1e15)) send(p, { t: 'pong', c: m.c, ts: Date.now() }); else strike(p, 'bad_ping'); }],
 };
@@ -1702,7 +1707,7 @@ function onConnection(ws, ip) {
     if (Relay && p.dq && Relay.hold(p, m)) return;
     try { fn(p, m); } catch (e) { console.error('handler error', m.t, e); reject(p, 'server_error'); }
   });
-  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sab: Sab ? 1 : 0, sg: Guard ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null), att2: 1, ...(Live ? { al: 1 } : null), ...(Maint ? Maint.welcome() : null) });       // att2: second wave of accessories; al: live admin control; mt / rel: maintenance state and release tag
+  send(p, { t: 'welcome', nc: Relay ? Relay.version : 0, id: p.id, ts: Date.now(), loot: 1, att: 1, fin: 1, fit: 1, props: 1, zone: Zone ? 1 : 0, sq: Zone && Zone.squads ? 1 : 0, ...(Zone ? { z50: ZONE_MAX, zh: ZONE_HUMANS } : null), xw: Object.hasOwn(WEAPONS, 'bpc') ? 1 : 0, gx: GearRef ? 1 : 0, bk: BreachRef && GearRef ? 1 : 0, mf: Flow ? 1 : 0, sab: Sab ? 1 : 0, sg: Guard ? 1 : 0, fall: FallRef ? 1 : 0, ...(Online ? Online.caps : null), ...(Front ? Front.caps : null), att2: 1, ...(Live ? { al: 1 } : null), ...(Maint ? Maint.welcome() : null) });       // att2: second wave of accessories; al: live admin control; mt / rel: maintenance state and release tag; [chute] fall: the page may report hurting landings
 }
 
 setInterval(() => {

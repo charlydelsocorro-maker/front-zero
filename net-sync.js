@@ -2,7 +2,7 @@
 // Active only after the server answered the capability ('nc'), so an older server never receives a binary frame.
 // Version 2 (only when the server answers v >= 2): each state carries this client's clock, ping and view delay, and STATES_T records come
 // with their own sample time, so a remote soldier is drawn at the moment its position was true instead of the moment of a server tick.
-import './net-codec.js?v=rc10.17';
+import './net-codec.js?v=rc10.18';
 const C = globalThis.FZNetCodec;
 const KEEPALIVE_MS = 1000, SETTLE_MS = 1000, CONGESTED = 8192;
 

@@ -17,6 +17,7 @@ const TX = {
   m2: ['DOUBLÉ', 'DOUBLE', 'DOBLE', 'DOPPEL', 'DUPLO', 'DOPPIETTA'],
   m3: ['TRIPLÉ', 'TRIPLE', 'TRIPLE', 'DREIFACH', 'TRIPLO', 'TRIPLETTA'],
   m4: ['RAFLE', 'SWEEP', 'BARRIDO', 'AUFRÄUMER', 'VARRIDO', 'RETATA'],
+  fall: ['Chute', 'Fall', 'Caída', 'Sturz', 'Queda', 'Caduta'],       // [chute] kill feed: a death by falling (icon title)
 };
 
 const CSS = `
@@ -271,6 +272,7 @@ const SVG = {
   star: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 .8 8.8 5h4.4L9.6 7.8 11 12.6 7 9.8 3 12.6 4.4 7.8.8 5h4.4Z" fill="currentColor"/></svg>',
   medal: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 .6 12.6 3.8V10.2L7 13.4 1.4 10.2V3.8Z" fill="currentColor"/><path d="M4.4 7.2 6.3 9l3.4-3.8" fill="none" stroke="#f8c552" stroke-width="1.6"/></svg>',
   zone: '<svg viewBox="0 0 16 10" aria-hidden="true"><circle cx="8" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 1.6"/></svg>',
+  fall: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v7.2M3.9 5.4 7 8.6l3.1-3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1.5 12.6h11" stroke="currentColor" stroke-width="1.6"/></svg>',       // [chute] an arrow down onto the ground
   eye: '<svg viewBox="0 0 16 10" aria-hidden="true" style="width:1.3em;height:.85em"><path d="M.8 5C2.8 1.8 5.2.6 8 .6s5.2 1.2 7.2 4.4C13.2 8.2 10.8 9.4 8 9.4S2.8 8.2.8 5Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r="2.2" fill="currentColor"/></svg>',
 };
 const SHOT_IDS = new Set('akr ar asg asr axe bat bp bpc bplmg brst car cqc crow dbs dlmg dmr dsg dsmg frag fsmg gl hbr hp hsmg hsr knife lmg lsg lsp lsr mach mini mp p22 p9 pdw rev rl sawn scout sg smg sr ssmg ssr xbow'.split(' '));
@@ -542,6 +544,7 @@ export function install({ engine: E, settings, i18n, hudRoot, theme }) {
           const w = mk('i', 'fz2-wi'); d.insertBefore(w, ic); if (!e.head) ic.remove();
           silhouette(wid, u => { if (u) w.style.setProperty('--wi', u); });
         } else if (ic && wid === 'zone') ic.outerHTML = '<i class="fzk x">' + SVG.zone + '</i>';
+        else if (ic && wid === 'fall') ic.outerHTML = '<i class="fzk x" title="' + T('fall') + '" aria-label="' + T('fall') + '">' + SVG.fall + '</i>';       // [chute] a fall: no killer, the arrow onto the ground
       }
       if (e && P && e.killer === P && e.victim && e.victim !== P) {
         // the mode's own 'kill' listener (registered later) pays the reward in this same task: the flag lives until it ends

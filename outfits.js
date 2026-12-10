@@ -4,34 +4,34 @@
 // Sets are built on demand: a match load builds the first set (it warms the shared shader programs) and the sets already asked for; a set first seen during a
 // match is built one step per frame while that soldier keeps the standard uniform, then put on. All sets share the same shader programs: nothing compiles late.
 // A set may declare `map: '<map id>'` on its colourways (map-themed sets); setOf() reports it, null otherwise.
-export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc10.17';
-import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js?v=rc10.17';
+export { setOutfitView, setOutfitQuality, hookOutfitShadows } from './outfit-kit.js?v=rc10.18';
+import { attachInstance, outfitMaterial, fpArmsFor } from './outfit-kit.js?v=rc10.18';
 
-const MODULES = ['./outfit-eclipse.js?v=rc10.17', './outfit-colosse.js?v=rc10.17', './outfit-fantome.js?v=rc10.17', './outfit-as.js?v=rc10.17',
-  './outfit-demineur.js?v=rc10.17',
-  './outfit-abysse.js?v=rc10.17', './outfit-blizzard.js?v=rc10.17', './outfit-ronin.js?v=rc10.17', './outfit-sentinelle.js?v=rc10.17',
-  './outfit-map-port.js?v=rc10.17',
-  './outfit-map-depot.js?v=rc10.17',
-  './outfit-map-vieille-ville.js?v=rc10.17',
-  './outfit-map-roqueseche.js?v=rc10.17',
-  './outfit-map-col-blanc.js?v=rc10.17',
-  './outfit-map-bunker.js?v=rc10.17',
-  './outfit-map-sept-vents.js?v=rc10.17',
-  './outfit-map-noirval.js?v=rc10.17',
-  './outfit-map-val-cendre.js?v=rc10.17',
-  './outfit-map-valferrade.js?v=rc10.17',
-  './outfit-map-barrage.js?v=rc10.17',
-  './outfit-map-marais.js?v=rc10.17',
-  './outfit-map-cite.js?v=rc10.17',
-  './outfit-champion.js?v=rc10.17',
-  './outfit-aerostier.js?v=rc10.17',
-  './outfit-enclume.js?v=rc10.17',
-  './outfit-grand-duc.js?v=rc10.17',
-  './outfit-tempete.js?v=rc10.17',       // [prestige-2]
-  './outfit-cristal.js?v=rc10.17',       // [prestige-2]
-  './outfit-chacal.js?v=rc10.17',        // [prestige-3]
-  './outfit-dragon.js?v=rc10.17',        // [prestige-3]
-  './outfit-jaquemart.js?v=rc10.17',     // [robot]
+const MODULES = ['./outfit-eclipse.js?v=rc10.18', './outfit-colosse.js?v=rc10.18', './outfit-fantome.js?v=rc10.18', './outfit-as.js?v=rc10.18',
+  './outfit-demineur.js?v=rc10.18',
+  './outfit-abysse.js?v=rc10.18', './outfit-blizzard.js?v=rc10.18', './outfit-ronin.js?v=rc10.18', './outfit-sentinelle.js?v=rc10.18',
+  './outfit-map-port.js?v=rc10.18',
+  './outfit-map-depot.js?v=rc10.18',
+  './outfit-map-vieille-ville.js?v=rc10.18',
+  './outfit-map-roqueseche.js?v=rc10.18',
+  './outfit-map-col-blanc.js?v=rc10.18',
+  './outfit-map-bunker.js?v=rc10.18',
+  './outfit-map-sept-vents.js?v=rc10.18',
+  './outfit-map-noirval.js?v=rc10.18',
+  './outfit-map-val-cendre.js?v=rc10.18',
+  './outfit-map-valferrade.js?v=rc10.18',
+  './outfit-map-barrage.js?v=rc10.18',
+  './outfit-map-marais.js?v=rc10.18',
+  './outfit-map-cite.js?v=rc10.18',
+  './outfit-champion.js?v=rc10.18',
+  './outfit-aerostier.js?v=rc10.18',
+  './outfit-enclume.js?v=rc10.18',
+  './outfit-grand-duc.js?v=rc10.18',
+  './outfit-tempete.js?v=rc10.18',       // [prestige-2]
+  './outfit-cristal.js?v=rc10.18',       // [prestige-2]
+  './outfit-chacal.js?v=rc10.18',        // [prestige-3]
+  './outfit-dragon.js?v=rc10.18',        // [prestige-3]
+  './outfit-jaquemart.js?v=rc10.18',     // [robot]
 ];
 const mods = [];
 for (const r of await Promise.allSettled(MODULES.map(p => import(p)))) {
@@ -101,7 +101,7 @@ export function attachOutfit(soldier, id, opts) {
   return p;
 }
 // zombie looks (outfit-mutant.js): visual only, never sold, never in OUTFIT_SETS; a failure leaves the stock zombies
-let mutant = null; try { mutant = await import('./outfit-mutant.js?v=rc10.17'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
+let mutant = null; try { mutant = await import('./outfit-mutant.js?v=rc10.18'); } catch (e) { console.warn('[outfit] mutant unavailable', e && e.message); }
 /** The look of a zombie of this type (the brutes are mutants), or null. */
 export const zombieSkin = (soldier, type, opts) => (mutant ? mutant.zombieSkin(soldier, type, opts) : null);
 /** Builds the zombie looks in small steps (zombie matches, at load). */

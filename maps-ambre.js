@@ -5,11 +5,12 @@
    Sol : une fonction lisse (relief de 0,3 à 1,5 m sur quelques mètres, dunes au bord), dessinée en mailles de 50 cm, collisions en cellules
    de 50 cm qui la suivent (pente naturelle, engine-grid STEP_T) ; au-delà de la limite, dunes de plus en plus hautes puis l'horizon.
    Chaque pièce tire son mobilier dans sa propre suite aléatoire (RS('nom')). Aucun édifice religieux, aucune écriture. */
-import { Arch } from './map-arch.js?v=rc10.17';
-import { detailedVehicle } from './map-pieces.js?v=rc10.17';
-import { MB, COL, RS, vn, fbm, TAU, SIDES, minus, shell, merlons, innerWalls, wallStrip, roundTower, slab, mudStair, lowWall, rampWall, doorLeaves, windowFill, facade } from './map-ambre-mud.js?v=rc10.17';
-import { palm, acacia, scrub, outcrop, awning, pergola, stall, jar, rug, cushion, crate, drum, sandbags, tent, canopy, mast, camoNet, generator, cot, table, radio, chest, trough, pot } from './map-ambre-props.js?v=rc10.17';
-import { amMats, AM_TEX } from './map-ambre-tex.js?v=rc10.17';
+import { Arch } from './map-arch.js?v=rc10.18';
+import { detailedVehicle } from './map-pieces.js?v=rc10.18';
+import { MB, COL, RS, vn, fbm, TAU, SIDES, minus, shell, merlons, innerWalls, wallStrip, roundTower, slab, mudStair, lowWall, rampWall, doorLeaves, windowFill, facade } from './map-ambre-mud.js?v=rc10.18';
+import { palm, acacia, scrub, outcrop, awning, pergola, stall, jar, rug, cushion, crate, drum, sandbags, tent, canopy, mast, camoNet, vehNet, bowser, generator, cot, table, radio, chest, trough, pot } from './map-ambre-props.js?v=rc10.18';
+import { amMats, AM_TEX } from './map-ambre-tex.js?v=rc10.18';
+import { fillAmbre } from './map-ambre-clutter.js?v=rc10.18';   /* [ambre r2] remplissage */
 
 const S = 44, G = .5, N = 176;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), lerp = (a, b, t) => a + (b - a) * t;
@@ -56,7 +57,8 @@ export function* ambreSteps(Kit) {
   /* zones aplanies : [x0,x1,z0,z1, y, amp (ondulation gardée), bord (m)] ; les dernières l'emportent */
   const PADS = [[COURT.x0, COURT.x1, COURT.z0, COURT.z1, FY - .02, .05, .8], [CCOURT.x0, CCOURT.x1, CCOURT.z0, CCOURT.z1, CY - .02, .05, .8], [-21, 4, -14, -10, 4.2, .06, 1.6], [8, 32, -17, -9, 4.35, .14, 3], [-6, 12, 0, 12, 4.05, .2, 2.5],
     /* camp : terrain damé mais pas plat */ [-15, 33, 31, 38.2, .78, .16, 3]];
-  const VEH = [[-2, 34.6, 'truck', true], [6, 36.6, 'truck', true], [26, 36.6, 'apc', true], [-25.5, 23.2, 'tractor', false], [16.5, 33.4, 'car', true]];
+  /* [ambre r2] camp remis en place (plus rien ne se chevauche) ; 4x4 de l'armée et sa remorque-citerne à la place du tracteur */
+  const VEH = [[-2.2, 35.4, 'truck', true], [7.6, 36.6, 'truck', true, 'net'], [28, 36.6, 'apc', true], [-25.3, 23.15, 'utility', true], [-20.6, 23.15, 'bowser', true], [16.8, 32.6, 'car', true]];
   for (const v of VEH) PADS.push([v[0] - (v[3] ? 3.8 : 2), v[0] + (v[3] ? 3.8 : 2), v[1] - (v[3] ? 1.8 : 3.4), v[1] + (v[3] ? 1.8 : 3.4), .11, .015, 2.2]);
   const NABKHA = []; { const R = RS('nabkha'); for (let i = 0; i < 26; i++) { const x = -40 + 80 * R(), z = -40 + 76 * R(); NABKHA.push([x, z, .5 + .6 * R()]); } }
   const edgeD = (x, z) => Math.min(S - Math.abs(x), (z > 0 ? S - 1.2 : S) - Math.abs(z));
@@ -96,6 +98,8 @@ export function* ambreSteps(Kit) {
   for (const h of HS) for (const [sd, u] of h.doors) { const p = doorPt(h, sd, u, 0); APRON.push([p[0], p[1], sd, h.shop && sd === h.shop ? 2.6 : 1.3, h.y0]); }
   /* portail de la qanat dans la berge, pont, radier */
   const PORTAL = { x0: -4, x1: -1, z0: 16, z1: 18.5, top: 3.3 };
+  /* [ambre r2] remblai du portail : la berge couvre la galerie jusqu'au mur de tête (nu nord en zW, 50 cm d'épaisseur) ; flancs en pente douce */
+  const QB = { x0: -5.2, x1: .2, zW: 18, top: 3.45, fall: 3.2 }; QB.wx0 = QB.x0 - QB.fall - .3; QB.wx1 = QB.x1 + QB.fall + .3;
   const BR = { x0: 4.5, x1: 7.5, zN: 13.5, zA: 17.5, zB: 29, zS: 33, deck: 3.0 };
   const CAUSE = { x: 28.5, top: 1.5 };
   const final = (x, z) => {
@@ -109,6 +113,8 @@ export function* ambreSteps(Kit) {
       let dr = 0; if (z < f.z0 && x > f.x0 - .5 && x < f.x1 + .5) dr = Math.max(dr, .62 * Math.exp(-(f.z0 - z) / 1.25) * sm((Math.min(x - f.x0, f.x1 - x) + .5) / 1.6)); if (x < f.x0 && z > f.z0 - .5 && z < f.z1 + .5) dr = Math.max(dr, .5 * Math.exp(-(f.x0 - x) / 1.2) * sm((Math.min(z - f.z0, f.z1 - z) + .5) / 1.6));
       if (dr > 0) { for (const [ax, az, , w] of APRON) { const d = Math.hypot(x - ax, z - az) - w / 2; if (d < 2.6) dr *= sm(d / 2.6); } h += dr * (.75 + .5 * vn(x * .7, z * .7)); } }
     for (const [cx, cz, R] of TOWERS) { const d = Math.hypot(x - cx, z - cz) - R; if (d > 0 && d < 3 && cz < -30) h += .45 * Math.exp(-d / 1.1) * (cx < 20 ? 1 : .6); }
+    /* [ambre r2] remblai au-dessus de la galerie (s'arrête au mur de tête : le rang de cellules du mur est caché) */
+    if (z <= QB.zW + 1e-4 && z > 9) { const dx = Math.max(QB.x0 - x, 0, x - QB.x1); if (dx < QB.fall) { const w = 1 - sm(dx / QB.fall), T = QB.top + .08 * (vn(x * .9 + 3, z * .9) - .5); h = Math.max(h, lerp(h, T, w)); } }
     /* emprises : sous le plancher */
     for (const f of FOOT) { if (x > f.x0 + .25 && x < f.x1 - .25 && z > f.z0 + .25 && z < f.z1 - .25) { if (f.hole && x > f.hole.x0 - .6 && x < f.hole.x1 + .6 && z > f.hole.z0 - .6 && z < f.hole.z1 + .6) continue; h = Math.min(h, f.y0 - .3); } }
     for (const [cx, cz, R] of TOWERS) if (Math.hypot(x - cx, z - cz) < R - .25) h = Math.min(h, FY + .2);
@@ -148,7 +154,7 @@ export function* ambreSteps(Kit) {
   for (const r of UGR) fillC(r.x0, r.x1, r.z0, r.z1, c => { if (r.pit) { FL[c] |= F_PIT; H[c] = UG; A0[c] = A1[c] = 0; } else if (!(FL[c] & F_PIT)) { A0[c] = r.y0; A1[c] = Math.max(A1[c], r.y1); } });
   /* portail : la galerie sort dans la berge ; son toit plat affleure le haut de la pente */
   PORTAL.top = Math.max(...[-4, -3, -2, -1].map(x => final(x, PORTAL.z0))) + .06;
-  fillC(PORTAL.x0, PORTAL.x1, PORTAL.z0, PORTAL.z1, c => { H[c] = PORTAL.top; FL[c] |= F_PORT; });
+  fillC(QB.wx0, QB.wx1, QB.zW, QB.zW + .5, c => { FL[c] |= F_PORT; });   /* [ambre r2] rang du mur de tête : pas de sable dessiné (le mur le couvre) */
   for (let c = 0; c < N * N; c++) if (A1[c] > A0[c] && H[c] < A1[c] + .35) H[c] = A1[c] + .35;
   /* puits de la citerne (rond dans un carré d'une cellule de plafond) et soupirail à grille de la galerie du souk */
   const WELL = [-33.5, -14.5, .5], SHAFT = [-13.5, -12.5, .5];
@@ -202,7 +208,7 @@ export function* ambreSteps(Kit) {
   /* UV du sable : rides perpendiculaires au vent, direction qui tourne lentement, déformée (la répétition ne se voit pas) */
   const sandUV = (x, z, y) => { const th = .78 + .35 * (fbm(x * .02 + 3, z * .02) - .5) + .12 * Math.sin(x * .05 + z * .03), c = Math.cos(th), s = Math.sin(th), wx = x + 1.4 * Math.sin(z * .11) + .8 * fbm(x * .08, z * .08), wz = z + 1.4 * Math.sin(x * .09 + 1.3); return [(wx * c + wz * s) / 3.1 + .15 * y, (-wx * s + wz * c) / 3.1 + .35 * y]; };
   const tracks = []; /* traces de pneus et sentiers (teinte) : polylignes [pts, largeur, force] */
-  tracks.push([[[-12, 44], [-6, 37], [-2, 34.6], [6, 36], [12, 36], [16.5, 33.4], [24, 34], [29, 30], [28.6, 26], [28.5, 17], [27, 10]], 2.2, .14], [[[6, 37.4], [6.3, 33.5]], 1.8, .1], [[[-25.5, 23.2], [-30, 22], [-38, 21.5]], 2, .1]);
+  tracks.push([[[-12, 44], [-6, 39.6], [-2.2, 35.4], [3, 33.2], [12, 33.6], [16.8, 32.6], [24, 34], [29, 30], [28.6, 26], [28.5, 17], [27, 10]], 2.2, .14], [[[7.6, 37.4], [7.8, 33.5]], 1.8, .1], [[[-20, 23.15], [-25.3, 23.15], [-30, 22], [-38, 21.5]], 2, .1]);
   tracks.push([[[19, -16], [19, -10], [5, -9], [5, 0], [5, 12]], 1.6, .08], [[[-21, -12], [-30, -12]], 1.4, .06], [[[-30, 2], [-27, 9], [-25, 16], [-24, 20]], 1.2, .07]);
   const trackAt = (x, z) => { let v = 0; for (const [pts, w, f] of tracks) for (let q = 0; q < pts.length - 1; q++) { const [ax, az] = pts[q], [bx, bz] = pts[q + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < w) { const rut = w > 1.7 ? Math.max(0, 1 - Math.abs(d - .78) / .28) : 1 - d / w; v = Math.max(v, f * rut); } } return v; };
   const sandTint = (x, z, y, n, cur) => { const big = fbm(x * .028 + 11, z * .028 - 4), red = fbm(x * .06 - 2, z * .06 + 9); let r = 1.02 + .06 * (big - .5) + .07 * (red - .5), g = .97 + .04 * (big - .5) - .02 * (red - .5), b = .9 + .05 * (big - .5) - .08 * (red - .5);
@@ -212,14 +218,23 @@ export function* ambreSteps(Kit) {
   const curvAt = (x, z) => { const h0 = gh(x, z); let s = 0; for (const [a, b] of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1], [-1.1, -1.1]]) s += gh(x + a, z + b); return h0 - s / 8; };
   { const TILE = 16, nT = N / TILE;
     for (let tj = 0; tj < nT; tj++) for (let ti = 0; ti < nT; ti++) { yield; const mbs = [new MB(), new MB(), new MB()], VM = [new Map(), new Map(), new Map()];
-      const vert = (m, i, j) => { const key = i * 1000 + j; let q = VM[m].get(key); if (q !== undefined) return q; const x = -S + i * G, z = -S + j * G, y = vAt(i, j), mb = mbs[m], n = nAt(x, z);
-        let uv; if (m === 2) { const ax = Math.abs(n[0]) > Math.abs(n[2]); uv = ax ? [z / 5.6, y / 4.6 + .3 * fbm(z * .05, 3)] : [x / 5.6, y / 4.6 + .3 * fbm(x * .05, 7)]; } else if (m === 1) uv = [x / 2.6, z / 2.6]; else uv = sandUV(x, z, y);
-        const cur = curvAt(x, z), sh = duneShadow(x, y, z), t = m === 0 ? sandTint(x, z, y, n, cur) : m === 1 ? [.98 + .1 * (vn(x * .3, z * .3) - .5), .93, .86] : [1.02, .95, .86];
+      const vertX = (m, x, y, z, key) => { let q = VM[m].get(key); if (q !== undefined) return q; const mb = mbs[m], n = nAt(x, z);
+        let uv; if (m === 2) { const ax = Math.abs(n[0]) > Math.abs(n[2]); uv = ax ? [z / 5.6, y / 4.6 + .3 * fbm(z * .05, 3)] : [x / 5.6, y / 4.6 + .3 * fbm(x * .05, 7)]; } else if (m === 1) uv = [x / 4.2 + .3 * fbm(z * .05, 11), z / 4.2 + .3 * fbm(x * .05, 13)];   /* [ambre r2] fentes plus grandes, sans répétition visible */ else uv = sandUV(x, z, y);
+        const cur = curvAt(x, z), sh = duneShadow(x, y, z), t = m === 0 ? sandTint(x, z, y, n, cur) : m === 1 ? [1.04 + .1 * (vn(x * .3, z * .3) - .5), .93, .8] : [1.02, .95, .86];
         const sk = skyAt(x, z); let v = .78 + .3 * sk; v *= 1 - .42 * sh; mb.tint(t[0] * v * (1 + .02 * sh), t[1] * v, t[2] * v * (1 + .1 * sh)); q = mb.v(x, y, z, n[0], n[1], n[2], uv[0], uv[1]); VM[m].set(key, q); return q; };
+      const vert = (m, i, j) => vertX(m, -S + i * G, vAt(i, j), -S + j * G, i * 1000 + j);
+      /* [ambre r2] bord de la boue de l'oued : courbe lisse (triangles coupés le long du contour) au lieu de marches de 50 cm */
+      const cut = (P, F) => { const side = F.map(f => f > 0 ? 1 : 0), lone = side[0] === side[1] ? 2 : side[0] === side[2] ? 1 : 0, A = P[lone], B = P[(lone + 1) % 3], C = P[(lone + 2) % 3], fA = F[lone], fB = F[(lone + 1) % 3], fC = F[(lone + 2) % 3], mA = side[lone], mO = 1 - mA;
+        const X = (p, q, fp, fq, m) => { const t = fp / (fp - fq), ka = p[0] * 1000 + p[1], kb = q[0] * 1000 + q[1]; return vertX(m, -S + (p[0] + t * (q[0] - p[0])) * G, vAt(p[0], p[1]) + t * (vAt(q[0], q[1]) - vAt(p[0], p[1])), -S + (p[1] + t * (q[1] - p[1])) * G, 'e' + Math.min(ka, kb) + '_' + Math.max(ka, kb)); };
+        mbs[mA].tri3(vert(mA, A[0], A[1]), X(A, B, fA, fB, mA), X(A, C, fA, fC, mA), 0, 1, 0);
+        const pb = X(A, B, fA, fB, mO), pc = X(A, C, fA, fC, mO), vb = vert(mO, B[0], B[1]), vc = vert(mO, C[0], C[1]); mbs[mO].tri3(pb, vb, vc, 0, 1, 0); mbs[mO].tri3(pb, vc, pc, 0, 1, 0); };
+      const soilF = (i, j) => { const x = -S + i * G, z = -S + j * G; return hwW(x) - .6 + .9 * (vn(x * .4, z * .4) - .5) - Math.abs(z - zcW(x)); };
       for (let j = tj * TILE; j < (tj + 1) * TILE; j++) for (let i = ti * TILE; i < (ti + 1) * TILE; i++) { const c = j * N + i; if (FL[c] & (F_HIDE | F_PIT | F_PORT)) continue;
         const h00 = vAt(i, j), h10 = vAt(i + 1, j), h01 = vAt(i, j + 1), h11 = vAt(i + 1, j + 1), slope = Math.max(Math.abs(h10 - h00), Math.abs(h11 - h01), Math.abs(h01 - h00), Math.abs(h11 - h10)) / G;
         const cxx = Xc(i), czz = Xc(j), eD = edgeD(cxx, czz);   /* roche : la crête des dunes du bord (bande au contour doux) et les pentes vraiment raides ; pas de taches isolées sur une dune */
         let m = MAT[c]; if ((eD < 2.2 + 1.8 * fbm(cxx * .07 + 5, czz * .07 - 3) && slope > .55) || slope > 1.4) m = 2; else if (m === 1 && slope > .5) m = 0;
+        if (m !== 2 && slope <= .5 && Math.abs(Xc(j) - zcW(Xc(i))) < hwW(Xc(i)) + 1.5) { const P = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], F = P.map(p => soilF(p[0], p[1])), pos = F.filter(f => f > 0).length;
+          if (pos === 0 || pos === 4) m = pos ? 1 : 0; else { for (const t of (Math.abs(h00 - h11) < Math.abs(h10 - h01) ? [[0, 1, 2], [0, 2, 3]] : [[1, 2, 3], [1, 3, 0]])) { const fs = t.map(q => F[q]); if (fs.every(f => f > 0) || fs.every(f => f <= 0)) { const mm = fs[0] > 0 ? 1 : 0; mbs[mm].tri3(...t.map(q => vert(mm, P[q][0], P[q][1])), 0, 1, 0); } else cut(t.map(q => P[q]), fs); } continue; } }
         const a = vert(m, i, j), b = vert(m, i + 1, j), cc = vert(m, i + 1, j + 1), d = vert(m, i, j + 1); if (Math.abs(h00 - h11) < Math.abs(h10 - h01)) mbs[m].quad(a, b, cc, d, 0, 1, 0); else mbs[m].quad(b, cc, d, a, 0, 1, 0); }
       for (const m of [0, 1, 2]) mbs[m].flush(k, m === 0 ? 'ar_amsand' : m === 1 ? 'ar_amsoil' : 'ar_amrock', null, { tag: 'ground' }); } }
   /* dunes au-delà de la limite : bande de raccord (sommets de 50 cm côté jeu, 2 m dehors), puis maille de 2 m jusqu'à 36 m */
@@ -242,6 +257,9 @@ export function* ambreSteps(Kit) {
     mb.flush(k, 'ar_ampalm', bake); COL(k, x0, x1, y, y + h + .02, z0, z1, 'wood', 0); };
   /* lanterne : accrochée au plafond (tige jusqu'à mount.ceil) ou à un mur (potence jusqu'au point mount.wall) ; jamais en l'air */
   const lantern = (x, y, z, f = .8, ug = false, mount = null) => { A.lantern(x, y, z); (ug ? LAMPS : LAMPI).push([x, y, z, f]);
+    /* [ambre r2] lanterne de cuivre : chapeau conique à bulbe, anneau, culot ; la boîte de verre du kit au milieu (plus un simple cube) */
+    { const mb = new MB(); mb.tint(1.05, .78, .4); mb.tube([x, y + .095, z], [x, y + .2, z], .115, .025, 8, .3, true); mb.tube([x, y + .2, z], [x, y + .25, z], .035, .01, 6, .3, true); mb.tube([x, y + .27, z - .025], [x, y + .27, z + .025], .03, .03, 8, .3, false);
+      mb.tube([x, y - .115, z], [x, y - .19, z], .1, .025, 8, .3, true); mb.tint(.85, .62, .3); mb.tube([x, y + .08, z], [x, y + .1, z], .1, .1, 8, .3, true); mb.tube([x, y - .125, z], [x, y - .105, z], .095, .095, 8, .3, true); mb.flush(k, 'ar_iron', bake, { fine: true }); }
     if (mount) { A.begin('ar_iron'); A.tint(.24, .24, .25); if (mount.ceil !== undefined) A.rod(x, y + .29, z, x, mount.ceil + .03, z, .008, 3); else { const [wx, wz] = mount.wall; A.rod(x, y + .29, z, wx, y + .29, wz, .012, 3); A.rod(wx, y + .05, wz, wx, y + .42, wz, .016, 4); A.rod(x + (wx - x) * .55, y + .29, z + (wz - z) * .55, wx, y + .08, wz, .009, 3); } A.end(true); } };
   /* volée le long d'un mur intérieur ; trémie au-dessus de la fin de la volée (2,05 m d'échappée), au ras de la dernière marche */
   /* pied et arrivée dégagés (0,86 m : on passe sans tourner), giron réduit si la pièce est courte (jamais sous 0,235) */
@@ -249,8 +267,8 @@ export function* ambreSteps(Kit) {
     const RZ = .215, n = Math.ceil((y1 - y0) / RZ - 1e-6), len = side === 'n' || side === 's' ? xi1 - xi0 : zi1 - zi0, tread = Math.min(tr0, Math.max(.235, (len - 1.74) / n)), run = n * tread, FOOT = Math.max(.15, Math.min(.9, (len - run) / 2)), r = (y1 - y0) / n, sb = y1 - .32;
     /* trémie : 2,1 m d'échappée sur les marches couvertes, et le corps (1,75 m, rayon 0,38) passe sous le bord quand il monte */
     let iS = 0; while (iS < n && y0 + r * (iS + 1) + 2.1 <= sb) iS++; let iB = 0; while (iB < n && y0 + r * (iB + 1) + 1.82 <= sb) iB++; const h0 = Math.max(0, Math.min(iS * tread, iB * tread - .8));
-    let hole, fp; if (side === 'n' || side === 's') { const cz = side === 'n' ? zi0 + w / 2 : zi1 - w / 2, sx = rev ? xi1 - FOOT : xi0 + FOOT; mudStair(ctx, sx, cz, w, rev ? 'x-' : 'x+', y0, y1, { tread, rise: RZ }); fp = rev ? [sx - run, sx, cz - w / 2, cz + w / 2] : [sx, sx + run, cz - w / 2, cz + w / 2]; hole = rev ? [sx - run, sx - h0, fp[2], fp[3]] : [sx + h0, sx + run, fp[2], fp[3]]; }
-    else { const cx = side === 'w' ? xi0 + w / 2 : xi1 - w / 2, sz = rev ? zi1 - FOOT : zi0 + FOOT; mudStair(ctx, cx, sz, w, rev ? 'z-' : 'z+', y0, y1, { tread, rise: RZ }); fp = rev ? [cx - w / 2, cx + w / 2, sz - run, sz] : [cx - w / 2, cx + w / 2, sz, sz + run]; hole = rev ? [fp[0], fp[1], sz - run, sz - h0] : [fp[0], fp[1], sz + h0, sz + run]; }
+    let hole, fp; if (side === 'n' || side === 's') { const cz = side === 'n' ? zi0 + w / 2 : zi1 - w / 2, sx = rev ? xi1 - FOOT : xi0 + FOOT; mudStair(ctx, sx, cz, w, rev ? 'x-' : 'x+', y0, y1, { tread, rise: RZ, open: side === 'n' ? 1 : -1, wallSide: side === 'n' ? -1 : 1 }); fp = rev ? [sx - run, sx, cz - w / 2, cz + w / 2] : [sx, sx + run, cz - w / 2, cz + w / 2]; hole = rev ? [sx - run, sx - h0, fp[2], fp[3]] : [sx + h0, sx + run, fp[2], fp[3]]; }
+    else { const cx = side === 'w' ? xi0 + w / 2 : xi1 - w / 2, sz = rev ? zi1 - FOOT : zi0 + FOOT; mudStair(ctx, cx, sz, w, rev ? 'z-' : 'z+', y0, y1, { tread, rise: RZ, open: side === 'w' ? 1 : -1, wallSide: side === 'w' ? -1 : 1 }); fp = rev ? [cx - w / 2, cx + w / 2, sz - run, sz] : [cx - w / 2, cx + w / 2, sz, sz + run]; hole = rev ? [fp[0], fp[1], sz - run, sz - h0] : [fp[0], fp[1], sz + h0, sz + run]; }
     /* trémie élargie de 45 cm côté pièce : la tête passe à côté du bord (et la navigation des bots voit les marches) */
     const gap = (side === 'w' || side === 'e' ? xi1 - xi0 : zi1 - zi0) - 2 * w - .07; let wid = Math.max(0, Math.min(.45, gap)); if (gap - wid < .2) wid = Math.max(0, gap);   /* garde-corps (7 cm) collé à la volée d'en face s'il en resterait moins de 20 cm */
     if (side === 'w') hole[1] += wid; else if (side === 'e') hole[0] -= wid; else if (side === 'n') hole[3] += wid; else hole[2] -= wid;
@@ -292,7 +310,8 @@ export function* ambreSteps(Kit) {
     facade(ctx, sh, { vents: !h.low, skip: (x, z, y) => nearParty(x, z) || (h.shop ? y < h.y0 + 3.7 && Math.abs(z - shopW) < .6 : false) });
     SH[h.id] = sh;
     const narrowH = Math.min(h.x1 - h.x0, h.z1 - h.z0) - 2 * t < 3.2;   /* maison étroite : pas de vantail (il barrerait le passage entre la volée et le mur) */
-    for (const ho of sh.holes) { if (ho.kind === 'door') { if (!narrowH) doorLeaves(ctx, ho); } else if (ho.kind === 'win') windowFill(ctx, ho, { at: .55 }); }
+    for (const ho of sh.holes) if (ho.kind === 'win') windowFill(ctx, ho, { at: .55 });
+    const str0 = STR.length;
     /* étages : sol, murs intérieurs, volée, plancher ou toit percé de la trémie, garde-corps */
     const rI = roofIn(sh.tp, .008, fl[lvN] - h.y0); let prevHole = null;
     for (let l = 0; l < lvN; l++) { const y = fl[l], top = l + 1 === lvN, room = { h: h.id, l, x0: xi0, x1: xi1, z0: zi0, z1: zi1, y, clear: [], kind: l ? 'up' : h.shop ? 'shop' : h.grove ? 'pump' : 'ground', lamp: fl[l + 1] - .2 };
@@ -306,6 +325,9 @@ export function* ambreSteps(Kit) {
       else slab(ctx, xi0, xi1, zi0, zi1, fl[l + 1], { hole: f ? f.hole : null, floor: R() < .5 ? 'mat' : 'plaster' });
       if (f) holeRails(f, fl[l + 1]);
       prevHole = f && !top ? [f.hole[0] - .9, f.hole[1] + .9, f.hole[2] - .9, f.hole[3] + .9] : null; ROOMS.push(room); }
+    /* [ambre r2] vantaux posés après les volées : rabattus contre le mur, du côté libre (jamais devant une volée) */
+    { const fps = STR.slice(str0), avoid = (x0, x1, z0, z1) => fps.some(f => x1 > f[0] - .5 && x0 < f[1] + .5 && z1 > f[2] - .5 && z0 < f[3] + .5) || x0 < h.x0 + .45 || x1 > h.x1 - .45 || z0 < h.z0 + .45 || z1 > h.z1 - .45;
+      for (const ho of sh.holes) if (ho.kind === 'door' && !narrowH) doorLeaves(ctx, ho, { avoid }); }
     if (roofAccess) ROOFS.push({ h, y: fl[lvN], x0: h.x0 + rI + .3, x1: h.x1 - rI - .3, z0: h.z0 + rI + .3, z1: h.z1 - rI - .3, hole: STR[STR.length - 1] });
     else { const f = COL(k, h.x0 + .3, h.x1 - .3, fl[lvN], fl[lvN] + 1.1, h.z0 + .3, h.z1 - .3, 'concrete', 0); if (f) { f.roof = 1; f.mvo = 1; } }
     h.sh = sh; h.fl = fl;
@@ -447,9 +469,12 @@ export function* ambreSteps(Kit) {
       for (let q = 0; q < 16; q++) { const a0 = q / 16 * TAU, a1 = (q + 1) / 16 * TAU, sq = a => wr / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); mb.face([wx + Math.cos(a0) * wr, CISC, wz + Math.sin(a0) * wr], [wx + Math.cos(a0) * sq(a0), CISC, wz + Math.sin(a0) * sq(a0)], [wx + Math.cos(a1) * sq(a1), CISC, wz + Math.sin(a1) * sq(a1)], [wx + Math.cos(a1) * wr, CISC, wz + Math.sin(a1) * wr], 2.6, [0, -1, 0]); }
       mb.flush(k, 'ar_ambrick', bake);
       mb.tint(.5, .4, .3); for (const s of [-1, 1]) { mb.tube([wx + s * (wr + .16), CY + .8, wz], [wx + s * .25, CY + 2.5, wz], .07, .06, 6, 1, true); COL(k, wx + s * .45 - .1, wx + s * .45 + .1, CY + .8, CY + 2.5, wz - .1, wz + .1, 'wood', 0); } mb.tube([wx - .4, CY + 2.4, wz], [wx + .4, CY + 2.4, wz], .05, .05, 6, 1, true); mb.flush(k, 'ar_amwood', bake);
-      mb.tint(.35, .33, .3); mb.tube([wx, CY + 2.4, wz - .09], [wx, CY + 2.4, wz + .09], .17, .17, 12, .5, true); mb.flush(k, 'ar_iron', bake);
-      mb.tint(.75, .66, .5); mb.tube([wx + .17, CY + 2.4, wz], [wx + .17, .8, wz], .012, .012, 4, .3, false); mb.tube([wx - .17, CY + 2.4, wz], [wx - .3, CY + .85, wz + .3], .012, .012, 4, .3, false); mb.flush(k, 'ar_amcloth', bake);
-      mb.tint(.45, .36, .26); mb.tube([wx + .17, .62, wz], [wx + .17, .8, wz], .13, .15, 10, .5, true); mb.flush(k, 'ar_amwood', bake);
+      /* [ambre r2] poulie de bois : jante à gorge, quatre rayons, moyeu et axe de fer (plus le gros disque noir) */
+      { const yP = CY + 2.4, R0 = .15; mb.tint(.55, .43, .31); for (let q = 0; q < 14; q++) { const a0 = q / 14 * TAU, a1 = (q + 1) / 14 * TAU; for (const dx of [-.045, .045]) mb.tube([wx + dx, yP + Math.sin(a0) * R0, wz + Math.cos(a0) * R0], [wx + dx, yP + Math.sin(a1) * R0, wz + Math.cos(a1) * R0], .022, .022, 5, .3, false); }
+        for (let q = 0; q < 4; q++) { const a = q / 4 * TAU + .4; mb.tube([wx, yP, wz], [wx, yP + Math.sin(a) * R0, wz + Math.cos(a) * R0], .016, .016, 4, .3, false); } mb.tube([wx - .05, yP, wz], [wx + .05, yP, wz], .045, .045, 8, .3, true); mb.flush(k, 'ar_amwood', bake, { fine: true });
+        mb.tint(.3, .29, .27); for (const s of [-1, 1]) mb.box(wx + s * .07 - .012, wx + s * .07 + .012, yP - .03, yP + .1, wz - .03, wz + .03, .3); mb.flush(k, 'ar_iron', bake); }
+      mb.tint(.75, .66, .5); mb.tube([wx, CY + 2.4, wz + .155], [wx, .8, wz + .155], .012, .012, 4, .3, false); mb.tube([wx, CY + 2.4, wz - .16], [wx - .3, CY + .85, wz - .3], .012, .012, 4, .3, false); mb.flush(k, 'ar_amcloth', bake);
+      mb.tint(.45, .36, .26); mb.tube([wx, .62, wz + .15], [wx, .8, wz + .15], .13, .15, 10, .5, true); mb.flush(k, 'ar_amwood', bake);
       mb.tint(.3, .29, .27); for (let q = -2; q <= 2; q++) mb.tube([wx + q * .2, CY + .78, wz - wr - .05], [wx + q * .2, CY + .78, wz + wr + .05], .018, .018, 4, .3, true); mb.flush(k, 'ar_iron', bake); }
     { const p = UGR.find(r => r.id === 'pitc'); for (const [a, b, c, d] of [[p.x0 - .3, p.x0, p.z0, CCOURT.z1 + .05], [p.x1, p.x1 + .3, p.z0, CCOURT.z1 + .05], [p.x0, p.x1, p.z1, CCOURT.z1 + .05]]) lowWall(ctx, a, b, c, d, CY - .3, CY + .9, { tone }); }
     for (const [x, z] of [[-34.4, -17.3], [-34.4, -11.3]]) jar(ctx, x, z, CY - .02, 1.1);
@@ -460,8 +485,10 @@ export function* ambreSteps(Kit) {
   { const R = RS('souk'), LN = [-14, -10], yL = 4.2, KINDS = ['spice', 'brass', 'pots', 'cloth'];
     for (const h of HS.filter(q => q.shop)) { const sd = h.shop, wz = sd === 's' ? h.z1 : h.z0, s = sd === 's' ? 1 : -1, u = (h.x0 + h.x1) / 2, col = [[1, 1, 1], [.95, .9, 1.05], [1.05, .98, .9]][Math.floor(R() * 3)];
       /* volet de bois relevé au-dessus de la boutique, tenu par deux bâtons */
-      { const mb = new MB(), y = h.y0 + 2.62, a = u - 1.35, b = u + 1.35, d = .95; mb.tint(.5, .38, .27); mb.face([a, y, wz + s * .04], [b, y, wz + s * .04], [b, y - .35, wz + s * d], [a, y - .35, wz + s * d], 1.3, [0, 1, 0]); mb.face([a, y - .04, wz + s * .04], [b, y - .04, wz + s * .04], [b, y - .39, wz + s * d], [a, y - .39, wz + s * d], 1.3, [0, -1, 0]); mb.face([a, y - .04, wz + s * d], [b, y - .04, wz + s * d], [b, y - .39, wz + s * d], [a, y - .39, wz + s * d], 1.3, [0, 0, s]);
-        for (const x of [a + .15, b - .15]) mb.tube([x, h.y0 + 1.7, wz + s * .05], [x, y - .37, wz + s * (d - .05)], .02, .02, 4, .5, true); mb.flush(k, 'ar_amwood', bake); }
+      { const mb = new MB(), y = h.y0 + 2.62, a = u - 1.5, b = u + 1.5, d = .95; mb.tint(.5, .38, .27); mb.face([a, y, wz + s * .04], [b, y, wz + s * .04], [b, y - .35, wz + s * d], [a, y - .35, wz + s * d], 1.3, [0, 1, 0]); mb.face([a, y - .04, wz + s * .04], [b, y - .04, wz + s * .04], [b, y - .39, wz + s * d], [a, y - .39, wz + s * d], 1.3, [0, -1, 0]); mb.face([a, y - .04, wz + s * d], [b, y - .04, wz + s * d], [b, y - .39, wz + s * d], [a, y - .39, wz + s * d], 1.3, [0, 0, s]);
+        /* [ambre r2] bâtons calés dans le mur, hors de la baie (2,4 m), chacun sur un taquet ; deux barres sous le volet */
+        for (const x of [u - 1.38, u + 1.38]) { mb.tube([x, h.y0 + 1.55, wz + s * .02], [x, y - .38, wz + s * (d - .08)], .025, .022, 5, .5, true); mb.box(x - .06, x + .06, h.y0 + 1.48, h.y0 + 1.58, Math.min(wz, wz + s * .06), Math.max(wz, wz + s * .06), .5); }
+        for (const f of [.35, .8]) mb.box(a + .05, b - .05, y - .35 * f - .07, y - .35 * f - .04, Math.min(wz + s * (d * f - .04), wz + s * (d * f + .04)), Math.max(wz + s * (d * f - .04), wz + s * (d * f + .04)), .6); mb.flush(k, 'ar_amwood', bake); }
       awning(ctx, 'x', wz, s, h.x0 + .5, h.x1 - .5, h.y0 + 2.95, 1.55, .5, { col });
       /* étal contre le mur, à côté de la baie (la ruelle garde 2,7 m) */
       const segL = (u - 1.2) - (h.x0 + .7), segR = (h.x1 - .7) - (u + 1.2), seg = Math.max(segL, segR);
@@ -495,14 +522,19 @@ export function* ambreSteps(Kit) {
     const touch = (r, sd) => { const out = []; for (const o of UGR) { if (o === r || inside(o, r) || inside(r, o)) continue;
         if ((sd === 'n' && Math.abs(o.z1 - r.z0) < .01) || (sd === 's' && Math.abs(o.z0 - r.z1) < .01)) { const a = Math.max(r.x0, o.x0), b = Math.min(r.x1, o.x1); if (b > a) out.push([a, b, o]); }
         if ((sd === 'w' && Math.abs(o.x1 - r.x0) < .01) || (sd === 'e' && Math.abs(o.x0 - r.x1) < .01)) { const a = Math.max(r.z0, o.z0), b = Math.min(r.z1, o.z1); if (b > a) out.push([a, b, o]); } } return out; };
-    const wallQ = (sd, r, a, b, y0, y1) => { if (y1 - y0 < .01 || b - a < .01) return; const S2 = SIDES[sd], n = [-S2.o[0], 0, -S2.o[1]], w = sd === 'n' ? r.z0 : sd === 's' ? (r.rz1 ?? r.z1) : sd === 'w' ? r.x0 : r.x1, P = (u, y) => (S2.ax === 'x' ? [u, y, w] : [w, y, u]); for (let u = a; u < b - 1e-3; u += 1.2) { const u1 = Math.min(b, u + 1.2); for (let y = y0; y < y1 - 1e-3; y += 1.2) { const yy = Math.min(y1, y + 1.2); mbW.face(P(u, y), P(u1, y), P(u1, yy), P(u, yy), UK, n); } } };
+    /* [ambre r2] parois de la galerie : enduit de terre irrégulier (bosses vers l'intérieur jusqu'à 7 cm, bords nets aux angles, au sol et au plafond), pied plus sombre et taché d'humidité */
+    const wallQ = (sd, r, a, b, y0, y1) => { if (y1 - y0 < .01 || b - a < .01) return; const S2 = SIDES[sd], n = [-S2.o[0], 0, -S2.o[1]], w = sd === 'n' ? r.z0 : sd === 's' ? (r.rz1 ?? r.z1) : sd === 'w' ? r.x0 : r.x1, P = (u, y, d) => (S2.ax === 'x' ? [u, y, w + n[2] * d] : [w + n[0] * d, y, u]);
+      const nu = Math.max(1, Math.round((b - a) / .4)), ny = Math.max(1, Math.round((y1 - y0) / .4)), D = (u, y) => { const eg = Math.min(u - a, b - u, y - y0, y1 - y) / .35; return eg <= 0 ? 0 : Math.min(1, eg) * (.035 + .035 * (fbm(u * .8 + w * 1.7, y * .9 + w) - .5) * 2.2 + .012 * Math.sin(u * 5.3 + y * 3.1)); };
+      const G2 = []; for (let i = 0; i <= nu; i++) { const u = a + (b - a) * i / nu, row = []; for (let j = 0; j <= ny; j++) { const y = y0 + (y1 - y0) * j / ny, d = D(u, y), du = (D(u + .05, y) - D(u - .05, y)) / .1, dy = (D(u, y + .05) - D(u, y - .05)) / .1, damp = Math.max(0, 1 - (y - y0) / .9), t = (.9 + .14 * (vn(u * 1.3 + w, y * 1.1) - .5)) * (1 - .16 * damp);
+          mbW.tint(.93 * t, .86 * t, .77 * t * (1 - .04 * damp)); const nn = S2.ax === 'x' ? [-du, -dy, n[2]] : [n[0], -dy, -du], p3 = P(u, y, d); row.push(mbW.v(p3[0], p3[1], p3[2], nn[0], nn[1], nn[2], u / UK, y / UK)); } G2.push(row); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < ny; j++) mbW.quad(G2[i][j], G2[i + 1][j], G2[i + 1][j + 1], G2[i][j + 1], n[0], 0, n[2]); };
     for (const r of UGR) { if (r.id === 'pitc') continue; const top = r.pit ? r.top - .3 : r.y1;
       for (const sd of ['n', 's', 'e', 'w']) { if (r.open && r.open.includes(sd)) continue; const ax = SIDES[sd].ax, a0 = ax === 'x' ? r.x0 : r.z0, a1 = ax === 'x' ? r.x1 : (r.rz1 ?? r.z1), T = touch(r, sd); mbW.tint(.9, .84, .76);
         for (const [u0, u1] of minus(a0, a1, T.map(q => [q[0], q[1]]))) wallQ(sd, r, u0, u1, r.y0, top);
         for (const [u0, u1, o] of T) { if (o.pit) continue; if (top > o.y1 + .01) wallQ(sd, r, u0, u1, o.y1, top); } } }
     /* puits de la trémie de la cour à travers la voûte de la citerne (côtés et bout bas) */
     { const p = UGR.find(q => q.id === 'pitc'); mbW.tint(.92, .86, .78); wallQ('w', p, p.z0, p.z1, CISC, CY - .3); wallQ('e', p, p.z0, p.z1, CISC, CY - .3); wallQ('s', p, p.x0, p.x1, CISC, CY - .3); }
-    mbW.flush(k, 'ar_ambrick', bake);
+    mbW.flush(k, 'ar_amplaster', bake);   /* [ambre r2] enduit, plus de briques régulières */
     /* sols et plafonds : rectangles privés des trémies, du puits et du soupirail */
     const rectMinus = (R0, hs) => { let out = [R0]; for (const h of hs) { const nx = []; for (const q of out) { if (h[1] <= q[0] || h[0] >= q[1] || h[3] <= q[2] || h[2] >= q[3]) { nx.push(q); continue; } if (h[0] > q[0]) nx.push([q[0], h[0], q[2], q[3]]); if (h[1] < q[1]) nx.push([h[1], q[1], q[2], q[3]]); const a = Math.max(q[0], h[0]), b = Math.min(q[1], h[1]); if (h[2] > q[2]) nx.push([a, b, q[2], h[2]]); if (h[3] < q[3]) nx.push([a, b, h[3], q[3]]); } out = nx; } return out.filter(q => q[1] - q[0] > .01 && q[3] - q[2] > .01); };
     const tiles = (mb, rects, y, nY) => { for (const [a, b, c, d] of rects) { const nx = Math.max(1, Math.ceil((b - a) / 1.2)), nz = Math.max(1, Math.ceil((d - c) / 1.2)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const xa = a + (b - a) * i / nx, xb = a + (b - a) * (i + 1) / nx, za = c + (d - c) * j / nz, zb = c + (d - c) * (j + 1) / nz; mb.face([xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb], 2.6, [0, nY, 0]); } } };
@@ -530,11 +562,28 @@ export function* ambreSteps(Kit) {
     { const [sx, sz, sr] = SHAFT, mb = new MB(), yS = gh(sx, sz); mb.tint(.9, .84, .76); for (const [a, b, c, d, n] of [[sx - sr, sx + sr, sz - sr, sz - sr, [0, 0, 1]], [sx - sr, sx + sr, sz + sr, sz + sr, [0, 0, -1]], [sx - sr, sx - sr, sz - sr, sz + sr, [1, 0, 0]], [sx + sr, sx + sr, sz - sr, sz + sr, [-1, 0, 0]]]) mb.face([a, UGC, c], [b, UGC, d], [b, yS - .02, d], [a, yS - .02, c], 2.4, n); mb.flush(k, 'ar_ambrick', bake);
       mb.tint(.42, .38, .32); for (const [x0, x1, z0, z1] of [[sx - sr - .12, sx + sr + .12, sz - sr - .12, sz - sr], [sx - sr - .12, sx + sr + .12, sz + sr, sz + sr + .12], [sx - sr - .12, sx - sr, sz - sr, sz + sr], [sx + sr, sx + sr + .12, sz - sr, sz + sr]]) mb.box(x0, x1, yS - .25, yS + .03, z0, z1, 1.3, 'y'); mb.flush(k, 'ar_ashlar', bake);
       mb.tint(.3, .29, .27); for (let q = -2; q <= 2; q++) { mb.tube([sx + q * .2, yS - .02, sz - sr - .05], [sx + q * .2, yS - .02, sz + sr + .05], .02, .02, 4, .3, true); mb.tube([sx - sr - .05, yS - .05, sz + q * .2], [sx + sr + .05, yS - .05, sz + q * .2], .02, .02, 4, .3, true); } mb.flush(k, 'ar_iron', bake); COL(k, sx - sr - .12, sx + sr + .12, yS - .25, yS + .03, sz - sr - .12, sz + sr + .12, 'metal', 0); }
-    /* portail de la qanat dans la berge : coffre de briques, baie de sortie, toit plat, rebord au nord */
-    { const P = PORTAL, tone = [.95, .88, .8]; wallStrip(ctx, 'x', P.x0, P.x1, P.z1 - .5, P.z1, 0, P.top, [{ u: -2.5, w: 2, y0: UG, y1: UGC, kind: 'pass', lintel: false }], { m: 'ar_ambrick', tone, top: 'flat', col: false });
-      for (const [x0, x1, s] of [[P.x0, P.x0 + .5, -1], [P.x1 - .5, P.x1, 1]]) wallStrip(ctx, 'z', P.z0, P.z1 - .5, x0, x1, 0, P.top, [], { m: 'ar_ambrick', tone, top: 'flat', col: false, faces: [s], ends: [false, false] });
-      const mb = new MB(), yN = Math.min(...[-4, -3, -2, -1].map(x => gh(x, P.z0))) - .3; mb.tint(.95, .9, .84); mb.face([P.x0, P.top, P.z0], [P.x1, P.top, P.z0], [P.x1, P.top, P.z1 - .5], [P.x0, P.top, P.z1 - .5], 2.4, [0, 1, 0]); for (const [a, b, lo] of [[P.x0, -3.5, yN], [-1.5, P.x1, yN], [-3.5, -1.5, Math.max(yN, UGC)]]) if (P.top > lo + .01) mb.face([a, lo, P.z0], [b, lo, P.z0], [b, P.top, P.z0], [a, P.top, P.z0], 2.4, [0, 0, -1]);
-      mb.flush(k, 'ar_ambrick', bake); mb.tint(.62, .55, .46); mb.box(-3.5, -1.5, UGC - .13, UGC, P.z1 - .64, P.z1 - .5, 1.3, 'Y'); mb.flush(k, 'ar_ampalm', bake); }
+    /* [ambre r2] portail de la qanat : mur de tête enduit dans la berge, arc surbaissé à claveaux de pierre alternés, seuil de pierre ;
+       ailes en gradins qui suivent le remblai ; le sable couvre la galerie derrière (plus de coffre de briques posé sur la pente) */
+    { const zA = QB.zW, zB = QB.zW + .5, tone = [1.03, .96, .87], OP = { u: -2.5, w: 2, y0: UG, y1: 2.86, arch: 'round', rise: .58, kind: 'pass' };
+      const gMin = (a, b) => { let m = 1e9; for (let x = a; x <= b + 1e-6; x += .25) m = Math.min(m, gh(x, zB + .02), gh(x, zB + .4)); return m; };
+      const gMax = (a, b) => { let m = -1e9; for (let x = a; x <= b + 1e-6; x += .25) m = Math.max(m, gh(x, zA - .02), gh(x, zA - .4)); return m; };
+      const segs = [[-4.9, -.1, QB.top + .32, [OP]]]; for (const [a, b] of [[QB.wx0, -4.9], [-.1, QB.wx1]]) for (let q = 0; q < 4; q++) { const u0 = a + (b - a) * q / 4, u1 = a + (b - a) * (q + 1) / 4; segs.push([u0, u1, gMax(u0, u1) + .22, []]); }
+      for (const [u0, u1, top, holes] of segs) { const bot = Math.min(gMin(u0, u1), UG) - .35; wallStrip(ctx, 'x', u0, u1, zA, zB, bot, Math.max(top, bot + .75), holes, { top: 'round', tone, step: .6 }); }
+      /* claveaux et piédroits de pierre, un peu en saillie ; clé plus haute */
+      const mb = new MB(), hw = OP.w / 2, sp = OP.y1 - OP.rise, zf = zB + .03, NV = 11, ring = .24;
+      const E = (t, d) => [OP.u + (hw + d) * Math.cos(t), sp + (OP.rise + d) * Math.sin(t)];
+      for (let q = 0; q < NV; q++) { const t0 = Math.PI * q / NV, t1 = Math.PI * (q + 1) / NV, key = q === (NV - 1) / 2, d = ring + (key ? .07 : 0), a0 = E(t0, 0), a1 = E(t1, 0), b0 = E(t0, d), b1 = E(t1, d), lt = q % 2 ? [1.04, .97, .86] : [.86, .7, .52];
+        mb.tint(...lt); mb.face([b0[0], b0[1], zf], [b1[0], b1[1], zf], [a1[0], a1[1], zf], [a0[0], a0[1], zf], 1.2, [0, 0, 1]);
+        mb.tint(...lt.map(v => v * .86)); mb.face([b1[0], b1[1], zB - .01], [b0[0], b0[1], zB - .01], [b0[0], b0[1], zf], [b1[0], b1[1], zf], 1.2, [Math.cos((t0 + t1) / 2), Math.sin((t0 + t1) / 2), 0]); }
+      for (const s of [-1, 1]) { const xi = OP.u + s * hw, xo = xi + s * ring; let y = OP.y0 + .02; for (let q = 0; q < 4; q++) { const y2 = q === 3 ? sp : y + (sp - OP.y0) / 4, wo = q % 2 ? .06 : 0, lt = q % 2 ? [.86, .7, .52] : [1.04, .97, .86];
+        mb.tint(...lt); const a = Math.min(xi, xo + s * wo), b = Math.max(xi, xo + s * wo); mb.face([a, y, zf], [b, y, zf], [b, y2, zf], [a, y2, zf], 1.2, [0, 0, 1]); mb.tint(...lt.map(v => v * .86)); const xe = s < 0 ? a : b; mb.face([xe, y, zB - .01], [xe, y, zf], [xe, y2, zf], [xe, y2, zB - .01], 1.2, [s, 0, 0]); y = y2; } }
+      /* seuil de pierre en saillie et dalle d'écoulement */
+      mb.tint(.9, .84, .74); mb.box(OP.u - hw - .12, OP.u + hw + .12, UG - .25, UG + .03, zA - .02, zB + .38, 1.2, 'y'); mb.flush(k, 'ar_ashlar', bake);
+      COL(k, OP.u - hw - .12, OP.u + hw + .12, UG - .25, UG + .03, zB, zB + .38, 'concrete', 0);
+      /* petites niches de boulin sombres et deux gargouilles de bois en haut du mur */
+      mb.tint(.36, .3, .24); for (const x of [-4.4, -3.7, -1.3, -.6]) for (const y of [1.2, 2.25]) mb.face([x - .06, y - .06, zB + .004], [x + .06, y - .06, zB + .004], [x + .06, y + .06, zB + .004], [x - .06, y + .06, zB + .004], 1, [0, 0, 1]); mb.flush(k, 'ar_amwood', bake, { fine: true });
+      mb.tint(.52, .41, .3); for (const x of [-4.2, -.8]) mb.tube([x, QB.top + .1, zA + .1], [x, QB.top + .02, zB + .45], .06, .055, 6, .6, true); mb.flush(k, 'ar_amwood', bake);
+      STR.push([OP.u - hw - .3, OP.u + hw + .3, zA - .5, zB + 1.2]); }
     /* lanternes du souterrain, chacune sur sa potence */
     for (const [x, z, wx, wz] of [[-3.25, -6, -3.5, -6], [-3.25, 8.5, -3.5, 8.5], [-1.75, -12, -1.5, -12], [-1.75, -2.5, -1.5, -2.5], [-1.75, 7, -1.5, 7], [-1.75, 14.5, -1.5, 14.5], [-23.5, -12.75, -23.5, -13], [-16, -11.25, -16, -11], [-8.5, -12.75, -8.5, -13], [-34.75, -13.4, -35, -13.4], [-27.25, -16.6, -27, -16.6]]) lantern(x, x < -27 ? 2.75 : 2.15, z, .9, true, { wall: [wx, wz] });
   }
@@ -542,20 +591,31 @@ export function* ambreSteps(Kit) {
   /* ====================================================== 13. oued : pont, radier, roches ; palmeraie ; camp ====================================================== */
   yield;
   { /* pont de pierre : rampes, tablier, trois arches (on passe dessous), parapets */
-    const B = BR, mb = new MB(), stone = 'ar_ashlar', yN = gh(6, B.zN), yS = gh(6, B.zS); const deckY = z => z < B.zA ? lerp(yN, B.deck, (z - B.zN) / (B.zA - B.zN)) : z > B.zB ? lerp(B.deck, yS, (z - B.zB) / (B.zS - B.zB)) : B.deck;
+    /* [ambre r2] pont chaud et détaillé : tablier pavé de briques cuites, flancs d'enduit de terre, intrados de briques, claveaux alternés clairs et ocre,
+       bandeau de pierre sous les garde-corps, avant-becs de pierre aux piles (côté amont et aval) ; garde-corps enduits à chaperon arrondi */
+    const B = BR, mbD = new MB(), mb = new MB(), mbI = new MB(), mbV = new MB(), yN = gh(6, B.zN), yS = gh(6, B.zS); const deckY = z => z < B.zA ? lerp(yN, B.deck, (z - B.zN) / (B.zA - B.zN)) : z > B.zB ? lerp(B.deck, yS, (z - B.zB) / (B.zS - B.zB)) : B.deck;
     const arches = [[19.6, 22.2], [22.9, 25.5], [26.2, 28.6]], springY = 1.5, crown = B.deck - .4, inArch = zm => arches.find(a => zm > a[0] && zm < a[1]), archY = (ar, u) => { const hw = (ar[1] - ar[0]) / 2, c = (ar[0] + ar[1]) / 2; return springY + (crown - springY) * Math.sqrt(Math.max(0, 1 - ((u - c) / hw) ** 2)); };
-    const nZ = Math.round((B.zS - B.zN) / .5); for (let q = 0; q < nZ; q++) { const z0 = B.zN + q * .5, z1 = z0 + .5, y0 = deckY(z0), y1 = deckY(z1), ym = Math.max(y0, y1); mb.tint(.95 + .08 * vn(q, 1), .92, .86); mb.face([B.x0, y0, z0], [B.x1, y0, z0], [B.x1, y1, z1], [B.x0, y1, z1], 2, [0, 1, 0]); const c = COL(k, B.x0, B.x1, inArch((z0 + z1) / 2) ? B.deck - .4 : 0, ym, z0, z1, 'concrete', 0); if (c) c.amBridge = 1; }
-    STR.push([B.x0, B.x1, B.zN - .5, B.zS + .5]); mb.flush(k, stone, bake);
+    const nZ = Math.round((B.zS - B.zN) / .5); for (let q = 0; q < nZ; q++) { const z0 = B.zN + q * .5, z1 = z0 + .5, y0 = deckY(z0), y1 = deckY(z1), ym = Math.max(y0, y1); mbD.tint(.98 + .08 * vn(q, 1), .9, .8); mbD.face([B.x0, y0, z0], [B.x1, y0, z0], [B.x1, y1, z1], [B.x0, y1, z1], 2, [0, 1, 0]); const c = COL(k, B.x0, B.x1, inArch((z0 + z1) / 2) ? B.deck - .4 : 0, ym, z0, z1, 'concrete', 0); if (c) c.amBridge = 1; }
+    STR.push([B.x0, B.x1, B.zN - .5, B.zS + .5]); mbD.flush(k, 'ar_ampave', bake);
     /* flancs : du tablier au sol (ou à l'intrados des arches) */
-    for (const x of [B.x0, B.x1]) { const s = x === B.x0 ? -1 : 1; for (let q = 0; q < nZ; q++) { const z0 = B.zN + q * .5, z1 = z0 + .5, zm = (z0 + z1) / 2, yT0 = deckY(z0), yT1 = deckY(z1), ar = inArch(zm); mb.tint(ar ? .9 : .92, ar ? .87 : .88, .8);
-      if (ar) { const n = 4; for (let i = 0; i < n; i++) { const za = z0 + .5 * i / n, zb = z0 + .5 * (i + 1) / n; mb.face([x, archY(ar, za), za], [x, archY(ar, zb), zb], [x, deckY(zb), zb], [x, deckY(za), za], 2, [s, 0, 0]); } continue; }
-      const yb0 = Math.min(gh(x, z0), gh(x, z1)) - .4; mb.face([x, yb0, z0], [x, yb0, z1], [x, yT1, z1], [x, yT0, z0], 2, [s, 0, 0]); } }
-    for (const ar of arches) { const [a, b] = ar; for (let q = 0; q < 12; q++) { const z0 = a + (b - a) * q / 12, z1 = a + (b - a) * (q + 1) / 12; mb.tint(.8, .76, .7); mb.face([B.x0, archY(ar, z0), z0], [B.x1, archY(ar, z0), z0], [B.x1, archY(ar, z1), z1], [B.x0, archY(ar, z1), z1], 2, [0, -1, 0]); }
-      for (const [z, s] of [[a, 1], [b, -1]]) { mb.tint(.86, .82, .75); mb.face([B.x0, 0, z], [B.x1, 0, z], [B.x1, springY, z], [B.x0, springY, z], 2, [0, 0, s]); }
-      for (let q = 0; q < 8; q++) { const z0 = a + (b - a) * q / 8, z1 = a + (b - a) * (q + 1) / 8, y = Math.min(archY(ar, z0), archY(ar, z1)); COL(k, B.x0, B.x1, y, B.deck - .4, z0, z1, 'concrete', 0); } }
-    mb.flush(k, stone, bake);
-    /* parapets : rampants sur les rampes, droits sur le tablier */
-    for (const [w0, w1] of [[B.x0 - .32, B.x0], [B.x1, B.x1 + .32]]) { rampWall(ctx, 'z', B.zN, B.zA, w0, w1, Math.min(yN, B.deck) - .5, yN + .62, B.deck + .62, { m: stone, tone: [.96, .92, .86] }); lowWall(ctx, w0, w1, B.zA, B.zB, B.deck - .3, B.deck + .62, { m: stone, tone: [.96, .92, .86] }); rampWall(ctx, 'z', B.zB, B.zS, w0, w1, Math.min(yS, B.deck) - .5, B.deck + .62, yS + .62, { m: stone, tone: [.96, .92, .86] }); }
+    for (const x of [B.x0, B.x1]) { const s = x === B.x0 ? -1 : 1; for (let q = 0; q < nZ; q++) { const z0 = B.zN + q * .5, z1 = z0 + .5, zm = (z0 + z1) / 2, yT0 = deckY(z0), yT1 = deckY(z1), ar = inArch(zm), f = .95 + .08 * vn(q * .7, x); mb.tint(1.02 * f, .93 * f, .8 * f);
+      if (ar) { const n = 4; for (let i = 0; i < n; i++) { const za = z0 + .5 * i / n, zb = z0 + .5 * (i + 1) / n; mb.face([x, archY(ar, za), za], [x, archY(ar, zb), zb], [x, deckY(zb), zb], [x, deckY(za), za], 2.6, [s, 0, 0]); } continue; }
+      const yb0 = Math.min(gh(x, z0), gh(x, z1)) - .4; mb.face([x, yb0, z0], [x, yb0, z1], [x, yT1, z1], [x, yT0, z0], 2.6, [s, 0, 0]); } }
+    for (const ar of arches) { const [a, b] = ar; for (let q = 0; q < 12; q++) { const z0 = a + (b - a) * q / 12, z1 = a + (b - a) * (q + 1) / 12; mbI.tint(.86, .74, .62); mbI.face([B.x0, archY(ar, z0), z0], [B.x1, archY(ar, z0), z0], [B.x1, archY(ar, z1), z1], [B.x0, archY(ar, z1), z1], 1.6, [0, -1, 0]); }
+      for (const [z, s] of [[a, 1], [b, -1]]) { mb.tint(.92, .84, .72); mb.face([B.x0, 0, z], [B.x1, 0, z], [B.x1, springY, z], [B.x0, springY, z], 2.6, [0, 0, s]); }
+      for (let q = 0; q < 8; q++) { const z0 = a + (b - a) * q / 8, z1 = a + (b - a) * (q + 1) / 8, y = Math.min(archY(ar, z0), archY(ar, z1)); COL(k, B.x0, B.x1, y, B.deck - .4, z0, z1, 'concrete', 0); }
+      /* claveaux en saillie sur les deux faces, clé plus haute */
+      const hw = (b - a) / 2, c = (a + b) / 2, rise = crown - springY, NV = 13, E = (t, d) => [c + (hw + d) * Math.cos(t), springY + (rise + d) * Math.sin(t)];
+      for (const x of [B.x0, B.x1]) { const s = x === B.x0 ? -1 : 1, xf = x + s * .03; for (let q = 0; q < NV; q++) { const t0 = Math.PI * q / NV, t1 = Math.PI * (q + 1) / NV, key = q === (NV - 1) / 2, d = .26 + (key ? .08 : 0), a0 = E(t0, 0), a1 = E(t1, 0), b0 = E(t0, d), b1 = E(t1, d), lt = q % 2 ? [1.04, .96, .84] : [.88, .7, .5];
+        mbV.tint(...lt); mbV.face([xf, b0[1], b0[0]], [xf, b1[1], b1[0]], [xf, a1[1], a1[0]], [xf, a0[1], a0[0]], 1.2, [s, 0, 0]); mbV.tint(...lt.map(v => v * .85)); mbV.face([x, b1[1], b1[0]], [x, b0[1], b0[0]], [xf, b0[1], b0[0]], [xf, b1[1], b1[0]], 1.2, [0, Math.sin((t0 + t1) / 2), Math.cos((t0 + t1) / 2)]); } } }
+    /* bandeau sous les garde-corps (partie droite) et avant-becs aux deux piles */
+    for (const x of [B.x0, B.x1]) { const s = x === B.x0 ? -1 : 1; mbV.tint(.95, .86, .72); const xa = x, xb = x + s * .38; mbV.box(Math.min(xa, xb), Math.max(xa, xb), B.deck - .44, B.deck - .3, B.zA, B.zB, 1.2, 'y');
+      for (const [p0, p1] of [[22.2, 22.9], [25.5, 26.2]]) { const zm = (p0 + p1) / 2, ap = x + s * .75, yb = Math.min(gh(x, zm), gh(ap, zm)) - .3, yt = springY + .25, cap = springY + .62; mbV.tint(.92, .82, .66);
+        for (const zE of [p0 - .06, p1 + .06]) { const sz = zE < zm ? -1 : 1; mbV.face([x, yb, zE], [ap, yb, zm], [ap, yt, zm], [x, yt, zE], 1.2, [s, 0, sz]); mbV.tint(.98, .88, .72); mbV.tri3(mbV.v(x, yt, zE, s, .8, sz, zE / 1.2, yt / 1.2), mbV.v(ap, yt, zm, s, .8, sz, zm / 1.2, yt / 1.2), mbV.v(x, cap, zm, s, .8, sz, zm / 1.2, cap / 1.2), s, .8, sz); mbV.tint(.92, .82, .66); }
+        COL(k, Math.min(x, x + s * .5), Math.max(x, x + s * .5), yb, yt, p0, p1, 'concrete', 0); } }
+    mb.flush(k, 'ar_amplaster', bake); mbI.flush(k, 'ar_ambrick', bake); mbV.flush(k, 'ar_ashlar', bake);
+    /* garde-corps : rampants sur les rampes, droits sur le tablier */
+    for (const [w0, w1] of [[B.x0 - .32, B.x0], [B.x1, B.x1 + .32]]) { const pm = { m: 'ar_amplaster', tone: [1.02, .94, .82] }; rampWall(ctx, 'z', B.zN, B.zA, w0, w1, Math.min(yN, B.deck) - .5, yN + .62, B.deck + .62, pm); lowWall(ctx, w0, w1, B.zA, B.zB, B.deck - .3, B.deck + .62, pm); rampWall(ctx, 'z', B.zB, B.zS, w0, w1, Math.min(yS, B.deck) - .5, B.deck + .62, yS + .62, pm); }
     /* radier : deux buses de béton sous la chaussée, leurs têtes sortent des talus */
     { const mb2 = new MB(), zc = zcW(CAUSE.x), x0 = CAUSE.x; for (const zz of [zc - .8, zc + .8]) for (const s of [-1, 1]) { mb2.tint(.66, .65, .62); mb2.tube([x0 + s * 2.3, .62, zz], [x0 + s * 4.5, .62, zz], .45, .45, 14, 1, false); mb2.tube([x0 + s * 4.5, .62, zz], [x0 + s * 2.3, .62, zz], .37, .37, 14, 1, false); mb2.tint(.6, .59, .56); for (let q = 0; q < 14; q++) { const a0 = q / 14 * TAU, a1 = (q + 1) / 14 * TAU; mb2.face([x0 + s * 4.5, .62 + Math.sin(a0) * .37, zz + Math.cos(a0) * .37], [x0 + s * 4.5, .62 + Math.sin(a0) * .45, zz + Math.cos(a0) * .45], [x0 + s * 4.5, .62 + Math.sin(a1) * .45, zz + Math.cos(a1) * .45], [x0 + s * 4.5, .62 + Math.sin(a1) * .37, zz + Math.cos(a1) * .37], 1, [s, 0, 0]); }
         mb2.tint(.05, .05, .05); for (let q = 0; q < 14; q++) { const a0 = q / 14 * TAU, a1 = (q + 1) / 14 * TAU; mb2.tri3(mb2.v(x0 + s * 3.4, .62, zz, s, 0, 0, 0, 0), mb2.v(x0 + s * 3.4, .62 + Math.sin(a0) * .37, zz + Math.cos(a0) * .37, s, 0, 0, 0, 0), mb2.v(x0 + s * 3.4, .62 + Math.sin(a1) * .37, zz + Math.cos(a1) * .37, s, 0, 0, 0, 0), s, 0, 0); }
@@ -582,16 +642,21 @@ export function* ambreSteps(Kit) {
   }
   yield;
   { /* camp militaire au bord des dunes (sud) */
-    for (const [x, z, t, rot] of VEH) detailedVehicle(k, t, x, z, rot, {});
-    tent(ctx, -8.5, 36.8, gy(-8.5, 36.8, 2.5), 6, 4.2, { ax: 'x' }); tent(ctx, 11.5, 37.2, gy(11.5, 37.2, 2.4), 5.6, 4, { ax: 'x', tone: [.62, .5, .3] });   /* camion et tente à 3,6 m au moins du pied de la dune du bord : pas de saut qui y retombe */ tent(ctx, 35, 32.6, gy(35, 32.6, 2.5), 6, 4.2, { ax: 'z', tone: [.66, .54, .33] });
-    { const y = gy(20.5, 38.4, 2.2); canopy(ctx, 18, 23, 36.8, 40.2, y, 2.25); table(ctx, 20.5, 38.4, y, 2, 1, { map: true }); radio(ctx, 19.8, 38.1, y + .78); radio(ctx, 21.2, 38.6, y + .78, 1); crate(ctx, 22.4, 39.6, y, .8, .5, .6, { ammo: true }); lantern(20.5, y + 2.3, 38.5, .5, false, { ceil: y + 2.66 }); }
+    for (const [x, z, t, rot, net] of VEH) {
+      if (t === 'utility') { /* 4x4 léger (modèle du moteur, peinture sable) : nez vers -x ; collisions tirées de ses volumes */
+        (k.vehicles || (k.vehicles = [])).push({ type: 'utility', x, z, ry: 0, wreck: false, L: 4.9, W: 9, H: 0, o: {} }); k.vzOn = 1;
+        for (const [a0, a1, b, yt] of [[1.22, 2.43, 1.01, 2.14], [0, 1.22, .99, 2.3], [-1.21, 0, 1.04, 2.14], [-2.43, -1.21, .99, 1.36]]) k.col(x + a0, x + a1, 0, yt, z - b, z + b, 'metal'); continue; }
+      if (t === 'bowser') { bowser(ctx, x - 2.22, z, gy(x, z, 1.2)); continue; }
+      const n0 = k.solids.length; detailedVehicle(k, t, x, z, rot, {});
+      if (net) { const bx = k.solids.slice(n0), top = Math.max(...bx.map(s => s.y1)), cx = (Math.min(...bx.map(s => s.x0)) + Math.max(...bx.map(s => s.x1))) / 2; vehNet(ctx, bx, gh(x, z), { bumps: [[cx + .6, z, top + .45], [cx + 2.3, z, top + .35]], gy: gh }); } }
+    tent(ctx, -10.8, 36.4, gy(-10.8, 36.4, 2.5), 6, 4.2, { ax: 'x', pipe: 1 }); tent(ctx, 16, 36.9, gy(16, 36.9, 2.4), 5.2, 3.8, { ax: 'x', tone: [.62, .5, .3] });   /* camion et tente à 3,6 m au moins du pied de la dune du bord : pas de saut qui y retombe */ tent(ctx, 35, 32.6, gy(35, 32.6, 2.5), 6, 4.2, { ax: 'z', tone: [.66, .54, .33] });
+    { const y = gy(21.6, 38.8, 2.2); canopy(ctx, 19.6, 23.6, 37.4, 40.2, y, 2.25); table(ctx, 21.6, 38.8, y, 2, 1, { map: true }); radio(ctx, 20.9, 38.5, y + .78); radio(ctx, 22.3, 39, y + .78, 1); crate(ctx, 23, 39.7, y, .8, .5, .6, { ammo: true }); lantern(21.6, y + 2.3, 38.9, .5, false, { ceil: y + 2.66 }); }
     { const mx = 24, mz = 32.6, my = gy(mx, mz, .4), st = [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6].map(a => [mx + Math.cos(a) * 3.2, mz + Math.sin(a) * 3.2]); mast(ctx, mx, mz, my, 11.5, Object.assign(st, { y: my })); }
-    generator(ctx, 16.2, 39.4, gy(16.2, 39.4, .8));
-    { const y = gy(6, 36.6, 1); camoNet(ctx, 2.6, 9.4, 34.6, 38.6, y, 3.4, [[3.2, 35.2, 2.9], [8.8, 35.2, 2.9], [3.2, 38, 2.9], [8.8, 38, 2.9], [6, 36.6, 3.5]]); }
-    for (const [x, z] of [[30, 35.8], [30.65, 35.8], [30.3, 36.4], [30.95, 36.45], [31.4, 35.9]]) drum(ctx, x, z, gy(x, z), [.32, .38, .26]); drum(ctx, 31.2, 34.8, gy(31.2, 34.8, .5), [.5, .3, .18], { lying: 'x' });
-    for (const [x, z] of [[15.8, 35.4], [16.8, 35.4], [16.3, 36.2]]) crate(ctx, x, z, gy(x, z, .45), .9, .5, .6, { ammo: true });
+    generator(ctx, -5.4, 38.7, gy(-5.4, 38.7, .8));
+    for (const [x, z] of [[32.2, 38.5], [32.85, 38.5], [32.5, 39.1], [33.15, 39.15]]) drum(ctx, x, z, gy(x, z), [.32, .38, .26]); drum(ctx, 31.2, 39.5, gy(31.2, 39.5, .5), [.5, .3, .18], { lying: 'x' });
+    for (const [x, z] of [[20.2, 35.4], [21.1, 35.4], [20.65, 36.1]]) crate(ctx, x, z, gy(x, z, .45), .9, .5, .6, { ammo: true });
     sandbags(ctx, [[-14.5, 31.2], [-12, 29.6], [-9, 29.2]], gy(-12, 30, 1.5), 1.1, { yAt: gh }); sandbags(ctx, [[12, 30.6], [14.8, 30], [17.4, 30.6]], gy(14.8, 30.2, 1.5), 1.1, { yAt: gh }); sandbags(ctx, [[33, 27.8], [35.6, 28.4], [37.6, 30]], gy(35.6, 28.6, 1.5), 1.1, { yAt: gh });
-    const R = RS('camp'); for (let q = 0; q < 10; q++) { const x = -14 + 52 * R(), z = 29 + 10 * R(); if (VEH.some(v => Math.hypot(v[0] - x, v[1] - z) < 4.5) || (Math.abs(x + 8.5) < 4.5 && z > 33.5) || (Math.abs(x - 11.5) < 4.5 && z > 34.4) || (Math.abs(x - 20.5) < 4 && z > 35) || Math.abs(x - 35) < 4 || (Math.abs(x - 6) < 5 && z > 34) || Math.hypot(x - 24, z - 32.6) < 4) continue; scrub(ctx, x, z, gh(x, z), .7 + .6 * R()); }
+    const R = RS('camp'); for (let q = 0; q < 10; q++) { const x = -14 + 52 * R(), z = 29 + 10 * R(); if (VEH.some(v => Math.hypot(v[0] - x, v[1] - z) < 4.5) || (Math.abs(x + 10.8) < 4.8 && z > 32.8) || (Math.abs(x - 16) < 4.2 && z > 33.6) || (Math.abs(x - 21.6) < 4 && z > 34.8) || Math.abs(x - 35) < 4 || (Math.abs(x - 7.6) < 6.4 && z > 33.2) || Math.hypot(x - 24, z - 32.6) < 4 || (Math.abs(x + 5.4) < 1.6 && z > 37.6) || (x > 30.4 && x < 34.4 && z > 37.6)) continue; scrub(ctx, x, z, gh(x, z), .7 + .6 * R()); }
   }
   yield;
   { /* sable du nord-ouest : grès, maison ruinée, épineux, palmiers isolés, acacias */
@@ -616,7 +681,7 @@ export function* ambreSteps(Kit) {
     let n = 0; for (const [x, z] of spots) { if (n > (r.kind === 'shop' ? 5 : 3)) break; if (!ok(x - .5, x + .5, z - .5, z + .5)) continue; const p = R(); n++; const side = x === r.x0 + .45 || x === r.x1 - .45;
       if (r.kind === 'shop') { if (p < .4) jar(ctx, x, z, r.y, .9 + .3 * R()); else if (p < .7) crate(ctx, x, z, r.y, .8, .6, .6); else { const mb = new MB(); mb.tint(.85, .76, .56); for (let q = 0; q < 3; q++) { const o = (q - 1) * .26; mb.tube(side ? [x, r.y, z + o] : [x + o, r.y, z], side ? [x, r.y + .55, z + o] : [x + o, r.y + .55, z], .13, .11, 8, .8, true); } mb.flush(k, 'ar_amcloth', bake); side ? COL(k, x - .2, x + .2, r.y, r.y + .55, z - .4, z + .4, 'wood', 0) : COL(k, x - .4, x + .4, r.y, r.y + .55, z - .2, z + .2, 'wood', 0); } }
       else if (r.kind === 'pump') { if (p < .5) drum(ctx, x, z, r.y, [.5, .32, .2]); else crate(ctx, x, z, r.y, .7, .5, .5); }
-      else if (p < .3) jar(ctx, x, z, r.y, 1); else if (p < .55) chest(ctx, x, z, r.y, .9, .55, .5, side ? 1 : 0); else if (p < .8) cushion(ctx, x, z, r.y, .9, .55, .2, side ? Math.PI / 2 : 0, [[.7, .22, .18], [.24, .3, .55], [.82, .66, .3]][Math.floor(R() * 3)]); else { const mb = new MB(); mb.tint(.7, .55, .4); pot(mb, x, r.y, z, .14, .3); mb.flush(k, 'ar_ambrick', bake, { fine: true }); } }
+      else if (p < .3) jar(ctx, x, z, r.y, 1); else if (p < .55) chest(ctx, x, z, r.y, .9, .55, .5, side ? 1 : 0); else if (p < .8) cushion(ctx, x, z, r.y, .9, .55, .2, side ? Math.PI / 2 : 0, [[.7, .22, .18], [.24, .3, .55], [.82, .66, .3]][Math.floor(R() * 3)]); else { const mb = new MB(); mb.tint(.86, .72, .6); pot(mb, x, r.y, z, .14, .3); mb.flush(k, 'ar_amclay', bake, { fine: true }); } }
     if (r.kind !== 'shop' && R() < .7) { const lx = cx + (R() - .5) * W * .4, lz = cz + (R() - .5) * D * .4; if (!r.clear.some(c => lx > c[0] + .5 && lx < c[1] - .5 && lz > c[2] + .5 && lz < c[3] - .5)) lantern(lx, r.y + 2.45, lz, .5, false, { ceil: r.lamp }); } }
   for (const rf of ROOFS) { const R = RS('roof:' + rf.h.id), free = (x0, x1, z0, z1) => !rf.hole || x1 < rf.hole[0] - .8 || x0 > rf.hole[1] + .8 || z1 < rf.hole[2] - .8 || z0 > rf.hole[3] + .8;
     if (R() < .5 && free(rf.x0 + .5, rf.x0 + 1.1, rf.z1 - 1.1, rf.z1 - .5)) jar(ctx, rf.x0 + .8, rf.z1 - .8, rf.y, 1); if (R() < .6 && free(rf.x1 - 1.3, rf.x1 - .5, rf.z0 + .5, rf.z0 + 1.3)) crate(ctx, rf.x1 - .9, rf.z0 + .9, rf.y, .8, .55, .6);
@@ -625,12 +690,35 @@ export function* ambreSteps(Kit) {
   /* ====================================================== 15. apparitions, objectifs, couvert, perchoirs, visibilité, itinéraires ====================================================== */
   yield;
   for (const [x, z] of [[-36, -37], [-30, -40], [-24, -36], [-20, -35.5], [-12, -36], [-4, -37], [2, -33], [-26, -30]]) k.spawns.push([x, z, gh(x, z)]);   /* nord : sable du nord-ouest */
-  for (const [x, z] of [[-11, 33.6], [-4, 32], [2, 32.4], [10, 34], [12.5, 35], [19, 32.2], [30, 31.5], [34.5, 38.6]]) k.spawns.push([x, z, gh(x, z)]);         /* sud : camp */
+  for (const [x, z] of [[-11, 32.6], [-4, 32], [2, 32.4], [9.5, 32.8], [13.6, 33.2], [20.2, 31.4], [30, 31.5], [34.5, 38.6]]) k.spawns.push([x, z, gh(x, z)]);   /* [ambre r2] suivent le camp */         /* sud : camp */
   for (const [x, z, y] of [[16, -29, FY], [22, -28, FY], [-28, -17.2, CY], [-23.5, -12.2, CY], [-16, -12, null], [-6, -12, null], [5, -5, null], [3, 8, null], [-2, 11, null], [-26, 7.5, null], [-19, 8, null], [23, 2.5, null], [18.5, -11, null], [27, -13, null], [-15, -1.6, null], [10.5, 14, null], [-2.5, 0, UG], [-12, -12, UG], [-33.5, 1.2, null], [36, 12, null]]) k.spawns.push([x, z, y ?? gh(x, z)]);
   k.levelAt = (x, z) => (Math.abs(x) >= S || Math.abs(z) >= S ? 0 : gh(x, z));
   k.objectives = { zones: [[-29.5, -13.8, CY], [3.5, 7.8, gh(3.5, 7.8)], [23, 2.5, gh(23, 2.5)]], sites: [[18.5, -27.5, FY], [-27.8, -14.6, CY]],
     zoneEnds: [[-26, -32], [-12, -36], [4, -26], [19, -13], [27, -13], [5, -4], [3, 7.5], [-6, 11], [-30, 7.5], [-17, 4], [23, 2.5], [33, 14], [-12, 33], [4, 31], [20, 33], [34, 24], [-30, 22], [12, 22]] };
   k.covered = covered.concat(UGR.filter(r => !r.pit).map(r => ({ x0: r.x0, x1: r.x1, y0: r.y0 - .1, y1: r.y1, z0: r.z0, z1: r.z1 }))).concat((k.amShade || []).map(([x0, x1, z0, z1, y]) => ({ x0, x1, y0: y - 4, y1: y + .5, z0, z1 })));
+  /* [ambre r2] remplissage (« toute la carte est trop vide ») : module à part sous garde ; chaque pose vérifiée (apparitions, portes, escaliers, objectifs, passages) */
+  try {
+    const L1 = CY + 3.5, RF = CY + 6.9, items = [
+      /* sable du nord (note 17) : vieux poste, charrette, briques qui sèchent, enclos, bois */
+      ['cart', .8, -29.8, 'g', { a: .4, alt: [[4.6, -31.6]] }], ['drums', 3.6, -28.9, 'g'], ['bricks', .2, -25.4, 'g', { w: 3, d: 1.5 }], ['stack', 2.3, -25.8, 'g'], ['stack', 2.4, -24.8, 'g', { n: 3 }],
+      ['fence', 0, 0, 'g', { pts: [[3.6, -23.8], [6.2, -23.8], [6.2, -22.2]] }], ['logs', 5.6, -34.2, 'g', { a: .15 }], ['rubble', -1.4, -34.4, 'g', { r: .9 }], ['rubble', 5, -26.8, 'g', { r: .6 }],
+      ['bags', 0, 0, 'g', { pts: [[-2.7, -27.9], [-1.5, -27.1], [-.3, -27.3]], h: .85 }], ['wheel', .3, -32.9, 'g'], ['crates', 6.4, -30.2, 'g', { ammo: 1 }],
+      /* toit du caravansérail (notes 19, 20) : nid de sacs, dattes, ombrière et thé, antenne, bois, lits de camp ; le bord sud reste libre pour sauter */
+      ['bags', 0, 0, RF, { pts: [[-38.9, -8.4], [-38.9, -6.6], [-37.2, -6.6]], h: .75 }], ['dates', -33.4, -8.4, RF], ['dates', -30.9, -8.4, RF, { w: 1.6 }], ['shade', -26, -8.3, RF, { w: 2.8, d: 2.5, q: 2 }], ['jars', -22.6, -8.6, RF],
+      ['bags', 0, 0, RF, { pts: [[-22.3, -20.6], [-22.3, -22.2], [-24, -22.2]], h: .75 }], ['crates', -29.6, -21.6, RF, { ammo: 1 }], ['antenna', -33.4, -21.4, RF],
+      ['logs', -37.6, -14.2, RF, { a: Math.PI / 2 }], ['dates', -37.4, -11.4, RF, { w: 1.5, d: 1.7 }], ['cot', -22.9, -14.8, RF, { ax: 'z' }], ['chest', -22.8, -12.4, RF], ['rugs', -36.6, -19.3, RF, { ax: 'x' }],
+      /* galerie haute sud du caravansérail (note 18) : banquette, tapis roulés, thé, lit de camp et coffre, caisses, jarres */
+      ['bench', -31.8, -9.722, L1, { w: 3.6, q: 1, snug: 1 }], ['rugs', -34.4, -6.25, L1, { ax: 'x', n: 3 }], ['tea', -31.8, -8.5, L1], ['cot', -36.4, -6.5, L1], ['chest', -38.4, -7.6, L1, { rot: 1 }], ['crates', -22.9, -9.3, L1, { ammo: 1, flat: 1 }], ['jars', -38.3, -9.35, L1],
+      /* galerie haute nord : banquette et coussins */ ['bench', -34.6, -18.878, L1, { w: 3.2, q: 3, snug: 1, alt: [[-27.6, -18.878]] }], ['rugs', -25.2, -19.05, L1, { ax: 'x' }],
+      /* remparts et cour du fort */ ['crates', 14.2, -36.4, FW, { ammo: 1 }], ['jars', 21.6, -36.5, FW], ['bags', 0, 0, FW, { pts: [[23, -36.9], [24.4, -36.9]], h: .7 }], ['drums', 24.2, -32.2, FY, { tone: [.5, .3, .18] }], ['stack', 23.6, -24, FY],
+      /* place et grand-rue */ ['cart', .4, 12.8, 'g', { a: 1.1, wide: 1, alt: [[8.6, 13.4], [6, 4]] }], ['crates', 8.8, 3.2, 'g'], ['stack', -4.4, 3.2, 'g'], ['jars', 9.4, 11.6, 'g'], ['logs', 10.8, -2.2, 'g', { a: 1.4 }],
+      /* palmeraie */ ['logs', -15.8, 6.6, 'g', { a: .3, alt: [[-12.6, 8.2]] }], ['cart', -26.6, 15.4, 'g', { a: -.6, wide: 1, alt: [[-31, 11.4], [-20, 15.6]] }], ['wheel', -33.4, 6.2, 'g'], ['dates', -15.6, 4.6, 'g', { w: 1.8, d: 1.4 }],
+      /* quartier est */ ['drums', 31.6, 2.4, 'g', { tone: [.5, .3, .18] }], ['cart', 26.4, -1.4, 'g', { a: .2, alt: [[29.8, -10.2], [36.4, 1.2], [14.6, 10.8]] }], ['rubble', 33.6, 9.4, 'g'], ['crates', 21.2, 5.6, 'g', { alt: [[17.4, -1.2], [18.6, 9.8], [31.4, -4.6]] }], ['stack', 28.8, -7.4, 'g'], ['bricks', 35.4, -2.6, 'g', { w: 2.4, d: 1.3 }], ['fence', 0, 0, 'g', { pts: [[35, 5.2], [38, 5.2], [38, 8]] }],
+      /* oued et berges */ ['wheel', -13.8, 24.2, 'g'], ['rubble', 12.4, 21.8, 'g', { r: .7 }], ['drums', 16.4, 26.4, 'g'], ['logs', -8.6, 26.8, 'g', { a: .2, alt: [[-12.8, 19.4]] }],
+      /* sable de l'est, derrière le fort */ ['crates', 33.6, -24, 'g'], ['rubble', 35.4, -31.6, 'g'], ['drums', 34.6, -19.4, 'g', { alt: [[36.2, -27.4]] }]];
+    const lanes = [[-30, 21.5, gh(-30, 21.5), 2], [-30, 7.5, gh(-30, 7.5), 2], [-24, -1, gh(-24, -1), 1.5], [-17, -12, 4.2, 1.5], [6, 23.5, BR.deck, 1.2], [3, 7.8, gh(3, 7.8), 2], [5, -5, gh(5, -5), 1.5], [-6, -12, 4.2, 1.5], [28.5, 22.5, CAUSE.top, 1.5], [23, 2.5, gh(23, 2.5), 1.5], [19, -13, gh(19, -13), 2], [19, -16.5, gh(19, -16.5), 1], [27, -35.5, FW, 1], [-30.5, -20.4, CY + 3.5, 1], [-12, -30, gh(-12, -30), 2]];
+    fillAmbre(ctx, { gh, gy, levels: {}, apron: APRON, str: STR, lanes, objectives: k.objectives, items });
+  } catch (e) { if (typeof console !== 'undefined') console.warn('[ambre] remplissage', e); }
   /* index spatial (cases de 2 m) : les passes ci-dessous ne comparent que des voisins (sinon une tâche de 0,5 s au chargement) */
   const SH2 = arr => { const m = new Map(), C = 2; for (const s of arr) for (let a = Math.floor(s.x0 / C); a <= Math.floor(s.x1 / C); a++) for (let b = Math.floor(s.z0 / C); b <= Math.floor(s.z1 / C); b++) { const kk = a * 4096 + b; let l = m.get(kk); if (!l) m.set(kk, l = []); l.push(s); }
     return (x0, x1, z0, z1) => { const out = new Set(); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const l = m.get(a * 4096 + b); if (l) for (const s of l) out.add(s); } return [...out]; }; };
@@ -641,9 +729,13 @@ export function* ambreSteps(Kit) {
       if (top - q.y1 >= 1.8) add.push([q.x0, q.x1, q.y1 + .2, top, q.z0, q.z1]); }
     for (const c of add) { const s = k.col(...c); s.mm = 0; s.mvo = 1; } k.clipN = add.length; }
   yield;
-  /* acrotères minces : on ne s'y perche pas (gêne de mouvement au-dessus ; balles et vue passent) */
+  /* [ambre r2] on saute des toits et des remparts : plus de volume au-dessus des acrotères ni sur l'axe des tours, sauf au bord de la carte
+     (on y retomberait sur la pente du bord, hors du jeu) ; la bande du bord plus bas reste */
+  const nearEdge = s => { const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2; return cx < -37.4 || cx > 37.4 || cz < -36.2 || cz > 37.4; };
+  { let w = 0; for (const s of k.solids) if (!(s.mvo && s.amTw && !nearEdge(s))) k.solids[w++] = s; k.solids.length = w; }
+  /* acrotères minces du bord seulement : on ne s'y perche pas (gêne de mouvement au-dessus ; balles et vue passent) */
   { const add = [], WIDE = k.solids.filter(o => !o.mvo && !o.terrain && !o.amTw && Math.min(o.x1 - o.x0, o.z1 - o.z0) > .45), NW = SH2(WIDE), NA = SH2(k.solids.filter(o => !o.mvo && !o.terrain));
-    for (const q of k.solids) { if (q.mvo || q.terrain || q.amTw || q.mm !== 1) continue; const w = q.x1 - q.x0, d = q.z1 - q.z0; if (Math.min(w, d) > .45 || q.y1 < 6) continue;   /* tours rondes : leurs propres volumes, posés par roundTower */
+    for (const q of k.solids) { if (q.mvo || q.terrain || q.amTw || q.mm !== 1) continue; const w = q.x1 - q.x0, d = q.z1 - q.z0; if (Math.min(w, d) > .45 || q.y1 < 6 || !nearEdge(q)) continue;   /* tours rondes : leurs propres volumes, posés par roundTower */
       if (NW(q.x0 - .1, q.x1 + .1, q.z0 - .1, q.z1 + .1).some(o => o.y1 > q.y1 - .4 && o.y1 < q.y1 + .05 && o.x0 < q.x1 + .1 && o.x1 > q.x0 - .1 && o.z0 < q.z1 + .1 && o.z1 > q.z0 - .1)) continue;   /* au ras d'un toit voisin (linteau de meurtrière) : pas un acrotère */
       if (NA(q.x0, q.x1, q.z0, q.z1).some(o => o !== q && !o.mvo && o.y0 > q.y1 - .05 && o.y0 < q.y1 + 2.4 && o.x0 < q.x1 - .02 && o.x1 > q.x0 + .02 && o.z0 < q.z1 - .02 && o.z1 > q.z0 + .02)) continue;   /* appui de fenêtre (linteau ou arc au-dessus) */
       add.push([q.x0, q.x1, q.y1 - .03, q.y1 + 2.2, q.z0, q.z1]); }
@@ -676,7 +768,7 @@ export function* ambreSteps(Kit) {
   k.amMotes = [[17.6, 20.4, FY + .3, FY + 3.4, -21.9, -18.1, 1], [-12.4, -7.6, 4.4, 7.4, -13.8, -10.2, 1], [SHAFT[0] - .7, SHAFT[0] + .7, .8, 4.3, SHAFT[1] - .5, SHAFT[1] + .5, .8], [WELL[0] - .6, WELL[0] + .6, .7, 3.6, WELL[1] - .6, WELL[1] + .6, .8], [-1.4, 3.4, .8, 4.6, 4.05, 5.45, .9], [-25.3, -21.9, CY + .2, CY + 3.3, -13.5, -10.9, .8], [9, 11.9, FY + .2, FY + 3, -29.6, -27.4, .7]];
   k.amRoofAt = (x, z) => { for (const [x0, x1, z0, z1, y, hole] of BTOP) if (x > x0 && x < x1 && z > z0 && z < z1 && !(hole && x > hole.x0 && x < hole.x1 && z > hole.z0 && z < hole.z1)) return y; for (const s of k.amShade || []) if (x > s[0] && x < s[1] && z > s[2] && z < s[3]) return s[4]; return -1; };
   /* lots (appels de dessin) : petits matériaux en un seul lot pour toute la carte ; les autres en cellules de 44 m, sans cellules « fines » de 22 m */
-  { const ONE = new Set(['ar_amrug', 'ar_water_cave', 'ar_amnet', 'ar_amthatch', 'ar_ammat', 'ar_ampave', 'ar_dark', 'ar_amstripe', 'ar_ashlar', 'ar_plant', 'ar_amsoil', 'ar_ambrick', 'ar_leaf', 'lampA', 'ar_amcloth', 'ar_amfrond', 'ar_amrock', 'ar_iron']);
+  { const ONE = new Set(['ar_amrug', 'ar_water_cave', 'ar_amnet', 'ar_amthatch', 'ar_ammat', 'ar_ampave', 'ar_amclay', 'ar_dark', 'ar_amstripe', 'ar_ashlar', 'ar_plant', 'ar_amsoil', 'ar_ambrick', 'ar_leaf', 'lampA', 'ar_amcloth', 'ar_amfrond', 'ar_amrock', 'ar_iron']);
     for (const o of k.ops) { if (o.t !== 'g' || !o.m || o.vh) continue; if (ONE.has(o.m) && !o.bq) o.bq = o.under ? 'z|u' : 'z'; o.fine = 0; } }
   lastLayout = Object.assign(Object.create(Object.getPrototypeOf(k)), k, { ops: [] });
   return k;
@@ -695,9 +787,9 @@ export const AMBRE_HORIZON = { seed: 131, roll: 4.2, mid: '#b98d5e', far: '#c8a4
     ctx (facultatif) : { engine, settings } -> air vivant et variante film (map-ambre-air.js). list=false : tests sans entrée de menu. */
 export function install(M, ctx = {}, list = true) {
   if (typeof ctx === 'boolean') { list = ctx; ctx = {}; }
-  import('./map-horizon.js?v=rc10.17').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.ambre) h.HORIZON_THEMES.ambre = AMBRE_HORIZON; }).catch(() => { });
+  import('./map-horizon.js?v=rc10.18').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.ambre) h.HORIZON_THEMES.ambre = AMBRE_HORIZON; }).catch(() => { });
   const REG = { id: 'ambre', build: () => buildAmbre(M.Kit), steps: () => { M.registerMap(REG); return ambreSteps(M.Kit); }, env: AMBRE_ENV, mats: amMats, meta: list ? { id: 'ambre', name: 'Ambre', desc: 'Oasis fortifiée de terre crue au bord des dunes, tenue par l’armée : qasr et sa guette, souk couvert, caravansérail et sa citerne, qanat, palmeraie, oued et son pont, camp militaire.', env: 'ambre' } : null };
   M.registerMap(REG);
-  if (ctx && ctx.engine) import('./map-ambre-air.js?v=rc10.17').then(a => a.install(ctx)).catch(e => console.warn('[ambre] air', e));
+  if (ctx && ctx.engine) import('./map-ambre-air.js?v=rc10.18').then(a => a.install(ctx)).catch(e => console.warn('[ambre] air', e));
 }
 export { AM_TEX };

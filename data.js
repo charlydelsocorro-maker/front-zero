@@ -1,7 +1,7 @@
 // FRONT ZÉRO — static game data shared by every module. Display names are French defaults; prefer i18n keys when they exist.
 // Every weapon is an original fictional design (archetypes only, no real brand or model name).
-import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.17';
-import './gear-data.js?v=rc10.17';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
+import { EXTRA_WEAPONS, EXTRA_LEVELS, EXTRA_LIVE } from './weapons-extra.js?v=rc10.18';
+import './gear-data.js?v=rc10.18';       // [medic] FZGearData.CLASS_PERK is the one place that holds the Médic numbers (page and server)
 //
 // Weapon fields
 //  slot   0 primary, 1 secondary, 2 gear (thrown, own key)

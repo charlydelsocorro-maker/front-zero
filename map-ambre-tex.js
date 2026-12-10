@@ -6,7 +6,7 @@
    Taille selon la qualité : 1024 / 512 en q0-q1, moitié en q2-q3, quart en q4 (et moitié sur une machine à 4 Go ou moins) ; normales à mi-taille.
    Chaque texture est peinte en une tâche différée (phase « tex » du chargement), pixel par pixel sur des bruits périodiques : raccord exact. */
 import * as THREE from 'three';
-import { archMaterial } from './map-arch.js?v=rc10.17';
+import { archMaterial } from './map-arch.js?v=rc10.18';
 
 const AM_Q = (() => { let q = 0; try { q = parseInt(localStorage.getItem('frontzero.q')) || 0; } catch { /* stockage fermé */ }
   let m = 1; try { if (typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4) m = 2; } catch { /* inconnu */ }
@@ -126,13 +126,17 @@ const PAINT = {
       C[o] = 186 + t; C[o + 1] = 128 + t * .8 + B[1] * .4; C[o + 2] = 84 + t * .6 + B[1] * .5; C[o + 3] = 255; } }
     for (let k = 0; k < 18; k++) { const cx = r() * s, cy = r() * s, R = (5 + 14 * r()) * s / 1024, ry = R * (.5 + .4 * r()); for (let y = -ry; y <= ry; y++) for (let x = -R; x <= R; x++) { const d = Math.hypot(x / R, y / ry); if (d > 1) continue; const p = (((Math.round(cy + y)) % s + s) % s) * s + (((Math.round(cx + x)) % s + s) % s), f = 1 - d; C[p * 4] -= 26 * f; C[p * 4 + 1] -= 22 * f; C[p * 4 + 2] -= 16 * f; Hh[p] -= .3 * f; } }
     for (let k = 0; k < 50; k++) { const cx = Math.floor(r() * s), y0 = Math.floor(r() * s), L = Math.floor((.1 + .3 * r()) * s), w = Math.floor((2 + 6 * r()) * s / 1024), a = .1 + .2 * r(); for (let t = 0; t < L; t++) for (let x = 0; x < w; x++) { const p = ((y0 + t) % s) * s + (cx + x) % s, f = a * (1 - t / L); C[p * 4] *= 1 - f; C[p * 4 + 1] *= 1 - f * 1.05; C[p * 4 + 2] *= 1 - f * 1.1; } } },
-  /* sol : boue séchée craquelée, petits cailloux, sable fin dans les fentes (teinté par sommet : oued gris-beige, palmeraie brune) */
+  /* [ambre r2] sol : boue séchée (ne se lit plus comme un dallage) : grands polygones irréguliers (domaine déformé), fentes fines et inégales,
+     réseau secondaire par endroits, plaques à peine relevées, voiles de sable clair qui comblent et effacent les fentes, cailloux épars */
   *soil(s, C, Hh, r) {
-    const V = vor(9, r), m1 = pn(5, r), m2 = pn(30, r);
-    for (let j = 0; j < s; j++) { if (!(j & 47)) yield; const v = j / s; for (let i = 0; i < s; i++) { const u = i / s, o = (j * s + i) * 4, n = r(), [e, id] = V(u, v), crack = 1 - sm(e * s / 5), cup = sm(e * 9);
-      const t = 16 * (m1(u, v) - .5) + 10 * (m2(u, v) - .5) + (id - .5) * 14 + (n - .5) * 10; Hh[j * s + i] = (1 - crack) * (.6 + .3 * cup) + .04 * n;
-      C[o] = (176 + t) * (1 - crack * .45); C[o + 1] = (150 + t) * (1 - crack * .48); C[o + 2] = (116 + t * .9) * (1 - crack * .5); C[o + 3] = 255; } }
-    for (let k = 0, n = s * s / 900; k < n; k++) { const cx = r() * s, cy = r() * s, R = (1.5 + 4 * r()) * s / 512, tn = r() < .5 ? [150, 140, 126] : [110, 96, 84]; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const d = Math.hypot(x, y) / R; if (d > 1) continue; const p = (((Math.round(cy + y)) % s + s) % s) * s + (((Math.round(cx + x)) % s + s) % s), l = 1 - .3 * (x + y) / R; C[p * 4] = tn[0] * l; C[p * 4 + 1] = tn[1] * l; C[p * 4 + 2] = tn[2] * l; Hh[p] = 1 - d * d * .4; } } },
+    const V = vor(10, r), V2 = vor(23, r), m1 = pn(5, r), m2 = pn(30, r), m3 = pn(3, r), wa = pn(7, r), wb = pn(7, r);
+    for (let j = 0; j < s; j++) { if (!(j & 47)) yield; const v = j / s; for (let i = 0; i < s; i++) { const u = i / s, o = (j * s + i) * 4, n = r(), du = .045 * (wa(u, v) - .5), dv = .045 * (wb(u, v) - .5);
+      const [e, id] = V(u + du, v + dv), [e2] = V2(u + du * .6 + .01 * (wb(u * 3, v * 3) - .5), v + dv * .6), a1 = m1(u, v), a2 = m2(u, v), a3 = m3(u, v);
+      const cw = (1.1 + 2.6 * a2 * a2) / s, crack = 1 - sm(e / cw), sec = sm((a1 - .42) / .12), crack2 = (1 - sm(e2 / (1.1 / s))) * sec, sandy = sm((m1(u * 1.3 + .4, v * 1.3 + .2) - .42) / .22) * .9;
+      const brk = sm((m2(u * 1.7 + .5, v * 1.7) - .3) / .25), kk = Math.max(crack * (.25 + .75 * brk), crack2 * .5 * brk) * (1 - .8 * sandy), t = 16 * (a1 - .5) + 9 * (a2 - .5) + 10 * (a3 - .5) + (id - .5) * 13 + (n - .5) * 7, lip = (1 - sm(e / (cw * 3.5))) * (1 - kk) * (1 - sandy);
+      Hh[j * s + i] = .5 - .3 * kk + .07 * lip + .1 * sandy * a2 + .03 * n;   /* [ambre r2] fentes moins creusées, bords de plaques un peu relevés (boue séchée, pas des dalles) */
+      const R0 = 150 + t + 9 * lip, G0 = 118 + t * .9 + 7 * lip, B0 = 86 + t * .75; C[o] = (R0 * (1 - .5 * kk)) * (1 - sandy * .55) + 196 * sandy * .55; C[o + 1] = (G0 * (1 - .55 * kk)) * (1 - sandy * .55) + 150 * sandy * .55; C[o + 2] = (B0 * (1 - .6 * kk)) * (1 - sandy * .55) + 104 * sandy * .55; C[o + 3] = 255; } }
+    for (let k = 0, n = s * s / 5000; k < n; k++) { const cx = r() * s, cy = r() * s, R = (1.2 + 2.4 * r()) * s / 512, tn = r() < .7 ? [176, 150, 118] : [132, 110, 86]; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const d = Math.hypot(x, y) / R; if (d > 1) continue; const p = (((Math.round(cy + y)) % s + s) % s) * s + (((Math.round(cx + x)) % s + s) % s), l = 1 - .3 * (x + y) / R; C[p * 4] = tn[0] * l; C[p * 4 + 1] = tn[1] * l; C[p * 4 + 2] = tn[2] * l; Hh[p] = 1 - d * d * .4; } } },
   /* pavés de brique cuite à joints de sable, usure au centre */
   *pave(s, C, Hh, r) {
     const rows = 8, m1 = pn(4, r); const tone = []; for (let k = 0; k < 64; k++) tone.push((r() - .5) * 30);
@@ -144,6 +148,13 @@ const PAINT = {
     const p = Math.max(4, s / 32), m1 = pn(4, r);
     for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const a = Math.floor((i + j) / p), b = Math.floor((i - j + s) / p), over = ((a + (b >> 1)) & 1), fa = ((i + j) / p) % 1, fb = ((i - j + s) / p) % 1, f = over ? fa : fb, e = Math.sin(f * 3.1416);
       const o = (j * s + i) * 4, n = r(), t = 18 * (m1(i / s, j / s) - .5) + (n - .5) * 10 + (over ? 8 : -8); Hh[j * s + i] = e; C[o] = (196 + t) * (.6 + .4 * e); C[o + 1] = (170 + t) * (.6 + .4 * e); C[o + 2] = (118 + t * .8) * (.6 + .4 * e); C[o + 3] = 255; } },
+  /* [ambre r2] terre cuite tournée (jarres, pots) : pâte lisse marbrée, fines stries de tour horizontales, grains de chamotte clairs, nuages de cuisson */
+  *clay(s, C, Hh, r) {
+    const m1 = pn(3, r), m2 = pn(11, r), m3 = pn(40, r), fq = 34 + Math.floor(r() * 10);
+    for (let j = 0; j < s; j++) { if (!(j & 47)) yield; const v = j / s, ring = Math.sin(v * fq * 6.283 + 1.7 * Math.sin(v * 9)) * .5 + .5; for (let i = 0; i < s; i++) { const u = i / s, a = m1(u, v), b = m2(u, v), c = m3(u, v), o = (j * s + i) * 4, n = r();
+      const t = 22 * (a - .5) + 9 * (b - .5) + 4 * (c - .5) - 7 * ring + (n - .5) * 5, fire = Math.max(0, m1(u * 1.7 + .3, v * .8) - .62) * 70; Hh[j * s + i] = .5 + .07 * ring + .05 * c + .02 * n;
+      C[o] = 186 + t - fire * .7; C[o + 1] = 112 + t * .8 - fire * .8; C[o + 2] = 74 + t * .6 - fire * .7; C[o + 3] = 255; } }
+    for (let k = 0, n = s * s * .003; k < n; k++) { const p = Math.floor(r() * s * s), w = r() < .7; C[p * 4] = w ? 214 : 120; C[p * 4 + 1] = w ? 170 : 70; C[p * 4 + 2] = w ? 128 : 46; Hh[p] += w ? .06 : -.04; } },
   /* filet de camouflage (alpha) : feuilles découpées sable, ocre et olive sur maille, trous */
   *net(s, C, Hh, r) {
     for (let p = 0; p < s * s; p++) { C[p * 4 + 3] = 0; C[p * 4] = 120; C[p * 4 + 1] = 104; C[p * 4 + 2] = 76; Hh[p] = 0; }
@@ -166,10 +177,11 @@ export const AMT = {
   ar_amstripe: { p: 'stripe', big: 0, rough: .96, alpha: .5, z: 0, sway: [1, .07] },
   ar_amrug: { p: 'rug', big: 0, rough: .98, nrm: .7, z: -.5 },
   ar_amrock: { p: 'rock', big: 1, rough: .96, nrm: 3, z: 0 },
-  ar_amsoil: { p: 'soil', big: 0, rough: 1, nrm: 2.4, z: 0 },
+  ar_amsoil: { p: 'soil', big: 0, rough: 1, nrm: 1.5, z: 0 },
   ar_ampave: { p: 'pave', big: 0, rough: .92, nrm: 1.8, z: -.5 },
   ar_ammat: { p: 'mat', big: 0, rough: .95, nrm: 1.6, z: 0, small: 1 },
   ar_amnet: { p: 'net', big: 0, rough: .95, alpha: .45, z: 0 },
+  ar_amclay: { p: 'clay', big: 0, rough: .82, nrm: 1.1, z: 0, small: 1 },   /* [ambre r2] poteries */
 };
 /* mémoire des textures ajoutées (octets, mipmaps compris) : lue par les relevés */
 export const AM_TEX = { bytes: 0, n: 0, div: AM_Q.div, ms: 0 };

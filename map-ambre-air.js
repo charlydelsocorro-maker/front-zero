@@ -11,8 +11,8 @@
    chargement, ou en direct __fz.engine.ambreAir.film(true) (page ?dev=1, studio) : sable et poussière ×2 et plus visibles, tourbillons plus
    denses, brume ×1,35, particules d'ambiance du moteur plus visibles. film(false) rend tout. */
 import * as THREE from 'three';
-import { AM_SWAY } from './map-ambre-tex.js?v=rc10.17';
-import { ambreLayout } from './maps-ambre.js?v=rc10.17';
+import { AM_SWAY } from './map-ambre-tex.js?v=rc10.18';
+import { ambreLayout } from './maps-ambre.js?v=rc10.18';
 
 const NS = 300, NM = 36, ND = 72;                 /* sable, poussière par volume, tourbillon (valeurs normales ; ×2 en film) */
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -28,6 +28,9 @@ export function install({ engine: E, settings }) {
     const m = new THREE.PointsMaterial({ color: col, map: dotT, size, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; group.add(p); return { p, g, m, pos, n, op0: op }; };
   const SAND = cloud(NS * 2, 0xe9c690, .034, .5, false), MOTE = cloud(NM * 2 * 8, 0xffe0aa, .02, .55, true), DEV = cloud(ND * 2 * 2, 0xc59d6c, .42, .24, false);
+  /* [ambre r2] voile de poussière du préréglage FILM : grosses bouffées douces portées par le vent, de 6 à 34 m (même programme que le sable) ; rien hors film */
+  const NH = 300, HAZE = cloud(NH, 0xe4c08c, 3.4, .16, false), hv = new Float32Array(NH);
+  let birdM = null;   /* [ambre r2] oiseaux du moteur (losanges noirs au loin) : masqués sur Ambre, rendus en partant */
   /* état des grains de sable : vitesse, saut, âge, durée */
   const sv = new Float32Array(NS * 2), sh = new Float32Array(NS * 2), sa = new Float32Array(NS * 2), sl = new Float32Array(NS * 2);
   /* poussière : phase propre ; tourbillons : angle, hauteur relative, rayon */
@@ -37,13 +40,16 @@ export function install({ engine: E, settings }) {
   try { filmWanted = /[?&]film=1\b/.test(location.search) || localStorage.getItem('frontzero.ambreFilm') === '1'; } catch { /* sans stockage */ }
 
   const level = () => { let q = 0; try { q = E.perf.qLevel | 0; } catch { /* garde 0 */ } const pre = settings && settings.get ? settings.get('graphics.preset') : ''; if ((settings && settings.get && settings.get('gameplay.reducedMotion')) || mq.matches) return 0; return /^(bas|mobile)$/.test(pre) || q >= 2 ? .4 : 1; };
-  const counts = () => { const f = film ? 2 : 1; return { s: Math.round(NS * life * f), m: Math.round(NM * life * f), d: Math.round(ND * Math.max(life, .5) * f) }; };
+  const counts = () => { const f = film ? 2 : 1; return { s: Math.round(NS * life * f), m: Math.round(NM * life * f), d: Math.round(ND * Math.max(life, .5) * f), h: film ? Math.round(NH * Math.max(life, .5)) : 0 }; };
   let C = counts();
   const roofed = (x, z, y) => { const r = L.amRoofAt(x, z); return r > -1 && r > y - .2; };
   /* un grain naît sur un arc au vent de la caméra (18-24 m), ou n'importe où dans le disque au premier remplissage */
   const spawnSand = (i, cx, cz, fill) => { const o = i * 3; for (let t = 0; t < 6; t++) { let x, z; if (fill) { const a = rnd() * 6.283, r = 3 + 21 * Math.sqrt(rnd()); x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; } else { const wl = Math.hypot(wind.x, wind.z) || 1, a = Math.atan2(-wind.z / wl, -wind.x / wl) + (rnd() - .5) * 2.2, r = 18 + 6 * rnd(); x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; }
       if (Math.abs(x) > 43.5 || Math.abs(z) > 43.5) continue; const g = L.amGround(x, z); if (roofed(x, z, g)) continue; SAND.pos[o] = x; SAND.pos[o + 1] = g + .03; SAND.pos[o + 2] = z; sv[i] = 2.2 + 2.6 * rnd(); sh[i] = .04 + .38 * rnd() * rnd(); sa[i] = rnd() * 6; sl[i] = 2 + 4 * rnd(); return; }
     SAND.pos[o + 1] = -1000; sl[i] = .3; };
+  const spawnHaze = (i, cx, cz, fill) => { const o = i * 3; for (let t = 0; t < 6; t++) { const wl = Math.hypot(wind.x, wind.z) || 1, a = fill ? rnd() * 6.283 : Math.atan2(-wind.z / wl, -wind.x / wl) + (rnd() - .5) * 2.4, r = fill ? 6 + 28 * Math.sqrt(rnd()) : 28 + 6 * rnd(), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (Math.abs(x) > 46 || Math.abs(z) > 46) continue; const g = L.amGround(x, z); if (roofed(x, z, g)) continue; HAZE.pos[o] = x; HAZE.pos[o + 1] = g + .2 + 2.8 * rnd() * rnd(); HAZE.pos[o + 2] = z; hv[i] = .55 + .8 * rnd(); return; }
+    HAZE.pos[o + 1] = -1000; };
   /* poussière : volumes près de la caméra seulement */
   const VOL = [];
   const DEVILS = [{ cx: -78, cz: 24, r: 18, w: .021, ph: 0 }, { cx: 52, cz: -86, r: 22, w: -.017, ph: 2.1 }];
@@ -56,16 +62,18 @@ export function install({ engine: E, settings }) {
     for (let i = 0; i < ND * 4; i++) { da[i] = rnd() * 6.283; dh[i] = rnd(); dr[i] = .6 + .8 * rnd(); }
     for (let i = 0; i < mp.length; i++) mp[i] = rnd();
     life = level(); film = false; built = 'ambre'; applyFilm(filmWanted); C = counts();
-    const c = E.camera ? E.camera.position : { x: 0, z: 0 }; for (let i = 0; i < NS * 2; i++) spawnSand(i, c.x || 0, c.z || 0, true);
+    const c = E.camera ? E.camera.position : { x: 0, z: 0 }; for (let i = 0; i < NS * 2; i++) spawnSand(i, c.x || 0, c.z || 0, true); for (let i = 0; i < NH; i++) spawnHaze(i, c.x || 0, c.z || 0, true);
+    if (!birdM) scene.traverse(o => { if (!birdM && o.isInstancedMesh && o.geometry && o.geometry.attributes.aP && o.geometry.attributes.position && o.geometry.attributes.position.count === 6) birdM = o; });
+    if (birdM) birdM.visible = false;
     group.visible = life > 0;
   }
   function applyFilm(on) {
     film = !!on; C = counts();
-    SAND.m.opacity = SAND.op0 * (film ? 1.3 : 1); MOTE.m.opacity = MOTE.op0 * (film ? 1.5 : 1); DEV.m.opacity = DEV.op0 * (film ? 1.45 : 1); MOTE.m.size = film ? .024 : .02;
+    SAND.m.opacity = SAND.op0 * (film ? 1.3 : 1); MOTE.m.opacity = MOTE.op0 * (film ? 1.5 : 1); DEV.m.opacity = DEV.op0 * (film ? 1.6 : 1); MOTE.m.size = film ? .026 : .02; SAND.m.size = film ? .046 : .034; DEV.m.size = film ? .62 : .42; HAZE.p.visible = film;
     if (fog0 !== null && scene.fog) scene.fog.density = fog0 * (film ? 1.35 : 1);
     if (envP) { envP.m.opacity = envP.op * (film ? 1.35 : 1); envP.m.size = envP.size * (film ? 1.2 : 1); }
   }
-  function unbuild() { if (built && fog0 !== null && scene.fog) scene.fog.density = fog0; if (envP) { envP.m.opacity = envP.op; envP.m.size = envP.size; } built = ''; group.visible = false; film = false; }
+  function unbuild() { if (birdM) birdM.visible = true; if (built && fog0 !== null && scene.fog) scene.fog.density = fog0; if (envP) { envP.m.opacity = envP.op; envP.m.size = envP.size; } built = ''; group.visible = false; film = false; }
 
   function update(dt, c) {
     const cx = c.x, cy = c.y, cz = c.z; clock += dt;
@@ -86,6 +94,10 @@ export function install({ engine: E, settings }) {
           const x = b[0] + (b[1] - b[0]) * fx, y = b[2] + (b[3] - b[2]) * fy, z = b[4] + (b[5] - b[4]) * fz, o = n * 3;
           if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < 1.44) { P[o] = 0; P[o + 1] = -1000; P[o + 2] = 0; } else { P[o] = x; P[o + 1] = y; P[o + 2] = z; } n++; } }
       MOTE.g.setDrawRange(0, n); if (n) MOTE.g.attributes.position.needsUpdate = true; MOTE.p.visible = n > 0; }
+    /* voile de poussière (film) */
+    if (C.h > 0 && !under) { const P = HAZE.pos; for (let i = 0; i < C.h; i++) { const o = i * 3; if (P[o + 1] < -100 && (i + Math.floor(clock * 7)) % 9) continue; const sp = hv[i] * (1.1 + gust) * dt, x = P[o] + wind.x * sp, z = P[o + 2] + wind.z * sp, dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+        if (P[o + 1] < -100 || d2 > 36 * 36) { spawnHaze(i, cx, cz, false); continue; } P[o] = x; P[o + 2] = z; if (d2 < 30) P[o + 1] = -999; }
+      HAZE.g.setDrawRange(0, C.h); HAZE.g.attributes.position.needsUpdate = true; HAZE.p.visible = true; } else HAZE.p.visible = false;
     /* tourbillons lointains : se forment, montent, retombent (cycle de 70 à 90 s), dérivent lentement */
     if (!under) { const P = DEV.pos; let n = 0; for (let d = 0; d < 2; d++) { const D = DEVILS[d], a0 = clock * D.w + D.ph, x0 = D.cx + Math.cos(a0) * D.r, z0 = D.cz + Math.sin(a0) * D.r, cyc = (clock / (d ? 88 : 71) + D.ph) % 1, env = Math.sin(Math.PI * Math.min(1, cyc * 1.25)) ** .7, Hm = 3 + 13 * env, g0 = L.amGround(x0, z0);
         for (let i = 0; i < C.d; i++) { const j = d * ND * 2 + i, h = dh[j] * Hm; da[j] += dt * (2.6 - 1.2 * dh[j]); const r = (.35 + h * .2) * dr[j], o = n * 3; P[o] = x0 + Math.cos(da[j]) * r + wind.x * h * .25; P[o + 1] = g0 + h * (.9 + .1 * dr[j]); P[o + 2] = z0 + Math.sin(da[j]) * r + wind.z * h * .25; n++; } }
@@ -106,7 +118,7 @@ export function install({ engine: E, settings }) {
     if (e.phase === 'units' && E.world.id === 'ambre' && e.map === 'ambre') { try { build(); } catch (x) { built = ''; group.visible = false; console.warn('[ambre] air build', x); } }
   });
   const api = { film(on = true) { filmWanted = !!on; if (built) applyFilm(filmWanted); return film; },
-    get filmOn() { return film; }, wind, get stats() { return { ms: costN ? cost / costN : 0, frames: costN, built, life, film, sand: C.s, motes: MOTE.g.drawRange.count, devils: DEV.g.drawRange.count }; }, resetStats() { cost = 0; costN = 0; } };
+    get filmOn() { return film; }, wind, get stats() { return { ms: costN ? cost / costN : 0, frames: costN, built, life, film, sand: C.s, haze: C.h, motes: MOTE.g.drawRange.count, devils: DEV.g.drawRange.count }; }, resetStats() { cost = 0; costN = 0; } };
   E.ambreAir = api;
   return api;
 }

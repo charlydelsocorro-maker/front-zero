@@ -150,6 +150,12 @@ export function shell(ctx, b) {
     const yJ = ROWS.filter(y => y > h.y0 + 1e-4 && y < h.sp - 1e-4), ys = [h.y0, ...yJ, h.sp];
     for (let j = 0; j < ys.length - 1; j++) { tq(O(h.a, ys[j]), I(h.a, ys[j]), I(h.a, ys[j + 1]), O(h.a, ys[j + 1]), ud); tq(O(h.b, ys[j]), I(h.b, ys[j]), I(h.b, ys[j + 1]), O(h.b, ys[j + 1]), ud.map(v => -v)); }
     if (!h.gap || h.y0 > y0 + .02) tq(O(h.a, h.y0), O(h.b, h.y0), I(h.b, h.y0), I(h.a, h.y0), [0, 1, 0]);
+    else { /* [ambre r2] seuil de pierre au ras du sol de la pièce : ferme l'épaisseur du mur (on voyait le vide sous le sol), descend sous le sable devant */
+      const wo = S2.ax === 'x' ? (S2.o[1] < 0 ? b.z0 : b.z1) : (S2.o[0] < 0 ? b.x0 : b.x1), sgo = S2.ax === 'x' ? S2.o[1] : S2.o[0], wA = wo + sgo * .05, wB = wi - sgo * .02, ty = h.y0 + .012, by = h.y0 - .3, ms = new MB();
+      ms.tint(.86, .78, .66); const A3 = (u, y, w) => (S2.ax === 'x' ? [u, y, w] : [w, y, u]), ua = h.a - .02, ub = h.b + .02;
+      ms.face(A3(ua, ty, wA), A3(ub, ty, wA), A3(ub, ty, wB), A3(ua, ty, wB), 1.2, [0, 1, 0]); ms.tint(.74, .66, .55); ms.face(A3(ua, by, wA), A3(ub, by, wA), A3(ub, ty, wA), A3(ua, ty, wA), 1.2, [S2.o[0], 0, S2.o[1]]);
+      for (const [u, sd] of [[ua, -1], [ub, 1]]) ms.face(A3(u, by, wA), A3(u, by, wB), A3(u, ty, wB), A3(u, ty, wA), 1.2, S2.ax === 'x' ? [sd, 0, 0] : [0, 0, sd]);
+      ms.flush(k, 'ar_ashlar', bake); }
     if (h.arch) for (let q = 0; q < AN; q++) { const ua = h.a + h.w * q / AN, ub = h.a + h.w * (q + 1) / AN, ya = archY(h, ua), yb2 = archY(h, ub), mu = ((ua + ub) / 2 - h.u) / (h.w / 2); tq(O(ua, ya), O(ub, yb2), I(ub, yb2), I(ua, ya), [ud[0] * -mu * .8, -1, ud[2] * -mu * .8]); }
     else if (h.lintel === false) tq(O(h.a, h.sp), O(h.b, h.sp), I(h.b, h.sp), I(h.a, h.sp), [0, -1, 0]);
     mb.flush(k, M, bake);
@@ -304,11 +310,30 @@ export function slab(ctx, x0, x1, z0, z1, top, o = {}) {
 export function mudStair(ctx, x, z, w, dir, y0, y1, o = {}) {
   const { k, bake } = ctx, mb = new MB(), n = Math.max(1, Math.ceil((y1 - y0) / (o.rise ?? .21) - 1e-6)), r = (y1 - y0) / n, tr = o.tread ?? .28, sg = dir[1] === '+' ? 1 : -1, ax = dir[0], hw = w / 2, base = o.base ?? y0, along = ax === 'x' ? z : x, tone = o.tone || [1.02, .98, .92];
   k.rises.push(r); if (globalThis.__fzFL) globalThis.__fzFL.push({ kind: 'arch', x, z, w, dir, y0, y1, tread: tr, rise: o.rise ?? .21, walls: true, rail: 0 }); const B3 = (a0, a1, ya, yc) => (ax === 'x' ? [a0, a1, ya, yc, along - hw, along + hw] : [along - hw, along + hw, ya, yc, a0, a1]);
-  for (let i = 0; i < n; i++) { const p0 = (ax === 'x' ? x : z) + sg * i * tr, p1 = p0 + sg * tr, lo = Math.min(p0, p1), hi = Math.max(p0, p1), topY = y0 + r * (i + 1);
-    mb.tint(...tone.map(v => v * (.95 + .08 * vn(i * 1.3, along)))); const [qx0, qx1, qy0, qy1, qz0, qz1] = B3(lo, hi, base, topY); mb.box(qx0, qx1, qy0, qy1, qz0, qz1, 2.6, 'y' + (i < n - 1 ? (ax === 'x' ? (sg > 0 ? 'X' : 'x') : (sg > 0 ? 'Z' : 'z')) : '') + (o.skipSide || ''));
-    const c = COL(k, qx0, qx1, base, topY, qz0, qz1, 'concrete', 0); if (c) { c.amStair = 1; c.slope = 1; } }   /* slope : la navigation des bots relie les marches (girons courts) */
+  /* [ambre r2] marches lisibles : giron clair, contremarche plus sombre (ombre au pied), flancs avec soubassement ocre ; nez de bois au ras du giron (pas de latte qui dépasse) */
+  const P3 = (a, y, c) => (ax === 'x' ? [a, y, c] : [c, y, a]), c0 = along - hw, c1 = along + hw, u0 = ax === 'x' ? x : z, NA = ax === 'x' ? [sg, 0, 0] : [0, 0, sg], NC = ax === 'x' ? [0, 0, 1] : [1, 0, 0];
+  const quadT = (A, B, C, D, nrm, ts, kk = 2.6) => { const ids = [A, B, C, D].map((q, i) => { mb.tint(...ts[i]); const ax2 = Math.abs(nrm[0]), ay2 = Math.abs(nrm[1]), uv = ax2 >= ay2 && ax2 >= Math.abs(nrm[2]) ? [q[2] / kk, q[1] / kk] : ay2 >= Math.abs(nrm[2]) ? [q[0] / kk, q[2] / kk] : [q[0] / kk, q[1] / kk]; return mb.v(q[0], q[1], q[2], nrm[0], nrm[1], nrm[2], uv[0], uv[1]); }); mb.quad(ids[0], ids[1], ids[2], ids[3], nrm[0], nrm[1], nrm[2]); };
+  const T = f => tone.map(v => v * f), dado = Math.min(.9, (y1 - base) * .35), wallS = o.wallSide || 0;
+  for (let i = 0; i < n; i++) { const p0 = u0 + sg * i * tr, p1 = p0 + sg * tr, topY = y0 + r * (i + 1), prevY = i ? y0 + r * i : base, v = .96 + .07 * vn(i * 1.3, along);
+    /* giron : bord avant plus clair, fond un peu ombré */
+    quadT(P3(p0, topY, c0), P3(p0, topY, c1), P3(p1, topY, c1), P3(p1, topY, c0), [0, 1, 0], [T(1.08 * v), T(1.08 * v), T(.94 * v), T(.94 * v)]);
+    /* contremarche */
+    quadT(P3(p0, prevY, c0), P3(p0, prevY, c1), P3(p0, topY, c1), P3(p0, topY, c0), NA.map(q => -q), [T(.76 * v), T(.76 * v), T(.9 * v), T(.9 * v)]);
+    if (i === n - 1) quadT(P3(p1, base, c0), P3(p1, base, c1), P3(p1, topY, c1), P3(p1, topY, c0), NA, [T(.8), T(.8), T(.9), T(.9)]);
+    /* [ambre r2] arête de marche arrondie dans l'enduit, plus claire (usée), au ras du giron */
+    mb.tint(...T(1.12 * v)); mb.tube(P3(p0 + sg * .018, topY - .018, c0 + .01), P3(p0 + sg * .018, topY - .018, c1 - .01), .02, .02, 5, 2.6, false);
+    /* flancs : soubassement ocre sous dado, enduit au-dessus (le côté contre le mur n'est pas dessiné) */
+    for (const [c, sd] of [[c0, -1], [c1, 1]]) { if (wallS === sd) continue; const nrm = NC.map(q => q * sd), yd = Math.min(topY, base + dado), ocre = [.82, .66, .5];
+      quadT(P3(p0, base, c), P3(p1, base, c), P3(p1, yd, c), P3(p0, yd, c), nrm, [ocre.map(q => q * .78), ocre.map(q => q * .78), ocre, ocre].map(t => t.map((q, j) => q * tone[j])));
+      if (topY > yd + .005) quadT(P3(p0, yd, c), P3(p1, yd, c), P3(p1, topY, c), P3(p0, topY, c), nrm, [T(.9), T(.9), T(.97), T(.97)]); }
+    const [qx0, qx1, , , qz0, qz1] = B3(Math.min(p0, p1), Math.max(p0, p1), 0, 0); const c = COL(k, qx0, qx1, base, topY, qz0, qz1, 'concrete', 0); if (c) { c.amStair = 1; c.slope = 1; } }   /* slope : la navigation des bots relie les marches (girons courts) */
   mb.flush(k, o.m || 'ar_amplaster', bake);
-  if (o.nose !== false) { mb.tint(.56, .44, .32); for (let i = 0; i < n; i++) { const p0 = (ax === 'x' ? x : z) + sg * i * tr, topY = y0 + r * (i + 1), e0 = p0 - sg * .015, e1 = p0 + sg * .07, [qx0, qx1, , , qz0, qz1] = B3(Math.min(e0, e1), Math.max(e0, e1), 0, 0); mb.box(ax === 'x' ? qx0 : qx0 + .02, ax === 'x' ? qx1 : qx1 - .02, topY - .045, topY + .006, ax === 'x' ? qz0 + .02 : qz0, ax === 'x' ? qz1 - .02 : qz1, 1.3, 'y'); } mb.flush(k, 'ar_amwood', bake, { fine: true }); }
+  if (o.nose === true) { for (let i = 0; i < n; i++) {   /* [ambre r2] nez de bois seulement sur demande : de loin ils se lisaient encore comme des lattes */ const p0 = u0 + sg * i * tr, topY = y0 + r * (i + 1), e0 = p0 - sg * .008, e1 = p0 + sg * .075, [qx0, qx1, , , qz0, qz1] = B3(Math.min(e0, e1), Math.max(e0, e1), 0, 0), vv = .9 + .2 * vn(i * 2.1, along * 3);
+      mb.tint(.66 * vv, .53 * vv, .4 * vv); mb.box(ax === 'x' ? qx0 : qx0 + .015, ax === 'x' ? qx1 : qx1 - .015, topY - .055, topY + .004, ax === 'x' ? qz0 + .015 : qz0, ax === 'x' ? qz1 - .015 : qz1, 1.3, 'y'); } mb.flush(k, 'ar_amwood', bake, { fine: true }); }
+  /* limon du côté ouvert : bande d'enduit en pente qui suit les nez de marche (le flanc ne se lit plus comme un coin en dents de scie) */
+  if (o.open) { const cE = o.open > 0 ? c1 : c0, wA = cE + o.open * .004, wB = cE + o.open * .085,   /* [ambre r2] hors de l'emmarchement : le pied ne le traverse pas */ uS = u0, uN = u0 + sg * (n - 1) * tr, uE = u0 + sg * n * tr, yl = u => y0 + r + r * (u - u0) * sg / tr;
+    const uK = u0 + sg * tr * Math.max(0, (base + .34 - y0 - r) / r), poly = [[uS, base], [uS, y0 + r + .07], [uN, y1 + .07], [uE, y1 + .07], [uE, Math.max(base, y1 - .34)], [uK, base]].filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > .005);
+    mb.tint(...T(1.0)); mb.ext(ax, poly, Math.min(wA, wB), Math.max(wA, wB), 2.6); mb.flush(k, o.m || 'ar_amplaster', bake); void yl; }
   return { run: n * tr, n, r };
 }
 
@@ -331,8 +356,14 @@ export function rampWall(ctx, ax, a, b, w0, w1, base, ya, yb, o = {}) {
 export function doorLeaves(ctx, h, o = {}) {
   const { k, bake } = ctx, mb = new MB(), n2 = h.w > 1.6 ? 2 : 1, col = h.col || [.56, .4, .28], R = RS('door:' + h.u.toFixed(2) + ':' + h.y0.toFixed(2)), y0 = h.y0 + .015, y1 = h.sp - .012, th = .07;
   const wIn = h.wi, nIn = h.nIn, ud = h.ud, ax = ud[0] ? 'x' : 'z';
-  for (let l = 0; l < n2; l++) { const left = n2 === 2 ? l === 0 : h.hinge !== 'b', hu = left ? h.a + .02 : h.b - .02, Lw = h.w / n2 - .03, open = h.leaf === 'ajar' ? 1.75 + .45 * R() : 1.5;   /* « ajar » : ouverte au-delà de 90° (100-126°), vers le mur : jamais dans le passage */
-    const H0 = ax === 'x' ? [hu, 0, wIn + nIn[2] * .045] : [wIn + nIn[0] * .045, 0, hu], dU = left ? 1 : -1, ca = Math.cos(open), sa = Math.sin(open), dx = ud[0] * dU * ca + nIn[0] * sa, dz = ud[2] * dU * ca + nIn[2] * sa, px = -dz, pz = dx;
+  /* [ambre r2] vantail rabattu vers le mur intérieur (150-170°) ; côté des gonds choisi hors des volées (o.avoid) ; aucun vantail si les deux côtés gênent */
+  let hingeB = h.hinge === 'b'; if (o.avoid && n2 === 1) { const Lw0 = h.w - .03, foot = sd => { const u0 = sd ? h.b : h.a - Lw0, u1 = sd ? h.b + Lw0 : h.a, w0 = wIn, w1 = wIn + (nIn[0] + nIn[2]) * .75; return ax === 'x' ? [u0, u1, Math.min(w0, w1), Math.max(w0, w1)] : [Math.min(w0, w1), Math.max(w0, w1), u0, u1]; };
+    const okA = !o.avoid(...foot(false)), okB = !o.avoid(...foot(true)); if (!okA && !okB) return; hingeB = okB && (!okA || hingeB); }
+  /* chambranle de bois sur le nu intérieur (couvre le jour entre le vantail et le tableau) */
+  { const cw = .09, pr = .03, ia = h.I ? null : null; void ia; mb.tint(col[0] * .82, col[1] * .8, col[2] * .78); const W0 = wIn, W1 = wIn + (nIn[0] + nIn[2]) * pr, B2 = (u0, u1, ya, yb2) => (ax === 'x' ? mb.box(u0, u1, ya, yb2, Math.min(W0, W1), Math.max(W0, W1), 1.3) : mb.box(Math.min(W0, W1), Math.max(W0, W1), ya, yb2, u0, u1, 1.3));
+    B2(h.a - cw, h.a + .005, h.y0, h.sp + cw, ); B2(h.b - .005, h.b + cw, h.y0, h.sp + cw); B2(h.a - cw, h.b + cw, h.sp - .005, h.sp + cw); mb.flush(k, 'ar_amwood', bake, { fine: true }); }
+  for (let l = 0; l < n2; l++) { const left = n2 === 2 ? l === 0 : !hingeB, hu = left ? h.a - .015 : h.b + .015, Lw = h.w / n2 - .03 + .015, open = Math.PI - (h.leaf === 'ajar' ? .38 + .14 * R() : .2 + .06 * R());
+    const H0 = ax === 'x' ? [hu, 0, wIn + nIn[2] * .075] : [wIn + nIn[0] * .075, 0, hu], dU = left ? 1 : -1, ca = Math.cos(open), sa = Math.sin(open), dx = ud[0] * dU * ca + nIn[0] * sa, dz = ud[2] * dU * ca + nIn[2] * sa, px = -dz, pz = dx;
     const pt = (s, y, d) => [H0[0] + dx * s + px * d, y, H0[2] + dz * s + pz * d];
     const np = Math.max(3, Math.round(Lw / .17)); for (let q = 0; q < np; q++) { const s0 = Lw * q / np + .003, s1 = Lw * (q + 1) / np - .003, v = .86 + .22 * R(); mb.tint(col[0] * v, col[1] * v, col[2] * v); boxL(mb, pt, s0, s1, y0, y1, -th / 2, th / 2); }
     mb.tint(col[0] * .76, col[1] * .74, col[2] * .72); for (const [ya, yb2] of [[y0 + .12, y0 + .24], [y0 + (y1 - y0) * .48, y0 + (y1 - y0) * .48 + .1], [y1 - .24, y1 - .12]]) for (const sd of [1, -1]) boxL(mb, pt, .04, Lw - .04, ya, yb2, sd * th / 2, sd * (th / 2 + .022));

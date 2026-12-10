@@ -5,7 +5,7 @@
    - Ombres portées par un seul lot très simple (LOD2) par modèle ; il ne dessine rien dans la passe couleur.
    - Peinture et usure varient par instance. */
 import * as THREE from 'three';
-import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc10.17';
+import { buildVehicle, vehicleStaticGeometry } from './vehicle-models.js?v=rc10.18';
 
 const NEAR = 15, MID = 40, HYST = 3;
 const PAINT = 0, CANVAS = 5, GLASS = 4;
@@ -22,7 +22,7 @@ const PAL = {
   tracked: [0xc7601e, 0xb5352a, 0xc99a24], fuselage: [0xd9d6cc, 0xc4c6c6, 0xd4cdbc], wagon: [0x7e2e22, 0x5e3e2c, 0x4e555a, 0x6e4a2a, 0x3f4f5c],
   cart: [0xc99a24, 0x5b6240, 0xb9642a],
 };
-const CAMO = { desert: 'desert', airbase: 'desert', urban: 'woodland', valley: 'woodland', snow: 'winter', refinery: 'woodland', port: 'woodland', bunker: 'woodland' };
+const CAMO = { desert: 'desert', airbase: 'desert', ambre: 'desert' /* [ambre] camp d'oasis : camouflage désert */, urban: 'woodland', valley: 'woodland', snow: 'winter', refinery: 'woodland', port: 'woodland', bunker: 'woodland' };
 
 /* Géométries déjà envoyées au GPU, gardées d'une carte à l'autre si elles resservent. */
 const cache = new Map();

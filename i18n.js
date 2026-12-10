@@ -1,5 +1,5 @@
 /* FRONT ZÉRO - traductions. Chaque ligne : clé: [fr, en, es, de, pt, it]. */
-import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.17';
+import { EXTRA_TYPES } from './weapons-extra.js?v=rc10.18';
 export const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];
 export const FALLBACK_LANG = 'fr';
 
@@ -191,6 +191,7 @@ const TABLE = {
   'hud.streak': ['SÉRIE DE {n}', '{n} STREAK', 'RACHA DE {n}', '{n}ER-SERIE', 'SEQUÊNCIA DE {n}', 'SERIE DI {n}'],
   'hud.headshot': ['TIR À LA TÊTE', 'HEADSHOT', 'DISPARO A LA CABEZA', 'KOPFSCHUSS', 'TIRO NA CABEÇA', 'COLPO ALLA TESTA'],
   'hud.eliminated': ['ÉLIMINÉ', 'ELIMINATED', 'ELIMINADO', 'ELIMINIERT', 'ELIMINADO', 'ELIMINATO'],
+  'hud.fallDeath': ['CHUTE MORTELLE', 'FATAL FALL', 'CAÍDA MORTAL', 'TÖDLICHER STURZ', 'QUEDA FATAL', 'CADUTA FATALE'],       // [chute] the victim's line after a fall (engine-fall.js)
   'hud.respawning': ['Redéploiement…', 'Redeploying…', 'Redesplegando…', 'Neuer Einsatz…', 'A remobilizar…', 'Nuovo schieramento…'],
   'hud.respawnIn': ['Redéploiement dans {s}…', 'Redeploying in {s}…', 'Redespliegue en {s}…', 'Neuer Einsatz in {s}…', 'Remobilização em {s}…', 'Nuovo schieramento tra {s}…'],
   'hud.reloading': ['RECHARGEMENT…', 'RELOADING…', 'RECARGANDO…', 'NACHLADEN…', 'A RECARREGAR…', 'RICARICA…'],

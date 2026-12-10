@@ -1,28 +1,28 @@
 // FRONT ZÉRO — game engine (CONTRACT.md "Engine API"). Owns rendering, world, input, player physics,
 // shooting, actors, bot AI + navigation, HUD and audio hookup. Modes own rules; menus own everything else.
 import * as THREE from 'three';
-import './engine-lightcull.js?v=rc10.17';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
-import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.17';
-import { EXTRA_IDS } from './weapons-extra.js?v=rc10.17';
-import { createFire } from './engine-fire.js?v=rc10.17';
-import { createWorld } from './maps.js?v=rc10.17';
-import { createViewModel } from './guns.js?v=rc10.17';
-import { createSoldier, outfitHook, setGunBuild } from './soldier.js?v=rc10.17';
-import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc10.17';
-import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc10.17';       // [mouvement] speed curves, exact jump arc, camera effects
-import { createNav } from './engine-nav.js?v=rc10.17';
-import { createFx, createPost } from './engine-fx.js?v=rc10.17';
-import { createHud, makeT } from './engine-hud.js?v=rc10.17';
-import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc10.17';
-import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc10.17';
-import { createLoot } from './engine-loot.js?v=rc10.17';
-import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc10.17';
-import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.17';
-import { createProps } from './engine-props.js?v=rc10.17';
-import { createGear } from './engine-gear.js?v=rc10.17';
-import { matchPay } from './economy.js?v=rc10.17';       // [eco] pay scale of the performance points
-import { beginMatch, leaveMatch, settleMatch } from './payout.js?v=rc10.17';       // [eco2] end-of-match payout (no credit during a match)
-import * as DEV from './device-profile.js?v=rc10.17';       // [appareil] hardware profile (tier, starting quality)
+import './engine-lightcull.js?v=rc10.18';       // [fluid] point and spot lights skipped where they do not reach: before any shader is compiled
+import { WEAPONS, ALL_WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.18';
+import { EXTRA_IDS } from './weapons-extra.js?v=rc10.18';
+import { createFire } from './engine-fire.js?v=rc10.18';
+import { createWorld } from './maps.js?v=rc10.18';
+import { createViewModel } from './guns.js?v=rc10.18';
+import { createSoldier, outfitHook, setGunBuild } from './soldier.js?v=rc10.18';
+import { createGrid, createMover, settleStep } from './engine-grid.js?v=rc10.18';
+import { FEEL, groundStep, airStep, fallStep, takeOff, impactOf, fxLevel, createCamFx } from './player-feel.js?v=rc10.18';       // [mouvement] speed curves, exact jump arc, camera effects
+import { createNav } from './engine-nav.js?v=rc10.18';
+import { createFx, createPost } from './engine-fx.js?v=rc10.18';
+import { createHud, makeT } from './engine-hud.js?v=rc10.18';
+import { createAI, newBotAI, newZombieAI, ZOMBIES } from './engine-ai.js?v=rc10.18';
+import { createProjectiles, rocketTable } from './engine-projectiles.js?v=rc10.18';
+import { createLoot } from './engine-loot.js?v=rc10.18';
+import { soldierFinish, prepareFinishes, finishReady } from './weapon-skins.js?v=rc10.18';
+import { createLasers, measureGun, attachmentGeometry, attachmentMaterial, sanitize } from './attachments.js?v=rc10.18';
+import { createProps } from './engine-props.js?v=rc10.18';
+import { createGear } from './engine-gear.js?v=rc10.18';
+import { matchPay } from './economy.js?v=rc10.18';       // [eco] pay scale of the performance points
+import { beginMatch, leaveMatch, settleMatch } from './payout.js?v=rc10.18';       // [eco2] end-of-match payout (no credit during a match)
+import * as DEV from './device-profile.js?v=rc10.18';       // [appareil] hardware profile (tier, starting quality)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -41,7 +41,7 @@ const WA = id => byId(ALL_WEAPONS, id) || GX_BLAST[id] || W(id);     // network 
 const newSlot = d => ({ def: d, ammo: d.mag, res: d.reserve === undefined ? -1 : d.reserve });      // res -1 = unlimited spare rounds
 
 let modesPromise = null;
-const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc10.17').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
+const loadModes = () => modesPromise || (modesPromise = import('./modes.js?v=rc10.18').then(m => (typeof m.createMode === 'function' ? m.createMode : null)).catch(e => { console.warn('[engine] modes.js unavailable, built-in FFA will be used:', e && e.message); return null; }));
 
 export function createEngine(opts) {
   const { canvas, hudRoot, settings, i18n, profile, audio } = opts;
@@ -76,6 +76,7 @@ export function createEngine(opts) {
   const budget = { path: 1, cover: 1, far2: 0, cx: 0, cz: 0 }, stats = { unstuck: 0 };       // far2, cx, cz [cinquante]: in a crowd, bots farther than that from the camera repath half as often (engine-ai.js)
   let cfg = null, mode = null, online = false, net = null, netOff = [], netT = 0, myId = 'player';
   let guard = null;       // spawn protection (engine-guard.js, loaded below): null = the match runs as before
+  let fall = null;        // [chute] fall damage (engine-fall.js, loaded below): null = no fall damage, the match runs as before
   let matchSeq = 0, running = false, paused = false, menuOpen = false, loading = false, earned = 0, idSeq = 0, botSeq = 0;
   let loadP = null, solQ = null;   // chunked loading (see startMatch)
   let vw = 1280, vh = 720;   // cached viewport: reading layout sizes every frame forces a reflow whenever the HUD changed
@@ -108,7 +109,7 @@ export function createEngine(opts) {
 
   /* ---------- world / map ---------- */
   /* [meubles] meubles des pièces vides (map-furnish.js) : collisions ajoutées après portes, vitres et barils, avant la grille et la navigation */
-  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc10.17').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
+  let furnMod = null; const furnLoad = import('./map-furnish.js?v=rc10.18').then(m => { furnMod = m; }).catch(e => console.warn('[meubles] indisponible', e && e.message));
   const furnish = id => { if (!furnMod) return; try { furnMod.furnish({ world, scene, id }); } catch (e) { console.warn('[meubles]', e); } };
   const furnishSliced = async (id, slice) => { if (!furnMod) return; try { await furnMod.furnishAsync({ world, scene, id }, slice); } catch (e) { if (e === LOAD_ABORT) throw e; console.warn('[meubles]', e); } };   // [meubles] loading screen: room scan in 6 ms slices
   function loadMap(id) {
@@ -140,13 +141,13 @@ export function createEngine(opts) {
   const actorById = id => { if (id === myId || id === 'player') return player; for (let i = 0; i < actors.length; i++) if (actors[i].id === id) return actors[i]; return null; };
   /* premium outfits (outfits.js: ÉCLIPSE, COLOSSE, FANTÔME, AS...): loaded on demand, purely visual; if the module fails the standard uniform stays on */
   let fitMod = null, fitLoading = null, fitSent;
-  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc10.17').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
+  const fitLoad = () => fitLoading || (fitLoading = import('./outfits.js?v=rc10.18').then(m => { fitMod = m; outfitHook.attach = m.attachOutfit; outfitHook.zombie = m.zombieSkin || null; m.hookOutfitShadows(renderer); if (!globalThis.FZOutfitSets) globalThis.FZOutfitSets = m.OUTFIT_SETS; return m; }).catch(e => { console.warn('[outfit] unavailable', e && e.message); return null; }));
   const wornFit = () => { try { const o = profile.specialOutfit && profile.specialOutfit(); return o && fitMod && fitMod.outfitById(o.id) ? o.id : null; } catch { return null; } };
   const wornOutfit = base => { try { const id = wornFit(), fp = id ? fitMod.fpArms(id) : null; return fp ? { ...base, fp, fitId: id } : base; } catch { return base; } };
   function syncFit() { if (!online || !net || !net.sendFit || !net.fitOk) return; const id = wornFit(); if (id === fitSent) return; fitSent = id; try { net.sendFit(id); } catch (e) { console.warn('[outfit] send', e); } }
   /* bot outfits (bot-outfits.js): each match deals a few outfits of the catalogue to its bots, built behind the loading screen; without the module the bots keep the standard uniform */
   let botFit = null;
-  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc10.17'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
+  const botFitPlan = async () => { try { if (!botFit) botFit = await import('./bot-outfits.js?v=rc10.18'); return fitMod ? botFit.plan(cfg, fitMod, online ? net || cfg.net : null, !!E.warmOutfits, settings.get('graphics.preset')) : null; } catch (e) { console.warn('[bot-outfit] unavailable', e && e.message); return null; } };
   const botFitFor = a => { try { return botFit ? botFit.forBot(a, actors, online ? net : null) : null; } catch (e) { console.warn('[bot-outfit]', e); return null; } };
   const remoteFit = id => { try { return net && net.fitOf ? net.fitOf(id) : null; } catch { return null; } };
   function buildSoldier(a) {
@@ -165,7 +166,7 @@ export function createEngine(opts) {
     catch (e) { console.warn('[engine] carry', e); }
   }
   /* [armes-1p] the melee cosmetic a remote player wears on the base knife (melee-third.js, loaded on its own): a look only, the weapon stays 'knife' */
-  let melTP = null; import('./melee-third.js?v=rc10.17').then(m => { melTP = m; try { for (const a of actors) melSoldier(a); } catch { /* none yet */ } }).catch(e => { console.warn('[melee] third person unavailable', e && e.message); });
+  let melTP = null; import('./melee-third.js?v=rc10.18').then(m => { melTP = m; try { for (const a of actors) melSoldier(a); } catch { /* none yet */ } }).catch(e => { console.warn('[melee] third person unavailable', e && e.message); });
   const melWorn = () => { try { return profile.meleeOf ? profile.meleeOf() : null; } catch { return null; } };
   function melSoldier(a) { try { if (!melTP || !a || !a.sol || a.kind !== 'soldier' || !a.isRemote || !net || !net.finOf) return; melTP.applyMelee(a.sol, a.weaponId === 'knife' ? net.finOf(a.id, 'mel') : null); } catch (e) { console.warn('[melee] third person', e); } }
   /* weapon finishes on third-person soldiers (weapon-skins.js): a material swap on the gun bone. A failure here never touches the match. */
@@ -204,6 +205,7 @@ export function createEngine(opts) {
     if (mover.blocked(x, y, z, a.body.r, a.body.h)) { const q = nav.nearest(x, z); x = q[0]; z = q[1]; y = q.length > 2 ? q[2] : 0; }
     a.pos.set(x, y, z); a.body.vy = 0; a.body.grounded = true; a.body.ground = null; a.body.stepOff = 0; a.body.stepV = 0; a.vx = a.vz = 0; a.wishX = a.wishZ = 0; a.px = x; a.pz = z;
     a.yaw = a.yawT = faceOpen(x, y, z, Math.atan2(x, z)); a.pitch = 0;
+    if (a === player && fall) fall.placed();       // [chute] spawn, respawn, round start, teleport: the next landing never hurts
   }
   /** Spawn facing: toward the map centre unless a wall stands right there, then the most open of 16 directions (nearest to the centre on ties). */
   function faceOpen(x, y, z, yaw) {
@@ -338,7 +340,7 @@ export function createEngine(opts) {
     if (by && by !== a && !rules.friendlyFire && !isEnemy(by, a)) return false;
     if (guard && guard.blocks(a)) return false;       // spawn protection: bullets, blasts, fire, melee, gear, zombies
     if (online && (a.isPlayer || (a.isRemote && a.kind !== 'zombie') || a.netRef)) { if (a.netRef && a.ai && by && by !== a) ai.alert(a, by); emitDamage(by, a, amount, head); return false; }   // the server referees players (and the online bots this client simulates, netRef: bots-sim.js)
-    let dm = amount; if (a.armor > 0) { const ab = Math.min(a.armor, dm * 0.6); a.armor -= ab; dm -= ab; }
+    let dm = amount; if (a.armor > 0 && !(o && o.pierce)) { const ab = Math.min(a.armor, dm * 0.6); a.armor -= ab; dm -= ab; }       // [chute] pierce: a fall, the vest takes no part
     a.hp -= dm; if (!a.isPlayer) a.regenT = 6;
     const dir = o && o.dir; feedback(a, by, amount, head, dir ? (dir.x ?? dir[0]) : undefined, dir ? (dir.z ?? dir[1]) : undefined);
     emitDamage(by, a, amount, head);
@@ -716,6 +718,7 @@ export function createEngine(opts) {
     if (dt > 0) { const ax = (p.x - px) / dt, az = (p.z - pz) / dt; if (Math.abs(p.x - px) < Math.abs(mv.x) * 0.5) P.v.x = ax * P.v.x > 0 ? ax : 0; if (Math.abs(p.z - pz) < Math.abs(mv.z) * 0.5) P.v.z = az * P.v.z > 0 ? az : 0; a.vx = ax; a.vz = az; }       // a wall removes the speed going into it, the rest slides along
     if (!(p.x === p.x && p.y === p.y && p.z === p.z) || p.y < -20) { const q = nav.nearest(0, 0); p.set(q[0], q[2] || 0, q[1]); P.v.set(0, 0, 0); b.vy = 0; }
     if (b.grounded && !was) { if (preVy < -6) { try { audio.land(surfaceOf(b)); } catch { /* optional */ } P.bob = 0; } P.impact = impactOf(-preVy); if (!held.slide) P.slide = 0; }       // [mouvement] landing strength from the touch-down speed (a stair step gives none)
+    if (fall) { try { fall.step(dt, b, p, frozen || inspecting || watching); } catch (e) { fall = null; console.warn('[chute] fall damage off', e); } }       // [chute] after the move: height really fallen, no damage in a freeze, the inspector or as spectator
     P.runT = b.grounded && P.slide <= 0 ? (P.runT || 0) + dt : 0; if (P.runT >= 0.3) P.slideHop = false;       // [maj-espace] on its feet for 0.3 s: the next slide pushes again
     P.eye = camFx.eyeStep(P.eye, P.slide > 0 ? 0.92 : b.h < 1.5 ? 1.05 : 1.62, dt);       // [mouvement] crouch / slide / stand: critically damped, no jerk at the start
     settleStep(b, dt);
@@ -927,7 +930,7 @@ export function createEngine(opts) {
   const bkCall = (f, ...a) => { if (!breach) return undefined; try { return breach[f](...a); } catch (e) { console.warn('[breach] ' + f, e); return undefined; } };
   async function bkLoad() {
     if (breach || bkTried) return; bkTried = true;
-    try { const m = await import('./engine-breach.js?v=rc10.17'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
+    try { const m = await import('./engine-breach.js?v=rc10.18'); breach = m.createBreach({ scene, camera, grid, nav, world, fx, audio, settings, i18n, player, P, rules, hud, hudRoot, vm, gear, proj, actors, getE: () => E, density: () => fxDensity }); } catch (e) { breach = null; console.warn('[breach] module', e); }
   }
   const gxPress = s => { try { return gear.press(s); } catch (e) { console.warn('[gear] press', e); return false; } }, gxCancel = () => { try { return gear.cancelUse(); } catch { return false; } };
   let gxWarned = false;
@@ -1716,7 +1719,9 @@ export function createEngine(opts) {
   E.on('damage', e => { try { gear.onDamage(e.victim); } catch { /* optional */ } });
   E.on('shot', e => { gear.onShot(e); });
   // spawn protection after a respawn (engine-guard.js, rules in spawn-guard.js shared with the server); without it nothing changes
-  import('./engine-guard.js?v=rc10.17').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
+  import('./engine-guard.js?v=rc10.18').then(m => { guard = m.createGuard({ E, scene, hudRoot, t, i18n }); E.spawnGuard = guard; }).catch(e => { guard = null; console.warn('[guard] spawn protection unavailable', e && e.message); });
+  // [chute] fall damage (engine-fall.js, rules in fall-rules.js shared with the server); without it nothing changes
+  import('./engine-fall.js?v=rc10.18').then(m => { fall = m.createFall({ E, P, player, scene, hud, t, isOnline: () => online, getNet: () => net, damage }); E.fall = fall; }).catch(e => { fall = null; console.warn('[chute] fall damage unavailable', e && e.message); });
   { // per-weapon record: kills and headshots of the match, saved once at its end
     let tally = {};
     E.on('matchStart', () => { tally = {}; });

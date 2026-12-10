@@ -8,8 +8,8 @@
 // things beyond that (the ears rise 5 cm over the helm, swept back).
 // Animated light: the eyes, the pectoral's disc and the small inlays breathe slowly (one colour per material and per lit slot per frame).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legAnat, armAnat, armFold, ARM_ROWS, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, mapAt, faceTo, screw, stitchLine, panel, strapAlong, defineOutfitSet, planeMap, knuckleGuard } from './outfit-kit.js?v=rc10.17';
-import { skullPt, outHead, ringPt, hash, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.17';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legAnat, armAnat, armFold, ARM_ROWS, buildSuit, buildGlove, buildBoot, buildBootDetail, buildGloveDetail, mapAt, faceTo, screw, stitchLine, panel, strapAlong, defineOutfitSet, planeMap, knuckleGuard } from './outfit-kit.js?v=rc10.18';
+import { skullPt, outHead, ringPt, hash, breathingLight, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.18';
 
 const TAU = Math.PI * 2;
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

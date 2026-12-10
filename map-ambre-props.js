@@ -2,15 +2,19 @@
    Palmiers dattiers, acacias en parasol, touffes d'épineux, grès en bancs ; étals du souk (épices, cuivres, poteries, tapis), auvents de toile lestés,
    pergola de palmes ; camp militaire (tentes, sacs de sable, fûts, mât radio haubané, filets de camouflage, groupe électrogène) ; mobilier des pièces
    (lits de camp, table des cartes sans écriture, radios, coussins, coffres, jarres). Tout ce qui arrête un joueur a sa boîte de collision. */
-import { MB, COL, RS, vn, TAU } from './map-ambre-mud.js?v=rc10.17';
+import { MB, COL, RS, vn, TAU } from './map-ambre-mud.js?v=rc10.18';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /* ---------- palmier dattier : stipe écailleux un peu penché, couronne de palmes arquées (deux faces, pli en V), jupe de palmes sèches, régimes ---------- */
 export function palm(ctx, x, z, y, H, o = {}) {
   const { k, bake } = ctx, R = RS('palm:' + x.toFixed(1) + ':' + z.toFixed(1)), mb = new MB(), lean = o.lean ?? (.04 + .08 * R()), la = o.leanA ?? (R() * TAU), lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
-  const P = t => [x + lx * H * t * t, y + H * t, z + lz * H * t * t], nS = 9; let prev = P(0);
-  for (let i = 1; i <= nS; i++) { const t = i / nS, p = P(t), r0 = .23 - .07 * (i - 1) / nS + (i === 1 ? .05 : 0), r1 = .23 - .07 * i / nS; mb.tint(.82 + .1 * R(), .74, .62); mb.tube(prev, p, r0, r1, 8, .9, i === nS); prev = p; }
+  const P = t => [x + lx * H * t * t, y + H * t, z + lz * H * t * t], nS = 12, nR = 10;
+  /* [ambre r2] stipe d'un seul tenant : anneaux à repère fixe, coordonnée v continue (plus de raccords clairs entre tronçons), pied évasé, sommet fermé */
+  { const rows = []; let vAcc = 0, pPrev = P(0); for (let i = 0; i <= nS; i++) { const t = i / nS, p = P(t), r = .235 - .075 * t + .07 * Math.max(0, 1 - t * 7) + .006 * Math.sin(t * 23); if (i) vAcc += Math.hypot(p[0] - pPrev[0], p[1] - pPrev[1], p[2] - pPrev[2]) / .9; pPrev = p; const row = []; mb.tint(.82 + .06 * Math.sin(i * 1.7), .74, .62);
+      for (let q = 0; q <= nR; q++) { const a = q / nR * TAU, ca = Math.cos(a), sa = Math.sin(a); row.push(mb.v(p[0] + ca * r, p[1], p[2] + sa * r, ca, 0, sa, q / nR * 1.6, vAcc)); } rows.push(row); }
+    for (let i = 0; i < nS; i++) for (let q = 0; q < nR; q++) { const a = (q + .5) / nR * TAU; mb.quad(rows[i][q], rows[i][q + 1], rows[i + 1][q + 1], rows[i + 1][q], Math.cos(a), 0, Math.sin(a)); }
+    const tp = P(1), c0 = mb.v(tp[0], tp[1] + .06, tp[2], 0, 1, 0, .5, vAcc); for (let q = 0; q < nR; q++) mb.tri3(c0, rows[nS][q], rows[nS][q + 1], 0, 1, 0); }
   mb.flush(k, 'ar_ampalm', bake);
   const top = P(1), nF = o.fronds ?? (14 + Math.floor(R() * 5)), sway = k.amSway || (k.amSway = []);
   /* palmes vertes */
@@ -20,7 +24,10 @@ export function palm(ctx, x, z, y, H, o = {}) {
   mb.flush(k, 'ar_amfrond', bake);
   sway.push([top[0], top[1], top[2], 4.6]);
   /* régimes de dattes */
-  if (o.dates !== false) { mb.tint(.86, .5, .22); for (let q = 0; q < 3; q++) { const a = q / 3 * TAU + R(), cx = top[0] + Math.cos(a) * .2, cz = top[2] + Math.sin(a) * .2; mb.tube([cx, top[1] - .02, cz], [cx + Math.cos(a) * .25, top[1] - .9, cz + Math.sin(a) * .25], .16, .06, 6, .5, true); } mb.flush(k, 'ar_plant', bake, { fine: true }); }
+  /* [ambre r2] régimes : hampe jaune qui sort de la couronne sous les palmes, grappe de dattes brun-rouge pendue au bout (rien ne flotte) */
+  if (o.dates !== false) { for (let q = 0; q < 3; q++) { const a = q / 3 * TAU + R(), ca = Math.cos(a), sa = Math.sin(a), s0 = [top[0] + ca * .08, top[1] - .28, top[2] + sa * .08], s1 = [top[0] + ca * .42, top[1] - .5, top[2] + sa * .42], s2 = [top[0] + ca * .5, top[1] - .72, top[2] + sa * .5];
+      mb.tint(.95, .72, .3); mb.tube(s0, s1, .035, .03, 5, .5, false); mb.tube(s1, s2, .03, .028, 5, .5, false); mb.tint(.5, .27, .12); mb.tube([s2[0], s2[1] + .08, s2[2]], [s2[0] + ca * .04, s2[1] - .5, s2[2] + sa * .04], .15, .05, 7, .4, true); mb.tint(.62, .34, .14); mb.tube([s2[0], s2[1] + .02, s2[2]], [s2[0], s2[1] - .2, s2[2]], .16, .15, 7, .4, false); }
+    mb.flush(k, 'ar_plant', bake, { fine: true }); }
   const c = COL(k, x - .2, x + .2, y - .2, y + H * .96, z - .2, z + .2, 'wood', 0); if (c) c.amTrunk = 1;
   return top;
 }
@@ -65,7 +72,7 @@ export function outcrop(ctx, x, z, y, w, d, h, o = {}) {
   /* grès en strates érodées : bancs d'épaisseur inégale, lits tendres en retrait (encoche d'ombre), flancs en fruit, contour à lobes,
      le tout se resserre vers le haut ; chaque couche descend jusque sous le sable (pas de surplomb qui flotte) ; dernier dessus bombé.
      Collision : bandes le long de x qui suivent le contour du haut de chaque couche (le plus étroit : pas de mur invisible). */
-  const { k, bake } = ctx, R = RS('rock:' + x.toFixed(1) + ':' + z.toFixed(1)), mb = new MB(), nL = Math.max(1, Math.round(h / (o.layer || .55))), rot0 = o.rot ?? R() * TAU, n = 14, K = 3.4;
+  const { k, bake } = ctx, R = RS('rock:' + x.toFixed(1) + ':' + z.toFixed(1)), mb = new MB(), nL = Math.max(1, Math.round(h / (o.layer || .55))), rot0 = o.rot ?? R() * TAU, n = 22, K = 3.4;
   const ph = [R() * TAU, R() * TAU, R() * TAU, R() * TAU], amp = [.12 + .09 * R(), .07 + .05 * R(), .045, .08 + .07 * R()];
   const wt = []; for (let l = 0; l < nL; l++) wt.push(.65 + .7 * R()); const ws = wt.reduce((a, b) => a + b, 0);
   let cx = x, cz = z, prevTop = null, yAcc = y;
@@ -78,10 +85,13 @@ export function outcrop(ctx, x, z, y, w, d, h, o = {}) {
     const U = pts.map(([px, pz]) => [cx + (px - cx) * lean, cz + (pz - cz) * lean]);
     const yT = pts.map(() => y1 - (top ? lh * .18 * R() : lh * .06 * R())), inP = U.map(([px, pz]) => [px + (cx - px) * ins / Math.max(.3, Math.hypot(cx - px, cz - pz)), pz + (cz - pz) * ins / Math.max(.3, Math.hypot(cx - px, cz - pz))]);
     const t = (.84 + .2 * R() + (l % 2 ? .05 : -.03)) * (soft ? .9 : 1); mb.tint(t * 1.03, t * .95, t * .86);
-    for (let q = 0; q < n; q++) { const q2 = (q + 1) % n, A = pts[q], B = pts[q2], A2 = U[q], B2 = U[q2], mx = (A[0] + B[0]) / 2 - cx, mz = (A[1] + B[1]) / 2 - cz, nr = [mx, 0, mz], yl = l ? y0 : yB;
-      if (l) mb.face([A[0], yB, A[1]], [B[0], yB, B[1]], [B[0], y0, B[1]], [A[0], y0, A[1]], K, nr);
-      mb.face([A[0], yl, A[1]], [B[0], yl, B[1]], [B2[0], yT[q2] - bev, B2[1]], [A2[0], yT[q] - bev, A2[1]], K, nr);
-      mb.face([A2[0], yT[q] - bev, A2[1]], [B2[0], yT[q2] - bev, B2[1]], [inP[q2][0], yT[q2], inP[q2][1]], [inP[q][0], yT[q], inP[q][1]], K, [mx, Math.hypot(mx, mz) * .9, mz]); }
+    /* [ambre r2] flancs lissés : sommets partagés, normales radiales moyennées (plus de facettes plates), u le long du contour */
+    { const per = [0]; for (let q = 0; q < n; q++) per.push(per[q] + Math.hypot(pts[(q + 1) % n][0] - pts[q][0], pts[(q + 1) % n][1] - pts[q][1])); const yl = l ? y0 : yB;
+      const NR = (px, pz, up) => { const dx = px - cx, dz = pz - cz, L = Math.hypot(dx, dz) || 1; return [dx / L, up, dz / L]; };
+      const ring = (P2, ys, up, vOff) => { const out = []; for (let q = 0; q <= n; q++) { const p = P2[q % n], yy = typeof ys === 'number' ? ys : ys[q % n], nn = NR(p[0], p[1], up); out.push(mb.v(p[0], yy, p[1], nn[0], nn[1], nn[2], per[q] / K, (yy + vOff) / K)); } return out; };
+      const band = (r0, r1) => { for (let q = 0; q < n; q++) { const a = (q + .5) / n; void a; const p = pts[q], nn = NR(p[0], p[1], 0); mb.quad(r0[q], r0[q + 1], r1[q + 1], r1[q], nn[0], 0, nn[2]); } };
+      if (l) band(ring(pts, yB, 0, 0), ring(pts, y0, 0, 0));
+      const rA = ring(pts, yl, .08, 0), rB = ring(U, yT.map(v => v - bev), .3, 0), rC = ring(inP, yT, .9, 0); band(rA, rB); band(rB, rC); }
     mb.tint(t * 1.08, t * 1.0, t * .9); const ti = inP.map((p, q) => mb.v(p[0], yT[q], p[1], 0, 1, 0, p[0] / K, p[1] / K));
     if (top) { /* dessus bombé : anneau intermédiaire et centre relevés */ const yA = yT.reduce((a, b) => a + b, 0) / n, mid = inP.map(([px, pz], q) => mb.v(px + (cx - px) * .5, yT[q] + lh * .1, pz + (cz - pz) * .5, 0, 1, 0, (px + (cx - px) * .5) / K, (pz + (cz - pz) * .5) / K)), c1 = mb.v(cx, yA + lh * .16, cz, 0, 1, 0, cx / K, cz / K);
       for (let q = 0; q < n; q++) { const q2 = (q + 1) % n; mb.tri3(ti[q], ti[q2], mid[q2], 0, 1, 0); mb.tri3(ti[q], mid[q2], mid[q], 0, 1, 0); mb.tri3(c1, mid[q], mid[q2], 0, 1, 0); } }
@@ -108,7 +118,8 @@ export function awning(ctx, ax, w, s, ua, ub, y, dp, drop, o = {}) {
   (k.amCloth || (k.amCloth = [])).push({ ax, w, s, ua, ub, y, dp, kind: 'awning' });
   /* barre de lest et pierres sur cordelettes */
   mb.tint(.5, .4, .3); mb.tube(P(ua - .05, dp, hAt(ua, 1) - .03), P(ub + .05, dp, hAt(ub, 1) - .03), .025, .025, 6, .6, true); mb.flush(k, 'ar_amwood', bake, { fine: true });
-  mb.tint(.62, .58, .52); for (let u = ua + .4; u < ub - .2; u += .9) { const p = P(u, dp, hAt(u, 1) - .05); mb.tube(p, [p[0], p[1] - .25, p[2]], .006, .006, 3, .2, false); mb.box(p[0] - .06, p[0] + .06, p[1] - .36, p[1] - .25, p[2] - .05, p[2] + .05, .5); } mb.flush(k, 'ar_amrock', bake, { fine: true });
+  /* [ambre r2] lest : galets ronds noués (plus de cubes pendus), un tous les 1,8 m */
+  mb.tint(.62, .58, .52); for (let u = ua + .5; u < ub - .3; u += 1.8) { const p = P(u, dp, hAt(u, 1) - .05); mb.tube(p, [p[0], p[1] - .22, p[2]], .006, .006, 3, .2, false); pot(mb, p[0], p[1] - .36, p[2], .075, .15, [[.3, 0], [.85, .18], [1, .5], [.85, .82], [.3, 1]]); } mb.flush(k, 'ar_amrock', bake, { fine: true });
   /* perches de bois et tasseau au mur */
   if (o.poles) { mb.tint(.5, .4, .3); for (const u of [ua + .08, ub - .08]) { const p = P(u, dp - .05, 0); mb.tube([p[0], o.floor, p[2]], [p[0], hAt(u, 1) + .02, p[2]], .035, .03, 6, 1, true); COL(k, p[0] - .05, p[0] + .05, o.floor, hAt(u, 1), p[2] - .05, p[2] + .05, 'wood', 0); } mb.flush(k, 'ar_amwood', bake); }
   mb.tint(.46, .36, .27); { const a = P(ua - .1, -.07, y + .02), b = P(ub + .1, .1, y + .12); mb.box(Math.min(a[0], b[0]), Math.max(a[0], b[0]), y - .04, y + .08, Math.min(a[2], b[2]), Math.max(a[2], b[2]), 1.3); } mb.flush(k, 'ar_amwood', bake);
@@ -136,7 +147,7 @@ export function stall(ctx, ax, u, w, y, o = {}) {
   const kind = o.kind || 'spice', top = y + Ht;
   if (kind === 'spice') { const SP = [[.9, .55, .12], [.75, .2, .1], [.88, .78, .3], [.5, .36, .2], [.45, .5, .25], [.86, .4, .12]]; let i = 0; for (let a = -L / 2 + .25; a < L / 2 - .15; a += .36) for (const b of [-.18, .18]) { const c = SP[(i++ + Math.floor(R() * 3)) % SP.length], [px, pz] = P(a, b); mb.tint(.85, .76, .58); sackOpen(mb, px, top, pz, .15, .26); mb.flush(k, 'ar_amcloth', bake, { fine: true }); mb.tint(...c); cone(mb, px, top + .24, pz, .13, .1); mb.flush(k, 'ar_plant', bake, { fine: true }); } }
   else if (kind === 'brass') { mb.tint(1.15, .82, .38); for (let a = -L / 2 + .25; a < L / 2 - .1; a += .32) { const [px, pz] = P(a, (R() - .5) * .3), r = .1 + .06 * R(); pot(mb, px, top, pz, r, r * (1.2 + R())); } mb.flush(k, 'ar_iron', bake, { fine: true }); for (let q = 0; q < 2; q++) { const [px, pz] = P(-L / 4 + q * L / 2, .2); mb.tint(1.2, .86, .4); disc(mb, px, top + .01, pz, .24); } mb.flush(k, 'ar_iron', bake, { fine: true }); }
-  else if (kind === 'pots') { for (let a = -L / 2 + .22; a < L / 2 - .1; a += .3) { const [px, pz] = P(a, (R() - .5) * .3), r = .09 + .07 * R(); mb.tint(.78 + .1 * R(), .5, .34); pot(mb, px, top, pz, r, r * (1.4 + R())); } mb.flush(k, 'ar_ambrick', bake, { fine: true }); }
+  else if (kind === 'pots') { for (let a = -L / 2 + .22; a < L / 2 - .1; a += .3) { const [px, pz] = P(a, (R() - .5) * .3), r = .09 + .07 * R(); mb.tint(.78 + .1 * R(), .5, .34); pot(mb, px, top, pz, r, r * (1.4 + R())); } mb.flush(k, 'ar_amclay', bake, { fine: true }); }
   else if (kind === 'cloth') { const CC = [[.7, .2, .18], [.22, .3, .55], [.86, .7, .3], [.3, .45, .3]]; for (let q = 0; q < 5; q++) { const c = CC[q % 4], a = -L / 2 + .2 + q * (L - .4) / 4; mb.tint(...c); BX(a - .16, a + .16, top, top + .05 + q % 2 * .05, -D / 2 + .1, D / 2 - .1); } mb.flush(k, 'ar_amcloth', bake, { fine: true }); }
   /* sacs au sol devant */
   if (o.sacks !== false) { for (let q = 0; q < 2; q++) { const [px, pz] = P(-L / 2 + .3 + q * .5, D / 2 + .3); mb.tint(.82, .74, .56); sackOpen(mb, px, y, pz, .2, .42); } mb.flush(k, 'ar_amcloth', bake); const [qa, qb] = P(-L / 2 + .1, D / 2 + .05), [qc, qd] = P(-L / 2 + 1, D / 2 + .55); COL(k, qa, qc, y, y + .45, qb, qd, 'wood', 0); }
@@ -147,7 +158,7 @@ function disc(mb, x, y, z, r) { const n = 12, c = mb.v(x, y, z, 0, 1, 0, .5, .5)
 /* poterie / cuivre tourné : profil de révolution */
 export function pot(mb, x, y, z, r, h, prof) { const P0 = prof || [[.45, 0], [.85, .15], [1, .45], [.8, .75], [.42, .88], [.38, 1], [.5, 1.04]], n = 10; for (let i = 0; i < P0.length - 1; i++) for (let q = 0; q < n; q++) { const a0 = q / n * TAU, a1 = (q + 1) / n * TAU, [r0, h0] = P0[i], [r1, h1] = P0[i + 1]; mb.face([x + Math.cos(a0) * r0 * r, y + h0 * h, z + Math.sin(a0) * r0 * r], [x + Math.cos(a1) * r0 * r, y + h0 * h, z + Math.sin(a1) * r0 * r], [x + Math.cos(a1) * r1 * r, y + h1 * h, z + Math.sin(a1) * r1 * r], [x + Math.cos(a0) * r1 * r, y + h1 * h, z + Math.sin(a0) * r1 * r], .6, [Math.cos((a0 + a1) / 2), (r0 - r1) * 1.5, Math.sin((a0 + a1) / 2)]); } }
 /* grande jarre au sol (collision) */
-export function jar(ctx, x, z, y, s = 1, tone) { const { k, bake } = ctx, mb = new MB(), R = RS('jar:' + x.toFixed(2) + z.toFixed(2)); mb.tint(...(tone || [.8 + .1 * R(), .52 + .05 * R(), .36])); pot(mb, x, y, z, .3 * s, .78 * s, [[.35, 0], [.75, .1], [1, .4], [.9, .7], [.5, .88], [.42, .95], [.52, 1]]); mb.flush(k, 'ar_ambrick', bake); COL(k, x - .26 * s, x + .26 * s, y, y + .72 * s, z - .26 * s, z + .26 * s, 'concrete', 0); }
+export function jar(ctx, x, z, y, s = 1, tone) { const { k, bake } = ctx, mb = new MB(), R = RS('jar:' + x.toFixed(2) + z.toFixed(2)); mb.tint(...(tone || [.8 + .1 * R(), .52 + .05 * R(), .36])); pot(mb, x, y, z, .3 * s, .78 * s, [[.35, 0], [.75, .1], [1, .4], [.9, .7], [.5, .88], [.42, .95], [.52, 1]]); mb.flush(k, 'ar_amclay', bake); COL(k, x - .26 * s, x + .26 * s, y, y + .72 * s, z - .26 * s, z + .26 * s, 'concrete', 0); }
 
 /* ---------- tapis (atlas 2×2 : quart q), posé à plat ; coussins ---------- */
 export function rug(ctx, x0, x1, z0, z1, y, q = 0) { const { k, bake } = ctx, mb = new MB(), u0 = (q & 1) * .5, v0 = (q >> 1) * .5, flip = x1 - x0 > z1 - z0; mb.tint(1, 1, 1);
@@ -185,20 +196,86 @@ function bag(mb, x, y, z, ux, uz, a, b, h) {
 
 /* ---------- tente militaire à deux pans (murs droits, toit en bâtière, rabat ouvert) ; collision pleine, toit glissant ---------- */
 export function tent(ctx, x, z, y, L, W, o = {}) {
+  /* [ambre r2] tente plus riche : lés cousus, pans creusés, porte ouverte sur l'ombre (rabat roulé et embrasses), fenêtres d'aération à rabat,
+     mâts de pignon à pommeau, cordes d'égout, haubans et piquets réguliers, tuyau de poêle à chapeau (o.pipe) */
   const { k, bake } = ctx, mb = new MB(), along = o.ax || 'x', wall = 1.15, ridge = o.ridge ?? 2.7, c = o.tone || [.56, .5, .32], P = (a, b, h) => (along === 'x' ? [x + a, y + h, z + b] : [x + b, y + h, z + a]), sag = (a) => -.04 * Math.sin(a * 2.1);
   const hl = L / 2, hw = W / 2, nA = Math.max(2, Math.round(L / .8)), Rt = RS('tent:' + x.toFixed(1) + ':' + z.toFixed(1)), tn = f => mb.tint(c[0] * f, c[1] * f, c[2] * f * .96);
-  /* toile de lés cousus : chaque lé un peu plus clair ou plus sombre, pan de toit creusé entre les cordes (milieu du lé plus bas), bas des murs poussiéreux */
   for (const sd of [-1, 1]) for (let i = 0; i < nA; i++) { const a0 = -hl + L * i / nA, a1 = -hl + L * (i + 1) / nA, am = (a0 + a1) / 2, f = .84 + .24 * Rt(); const N = along === 'x' ? [0, (hw) / ridge, sd] : [sd, (hw) / ridge, 0], NW = along === 'x' ? [0, 0, sd] : [sd, 0, 0];
     const hm = (wall + ridge) / 2, e0 = P(a0, sd * hw, wall + sag(a0)), e1 = P(a1, sd * hw, wall + sag(a1)), em = P(am, sd * hw, wall + sag(am) - .03), r0 = P(a0, 0, ridge), r1 = P(a1, 0, ridge), rm = P(am, 0, ridge - .02), m0 = P(a0, sd * hw / 2, hm), m1 = P(a1, sd * hw / 2, hm), mm = P(am, sd * hw / 2, hm - .09);
     tn(f); mb.face(e0, em, mm, m0, 1.6, N); mb.face(em, e1, m1, mm, 1.6, N); tn(f * 1.04); mb.face(m0, mm, rm, r0, 1.6, N); mb.face(mm, m1, r1, rm, 1.6, N);
-    tn(f * .78); mb.face(P(a0, sd * hw, 0), P(a1, sd * hw, 0), P(a1, sd * hw, .3), P(a0, sd * hw, .3), 1.6, NW); tn(f * .95); mb.face(P(a0, sd * hw, .3), P(a1, sd * hw, .3), P(a1, sd * hw, wall + sag(a1)), P(a0, sd * hw, wall + sag(a0)), 1.6, NW); }
+    tn(f * .78); mb.face(P(a0, sd * hw, 0), P(a1, sd * hw, 0), P(a1, sd * hw, .3), P(a0, sd * hw, .3), 1.6, NW); tn(f * .95); mb.face(P(a0, sd * hw, .3), P(a1, sd * hw, .3), P(a1, sd * hw, wall + sag(a1)), P(a0, sd * hw, wall + sag(a0)), 1.6, NW);
+    /* coutures : bande plus sombre à chaque lé */ tn(f * .7); mb.face(P(a0 - .015, sd * (hw + .004), .3), P(a0 + .015, sd * (hw + .004), .3), P(a0 + .015, sd * (hw + .004), wall + sag(a0)), P(a0 - .015, sd * (hw + .004), wall + sag(a0)), 1.6, NW); }
   for (const se of [-1, 1]) { const N = along === 'x' ? [se, 0, 0] : [0, 0, se], a = se * hl; tn(.78); mb.face(P(a, -hw, 0), P(a, hw, 0), P(a, hw, .3), P(a, -hw, .3), 1.6, N); tn(.93); mb.face(P(a, -hw, .3), P(a, hw, .3), P(a, hw, wall), P(a, -hw, wall), 1.6, N); const t0 = mb.v(...P(a, -hw, wall), ...N, 0, 0), t1 = mb.v(...P(a, hw, wall), ...N, 1, 0), t2 = mb.v(...P(a, 0, ridge), ...N, .5, 1); mb.tri3(t0, t1, t2, ...N); }
+  /* porte ouverte sur le pignon +a : ombre de l'intérieur, rabat roulé au-dessus, deux pans relevés et noués */
+  { const a = hl + .012, N = along === 'x' ? [1, 0, 0] : [0, 0, 1], dw = .55, dh = 1.85; mb.tint(.1, .085, .07); mb.face(P(a, -dw, 0), P(a, dw, 0), P(a, dw, dh), P(a, -dw, dh), 1.6, N);
+    tn(.72); for (const s of [-1, 1]) { const t0 = mb.v(...P(a + .01, s * dw, .05), ...N, 0, 0), t1 = mb.v(...P(a + .05, s * (dw + .32), .5), ...N, 1, 0), t2 = mb.v(...P(a + .01, s * dw * .4, dh + .02), ...N, .5, 1); mb.tri3(t0, t1, t2, ...N); mb.tri3(t0, t2, t1, -N[0], 0, -N[2]); } }
+  /* fenêtres d'aération : moustiquaire sombre, rabat roulé au-dessus */
+  for (const sd of [-1, 1]) for (const a of [-hl * .45, hl * .45]) { const NW = along === 'x' ? [0, 0, sd] : [sd, 0, 0]; mb.tint(.16, .15, .12); mb.face(P(a - .3, sd * (hw + .006), .62), P(a + .3, sd * (hw + .006), .62), P(a + .3, sd * (hw + .006), .98), P(a - .3, sd * (hw + .006), .98), 1.6, NW); }
   mb.flush(k, 'ar_amcloth', bake);
-  /* rabat entrouvert, piquets et cordes */
-  mb.tint(c[0] * .8, c[1] * .8, c[2] * .8); { const a = hl + .01, N = along === 'x' ? [1, 0, 0] : [0, 0, 1]; const t0 = mb.v(...P(a + .02, -.5, 0), ...N, 0, 0), t1 = mb.v(...P(a + .35, .2, .1), ...N, 1, 0), t2 = mb.v(...P(a + .02, 0, ridge - .1), ...N, .5, 1); mb.tri3(t0, t1, t2, ...N); mb.tri3(t0, t2, t1, -N[0], 0, -N[2]); } mb.flush(k, 'ar_amcloth', bake);
-  mb.tint(.4, .34, .26); for (const se of [-1, 1]) for (const sd of [-1, 1]) { const top = P(se * (hl - .4), sd * hw, wall - .05), st = P(se * (hl - .4), sd * (hw + 1.1), 0); mb.tube(top, st, .008, .008, 3, .2, false); mb.box(st[0] - .03, st[0] + .03, st[1] - .05, st[1] + .12, st[2] - .03, st[2] + .03, .5); } mb.flush(k, 'ar_amwood', bake, { fine: true });
+  tn(.86); { const a = hl + .06; mb.tube(P(a, -.62, 1.93), P(a, .62, 1.93), .075, .075, 7, .5, true); } for (const sd of [-1, 1]) for (const a of [-hl * .45, hl * .45]) mb.tube(P(a - .34, sd * (hw + .05), 1.03), P(a + .34, sd * (hw + .05), 1.03), .045, .045, 6, .5, true); mb.flush(k, 'ar_amcloth', bake, { fine: true });
+  /* mâts de pignon à pommeau, cordes d'égout, haubans et piquets */
+  mb.tint(.42, .35, .26); for (const se of [-1, 1]) { const a = se * (hl + .03); mb.tube(P(a, 0, -.05), P(a, 0, ridge + .22), .035, .03, 6, .8, true); mb.tube(P(a, 0, ridge + .22), P(a, 0, ridge + .3), .05, .02, 6, .3, true); }
+  mb.tint(.62, .56, .44); for (const sd of [-1, 1]) mb.tube(P(-hl, sd * (hw + .01), wall + .01), P(hl, sd * (hw + .01), wall + .01), .012, .012, 4, .3, false);
+  const nG = Math.max(2, Math.round(L / 1.6)); mb.tint(.58, .52, .4); for (const sd of [-1, 1]) for (let i = 0; i <= nG; i++) { const a = -hl + .12 + (L - .24) * i / nG, top = P(a, sd * hw, wall + sag(a) - .03), st = P(a, sd * (hw + 1.05), .02); mb.tube(top, st, .008, .008, 3, .2, false); mb.box(st[0] - .025, st[0] + .025, st[1] - .05, st[1] + .1, st[2] - .025, st[2] + .025, .5); }
+  for (const se of [-1, 1]) { const top = P(se * (hl + .03), 0, ridge + .2), st = P(se * (hl + 1.45), 0, .02); mb.tube(top, st, .009, .009, 3, .2, false); mb.box(st[0] - .03, st[0] + .03, st[1] - .05, st[1] + .12, st[2] - .03, st[2] + .03, .5); }
+  mb.flush(k, 'ar_amwood', bake, { fine: true });
+  if (o.pipe) { const p = P(-hl * .5, hw * .5, (wall + ridge) / 2 - .05); mb.tint(.34, .33, .31); mb.tube(p, [p[0], y + ridge + .75, p[2]], .06, .06, 8, .4, false); mb.tube([p[0], y + ridge + .75, p[2]], [p[0], y + ridge + .92, p[2]], .16, .02, 8, .3, true); mb.tube([p[0], y + ridge + .7, p[2]], [p[0], y + ridge + .75, p[2]], .02, .16, 8, .3, false); mb.flush(k, 'ar_iron', bake, { fine: true }); }
   const [x0, , z0] = P(-hl, -hw, 0), [x1, , z1] = P(hl, hw, 0); COL(k, x0, x1, y - .2, y + wall, z0, z1, 'wood', 1);
   for (let q = 0; q < 3; q++) { const f = 1 - (q + 1) / 3.2, s1 = COL(k, along === 'x' ? x0 : x - hw * f, along === 'x' ? x1 : x + hw * f, y + wall + (ridge - wall) * q / 3, y + wall + (ridge - wall) * (q + 1) / 3, along === 'x' ? z - hw * f : z0, along === 'x' ? z + hw * f : z1, 'wood', 0); if (s1) { s1.roof = 1; s1.pa = along === 'x' ? 'z' : 'x'; } }
+}
+/* [ambre r2] filet de camouflage jeté sur un véhicule (boîtes de collision du véhicule) : il épouse le dessus des caisses, bosses d'écarteurs cachés,
+   retombe en jupe sur les flancs (normales tirées de la pente), haubans et piquets autour ; aucune collision (on passe la main à travers la jupe) */
+export function vehNet(ctx, boxes, y, o = {}) {
+  const { k, bake } = ctx, mb = new MB(), m = o.m ?? 1.1, st = .3, bumps = o.bumps || [];
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, top = 0; for (const b of boxes) { x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); z0 = Math.min(z0, b.z0); z1 = Math.max(z1, b.z1); top = Math.max(top, b.y1); }
+  const X0 = x0 - m, X1 = x1 + m, Z0 = z0 - m, Z1 = z1 + m, hem = y + .5;
+  const sup = (x, z) => { let v = hem; for (const b of boxes) { const d = Math.hypot(Math.max(b.x0 - .05 - x, 0, x - b.x1 - .05), Math.max(b.z0 - .05 - z, 0, z - b.z1 - .05)); v = Math.max(v, b.y1 + .1 - d * 2.1); } for (const [bx, bz, bh] of bumps) v = Math.max(v, bh - Math.hypot(x - bx, z - bz) * .55); return v; };
+  const hAt = (x, z) => { const e = Math.min(x - X0, X1 - x, z - Z0, Z1 - z); return Math.min(sup(x, z), hem + e * 2.35) + .05 * Math.sin(x * 3.1 + z * 2.3) + .03 * Math.sin(x * 7.3 - z * 5.1); };
+  const nx = Math.max(3, Math.round((X1 - X0) / st)), nz = Math.max(3, Math.round((Z1 - Z0) / st)), R = RS('vnet:' + x0.toFixed(1));
+  const J = []; for (let i = 0; i <= nx; i++) { const row = []; for (let j = 0; j <= nz; j++) row.push([(i > 0 && i < nx ? (R() - .5) * .08 : 0), (j > 0 && j < nz ? (R() - .5) * .08 : 0)]); J.push(row); }
+  for (const sd of [1, -1]) { mb.tint(...(o.tone || [.9, .88, .78]).map(v => v * (sd > 0 ? 1 : .72))); const G = [];
+    for (let i = 0; i <= nx; i++) { const row = []; for (let j = 0; j <= nz; j++) { const x = X0 + (X1 - X0) * i / nx + J[i][j][0], z = Z0 + (Z1 - Z0) * j / nz + J[i][j][1], h = hAt(x, z), gx = (hAt(x + .1, z) - hAt(x - .1, z)) / .2, gz = (hAt(x, z + .1) - hAt(x, z - .1)) / .2; row.push(mb.v(x, h - (sd < 0 ? .012 : 0), z, -gx * sd, sd, -gz * sd, x / 2.4, (z + h * .6) / 2.4)); } G.push(row); }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) mb.quad(G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1], 0, sd, 0); }
+  mb.flush(k, 'ar_amnet', bake); (k.amShade || (k.amShade = [])).push([X0, X1, Z0, Z1, top]);
+  /* haubans du bord de la jupe vers des piquets */
+  mb.tint(.55, .5, .4); const per = 2 * (X1 - X0 + Z1 - Z0), nR = Math.max(6, Math.round(per / 1.7));
+  for (let q = 0; q < nR; q++) { let t = (q + .5) / nR * per, ex, ez, ox = 0, oz = 0; const w = X1 - X0, d = Z1 - Z0; if (t < w) { ex = X0 + t; ez = Z0; oz = -1; } else if ((t -= w) < d) { ex = X1; ez = Z0 + t; ox = 1; } else if ((t -= d) < w) { ex = X1 - t; ez = Z1; oz = 1; } else { t -= w; ex = X0; ez = Z1 - t; ox = -1; }
+    const gy0 = o.gy ? o.gy(ex + ox * .75, ez + oz * .75) : y, a = [ex, hAt(ex, ez) - .02, ez], b2 = [ex + ox * .75, gy0 + .02, ez + oz * .75]; mb.tube(a, b2, .007, .007, 3, .2, false); mb.box(b2[0] - .025, b2[0] + .025, b2[1] - .05, b2[1] + .1, b2[2] - .025, b2[2] + .025, .5); }
+  mb.flush(k, 'ar_amwood', bake, { fine: true });
+}
+/* [ambre r2] remorque-citerne à eau de l'armée : timon vers -x (attelage en x), deux roues sous garde-boue, citerne cerclée à fonds bombés,
+   trou d'homme et main courante, vanne et robinet à l'arrière, tuyau pendu, jerricans sur le timon, béquille à roulette ; flaque sous le robinet */
+export function bowser(ctx, x, z, y, o = {}) {
+  const { k, bake } = ctx, mb = new MB(), c = o.tone || [.64, .58, .42], u0 = x + 1.15, u1 = x + 3.9, yc = y + 1.3, r = .62, ax = x + 2.75, wr = .42;
+  mb.tint(...c); mb.tube([u0, yc, z], [u1, yc, z], r, r, 16, 1.4, false);
+  for (const [a, b] of [[u0, u0 - .14], [u1, u1 + .14]]) mb.tube([a, yc, z], [b, yc, z], r, r * .55, 16, 1.4, true);
+  mb.tint(...c.map(v => v * .8)); for (const u of [u0 + .35, (u0 + u1) / 2, u1 - .35]) mb.tube([u - .035, yc, z], [u + .035, yc, z], r + .015, r + .015, 16, 1, false);
+  /* trou d'homme, couvercle, main courante */
+  mb.tint(...c.map(v => v * .92)); const um = (u0 + u1) / 2 - .3; mb.tube([um, yc + r - .04, z], [um, yc + r + .1, z], .21, .21, 12, .6, false); mb.tube([um, yc + r + .1, z], [um, yc + r + .14, z], .24, .22, 12, .6, true);
+  mb.tint(.4, .4, .38); for (const u of [u0 + .2, u1 - .2]) mb.tube([u, yc + r - .05, z + .32], [u, yc + r + .32, z + .32], .016, .016, 4, .3, true); mb.tube([u0 + .2, yc + r + .32, z + .32], [u1 - .2, yc + r + .32, z + .32], .016, .016, 4, .3, true);
+  /* berceaux, longerons, traverses, essieu */
+  mb.tint(...c.map(v => v * .7)); for (const u of [u0 + .5, u1 - .5]) mb.box(u - .07, u + .07, y + .62, yc - .42, z - .46, z + .46, 1);
+  for (const s of [-1, 1]) mb.box(u0 - .12, u1 + .18, y + .5, y + .62, z + s * .5 - .05, z + s * .5 + .05, 1); for (const u of [u0, ax, u1]) mb.box(u - .04, u + .04, y + .5, y + .6, z - .5, z + .5, 1);
+  mb.tint(.25, .25, .24); mb.tube([ax, y + wr, z - .9], [ax, y + wr, z + .9], .05, .05, 6, .5, true);
+  /* timon en A, anneau d'attelage, béquille à roulette, coffre et jerricans */
+  mb.tint(...c.map(v => v * .75)); for (const s of [-1, 1]) mb.tube([x + .08, y + .56, z], [u0 - .1, y + .56, z + s * .5], .045, .045, 6, .6, true); mb.tube([x - .05, y + .56, z], [x + .12, y + .56, z], .06, .06, 8, .3, true);
+  mb.tint(.3, .3, .29); mb.tube([x + .55, y + .2, z + .1], [x + .55, y + .78, z + .1], .035, .035, 6, .4, true); mb.tube([x + .55, y + .11, z + .05], [x + .55, y + .11, z + .15], .1, .1, 8, .3, true);
+  mb.tint(...c.map(v => v * .85)); mb.box(x + .62, x + 1.0, y + .62, y + .96, z - .38, z + .38, 1);
+  mb.tint(.36, .4, .27); for (const s of [-1, 1]) { mb.box(x + .66, x + .86, y + .96, y + 1.42, z + s * .2 - .16, z + s * .2 + .16, .6); mb.tint(.3, .33, .22); mb.box(x + .7, x + .82, y + 1.42, y + 1.48, z + s * .2 - .04, z + s * .2 + .04, .3); mb.tint(.36, .4, .27); }
+  /* roues et garde-boue */
+  for (const s of [-1, 1]) { mb.tint(.13, .13, .13); mb.tube([ax, y + wr, z + s * .86], [ax, y + wr, z + s * 1.12], wr, wr, 16, .8, true); mb.tint(...c.map(v => v * .9)); mb.tube([ax, y + wr, z + s * 1.1], [ax, y + wr, z + s * 1.14], .22, .2, 10, .4, true);
+    mb.tint(...c.map(v => v * .82)); const n = 7; for (let q = 0; q < n; q++) { const a0 = .18 + (Math.PI - .36) * q / n, a1 = .18 + (Math.PI - .36) * (q + 1) / n, R2 = wr + .1, p = a => [ax + Math.cos(a) * R2, y + wr + Math.sin(a) * R2]; const A = p(a0), B = p(a1); mb.face([A[0], A[1], z + s * .82], [B[0], B[1], z + s * .82], [B[0], B[1], z + s * 1.18], [A[0], A[1], z + s * 1.18], 1, [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0]); }
+    mb.tint(.75, .16, .1); mb.box(u1 + .05, u1 + .12, y + .66, y + .74, z + s * .42 - .06, z + s * .42 + .06, .3); }
+  /* vanne arrière (volant rouge), robinet, tuyau pendu en boucle */
+  mb.tint(.3, .3, .29); mb.tube([u1 + .1, yc - .42, z - .2], [u1 + .45, yc - .42, z - .2], .05, .05, 8, .4, true); mb.tube([u1 + .42, yc - .42, z - .2], [u1 + .42, yc - .62, z - .2], .035, .03, 6, .3, true);
+  mb.tube([u1 + .28, yc - .44, z - .2], [u1 + .28, yc - .28, z - .2], .018, .018, 5, .2, true);   /* [ambre r2] tige du volant (il flottait) */
+  mb.tint(.72, .14, .1); mb.tube([u1 + .28, yc - .3, z - .2], [u1 + .28, yc - .27, z - .2], .1, .1, 10, .3, true);
+  mb.tint(.1, .1, .1); { const pts = [[u1 + .2, yc - .1, z + .3], [u1 + .3, yc - .55, z + .38], [u1 + .28, yc - .95, z + .32], [u1 + .2, yc - .75, z + .2], [u1 + .18, yc - .25, z + .22]]; for (let q = 0; q < pts.length - 1; q++) mb.tube(pts[q], pts[q + 1], .03, .03, 5, .3, false); }
+  mb.flush(k, 'ar_iron', bake);
+  /* flaque d'eau dans le sable sous le robinet */
+  mb.tint(.55, .5, .44); { const cx = u1 + .45, n = 9, Rr = RS('puddle:' + x.toFixed(1)), c0 = mb.v(cx, y + .015, z - .2, 0, 1, 0, cx / 2.6, z / 2.6), ring = []; for (let q = 0; q < n; q++) { const a = q / n * TAU, rr = .35 + .2 * Rr(); ring.push(mb.v(cx + Math.cos(a) * rr * 1.3, y + .015, z - .2 + Math.sin(a) * rr, 0, 1, 0, (cx + Math.cos(a) * rr) / 2.6, (z + Math.sin(a) * rr) / 2.6)); } for (let q = 0; q < n; q++) mb.tri3(c0, ring[q], ring[(q + 1) % n], 0, 1, 0); }
+  mb.flush(k, 'ar_amsoil', bake, { fine: true });
+  COL(k, u0 - .16, u1 + .2, y, yc + r, z - 1.14, z + 1.14, 'metal', 0); COL(k, x - .1, u0 - .16, y, y + 1.0, z - .5, z + .5, 'metal', 0);
 }
 /* ---------- abri ouvert (toile sur poteaux, pans relevés) : table, chaises ; collision des poteaux et de la table ---------- */
 export function canopy(ctx, x0, x1, z0, z1, y, h, o = {}) {
