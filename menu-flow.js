@@ -6,12 +6,12 @@
 // Loaded by menu.js before its first render (guarded: if this file fails, the menu keeps the rc7 layout). It only lays out the menu's own
 // pieces (menu.kit): hub:quick is JOUER (hub:mode:<id> its mode chips), playmode:multi the ENTRE AMIS entry ([en-ligne] playmode:solo is gone).
 // Switch: FLOW_ON below, or ?flow=1 / ?flow=0 in the address.
-import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.18';
-import './gear-data.js?v=rc10.18';
-let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.18'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
+import { WEAPONS, OUTFITS, CLASSES, byId } from './data.js?v=rc10.19';
+import './gear-data.js?v=rc10.19';
+let Tile = null; try { Tile = await import('./weekly-tile.js?v=rc10.19'); } catch (e) { console.warn('[flow] weekly tile unavailable', e && e.message); }       // [vitrine] « Sortie de la semaine » on the hub (its data and 3D load later, when the menu is idle)
 
-let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.18'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
-let Pick = null; try { Pick = await import('./play-picker.js?v=rc10.18'); } catch (e) { console.warn('[flow] play picker unavailable', e && e.message); }       // [play-picker] Partie rapide: choose the mode, then the map (flows 'pick', 'pickmap'); without it, the mode chips
+let Daily = null; try { Daily = await import('./daily-ui.js?v=rc10.19'); } catch (e) { console.warn('[flow] daily card unavailable', e && e.message); }       // [eco] 7-day login streak card (economy.js keeps the state)
+let Pick = null; try { Pick = await import('./play-picker.js?v=rc10.19'); } catch (e) { console.warn('[flow] play picker unavailable', e && e.message); }       // [play-picker] Partie rapide: choose the mode, then the map (flows 'pick', 'pickmap'); without it, the mode chips
 
 export const FLOW_ON = true;       // approved 25/11 (orchestrator); ?flow=0 gives the rc7 layout back
 export function enabled() {
@@ -409,6 +409,157 @@ html.fzx-rm .fzm .fzh-prog i{animation:none!important}
 /* [en-ligne] 5/12: up to 940 px high (1440x900, 1536x864, 1600x900 cut the JOUER button otherwise) */
 @media (min-width:1181px) and (min-height:600px) and (max-height:940px){.fzm .fzh-hub .fzh-card--quick .fzh-d{display:none}.fzm .fzh-hub .fzh-chips{margin:4px 0 1px}.fzm .fzh-hub .fzh-chips>button{min-height:32px;padding:2px 11px;font-size:15px}.fzm .fzh-hub .fzh-card--quick .fzh-search{padding:8px 12px;margin-top:4px}.fzm .fzh-hub .fzh-card--quick .fzh-search b{font-size:19px}}
 @media (max-width:760px){.fzm .fzh-chips>button{min-height:40px;padding:3px 11px;font-size:15px}.fzm .fzh-card--quick{min-height:0}.fzm .fzh-card--quick .fzh-search{width:100%}}
+/* [plein-ecran] 10/12 phones (the installed app; in landscape 667x375 to 956x440, upright up to 520 px wide): the home is one fixed page, like on desktop. The owner, 10/12:
+   « tu peux pas faire en sorte que ça prenne bien tout l'écran ? » (JOUER MAINTENANT and CRÉER OU REJOINDRE were cut at the bottom, the rest of the
+   home below them). In landscape, on eight columns: JOUER on the left, ENTRE AMIS and the week's item on the right, one row of entries (PASSE, BOUTIQUE, the
+   Front as a line, ÉQUIPEMENT), the legal links last. Left out here: the title (the lit JOUER tab says it) and the account entry (the top bar's
+   chip opens the same panel). Upright, the same pieces in one column (below). Tablets and desktops keep their layout. */
+@media (max-width:1180px) and (max-height:500px) and (orientation:landscape),(max-width:520px) and (orientation:portrait){
+ .fzm .fzh-hub>.fzm-play-head,.fzm .fzh-hub .fz2-entries,.fzm .fzh-hub .fzh-hello,.fzm .fzh-hub .fzh-cards,.fzm .fzh-hub .fzh-row2{display:contents}
+ .fzm .fzh-hub .fzh-hello>:not(.fzd-chip),.fzm .fzh-hub .fzh-acct,.fzm .fzh-hub .fzh-coach--inline{display:none}
+ .fzm .fzh-hub .fzh-card{min-height:0;height:auto}
+ /* JOUER: tighter, the same order */
+ .fzm .fzh-hub :is(.fzh-main,.fzh-body){gap:3px;padding:10px 14px 12px}
+ .fzm .fzh-hub .fzh-krow .fzo-pill{min-height:26px}
+ .fzm .fzh-hub .fzh-card--quick .fzh-t{font-size:30px}
+ .fzm .fzh-hub .fzh-card .fzh-t{font-size:24px}
+ .fzm .fzh-hub .fzh-card--friends .fzh-k{display:none}       /* « Avec tes amis » over « Jouer entre amis »: the title alone, room for it on two lines (MIT FREUNDEN SPIELEN) */
+ .fzm .fzh-hub .fzh-card .fzh-d{display:none}       /* the titles and CRÉER OU REJOINDRE say it; the line did not fit the shorter card */
+ .fzm .fzh-hub .fzh-acts{flex-wrap:nowrap;width:auto;margin-top:6px;gap:8px 10px}
+ .fzm .fzh-hub :is(.is-primary .fzh-go,.fzh-go.is-primary){flex:none;min-height:48px;padding:0 18px 0 16px;font-size:18px;letter-spacing:.09em}
+ .fzm .fzh-hub .fzh-more{flex:none;min-height:44px;padding:3px 12px}
+ /* the mode and map line (play-picker.js): the mode over the map, CHANGER on the right */
+ .fzm .fzh-hub .fzpp-hub{margin:6px 0 0}
+ .fzm .fzh-hub .fzpp-sum{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"e t g" "e m g";row-gap:2px;min-height:56px;padding:6px 12px 6px 8px}
+ .fzm .fzh-hub .fzpp-sum>.fzpp-emb{grid-area:e;width:42px;height:42px}
+ .fzm .fzh-hub .fzpp-sum-t{grid-area:t}
+ .fzm .fzh-hub .fzpp-sum-t b{font-size:21px}
+ .fzm .fzh-hub .fzpp-sum-t small{display:none}
+ .fzm .fzh-hub .fzpp-sum-map{grid-area:m;display:flex;align-items:baseline;gap:8px}
+ .fzm .fzh-hub .fzpp-sum-map b{font-size:16px}
+ .fzm .fzh-hub .fzpp-sum-go{grid-area:g;padding-left:12px;font-size:14px;gap:8px}
+ .fzm .fzh-hub .fzh-go{margin-top:4px;font-size:16px}
+ .fzm .fzh-hub .fzh-coach--start{left:auto;right:10px;top:10px}       /* first visit: COMMENCE ICI in the card's top-right corner (no room above JOUER MAINTENANT), the server's pill gives way */
+ .fzm .fzh-hub .fzh-coach--start span{display:none}
+ .fzm .fzh-hub .fzh-card:has(.fzh-coach) .fzh-krow .fzo-pill{display:none}
+ .fzm .fzh-hub .fzh-card:has(.fzh-coach) .fzh-body{padding-top:10px}
+ .fzm .fzh-hub .fzh-card--quick .fzh-search{padding:8px 12px;margin-top:4px;gap:8px 12px}
+ .fzm .fzh-hub .fzh-card--quick .fzh-search b{font-size:19px}
+ .fzm .fzh-hub .fzh-card--quick .fzh-search small{font-size:14px;line-height:1.2}
+ .fzm .fzh-hub .fzh-card--quick .fzh-steps{display:none}
+ .fzm .fzh-hub .fzh-card--quick .fzm-alert{margin-top:4px;padding:6px 10px;font-size:14px;line-height:1.25}
+ .fzm .fzh-hub .fzh-card--quick .fzh-body:has(>.fzm-alert) .fzpp-hub{display:none}       /* while an error shows, the mode line gives it its room */
+ /* a long message (server down, an error) never hides JOUER's buttons: the card's text scrolls instead (it stays at the bottom while it fits) */
+ .fzm .fzh-hub .fzh-card--quick .fzh-body{justify-content:flex-start;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto}
+ .fzm .fzh-hub .fzh-card--quick .fzh-body::-webkit-scrollbar{display:none}
+ .fzm .fzh-hub .fzh-card--quick .fzh-body>:first-child{margin-top:auto}
+ /* the entries row: PASSE and BOUTIQUE (ui-theme.js), the Front, ÉQUIPEMENT: one height, a picture, a word, a chevron */
+ html.fz2ui .fzm .fzh-hub .fz2-ent{min-width:0;min-height:48px;padding:4px 26px 4px 8px;gap:8px}
+ html.fz2ui .fzm .fzh-hub .fz2-ent::after{right:12px}
+ html.fz2ui .fzm .fzh-hub .fz2-ent>i{width:32px;height:32px}
+ html.fz2ui .fzm .fzh-hub .fz2-ent>i svg{width:20px;height:20px}
+ html.fz2ui .fzm .fzh-hub .fz2-ent>span{min-width:0}
+ html.fz2ui .fzm .fzh-hub .fz2-ent b{overflow:hidden;font-size:16px;letter-spacing:.08em;text-overflow:ellipsis;white-space:nowrap}
+ html.fz2ui .fzm .fzh-hub .fz2-ent small{overflow:hidden;font-size:13px;text-overflow:ellipsis}
+ html.fz2ui .fzm .fzh-hub .fz2-ent em{margin-left:5px;padding:0 4px;font-size:10px}
+ .fzm .fzh-hub .fzh-frontrow .fzh-front{height:100%}
+ .fzm .fzh-hub .fzh-frontrow .fzw-band{display:flex;align-items:center;height:100%;min-height:48px;padding:4px 26px 4px 10px;grid-template-columns:none;box-shadow:inset 3px 0 0 var(--amber)}
+ .fzm .fzh-hub .fzh-frontrow .fzw-band::before{width:22px;height:2px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bmid::after{content:"";position:absolute;right:12px;top:50%;width:9px;height:9px;margin-top:-5px;border-right:2px solid #f0ae2e;border-top:2px solid #f0ae2e;transform:rotate(45deg)}
+ .fzm .fzh-hub .fzh-frontrow :is(.fzw-bmap,.fzw-bright,.fzw-tug,.fzw-offline,.fzw-chips,.fzw-note,.fzw-bpitch,.fzw-live){display:none}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bmid{display:block;min-width:0;padding:0}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bhead{display:grid;gap:1px}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bhead b{overflow:hidden;font-size:16px;letter-spacing:.08em;line-height:1.05;text-overflow:ellipsis;white-space:nowrap}
+ .fzm .fzh-hub .fzh-frontrow .fzw-bhead span{overflow:hidden;font-size:13px;letter-spacing:.06em;text-overflow:ellipsis;white-space:nowrap;text-transform:none;color:#bdb59c}
+ .fzm .fzh-hub .fzh-gearbox{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 8px}
+ .fzm .fzh-hub .fzh-gearbox :is(canvas,img){flex:none;width:32px;height:32px}
+ .fzm .fzh-hub .fzh-gtext{display:none}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn{position:absolute;inset:0;justify-content:flex-start;gap:0;width:auto;min-height:0;padding:0 26px 0 48px;font-size:16px;letter-spacing:.08em}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn::before{background:transparent}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn::after{inset:0;background:transparent}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn:hover:not(:disabled)::after{background:rgba(240,174,46,.08)}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn .fzh-chev{position:absolute;right:13px;top:50%;width:9px;height:9px;margin-top:-5px;border-width:2px;color:#f0ae2e}
+ /* the week's item: shorter, its name and price kept (the time left is in the shop) */
+ .fzm .fzh-hub .fzh-week .fzh-wmain{padding:8px 12px 9px;gap:1px}
+ .fzm .fzh-hub .fzh-week .fzh-wk{left:12px;top:9px;max-width:calc(100% - 124px);overflow:hidden;font-size:12px;letter-spacing:.16em;text-overflow:ellipsis;white-space:nowrap}
+ .fzm .fzh-hub .fzh-week .fzh-wname{max-width:100%;font-size:20px;white-space:nowrap;display:block}
+ .fzm .fzh-hub .fzh-week .fzh-wleft{display:none}
+ .fzm .fzh-hub .fzh-week .fzh-wrow{margin-top:1px}
+ /* the legal links: one line, finger-sized */
+ .fzm .fzh-hub .fzh-legal{flex-wrap:nowrap;justify-content:flex-start;gap:0 2px;min-height:44px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}       /* min-height: a scroller in a grid could be squeezed to nothing */
+ .fzm .fzh-hub .fzh-legal::-webkit-scrollbar{display:none}
+ .fzm .fzh-hub .fzh-legal a{flex:none;justify-content:center;min-width:44px;min-height:44px;padding:0 6px;font-size:14px;white-space:nowrap}
+ .fzm .fzh-hub .fzh-legal>:first-child{margin-left:auto}
+ .fzm .fzh-hub .fzh-legal>:last-child{margin-right:auto}       /* centred while they fit, scrollable from their first one when they do not */
+}
+/* [plein-ecran] landscape: eight columns, JOUER on the left, ENTRE AMIS and the week on the right */
+@media (max-width:1180px) and (max-height:500px) and (orientation:landscape){
+ .fzm .fzm-main:has(>.fzh-hub){overflow:hidden}
+ .fzm .fzh-hub{height:100%;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:minmax(0,1.15fr) minmax(0,1fr) auto auto;gap:6px 8px;padding-top:8px;padding-bottom:4px}
+ .fzm .fzh-hub .fzh-card--quick{grid-area:1/1/3/6}
+ .fzm .fzh-hub .fzh-card--friends{grid-area:1/6/2/-1}
+ .fzm .fzh-hub:not(:has(.fzh-week)) .fzh-card--friends{grid-row:1/3}
+ .fzm .fzh-hub .fzh-week{grid-area:2/6/3/-1;min-height:0}
+ .fzm .fzh-hub [data-fid="home:pass"]{grid-area:3/1/4/3}
+ .fzm .fzh-hub [data-fid="home:shop"]{grid-area:3/3/4/5}
+ .fzm .fzh-hub .fzh-frontrow{grid-area:3/5/4/7;min-width:0}
+ .fzm .fzh-hub .fzh-gearbox{grid-area:3/7/4/9}
+ .fzm .fzh-hub .fzh-legal{grid-area:4/1/5/-1}
+ /* the daily streak chip, when today's reward waits: first on the last row, the legal links after it (they scroll sideways if they must) */
+ .fzm .fzh-hub .fzd-chip{grid-area:4/1/5/3;justify-self:start;max-width:100%;margin:0;overflow:hidden;white-space:nowrap}
+ .fzm .fzh-hub:has(.fzd-chip) .fzh-legal{grid-column:3/-1}
+}
+/* [plein-ecran] upright (the owner, 10/12: « dans l'app pour tel tout rentre dans l'accueil, pas besoin de scroller »): one column, JOUER on top
+   with its buttons one under the other, ENTRE AMIS, the week, the four entries two by two, the links. The cards share what height is left
+   (their content is never squeezed: on a screen too short for it all, the page scrolls instead of cutting). */
+@media (max-width:520px) and (orientation:portrait){
+ .fzm .fzh-hub{height:100%;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(min-content,3fr) minmax(min-content,1fr) minmax(min-content,1fr) auto auto auto;gap:8px;padding-top:10px;padding-bottom:6px}
+ .fzm .fzh-hub .fzh-card--quick{grid-area:1/1/2/-1}
+ .fzm .fzh-hub .fzh-card--friends{grid-area:2/1/3/-1}
+ .fzm .fzh-hub:not(:has(.fzh-week)) .fzh-card--friends{grid-row:2/4}
+ .fzm .fzh-hub .fzh-week{grid-area:3/1/4/-1;min-height:100px}       /* under 100 px its name touched its label */
+ .fzm .fzh-hub [data-fid="home:pass"]{grid-area:4/1/5/3}
+ .fzm .fzh-hub [data-fid="home:shop"]{grid-area:4/3/5/5}
+ .fzm .fzh-hub .fzh-frontrow{grid-area:5/1/6/3;min-width:0}
+ .fzm .fzh-hub .fzh-gearbox{grid-area:5/3/6/5}
+ .fzm .fzh-hub .fzh-legal{grid-area:6/1/7/-1}
+ .fzm .fzh-hub .fzd-chip{grid-area:6/1/7/3;justify-self:start;max-width:100%;margin:0;overflow:hidden;white-space:nowrap}
+ .fzm .fzh-hub:has(.fzd-chip) .fzh-legal{grid-column:3/-1}
+ /* JOUER MAINTENANT across the card, SALONS PUBLICS under it (side by side they need 350 px) */
+ .fzm .fzh-hub .fzh-card--quick .fzh-acts{flex-wrap:wrap;width:100%}
+ .fzm .fzh-hub .fzh-card--quick :is(.is-primary .fzh-go,.fzh-go.is-primary){flex:1 1 100%;justify-content:center}
+ .fzm .fzh-hub .fzh-card--quick .fzh-more{flex:1 1 100%}
+ .fzm .fzh-hub .fzpp-sum-go{font-size:0;gap:0}       /* the mode line's chevron alone (as before on phones): the mode and the map get the room */
+ /* the links do not fit one line: they slide sideways, the last ones fading at the edge to say so (and clear of it at the end) */
+ .fzm .fzh-hub .fzh-legal{padding-right:28px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+}
+/* [plein-ecran] upright and short (iPhone SE, 667 px): ENTRE AMIS and the week side by side */
+@media (max-width:520px) and (max-height:740px) and (orientation:portrait){
+ .fzm .fzh-hub{grid-template-rows:minmax(min-content,3fr) minmax(min-content,1fr) auto auto auto;gap:6px 8px;padding-top:8px;padding-bottom:4px}
+ .fzm .fzh-hub .fzh-card--friends{grid-area:2/1/3/3}
+ .fzm .fzh-hub:not(:has(.fzh-week)) .fzh-card--friends{grid-area:2/1/3/-1}
+ .fzm .fzh-hub .fzh-week{grid-area:2/3/3/-1}
+ .fzm .fzh-hub [data-fid="home:pass"]{grid-area:3/1/4/3}
+ .fzm .fzh-hub [data-fid="home:shop"]{grid-area:3/3/4/5}
+ .fzm .fzh-hub .fzh-frontrow{grid-area:4/1/5/3}
+ .fzm .fzh-hub .fzh-gearbox{grid-area:4/3/5/5}
+ .fzm .fzh-hub .fzh-legal{grid-area:5/1/6/-1}
+ .fzm .fzh-hub .fzd-chip{grid-area:5/1/6/3}
+ /* the week's item in half the width: its picture, its name, its price and the chevron (its label and rarity line did not fit beside its controls) */
+ .fzm .fzh-hub .fzh-week .fzh-wk,.fzm .fzh-hub .fzh-week .fzh-wmeta{display:none}
+ .fzm .fzh-hub .fzh-week .fzh-wname{font-size:19px}
+ .fzm .fzh-hub .fzh-week .fzh-wprice{white-space:nowrap}
+ .fzm .fzh-hub .fzh-week .fzh-wgo{font-size:0;gap:0}
+}
+/* [plein-ecran] the shortest of them (iPhone 13/14/15, SE): the week's item without its rarity line (its name would touch its label) */
+@media (max-width:1180px) and (max-height:400px) and (orientation:landscape){.fzm .fzh-hub .fzh-week .fzh-wmeta{display:none}}
+/* [plein-ecran] the narrowest (iPhone SE in landscape, phones under 420 px upright): the entries keep their words, without their pictures */
+@media (max-width:700px) and (max-height:500px) and (orientation:landscape),(max-width:419px) and (orientation:portrait){
+ html.fz2ui .fzm .fzh-hub .fz2-ent>i,.fzm .fzh-hub .fzh-gearbox :is(canvas,img){display:none}
+ html.fz2ui .fzm .fzh-hub .fz2-ent{padding-left:12px}
+ .fzm .fzh-hub .fzh-gearbox .fzh-gearbtn{padding-left:12px}
+}
 `;
 
 export function create(api, deps = {}) {

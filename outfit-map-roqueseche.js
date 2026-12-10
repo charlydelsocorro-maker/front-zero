@@ -4,8 +4,8 @@
 // pocket, elastic braces crossing at the back, wading belt), long rubber gauntlets, a probing pole with a hook slung across the back, a canvas
 // bag with a water bottle on the hip. No insignia, name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.18';
-import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips, canteen } from './outfit-maps-lib.js?v=rc10.18';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildPouch, buildGloveDetail, stitchLine, buckleAt, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.19';
+import { TAU, bump, lerp, clamp, sstep, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, softPouch, blouseRows, blouseDisp, beltPin, rowAt, legsFromHips, canteen } from './outfit-maps-lib.js?v=rc10.19';
 
 export const MAP_ID = 'roqueseche', MAP_NAME = 'Roquesèche';
 // ---------------------------------------------------------------- colourways (the map's own palette first; the dark waders keep it readable on pale stone)

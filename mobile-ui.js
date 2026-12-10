@@ -58,8 +58,93 @@ html:root.fzin-touch.fz2 #hud :is([data-h="vit"],[data-h="wp"]){scale:calc(var(-
  html.fz2ui .fzm-cr{height:44px!important}
  .fzm-logo{font-size:20px!important;flex:none}
  .fzm-cta{min-height:50px!important;font-size:22px!important}
- .fzm-cta-wrap{padding-top:6px!important;padding-bottom:6px!important}
+ .fzm-cta-wrap{padding-top:6px!important;padding-bottom:calc(6px + var(--sai-b))!important}       /* [plein-ecran] sticks to the page's bottom edge, now under the home indicator: its button stays above it */
  .fzs-head{padding:8px 16px 6px!important}.fzs-title{font-size:22px!important}
+}
+/* ---------- [plein-ecran] 10/12 landscape phone (installed app): the menu runs edge to edge ----------
+   It used to be inset as a whole by the safe areas: the bar and the page stopped 47 to 62 px from the sides (two black bands, where the
+   Dynamic Island sits) and the page stopped above the home indicator, its content cut there. Now the bar and the page reach the screen's
+   edges and only what they hold keeps clear of the safe areas (the page's padding: content scrolls under the home indicator and ends above it).
+   Upright phones: the block further down; above 1180 px wide (tablets, desktops) nothing changes. */
+@media (max-width:1180px) and (max-height:500px) and (orientation:landscape){
+ #menu .fzm{padding:var(--sai-t) 0 0}
+ #menu .fzm-top{padding-left:calc(var(--pad,16px) + var(--sai-l));padding-right:calc(var(--pad,16px) + var(--sai-r))}
+ #menu .fzm-main{padding:0 var(--sai-r) var(--sai-b) var(--sai-l)}
+ /* a page with a JOUER bar stuck to its bottom (play screen, mode picker): the page reaches the screen's edge, the bar's background with it,
+    and the bar keeps its button above the home indicator (a sticky bar stops at the page's padding: on the page it would float above a strip) */
+ #menu .fzm-main:has(.fzm-cta-wrap,.fzpp-bar){padding-bottom:0}
+ #menu .fzm-main:has(.fzm-cta-wrap)::after{content:"";display:block;height:var(--sai-b)}       /* the friends page goes on below its bar: its end still clears the indicator (the mode picker ends with its bar) */
+ #menu .fzm .fzpp-bar{padding-bottom:calc(6px + var(--sai-b))}
+ /* the bar gives its tabs room: the account chip is its picture (the account panel has the words), smaller balances */
+ #menu .fzm-top .fzacc-chip{width:44px;height:44px;padding:0;justify-content:center;gap:0;position:relative}
+ #menu .fzm-top .fzacc-chip>span{display:none!important}
+ #menu .fzm-top .fzacc-chip svg.fzacc-ph{display:block}
+ #menu .fzm-top .fzacc-chip i{position:absolute;right:5px;top:5px}
+ #menu .fzm-top .fzacc-chip svg{width:22px;height:22px}
+ #menu .fzm-top .fzacc-chip .fzacc-avi{width:32px;height:32px;margin:0}
+ #menu .fzm-top .fzacc-chip .fzacc-avi svg{width:32px!important;height:32px!important}
+ html.fz2ui #menu .fzm-top .fzm-cr{padding:0 9px 0 10px}
+ #menu .fzm-top .fzm-cr b{font-size:21px}
+ #menu .fzm-top .fzm-cr span{font-size:15px}
+ #menu .fzm-top .fzm-id{gap:8px!important}
+ #menu .fzm-top .fzm-ec .fz-ec{font-size:19px}
+ #menu .fzm-top .fzm-ec-plus{min-width:44px;height:40px}
+ /* ADMIN (admins only): in the bar, an icon (the home has no room for it) */
+ #menu .fzm-top .fzadm-btn.is-top{display:flex;width:44px;height:44px;padding:0;justify-content:center}
+ #menu .fzm-top .fzadm-btn.is-top span{display:none}
+ #menu .fzm-top .fzadm-btn.is-top svg{width:22px;height:22px}
+ #menu .fzm .fzadm-btn.is-hub{display:none}
+ /* the full screens drawn by other modules under the bar (shop, pass, Éclats, attachments, the Front): their background to the edges, their
+    content clear of the Dynamic Island and the home indicator (none of them had padding of its own: 0 where there is no safe area) */
+ html :is([data-fid="shop:screen"],[data-fid="pass:screen"],[data-fid="eclats:screen"],[data-fid="att:screen"],#fz-front,#fz-front-pick){padding:0 var(--sai-r) var(--sai-b) var(--sai-l)}
+ html #fzacc-panel{padding:16px max(16px,var(--sai-r)) max(16px,var(--sai-b)) max(16px,var(--sai-l))}
+ html #fzacc-panel .fzacc-box{max-height:100%}
+}
+/* [plein-ecran] up to 900 px wide (iPhone 13/14/15, SE): the logo is its diamond, still a way home, and the tabs get its room (four in sight instead of two) */
+@media (max-width:900px) and (max-height:500px) and (orientation:landscape){
+ #menu .fzm-top .fzm-logo{position:relative;justify-content:center;min-width:44px;min-height:44px}
+ #menu .fzm-top .fzm-logo-btn{position:absolute;inset:0;overflow:hidden;font-size:0;color:transparent}
+}
+@media (max-width:700px) and (max-height:500px) and (orientation:landscape){#menu .fzm-top .fzm-tab{padding:0 9px!important}}
+/* ---------- [plein-ecran] 10/12 phone upright (the installed app does not always keep landscape): the home fits one screen too ----------
+   The bar took three rows (logo and account, then rank and balances, then the tabs: 163 px) under a strip of page left bare by the status bar.
+   Now: one row (the balances and the account; the logo as its diamond where there is room) and the tabs, the bar's background up under the
+   status bar, the page down to the screen's bottom edge (its content stops above the home indicator). Only up to 520 px wide in portrait:
+   tablets keep their layout. */
+@media (max-width:520px) and (orientation:portrait){
+ #menu .fzm{padding:0}
+ #menu .fzm-top{gap:0 8px!important;padding-top:var(--sai-t)!important}
+ #menu .fzm-main{padding-bottom:var(--sai-b)}
+ #menu .fzm-top .fzm-logo{order:0;position:relative;flex:none;justify-content:center;min-width:44px;min-height:52px}
+ #menu .fzm-top .fzm-logo-btn{position:absolute;inset:0;overflow:hidden;font-size:0;color:transparent}
+ #menu .fzm-top .fzm-id{order:1;flex:1 1 0;min-width:0;min-height:52px;align-items:center}
+ #menu .fzm-top .fzm-acct{position:static;margin-left:auto}
+ #menu .fzm-top #fzin-fs.in-top{position:static;margin-left:0}
+ #menu .fzm-top .fzadm-btn.is-top{position:static;display:flex;flex:none;width:44px;height:44px;padding:0;justify-content:center}
+ #menu .fzm-top .fzadm-btn.is-top span{display:none}
+ #menu .fzm-top .fzadm-btn.is-top svg{width:22px;height:22px}
+ #menu .fzm-top .fzm-ec-plus{min-width:44px;height:44px}       /* the Éclats « + »: finger-sized (it was 36 px) */
+ #menu .fzm-top .fzm-nav{order:3;flex:1 0 calc(100% + 2 * var(--pad,16px))!important}       /* its own row, always (it bleeds to the edges: with 100% it could share the first row when the logo gives way) */
+ /* the full screens under the bar end at the screen's bottom edge: their last buttons stay above the home indicator */
+ html :is([data-fid="shop:screen"],[data-fid="pass:screen"],[data-fid="eclats:screen"],[data-fid="att:screen"],#fz-front,#fz-front-pick){padding-bottom:var(--sai-b)}
+ /* the JOUER bars stuck to the page's bottom (play screen, mode picker): as in landscape, the bar reaches the edge, its button above the indicator */
+ #menu .fzm-main:has(.fzm-cta-wrap,.fzpp-bar){padding-bottom:0}
+ #menu .fzm-main:has(.fzm-cta-wrap)::after{content:"";display:block;height:var(--sai-b)}       /* the friends page goes on below its bar: its end still clears the indicator (the mode picker ends with its bar) */
+ #menu .fzm .fzm-cta-wrap{padding-bottom:calc(12px + var(--sai-b))}
+ #menu .fzm .fzpp-bar{padding-bottom:calc(8px + var(--sai-b))}
+}
+/* [plein-ecran] the row's room goes to the balances (measured: 1 274 280 credits and 12 500 Éclats need 280 px): no level badge upright (the profile
+   screens show it, as in landscape); the logo only from 420 px wide and when no full-screen or ADMIN button shares the row (the JOUER tab is the
+   way home); for admins under 420 px, the browser tab's full-screen button gives way (the installed app has none). Past that, the row wraps
+   rather than pushing a button off the screen. */
+@media (max-width:520px) and (orientation:portrait){
+ #menu .fzm-top .fzm-rank{display:none!important}
+ #menu .fzm-top .fzm-id{flex-wrap:wrap;row-gap:0}
+ #menu .fzm-top:has(.fzadm-btn.is-top,#fzin-fs.in-top:not([hidden])) .fzm-logo{display:none}
+}
+@media (max-width:419px) and (orientation:portrait){
+ #menu .fzm-top .fzm-logo{display:none}
+ #menu .fzm-top:has(.fzadm-btn.is-top) #fzin-fs.in-top{display:none}
 }
 `;
 
@@ -75,7 +160,8 @@ export function installMobileUi(ctx) {
     queued = false; if (!narrow.matches) return;
     const nav = menuRoot.querySelector('.fzm-nav'); if (!nav || nav === lastNav) return;      // only a freshly drawn bar: never fight the player's own scrolling
     lastNav = nav; const cur = nav.querySelector('[aria-current="page"]'); if (!cur) return;
-    const a = cur.offsetLeft, b = a + cur.offsetWidth, l = nav.scrollLeft, w = nav.clientWidth;
+    // [plein-ecran] the tab's place inside the row (offsetLeft counted from the top bar, not from the row: JOUER was scrolled out of sight, « PAS » cut)
+    const a = cur.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft, b = a + cur.offsetWidth, l = nav.scrollLeft, w = nav.clientWidth;
     if (a < l + 16) nav.scrollLeft = Math.max(0, a - 24); else if (b > l + w - 24) nav.scrollLeft = b - w + 32;
   };
   new MutationObserver(() => { if (!queued && narrow.matches) { queued = true; requestAnimationFrame(keep); } }).observe(menuRoot, { childList: true, subtree: true });

@@ -113,6 +113,7 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
     const nav = r.querySelector('.fzm-nav'); if (nav && !nav._fzxs) { nav._fzxs = true; nav.addEventListener('scroll', () => { barX = -1; moveBar(); }, { passive: true }); }       // phones scroll the tab row: the bar follows its tab
     const tab = r.querySelector('.fzm-tab[aria-current=page]'), top = r.querySelector('.fzm-top');
     if (!tab || !top || top.hidden) { bar.style.opacity = 0; return; }
+    if (nav) { const t = tab.getBoundingClientRect(), n = nav.getBoundingClientRect(), mid = (t.left + t.right) / 2; if (mid < n.left || mid > n.right) { bar.style.opacity = 0; barX = -1; return; } }       // [plein-ecran] its tab scrolled out of the row (phones): no bar under the logo or the balances
     const a = tab.getBoundingClientRect(), b = r.getBoundingClientRect(), inset = parseFloat(getComputedStyle(tab, '::after').left) || 10, x = Math.round(a.left - b.left + inset), w = Math.max(8, Math.round(a.width - inset * 2)), y = Math.round(a.bottom - b.top - 2);       // under its own tab, also when the tabs wrap on two rows
     bar.style.opacity = 1; if (x === barX && w === barW && bar._y === y) return;
     if (barX < 0 || bar._y !== y) { bar.style.transition = 'none'; bar.style.transform = `translate3d(${x}px,${y}px,0) scaleX(${w / 100})`; void bar.offsetWidth; bar.style.transition = ''; }
@@ -274,6 +275,6 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
   setInterval(() => { if (shown()) bgRefresh(); }, 2000);       // the quality ladder may have moved
   flags(); after(); boot();
   // rc8 menu animations (screen changes, cards, ripple, shimmer, lists, count-ups, toasts); purely visual, a failure changes nothing else
-  import('./menu-anim.js?v=rc10.18').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
+  import('./menu-anim.js?v=rc10.19').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
   return { refresh: bgRefresh, get live() { return live; } };
 }
