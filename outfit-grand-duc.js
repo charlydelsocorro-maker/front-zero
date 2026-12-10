@@ -7,8 +7,8 @@
 // Head: a closed mask-helmet on the shared head (outfit-kit.js headSurf, broad face), 1.5 cm off the skull; the ear tufts stay low.
 // Animated light: the lenses and the dart nocks breathe slowly and blink every few seconds (one colour per material and slot per frame).
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id), outfitTriangles, outfitPartStats.
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildBootDetail, buildPouch, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, beltRing, makeClothDef, clothSkin, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc10.15';
-import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, offHips, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.15';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, armSkin, legSkin, buildSuit, buildGlove, buildBoot, buildBootDetail, buildPouch, mapAt, faceTo, screw, stitchLine, buckleAt, panel, strapAlong, beltRing, makeClothDef, clothSkin, defineOutfitSet, planeMap, knuckleGuard, fingerPath } from './outfit-kit.js?v=rc10.16';
+import { skullPt, outHead, HEAD_C, frameMap, ringPt, hash, pkey, sqBlock, breathingLight, guardCloth, keepBehind, offHips, prestigeArms, srgb, mixc, setc, tileNoise } from './outfit-prestige-lib.js?v=rc10.16';
 
 const TAU = Math.PI * 2, FINGER_R = [.0102, .0105, .0099, .0089];       // the kit glove's finger radii
 const LANGS = ['fr', 'en', 'es', 'de', 'pt', 'it'];

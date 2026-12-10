@@ -11,6 +11,8 @@ const FALLBACK_MAPS = ['depot', 'vieille-ville', 'port', 'bunker', 'col-blanc', 
 const EXCLUDED = { ffa: [], tdm: [], dom: [], bomb: [], zombie: [], zone: [] };
 // [pierrevive] maps taken out of the rotation (still playable from an old room): never proposed. Roquesèche gave its place to Pierrevive.
 const RETIRED = ['roqueseche'];
+// [ambre-admin] maps only the admin map inspector shows until the owner validates them: never proposed either.
+const ADMIN_ONLY = ['ambre'];
 const minPlayers = mode => (mode === 'zombie' || mode === 'zone' ? 1 : 2);
 // Online bots (net-bots.js) count as players for the minimum, but they never vote: the early end waits for the humans only.
 const voters = room => { let n = 0; for (const q of room.players.values()) if (!q.bot) n++; return n; };
@@ -24,7 +26,7 @@ function readMaps() {
     const ids = [...src.slice(at, end).matchAll(/\{id:'([a-z0-9-]{1,24})',name:/g)].map(m => m[1]);
     // Maps added by a module (maps-<name>.js, registerMap at runtime) are not in the MAPS text: read their ids from the modules themselves.
     try { for (const f of fs.readdirSync(__dirname)) if (/^maps-[a-z0-9-]+\.js$/.test(f)) for (const m of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(/(?:registerMap\(\s*\{\s*|\{\s*)id\s*:\s*['"]([a-z0-9-]{1,24})['"]\s*,\s*build\s*:/g)) if (!ids.includes(m[1])) ids.push(m[1]); } catch { /* the MAPS text alone */ }
-    for (const id of RETIRED) { const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); }       // [pierrevive] (a module may also be read with { id: ..., build: } in a const)
+    for (const id of RETIRED.concat(ADMIN_ONLY)) { const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); }       // [pierrevive] (a module may also be read with { id: ..., build: } in a const)
     if (ids.length < PROPOSED) return FALLBACK_MAPS;
     // The vote shows real pictures: a map still without one is not offered yet. A server hosted without the pictures offers them all.
     const pictured = ids.filter(id => fs.existsSync(path.join(__dirname, 'map-shots', id + '.webp')));

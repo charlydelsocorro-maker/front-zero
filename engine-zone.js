@@ -2,12 +2,12 @@
 // Online the server decides (zone-referee.js); offline this module does, with the same rules (zone-rules.js).
 // Everything drawn is created in start(), so the engine's loader links its programs behind the loading screen. Nothing is built during play.
 import * as THREE from 'three';
-import './zone-rules.js?v=rc10.15';
+import './zone-rules.js?v=rc10.16';
 
 const R = globalThis.FZZoneRules;
 /** Squads (Zone Duo / Trio / Quatuor, zone-squads.js): loaded on its own, so a failure there leaves plain Zone untouched. */
 let SQM = null;
-import('./zone-squads.js?v=rc10.15').then(m => { SQM = m; }).catch(e => console.warn('[zone] squads unavailable', e));
+import('./zone-squads.js?v=rc10.16').then(m => { SQM = m; }).catch(e => console.warn('[zone] squads unavailable', e));
 const squadSize = cfg => (SQM && cfg && SQM.valid(cfg.squad) ? cfg.squad : 0);
 const CAP = 96, OPEN_D = 2.6, OPEN_NEAR = 1.6, USE_D = 2.2, WALL_H = 46, DEPLOY = 4, BODY = 0.42, LID_OPEN = 1.95, LID_RATE = 5.5, HINGE_Y = 0.47, HINGE_Z = -0.31;
 const AMBER = '#e8a628', RED = '#ff5a4a', BLUE = '#4aa3ff';

@@ -8,8 +8,11 @@
 // every redraw; typed keys never reach the game), then saved with the camera pose and the aimed point. Notes show as pins coloured by status;
 // a pin jumps to its saved view and shows its photo and comment. Escape and the release-mouse key always give the mouse back.
 import * as THREE from 'three';
-import { MAPS } from './maps.js?v=rc10.15';
-import { MODES } from './data.js?v=rc10.15';
+import { MAPS } from './maps.js?v=rc10.16';
+// [ambre-admin] maps built but kept out of every player menu until the owner validates them: only this admin inspector lists them.
+const ADMIN_ONLY = ['ambre'];
+const allMaps = () => MAPS.concat(ADMIN_ONLY.filter(id => !MAPS.some(m => m.id === id)).map(id => ({ id, name: id })));
+import { MODES } from './data.js?v=rc10.16';
 
 const TX = {
   tab: ['Cartes', 'Maps'], inspect: ['Inspecter', 'Inspect'], open: ['{n} à traiter', '{n} open'], none: ['aucune note', 'no note'],
@@ -79,7 +82,7 @@ export function create(ctx) {
   const li = () => (i18n && i18n.lang === 'fr' ? 0 : 1);
   const L = (k, v) => String((TX[k] || [k])[li()] || (TX[k] || [k])[0]).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] !== undefined ? v[n] : ''));
   const fmt = t => new Date(t).toLocaleString(li() ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const mapName = id => { try { const k = 'map.' + id, v = i18n && i18n.t ? i18n.t(k) : ''; if (v && v !== k) return v; } catch { /* fallback */ } const m = MAPS.find(x => x.id === id); return m ? m.name : id; };
+  const mapName = id => { try { const k = 'map.' + id, v = i18n && i18n.t ? i18n.t(k) : ''; if (v && v !== k) return v; } catch { /* fallback */ } const m = allMaps().find(x => x.id === id); return m ? m.name : id; };
   try { if (!document.getElementById('fzmi-css')) document.head.append(h('style', { id: 'fzmi-css', text: CSS })); } catch { /* cosmetic */ }
   const game = () => globalThis.FZGame || null;
   const st = { items: null, counts: {}, map: '', status: '', key: null, keyShown: null, arm: null, pendingGoto: null, inspMap: null };
@@ -119,7 +122,7 @@ export function create(ctx) {
   function pane() {
     if (!st.items) load();
     const col = h('div', { class: 'fzadm-col' });
-    const selMap = h('select', { 'data-fid': 'maps:filter-map', 'aria-label': L('allMaps') }, h('option', { value: '', text: L('allMaps') }), ...MAPS.map(m => h('option', { value: m.id, text: mapName(m.id), ...(st.map === m.id ? { selected: true } : null) })));
+    const selMap = h('select', { 'data-fid': 'maps:filter-map', 'aria-label': L('allMaps') }, h('option', { value: '', text: L('allMaps') }), ...allMaps().map(m => h('option', { value: m.id, text: mapName(m.id), ...(st.map === m.id ? { selected: true } : null) })));
     selMap.addEventListener('change', () => { st.map = selMap.value; load(); });
     const selSt = h('select', { 'data-fid': 'maps:filter-status', 'aria-label': L('allSt') }, h('option', { value: '', text: L('allSt') }), ...STATUSES.map(s => h('option', { value: s, text: L(s), ...(st.status === s ? { selected: true } : null) })));
     selSt.addEventListener('change', () => { st.status = selSt.value; load(); });
@@ -132,7 +135,7 @@ export function create(ctx) {
       col.append(box);
     }
     const grid = h('div', { class: 'fzmi-maps' });
-    for (const m of MAPS) {
+    for (const m of allMaps()) {
       const c = st.counts[m.id] || {}, open = (c.todo || 0) + (c.doing || 0), pic = h('img', { src: 'map-shots/' + m.id + '.webp', alt: '', loading: 'lazy' });
       pic.addEventListener('error', () => { pic.style.visibility = 'hidden'; });
       grid.append(h('div', { class: 'fzmi-map', 'data-fid': 'maps:map:' + m.id }, pic, h('b', { text: mapName(m.id) }), h('small', { class: open ? 'is-open' : '', text: open ? L('open', { n: open }) : L('none') }),

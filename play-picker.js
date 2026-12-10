@@ -77,6 +77,7 @@ const TX = {       // fr, en, es, de, pt, it
   'm.marais': ['Delta brumeux, village sur pilotis', 'Misty delta, village on stilts', 'Delta brumoso, pueblo sobre pilotes', 'Nebliges Delta, Pfahldorf', 'Delta enevoado, aldeia sobre estacas', 'Delta nebbioso, villaggio su palafitte'],
   'm.valferrade': ['Bourg minier, chevalement et galeries', 'Mining town, headframe and tunnels', 'Pueblo minero, castillete y galerías', 'Bergbaustädtchen, Förderturm und Stollen', 'Vila mineira, castelete e galerias', 'Borgo minerario, castelletto e gallerie'],
   'm.pierrevive': ['Abbaye fortifiée au-dessus d’une gorge', 'Fortified abbey above a gorge', 'Abadía fortificada sobre un desfiladero', 'Befestigte Abtei über einer Schlucht', 'Abadia fortificada sobre um desfiladeiro', 'Abbazia fortificata sopra una gola'],
+  'm.ambre': ['Oasis de terre crue au bord des dunes', 'Mud-brick oasis at the edge of the dunes', 'Oasis de adobe al borde de las dunas', 'Lehmziegel-Oase am Rand der Dünen', 'Oásis de adobe à beira das dunas', 'Oasi di mattoni crudi ai margini delle dune'], /* [ambre] */
 };
 
 /* What each mode is (numbers from server/server.js MODE_RULES, BOMB, ZOMBIE; sabotage-rules.js; net-bots.js SIZE; Zone lengths measured on 16 test matches, 3 to 8 min).
@@ -94,7 +95,7 @@ const MODE_INFO = {
   zone4: { air: 'noirval', who: ['whoSquad', 4], cap: ['capSoldiers'], time: ['timeRange', 3, 8], rule: ['ruleSquad', 4], tint: 'rgba(127,169,214,.18)' },
 };
 /* Half-width of each map in metres (new Kit(env, size) in maps.js and maps-*.js): its size class. */
-const MAP_SIZE = { bunker: 40, 'vieille-ville': 46, depot: 52, 'col-blanc': 54, port: 56, pierrevive: 56, cite: 64, marais: 64, valferrade: 64, barrage: 72, 'sept-vents': 88, noirval: 88, 'val-cendre': 88 };
+const MAP_SIZE = { bunker: 40, 'vieille-ville': 46, depot: 52, 'col-blanc': 54, port: 56, pierrevive: 56, ambre: 44 /* [ambre] */, cite: 64, marais: 64, valferrade: 64, barrage: 72, 'sept-vents': 88, noirval: 88, 'val-cendre': 88 };
 const sizeClass = s => (!s ? 0 : s <= 46 ? 1 : s <= 56 ? 2 : s <= 72 ? 3 : 4);
 /* Maps a mode does not play on: none today (room-vote.js EXCLUDED is empty for every mode: every map has bomb sites, zones and a Zone plan). */
 const EXCLUDED = {};

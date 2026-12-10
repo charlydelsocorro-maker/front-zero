@@ -3,8 +3,8 @@
 // methods, so every call site keeps working; each wrapper runs the original first and a failure here falls back to the classic HUD.
 // Cost: the compass moves one composited strip by a transform from a precomputed table (per frame: a few multiplications, no
 // allocation, no layout); the minimap is redrawn when the engine asks (20 times a second); everything else is CSS on existing nodes.
-import { createCompass } from './hud-compass.js?v=rc10.15';
-import { createMinimap } from './hud-minimap.js?v=rc10.15';
+import { createCompass } from './hud-compass.js?v=rc10.16';
+import { createMinimap } from './hud-minimap.js?v=rc10.16';
 
 const CSS = `
 html.fzt #hud{--fzd-h:17px;--fzd-f:15px;--fz-pad:clamp(12px,1.9vh,24px);--fz-map:clamp(128px,17.5vh,204px);--fzc-w:clamp(300px,31vw,580px);--fzc-h:clamp(26px,3.2vh,34px);--fzc-top:calc(var(--fz-pad)*.7);
@@ -273,7 +273,7 @@ export function install({ engine: E, settings, i18n, hudRoot }) {
   try { if (window.__fz) window.__fz.hudTheme = out; } catch { /* dev only */ }
   /* HUD v2 (the dev notes): second pass loaded on top of this one unless ?hud=v1. If it fails, this HUD stays as it is. */
   let q = ''; try { q = new URLSearchParams(location.search).get('hud') || ''; } catch { /* default */ }
-  if (q !== 'v1') import('./hud-v2.js?v=rc10.15').then(m => { out.v2 = m.install({ engine: E, settings, i18n, hudRoot, theme: out }); if (compass) compass.invalidate(); if (mini) mini.invalidate(); })
+  if (q !== 'v1') import('./hud-v2.js?v=rc10.16').then(m => { out.v2 = m.install({ engine: E, settings, i18n, hudRoot, theme: out }); if (compass) compass.invalidate(); if (mini) mini.invalidate(); })
     .catch(e => { console.warn('[hud-theme] hud v2 unavailable', e); try { html.classList.remove('fz2'); opts.v2 = false; } catch { /* v1 stays */ } });
   return out;
 }

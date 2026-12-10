@@ -7,8 +7,8 @@
    parements, sols et lumière cuite ; les bâtiments sont des murs épais percés (pas de boîte retournée), voûtes, arcades et toits du kit.
    Chaque pièce tire son mobilier dans sa propre suite aléatoire (RS('nom')) : changer une pièce ne déplace rien ailleurs. */
 import * as THREE from 'three';
-import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.15';
-import { openContainer, detailedVehicle, clothesLine, propKit } from './map-pieces.js?v=rc10.15';
+import { Arch, noise2, TAU, archMaterial } from './map-arch.js?v=rc10.16';
+import { openContainer, detailedVehicle, clothesLine, propKit } from './map-pieces.js?v=rc10.16';
 
 const S = 56, G = .5, N = 224;
 const UG = 2.4, WF = 2.12, WAT = 2.2, P = 8.4, CHO = 9.2, UP = 12.6, RW = 11.4, BL = 7, T1 = 7, T2 = 5.8, T3 = 4.6, NH = 9.8, RK = 12.6, BELL = 15.6;
@@ -2024,7 +2024,7 @@ export const PIERREVIVE_HORIZON = { seed: 97, roll: 2.2, mid: '#8c7d5a', far: '#
 
 /** Branche la carte sur maps.js (import dynamique depuis main.js : un échec ne touche pas les autres cartes). list=false : tests sans entrée de menu. */
 export function install(M, list = true) {
-  import('./map-horizon.js?v=rc10.15').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.pierrevive) h.HORIZON_THEMES.pierrevive = PIERREVIVE_HORIZON; }).catch(() => { });
+  import('./map-horizon.js?v=rc10.16').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.pierrevive) h.HORIZON_THEMES.pierrevive = PIERREVIVE_HORIZON; }).catch(() => { });
   const REG = { id: 'pierrevive', build: () => buildPierrevive(M.Kit), steps: () => { M.registerMap(REG); return pierreviveSteps(M.Kit); }, env: PIERREVIVE_ENV, mats: pvMats, meta: list ? { id: 'pierrevive', name: 'Pierrevive', desc: 'Abbaye fortifiée sur un éperon au-dessus d’une gorge, tenue par l’armée : porte et basse-cour, cloître, église et clocher, réfectoire-hôpital, crypte, citerne, cellier et galerie de la poterne, terrasses de vigne et de lavande.', env: 'pierrevive' } : null };
   /* fabrique de matériaux : les clés ar_pv… sont peintes ici, toutes les autres vont au kit ; réenregistrée au chargement de la carte (une carte installée après celle-ci ne la remplace pas pendant que Pierrevive se construit) */
   M.registerMap(REG);
