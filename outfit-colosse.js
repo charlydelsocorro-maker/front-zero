@@ -3,7 +3,7 @@
 // cuirass over segmented abdominal lames, a back power core in a cage between two finned cells, exposed actuators and their lines on arms and legs.
 // It looks massive but stays inside the soldier's real hitbox (0.34 m around the body axis, under 1.82 m): never bigger to hit, never smaller.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, faceTo, panel, planeMap, strapAlong, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc10.21';
+import { BONE as B, SLOT as S, T, lerp, clamp, sstep, blend2, torsoSkin, buildSuit, buildGlove, buildBoot, buildHose, buildGloveDetail, buildBootDetail, mapAt, screw, stitchLine, buckleAt, faceTo, panel, planeMap, strapAlong, defineOutfitSet, beltRing } from './outfit-kit.js?v=rc10.22';
 
 const TAU = Math.PI * 2;
 

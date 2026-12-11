@@ -1,5 +1,5 @@
 // FRONT ZÉRO — [chute] fall damage: the rules, shared by the server (online referee, fall-referee.js) and the browser (engine-fall.js).
-// No import/export on purpose (like spawn-guard.js): the server loads it with require(), the browser with `import './fall-rules.js?v=rc10.21'`
+// No import/export on purpose (like spawn-guard.js): the server loads it with require(), the browser with `import './fall-rules.js?v=rc10.22'`
 // (globalThis.FZFallRules).
 // The height is the one really fallen: the top of the arc (or the edge walked off) minus where the feet land, never the height of a jump
 // on flat ground. Armour (the vest) never absorbs it: a fall hurts the body, not the plates.

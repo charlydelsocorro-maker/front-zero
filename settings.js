@@ -1,13 +1,13 @@
 /* FRONT ZÉRO - paramètres persistés et écran de configuration. */
-import { createI18n, LANGS } from './i18n.js?v=rc10.21';
-import { WEAPONS } from './data.js?v=rc10.21';
+import { createI18n, LANGS } from './i18n.js?v=rc10.22';
+import { WEAPONS } from './data.js?v=rc10.22';
 
 const STORAGE_KEY = 'frontzero.settings';
 
 /* Codes physiques (KeyboardEvent.code) : KeyW est la touche Z sur AZERTY. */
 const DEFAULT_KEYS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
-  jump: 'Space', slide: 'ShiftLeft', crouch: 'ControlLeft', sprint: 'KeyV',
+  jump: 'Space', slide: 'KeyC', crouch: 'ControlLeft', sprint: 'ShiftLeft',       /* [sprint-maj] 11/12 (owner: « sprint = maj », « un autre bouton proche pour le slide ») : was slide Shift, sprint V */
   /* Pas de T par défaut : accroupi, Ctrl+T ouvrirait un onglet et le navigateur interdit de l'empêcher. */
   fire: 'Mouse0', aim: 'Mouse2', reload: 'KeyR', grenade: 'Digit3', tactical: 'Digit4', medical: 'Digit5', flashlight: 'KeyL',      /* rangée du haut : 1 principale, 2 secondaire, 3 létal, 4 tactique, 5 médical (codes physiques, valables sur AZERTY, QWERTY et QWERTZ) */
   weapon1: 'Digit1', weapon2: 'Digit2', nextWeapon: 'WheelDown',
@@ -20,7 +20,7 @@ const ACTIONS = Object.keys(DEFAULT_KEYS);
 const DEFAULT_ALT = { grenade: 'KeyG', tactical: 'KeyQ', medical: 'KeyX', releaseMouse: 'F2' };
 /* Actions dont l’écran des touches propose une deuxième touche (l’API en accepte pour toutes). */
 const ALT_UI = new Set(['weapon1', 'weapon2', 'grenade', 'tactical', 'medical', 'releaseMouse']);
-const KEYS_REV = 3;
+const KEYS_REV = 4;
 const PAUSE_SAFE = new Set(['pause', 'scoreboard', 'toggleMute', 'toggleFps', 'releaseMouse']);
 /* La touche grenade n’apparaît que si un équipement (emplacement 2) existe dans l’arsenal disponible. */
 const HAS_GEAR = WEAPONS.some(w => w.slot === 2);
@@ -175,7 +175,8 @@ function buildDefaults() {
 }
 
 /* Une sauvegarde plus ancienne passe aux nouvelles touches, sauf si le joueur les avait changées ou si elles sont déjà prises.
-   Révision 2 : Ctrl accroupi, L lampe. Révision 3 : 3, 4, 5 pour létal, tactique, médical (G, Q, X gardées en secours). */
+   Révision 2 : Ctrl accroupi, L lampe. Révision 3 : 3, 4, 5 pour létal, tactique, médical (G, Q, X gardées en secours).
+   Révision 4 (11/12) : sprint sur Maj, glissade sur C (avant : glissade Maj, sprint V). */
 const REV3 = [['grenade', 'Digit3', 'KeyG'], ['tactical', 'Digit4', 'KeyQ'], ['medical', 'Digit5', 'KeyX']];
 function migrateKeys(raw, rawAlt, rev) {
   if ((rev | 0) >= KEYS_REV || !raw || typeof raw !== 'object' || Array.isArray(raw)) return { keys: raw, alt: rawAlt };
@@ -185,7 +186,7 @@ function migrateKeys(raw, rawAlt, rev) {
     if (keys.crouch === 'KeyC' && !taken('ControlLeft')) keys.crouch = 'ControlLeft';
     if (keys.flashlight === 'KeyT' && !taken('KeyL')) keys.flashlight = 'KeyL';
   }
-  for (const [a, digit, old] of REV3) {
+  if ((rev | 0) < 3) for (const [a, digit, old] of REV3) {
     const cur = keys[a];
     if (cur === undefined || cur === old) {              /* touche jamais changée : nouvelle par défaut, ancienne en secours */
       if (taken(digit)) { keys[a] = old; alt[a] = null; continue; }
@@ -193,6 +194,10 @@ function migrateKeys(raw, rawAlt, rev) {
       if (!taken(old)) alt[a] = old;
     } else if (cur === null) alt[a] = null;                /* volontairement libre : on n’y touche pas */
     else alt[a] = taken(digit) ? null : digit;             /* personnalisée : elle reste, le chiffre vient en secours s’il est libre */
+  }
+  if ((rev | 0) < 4 && (keys.sprint === 'KeyV' || keys.sprint === undefined)) {       /* [sprint-maj] sprint jamais changé : il passe sur Maj */
+    if (keys.slide === 'ShiftLeft' || keys.slide === undefined) { keys.sprint = null; keys.slide = taken('KeyC') ? 'KeyV' : 'KeyC'; keys.sprint = 'ShiftLeft'; }       /* les deux d’origine : Maj sprinte, la glissade va sur C (V si C est déjà prise) */
+    else if (!taken('ShiftLeft')) keys.sprint = 'ShiftLeft';       /* glissade déjà déplacée par le joueur : Maj libre, elle devient le sprint */
   }
   return { keys, alt };
 }
@@ -1002,7 +1007,7 @@ function mountScreen(s, container, i18n, layoutListeners) {
     statusEl = h('div', { class: 'fzs-status', role: 'status', 'aria-live': 'polite' });
     root.textContent = '';
     root.append(
-      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') }), track('settings:bug', h('button', { type: 'button', class: 'fzs-bug', text: t('pause.bug'), onclick: () => { import('./bug-report.js?v=rc10.21').then(m => m.open()).catch(e => console.warn('[settings] bug form unavailable', e)); } }))),       // [bugs]
+      h('div', { class: 'fzs-head' }, h('h2', { class: 'fzs-title', text: t('settings.title') }), track('settings:bug', h('button', { type: 'button', class: 'fzs-bug', text: t('pause.bug'), onclick: () => { import('./bug-report.js?v=rc10.22').then(m => m.open()).catch(e => console.warn('[settings] bug form unavailable', e)); } }))),       // [bugs]
       h('div', { class: 'fzs-body' }, tabs, panel),
       statusEl);
     if (wanted && focusable.has(wanted)) focusable.get(wanted).focus?.();

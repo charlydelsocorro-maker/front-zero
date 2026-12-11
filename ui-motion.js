@@ -281,6 +281,6 @@ export function install({ engine: E, settings, i18n, profile, menuRoot }) {
   setInterval(() => { if (shown()) { bgRefresh(); moveBar(); } }, 2000);       // the quality ladder may have moved; the underline is checked too (moveBar does nothing when its tab has not moved)
   flags(); after(); boot();
   // rc8 menu animations (screen changes, cards, ripple, shimmer, lists, count-ups, toasts); purely visual, a failure changes nothing else
-  import('./menu-anim.js?v=rc10.21').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
+  import('./menu-anim.js?v=rc10.22').then(m => m.install({ settings, i18n, profile, menuRoot, refreshBg: bgRefresh })).catch(e => console.warn('[motion] menu-anim', e));
   return { refresh: bgRefresh, get live() { return live; } };
 }

@@ -5,12 +5,12 @@
    Sol : une fonction lisse (relief de 0,3 à 1,5 m sur quelques mètres, dunes au bord), dessinée en mailles de 50 cm, collisions en cellules
    de 50 cm qui la suivent (pente naturelle, engine-grid STEP_T) ; au-delà de la limite, dunes de plus en plus hautes puis l'horizon.
    Chaque pièce tire son mobilier dans sa propre suite aléatoire (RS('nom')). Aucun édifice religieux, aucune écriture. */
-import { Arch } from './map-arch.js?v=rc10.21';
-import { detailedVehicle } from './map-pieces.js?v=rc10.21';
-import { MB, COL, RS, vn, fbm, TAU, SIDES, minus, shell, merlons, innerWalls, wallStrip, roundTower, slab, mudStair, lowWall, rampWall, doorLeaves, windowFill, facade } from './map-ambre-mud.js?v=rc10.21';
-import { palm, acacia, scrub, outcrop, awning, pergola, stall, jar, rug, cushion, crate, drum, sandbags, tent, canopy, mast, camoNet, vehNet, bowser, generator, cot, table, radio, chest, trough, pot } from './map-ambre-props.js?v=rc10.21';
-import { amMats, AM_TEX } from './map-ambre-tex.js?v=rc10.21';
-import { fillAmbre } from './map-ambre-clutter.js?v=rc10.21';   /* [ambre r2] remplissage */
+import { Arch } from './map-arch.js?v=rc10.22';
+import { detailedVehicle } from './map-pieces.js?v=rc10.22';
+import { MB, COL, RS, vn, fbm, TAU, SIDES, minus, shell, merlons, innerWalls, wallStrip, roundTower, slab, mudStair, lowWall, rampWall, doorLeaves, windowFill, facade } from './map-ambre-mud.js?v=rc10.22';
+import { palm, acacia, scrub, outcrop, awning, pergola, stall, jar, rug, cushion, crate, drum, sandbags, tent, canopy, mast, camoNet, vehNet, bowser, generator, cot, table, radio, chest, trough, pot } from './map-ambre-props.js?v=rc10.22';
+import { amMats, AM_TEX } from './map-ambre-tex.js?v=rc10.22';
+import { fillAmbre } from './map-ambre-clutter.js?v=rc10.22';   /* [ambre r2] remplissage */
 
 const S = 44, G = .5, N = 176;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)), lerp = (a, b, t) => a + (b - a) * t;
@@ -787,9 +787,9 @@ export const AMBRE_HORIZON = { seed: 131, roll: 4.2, mid: '#b98d5e', far: '#c8a4
     ctx (facultatif) : { engine, settings } -> air vivant et variante film (map-ambre-air.js). list=false : tests sans entrée de menu. */
 export function install(M, ctx = {}, list = true) {
   if (typeof ctx === 'boolean') { list = ctx; ctx = {}; }
-  import('./map-horizon.js?v=rc10.21').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.ambre) h.HORIZON_THEMES.ambre = AMBRE_HORIZON; }).catch(() => { });
+  import('./map-horizon.js?v=rc10.22').then(h => { if (h.HORIZON_THEMES && !h.HORIZON_THEMES.ambre) h.HORIZON_THEMES.ambre = AMBRE_HORIZON; }).catch(() => { });
   const REG = { id: 'ambre', build: () => buildAmbre(M.Kit), steps: () => { M.registerMap(REG); return ambreSteps(M.Kit); }, env: AMBRE_ENV, mats: amMats, meta: list ? { id: 'ambre', name: 'Ambre', desc: 'Oasis fortifiée de terre crue au bord des dunes, tenue par l’armée : qasr et sa guette, souk couvert, caravansérail et sa citerne, qanat, palmeraie, oued et son pont, camp militaire.', env: 'ambre' } : null };
   M.registerMap(REG);
-  if (ctx && ctx.engine) import('./map-ambre-air.js?v=rc10.21').then(a => a.install(ctx)).catch(e => console.warn('[ambre] air', e));
+  if (ctx && ctx.engine) import('./map-ambre-air.js?v=rc10.22').then(a => a.install(ctx)).catch(e => console.warn('[ambre] air', e));
 }
 export { AM_TEX };

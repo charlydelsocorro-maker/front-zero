@@ -3,12 +3,12 @@
 // procedural locomotion with distance-driven gait + 2-bone IK, Verlet ragdoll deaths.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc10.21';
-import { standardBody } from './soldier-body.js?v=rc10.21';
-import { fitView } from './outfit-kit.js?v=rc10.21';
-import { gripSockets, pouchFrame, foregripFrame } from './soldier-grip.js?v=rc10.21';
-import { thirdPersonGun, gunReady, prepareGun, idleJob } from './gun-third.js?v=rc10.21';
-import { measureGun, attachmentGeometry } from './attachments.js?v=rc10.21';       // [armes-3p] the weapons others see, from the first-person models       // [prise] where the hands hold each weapon
+import { EXTRA_WEAP, buildGunExtra } from './soldier-extra.js?v=rc10.22';
+import { standardBody } from './soldier-body.js?v=rc10.22';
+import { fitView } from './outfit-kit.js?v=rc10.22';
+import { gripSockets, pouchFrame, foregripFrame } from './soldier-grip.js?v=rc10.22';
+import { thirdPersonGun, gunReady, prepareGun, idleJob } from './gun-third.js?v=rc10.22';
+import { measureGun, attachmentGeometry } from './attachments.js?v=rc10.22';       // [armes-3p] the weapons others see, from the first-person models       // [prise] where the hands hold each weapon
 const OPTIC_IDS = new Set(['dot', 'mrd', 'holo', 'x2', 'x3', 'x4', 'x6']);       // [armes-3p] accessories that replace a gun's built-in sight
 
 // ---------------------------------------------------------------- constants

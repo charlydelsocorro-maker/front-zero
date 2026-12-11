@@ -127,5 +127,5 @@ export const amountText = (cur, n, lang) => `${fmtNum(n, lang)} ${cur === 'eclat
 export const balanceOf = profile => Math.max(0, Math.floor(+(profile && profile.data && profile.data.ec) || 0));
 /** Opens the « Obtenir des Éclats » screen (eclats-ui.js, loaded on demand). deps: { profile, i18n, engine?, sfx?, onClose? }. Resolves the screen or null. */
 export async function openPacks(deps) {
-  try { const m = await import('./eclats-ui.js?v=rc10.21'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
+  try { const m = await import('./eclats-ui.js?v=rc10.22'); return await m.openPacks(deps); } catch (e) { console.warn('[eclats] packs screen', e); return null; }
 }
