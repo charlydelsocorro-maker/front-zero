@@ -7,7 +7,7 @@
 //   Only the player: bots and zombies are exempt (on the Barrage they walk off 6-8 m drops on their own lanes).
 // Feedback: the usual hurt sound and indicator (from the damage itself) and a slightly deeper landing dip of the camera; no flash.
 import * as THREE from 'three';
-import './fall-rules.js?v=rc10.22';
+import './fall-rules.js?v=rc10.23';
 
 const R = globalThis.FZFallRules;
 const WATER_MIN = 0.2;       // [chute] water at least this deep over the landing point takes the fall (the Marais is 0.35 m deep, the Barrage's trickle 0.05)

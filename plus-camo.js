@@ -1,6 +1,6 @@
 // FRONT ZÉRO — FRONT+ monthly camouflage [front-plus]: one weapon finish per calendar month (Paris time), given at once to every FRONT+ account
 // for each month it PAID (plus-server.js), shared by the browser and the server. No import/export on purpose (like exclusive-data.js): the server
-// loads it with require(); the browser does `import './plus-camo.js?v=rc10.22'` then reads globalThis.FZPlusCamo.
+// loads it with require(); the browser does `import './plus-camo.js?v=rc10.23'` then reads globalThis.FZPlusCamo.
 // Ids: s0_plus_<yyyy><mm> (e.g. s0_plus_202612). The « s<n>_ » shape is the one cosmetics.js (PASS_ID, registerFinishes, cleanCos) and the game
 // server (FIN_PASS) already accept for finishes added by a module: no change there. Ownership: the server wallet (wallet-server.js w.own), so the
 // camo is really owned (and shown to the others) even when data.js TEST_UNLOCK_ALL is false; the page mirrors it (eclats-wallet.js).
@@ -39,9 +39,10 @@
   /** id -> month index y * 12 + (m - 1), or -1 */
   function monthOf(id) { const x = RE.exec(typeof id === 'string' ? id : ''); return x ? Number(x[1]) * 12 + Number(x[2]) - 1 : -1; }
   /** The calendar month (Paris time) of a moment: { y, m (1..12) }. */
+  let parisMonthFmt = null;       // [fuite-intl] 11/12: made once (see mail-server.js parisHour)
   function parisMonth(t) {
     try {
-      const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }).formatToParts(new Date(t));
+      const p = (parisMonthFmt || (parisMonthFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit' }))).formatToParts(new Date(t));
       return { y: Number(p.find(x => x.type === 'year').value), m: Number(p.find(x => x.type === 'month').value) };
     } catch { const d = new Date(t); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 }; }
   }

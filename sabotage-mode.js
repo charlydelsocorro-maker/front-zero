@@ -8,11 +8,11 @@
 // CORRECTIF 2: the charge is a thing (sabotage-charge.js): on the ground where it fell (blinking light) and on its carrier's back, for everyone.
 // The Saboteurs also get it on their minimap (the marker's pack icon, a badge on the carrier); the carrier gets « TU PORTES LA CHARGE ».
 // [bombe-eco] Bombe uses this module too (sabotageOnline(c, H, 'bomb')): same solde, armoury and carried pack, Bombe's numbers and words.
-import './sabotage-rules.js?v=rc10.22';
-import './gear-data.js?v=rc10.22';
-import { WEAPONS, byId } from './data.js?v=rc10.22';
-import { createSabUI } from './sabotage-ui.js?v=rc10.22';
-import { createChargeThings } from './sabotage-charge.js?v=rc10.22';
+import './sabotage-rules.js?v=rc10.23';
+import './gear-data.js?v=rc10.23';
+import { WEAPONS, byId } from './data.js?v=rc10.23';
+import { createSabUI } from './sabotage-ui.js?v=rc10.23';
+import { createChargeThings } from './sabotage-charge.js?v=rc10.23';
 
 const R = globalThis.FZSabotage;
 /** Bombe's words this mode replaces with its own (TEXT keys of sabotage-rules.js). */

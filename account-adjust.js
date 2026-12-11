@@ -11,10 +11,10 @@
 // first time only marks the adjustments as seen: the server profile it merges already holds their synced part, and device-only grants (Éclats...)
 // are not handed out again to every new device (they reached the devices that were signed in when they were made).
 // report(raw): what this device knows of its local-only progress, sent in the profile as `rep` so admins can see it (never trusted by the server).
-import * as PS from './pass-season.js?v=rc10.22';
-import { attPrice } from './attachments.js?v=rc10.22';
-import './avatar-data.js?v=rc10.22';
-import './gear-data.js?v=rc10.22';
+import * as PS from './pass-season.js?v=rc10.23';
+import { attPrice } from './attachments.js?v=rc10.23';
+import './avatar-data.js?v=rc10.23';
+import './gear-data.js?v=rc10.23';
 
 const SEEN_KEY = 'frontzero.adj', PASS_KEY = 'frontzero.pass', PAY_KEY = 'frontzero.pay', SEEN_MAX = 300;
 const SLOT_DEF = { primary: 'ar', secondary: 'p9', gear: 'frag' };       // profile.js SLOT_DEF

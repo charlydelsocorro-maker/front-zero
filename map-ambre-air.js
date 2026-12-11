@@ -11,8 +11,8 @@
    chargement, ou en direct __fz.engine.ambreAir.film(true) (page ?dev=1, studio) : sable et poussière ×2 et plus visibles, tourbillons plus
    denses, brume ×1,35, particules d'ambiance du moteur plus visibles. film(false) rend tout. */
 import * as THREE from 'three';
-import { AM_SWAY } from './map-ambre-tex.js?v=rc10.22';
-import { ambreLayout } from './maps-ambre.js?v=rc10.22';
+import { AM_SWAY } from './map-ambre-tex.js?v=rc10.23';
+import { ambreLayout } from './maps-ambre.js?v=rc10.23';
 
 const NS = 300, NM = 36, ND = 72;                 /* sable, poussière par volume, tourbillon (valeurs normales ; ×2 en film) */
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

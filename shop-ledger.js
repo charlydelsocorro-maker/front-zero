@@ -4,9 +4,9 @@
 // [no-p2w] NO PAY-TO-WIN: the shop never sells a weapon or equipment (every weapon is free; equipment and accessories are free at their level or bought
 // earlier with CREDITS in ARSENAL, profile.gxBuy / attBuy). Only cosmetics are sold here. quote() says notSold / free for a weapon or a piece of equipment
 // and purchase() refuses them first.
-import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc10.22';
-import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId, bundleIds } from './cosmetics.js?v=rc10.22';       // [3-couleurs] bundleIds: a Prestige outfit's colourways, sold together
-import { isMelee, meleeById } from './melee-skins.js?v=rc10.22';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
+import { TEST_UNLOCK_ALL, WEAPONS, WEAPON_LEVELS, OUTFITS } from './data.js?v=rc10.23';
+import { cleanCos, finishById, isFinish, creditsOf, amountOf, currencyOf, outfitPrice, setQuote, notSold, PASS_ID, isExclusiveId, bundleIds } from './cosmetics.js?v=rc10.23';       // [3-couleurs] bundleIds: a Prestige outfit's colourways, sold together
+import { isMelee, meleeById } from './melee-skins.js?v=rc10.23';       // [armes-1p] melee cosmetics: owned ids in cos.fin, the worn one in cos.w.mel (look only, the knife's stats)
 
 const LOCK = 'frontzero-shop';
 const inLock = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request ? navigator.locks.request(LOCK, fn) : Promise.resolve().then(fn));

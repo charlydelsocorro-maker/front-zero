@@ -42,13 +42,15 @@ function tx(arr, l, vars) {
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined || vars[k] === null ? m : String(vars[k])));
   return langOf(l) === 'fr' ? frSpace(s) : s;
 }
-const fmtDate = (t, l) => new Intl.DateTimeFormat(LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(t));
-const fmtDay = (t, l) => new Intl.DateTimeFormat(LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }).format(new Date(t));
-const fmtWhen = (t, l) => new Intl.DateTimeFormat(LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+// [fuite-intl] 11/12: one formatter per (kind, language), made once (see mail-server.js parisHour).
+const IFMT = new Map(), ifmt = (k, C, loc, o) => { const key = k + '|' + loc; let f = IFMT.get(key); if (!f) IFMT.set(key, f = new C(loc, o)); return f; };
+const fmtDate = (t, l) => ifmt('date', Intl.DateTimeFormat, LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(t));
+const fmtDay = (t, l) => ifmt('day', Intl.DateTimeFormat, LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }).format(new Date(t));
+const fmtWhen = (t, l) => ifmt('when', Intl.DateTimeFormat, LOC[langOf(l)], { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 /** A name in the quotation marks of the language. */
 const quote = (s, l) => ({ fr: `« ${s} »`, en: `“${s}”`, de: `„${s}“` })[langOf(l)] || `«${s}»`;
-const money = (cents, l) => new Intl.NumberFormat(LOC[langOf(l)], { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
-const num = (n, l) => new Intl.NumberFormat(LOC[langOf(l)]).format(Math.round(n || 0));
+const money = (cents, l) => ifmt('eur', Intl.NumberFormat, LOC[langOf(l)], { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
+const num = (n, l) => ifmt('num', Intl.NumberFormat, LOC[langOf(l)], undefined).format(Math.round(n || 0));
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const escR = s => esc(s).replace(/FZ-[0-9A-Z]{8}/g, r => `<span style="white-space:nowrap">${r}</span>`);       // [mails] an order reference never breaks at its hyphen (phones)
 /** « : » in French, “: ” elsewhere. */

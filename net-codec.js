@@ -1,5 +1,5 @@
 // FRONT ZÉRO — compact binary frames for high-frequency traffic (positions, bullets, bots). Rare events stay in JSON.
-// No import/export on purpose: the server loads it with require(), the browser with `import './net-codec.js?v=rc10.22'` (globalThis.FZNetCodec).
+// No import/export on purpose: the server loads it with require(), the browser with `import './net-codec.js?v=rc10.23'` (globalThis.FZNetCodec).
 // Every frame is absolute (no delta against a previous frame), so a frame dropped under congestion never corrupts the next one.
 // Version 2 (additive, a version-1 peer never sees it): the client stamps its own state with its clock, its ping and its view delay;
 // STATES_T frames give each record its sample time (frame time minus an age), so a position is drawn at the moment it was true.

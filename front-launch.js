@@ -37,12 +37,13 @@ const WORD = 'LANCEMENT', RID_RE = /^[A-Za-z0-9_-]{8,64}$/, DAY = 864e5;
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sha = d => crypto.createHash('sha256').update(d).digest('hex');
 const stamp = t => new Date(t).toISOString().replace(/[:.]/g, '-');
-const paris = t => { try { return new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }); } catch { return new Date(t).toISOString(); } };
+let PARIS_FULL = null, PARIS_PARTS = null;       // [fuite-intl] 11/12: formatters made once (see mail-server.js parisHour)
+const paris = t => { try { return (PARIS_FULL || (PARIS_FULL = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }))).format(new Date(t)); } catch { return new Date(t).toISOString(); } };
 
 /** The first midnight in Paris at or after t (t itself without time zone data). */
 function parisMidnight(t) {
   try {
-    const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    const fmt = PARIS_PARTS || (PARIS_PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }));
     const parts = x => { const o = {}; for (const p of fmt.formatToParts(new Date(x))) if (p.type !== 'literal') o[p.type] = Number(p.value); return o; };
     const p = parts(t);
     if (p.hour === 0 && p.minute === 0 && p.second === 0 && t % 1000 === 0) return t;

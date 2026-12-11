@@ -1,7 +1,7 @@
 // FRONT ZÉRO — "where am I" line for bug reports (player, 28/11: « comment je peux faire en sorte que tu voies les bugs mieux ? »).
 // While the FPS counter is shown (F9, or Settings › Graphics), a second line just above it gives the map, the position (x y z, metres)
 // and the compass heading, so a screenshot says exactly where a map bug is. Nothing runs while the FPS counter is off; a failure only hides the line.
-import { TIER_FR } from './device-profile.js?v=rc10.22';       // [appareil]
+import { TIER_FR } from './device-profile.js?v=rc10.23';       // [appareil]
 export function install({ engine: E, settings, hudRoot }) {
   if (!E || !settings || !hudRoot) return null;
   const I = E.internals, camera = I && I.camera;

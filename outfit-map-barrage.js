@@ -7,8 +7,8 @@
 // radio on the chest strap; work trousers with tape and knee darts, rubber-soled boots. Not a climber of the high mountains, not a caver. No insignia,
 // name, number or text anywhere.
 // Public: OUTFIT_SETS, outfitById, prepareOutfits(yieldFn), attachOutfit(soldier, id, {team, lod}), fpArms(id).
-import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.22';
-import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, radio, lensFrame, hipSkin } from './outfit-maps-lib.js?v=rc10.22';
+import { BONE as B, SLOT as S, T, torsoSkin, legSkin, blend2, buildGlove, buildBoot, buildGloveDetail, buildBootDetail, stitchLine, buckleAt, carabiner, panel, strapAlong, defineOutfitSet } from './outfit-kit.js?v=rc10.23';
+import { TAU, bump, lerp, clamp, sstep, rowAt, garment, garmentMap, bandOn, padSweep, xf, bodyFrame, stud, headP, outH, headBase, sleeveSkin, elbowLiner, beltRing, beltMap, blouseRows, blouseDisp, beltPin, legsFromHips, radio, lensFrame, hipSkin } from './outfit-maps-lib.js?v=rc10.23';
 
 export const MAP_ID = 'barrage', MAP_NAME = 'Barrage d’Aiguenoire';
 // ---------------------------------------------------------------- colourways (the map's own palette first: dark wet rock and black water, weathered

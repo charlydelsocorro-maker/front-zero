@@ -61,7 +61,10 @@ const mask = e => { if (!okEmail(e)) return ''; const [u, d] = e.split('@'); con
 const langOf = T.langOf;
 /** The first language of an Accept-Language header that the game speaks, else null. */
 function acceptLang(h) { for (const part of String(h || '').split(',')) { const l = part.trim().slice(0, 2).toLowerCase(); if (T.LANGS.includes(l)) return l; } return null; }
-const parisHour = t => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t));
+// [fuite-intl] 11/12: ONE formatter, made once. A new Intl.DateTimeFormat on every call (the mail pump asks every 3 s, even with nothing to send) kept ~26 KB of
+// native ICU memory each that Node never gave back: +30 MB an hour with the server empty, until Render restarted it at 512 MB (6/12, 11/12).
+const PARIS_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
+const parisHour = t => +PARIS_HOUR.format(new Date(t));
 const quietAt = t => { const h = parisHour(t); return h >= 21 || h < 9; };
 
 /* ---------- settings ---------- */

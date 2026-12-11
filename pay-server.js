@@ -78,8 +78,9 @@ function quote(p, first, weekend) {
   return { base, offered, total: base + offered };
 }
 /** Friday 18:00 -> Sunday 23:59:59, Paris time. */
+const WEEKEND_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', hourCycle: 'h23' });       // [fuite-intl] 11/12: made once (see mail-server.js parisHour)
 function weekendOn(t) {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t));
+  const parts = WEEKEND_FMT.formatToParts(new Date(t));
   const wd = (parts.find(x => x.type === 'weekday') || {}).value, h = Number((parts.find(x => x.type === 'hour') || {}).value);
   return (wd === 'Fri' && h >= 18) || wd === 'Sat' || wd === 'Sun';
 }
