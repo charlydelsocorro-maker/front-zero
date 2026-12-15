@@ -596,6 +596,11 @@ const FIT_IDS = new Set(('eclipse-noir-jaune eclipse-noir-rouge eclipse-noir-bla
   ' aerostier-cuir aerostier-nuit aerostier-givre enclume-magma enclume-cobalt enclume-cendre grand-duc-fauve grand-duc-harfang grand-duc-cendre' +       // [premium] Prestige outfits
   ' tempete-orage tempete-violet tempete-blanc cristal-quartz cristal-amethyste cristal-fume' +       // [prestige-2] Prestige outfits
   ' chacal-lapis chacal-obsidienne chacal-albatre dragon-braise dragon-jade dragon-givre' +       // [prestige-3] Prestige outfits
+  ' orbite-lunaire orbite-secours orbite-nuit' +       // [prestige-4] Prestige outfit ORBITE
+  ' ecorce-chene ecorce-bouleau ecorce-erable' +       // [prestige-4] Prestige outfit ÉCORCE
+  ' neon-cyan neon-acide neon-violet' +       // [prestige-4] Prestige outfit LUMIVEINE (set neon)
+  ' scarabee-emeraude scarabee-amethyste scarabee-onyx' +       // [prestige-4] Prestige outfit CÉTOINE (set scarabee)
+  ' varegue-ours varegue-loup varegue-sang' +       // [prestige-4] Prestige outfit BRISE-FJORD (set varegue)
   ' jaquemart-ceramique jaquemart-arc jaquemart-onyx').split(' '));       // [robot] Prestige outfit
 function onFit(p, m) {
   const room = p.room; if (!room) return;

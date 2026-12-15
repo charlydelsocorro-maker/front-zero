@@ -121,4 +121,19 @@ module.exports = { gen: '2026-12-02', list: [
   {"id":"jaquemart-ceramique","setId":"jaquemart","rarity":"prestige","price":{"eclats":3950},"name":"JAQUEMART","colorway":"Céramique"},
   {"id":"jaquemart-arc","setId":"jaquemart","rarity":"prestige","price":{"eclats":3950},"name":"JAQUEMART","colorway":"Arc cyan"},
   {"id":"jaquemart-onyx","setId":"jaquemart","rarity":"prestige","price":{"eclats":3950},"name":"JAQUEMART","colorway":"Onyx et or"},
+  {"id":"orbite-lunaire","setId":"orbite","rarity":"prestige","price":{"eclats":3700},"name":"ORBITE","colorway":"Blanc lunaire"},       // [prestige-4]
+  {"id":"orbite-secours","setId":"orbite","rarity":"prestige","price":{"eclats":3700},"name":"ORBITE","colorway":"Orange de secours"},       // [prestige-4]
+  {"id":"orbite-nuit","setId":"orbite","rarity":"prestige","price":{"eclats":3700},"name":"ORBITE","colorway":"Nuit orbitale"},       // [prestige-4]
+  {"id":"ecorce-chene","setId":"ecorce","rarity":"prestige","price":{"eclats":3900},"name":"ÉCORCE","colorway":"Chêne"},       // [prestige-4]
+  {"id":"ecorce-bouleau","setId":"ecorce","rarity":"prestige","price":{"eclats":3900},"name":"ÉCORCE","colorway":"Bouleau"},       // [prestige-4]
+  {"id":"ecorce-erable","setId":"ecorce","rarity":"prestige","price":{"eclats":3900},"name":"ÉCORCE","colorway":"Érable"},       // [prestige-4]
+  {"id":"neon-cyan","setId":"neon","rarity":"legendary","price":{"eclats":900},"name":"LUMIVEINE","colorway":"Cyan et magenta"},       // [prestige-4] légendaire (choix du joueur 15/12)
+  {"id":"neon-acide","setId":"neon","rarity":"legendary","price":{"eclats":900},"name":"LUMIVEINE","colorway":"Acide"},       // [prestige-4] légendaire (choix du joueur 15/12)
+  {"id":"neon-violet","setId":"neon","rarity":"legendary","price":{"eclats":900},"name":"LUMIVEINE","colorway":"Blanc et violet"},       // [prestige-4] légendaire (choix du joueur 15/12)
+  {"id":"scarabee-emeraude","setId":"scarabee","rarity":"prestige","price":{"eclats":3050},"name":"CÉTOINE","colorway":"Émeraude"},       // [prestige-4]
+  {"id":"scarabee-amethyste","setId":"scarabee","rarity":"prestige","price":{"eclats":3050},"name":"CÉTOINE","colorway":"Améthyste"},       // [prestige-4]
+  {"id":"scarabee-onyx","setId":"scarabee","rarity":"prestige","price":{"eclats":3050},"name":"CÉTOINE","colorway":"Onyx doré"},       // [prestige-4]
+  {"id":"varegue-ours","setId":"varegue","rarity":"prestige","price":{"eclats":4500},"name":"BRISE-FJORD","colorway":"Fer et ours"},       // [prestige-4]
+  {"id":"varegue-loup","setId":"varegue","rarity":"prestige","price":{"eclats":4500},"name":"BRISE-FJORD","colorway":"Loup blanc"},       // [prestige-4]
+  {"id":"varegue-sang","setId":"varegue","rarity":"prestige","price":{"eclats":4500},"name":"BRISE-FJORD","colorway":"Sang royal"},       // [prestige-4]
 ] };
